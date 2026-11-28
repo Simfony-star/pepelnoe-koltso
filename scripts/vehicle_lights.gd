@@ -69,6 +69,26 @@ const SPECS := {
 		"lx": 0.0, "rx": 0.0, "ly": 0.24, "lz": 0.42,
 		"tx": 0.0, "ty": 0.0, "tz": 0.0,
 		"range": 7.8, "sx": 0.23, "sy": 0.22, "gain": 0.56, "twin": false, "turret": true
+	},
+	"alisa_hero": {
+		"lx": 0.16, "rx": 0.16, "ly": 1.15, "lz": 0.35,
+		"tx": 0.0, "ty": 0.0, "tz": 0.0,
+		"range": 9.8, "sx": 0.22, "sy": 0.20, "gain": 0.85, "twin": false, "no_tail": true
+	},
+	"streamer": {
+		"lx": 0.15, "rx": 0.15, "ly": 1.10, "lz": 0.32,
+		"tx": 0.0, "ty": 0.0, "tz": 0.0,
+		"range": 8.4, "sx": 0.20, "sy": 0.18, "gain": 0.68, "twin": false, "no_tail": true
+	},
+	"survivor": {
+		"lx": 0.15, "rx": 0.15, "ly": 1.10, "lz": 0.32,
+		"tx": 0.0, "ty": 0.0, "tz": 0.0,
+		"range": 8.0, "sx": 0.20, "sy": 0.18, "gain": 0.64, "twin": false, "no_tail": true
+	},
+	"barista": {
+		"lx": 0.15, "rx": 0.15, "ly": 1.10, "lz": 0.32,
+		"tx": 0.0, "ty": 0.0, "tz": 0.0,
+		"range": 8.0, "sx": 0.20, "sy": 0.18, "gain": 0.64, "twin": false, "no_tail": true
 	}
 }
 
@@ -228,7 +248,7 @@ static func _ensure_profile(cache_key: String, spec: Dictionary, faction: int) -
 		_add_ribbon(st, p0, p1 + Vector3(0.0, 0.16, 0.0), diag2 * 0.08, diag2 * (far_w * 0.62), Color(0.55, 1.0, 1.0, 0.40))
 
 	# Rear ruby tail / brake lights
-	if not is_turret:
+	if not is_turret and not bool(spec.get("no_tail", false)):
 		var tx := float(spec.tx)
 		var ty := float(spec.ty)
 		var tz := float(spec.tz)

@@ -269,7 +269,10 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 					art.box(pos + Vector3(0.0, 2.88, 0.0), Vector3(step * 1.01, 0.14, step * 1.01), wall_top_col)
 					art.box(pos + Vector3(0.0, 0.24, 0.0), Vector3(step * 1.02, 0.48, step * 1.02), trim_col)
 					if ((x + z) % 4) == 0:
-						art.part("city_lamp", pos + Vector3(0.0, 2.25, 0.0), Vector3(0.32, 0.16, 0.32), Color("#ffd68c") if not is_mayak else Color("#ff9852"))
+						var sconce_col: Color = Color("#ffd68c") if not is_mayak else Color("#ff9852")
+						art.box(pos + Vector3(0.0, 2.10, 0.0), Vector3(0.24, 0.14, 0.24), Color("#7d6232"))
+						art.part("city_lamp", pos + Vector3(0.0, 2.25, 0.0), Vector3(0.36, 0.18, 0.36), sconce_col)
+						art.part("lamp_pool", pos + Vector3(0.0, 0.04, 0.0), Vector3(2.8, 0.02, 2.8), sconce_col)
 				else:
 					# Outer dark rock/concrete ceiling cap
 					art.box(pos + Vector3(0.0, 1.42, 0.0), Vector3(step * 1.02, 2.84, step * 1.02), wall_top_col)
@@ -342,11 +345,14 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 
 	art.bake(parent)
 
-	# 6. Dynamic Blast Doors & Local Humor Signs
+	# 6. Dynamic Blast Doors, Artificial Station Lights & Local Humor Signs
 	for door: Dictionary in grid.blast_doors:
 		_spawn_blast_door(parent, door)
+	_spawn_metro_lights(parent, grid, mid)
 	_spawn_metro_signs(parent, grid, mid)
 	if mid == "metro_komsomolskaya":
+		_spawn_metro_wall_posters(parent, grid)
+		_spawn_metro_floor_markings(parent, grid)
 		_spawn_pow_cage(parent, grid)
 		_spawn_vault_laser_gate(parent, grid)
 		_spawn_scientist_vault(parent, grid)
@@ -466,6 +472,51 @@ static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: 
 		art.box(rp + Vector3(0.0, 1.05, 0.37), Vector3(0.95, 1.85, 0.04), Color("#10171c"))
 		art.part("city_lamp", rp + Vector3(-0.22, 1.65, 0.40), Vector3(0.32, 0.08, 0.04), Color("#4ef2e0"))
 		art.part("city_lamp", rp + Vector3(0.24, 1.45, 0.40), Vector3(0.26, 0.08, 0.04), Color("#ffd95e"))
+
+	# Architectural North gallery amber cove uplight strips
+	for cove_x: int in [19, 22, 27, 30]:
+		var cp: Vector3 = grid.cell_center(Vector2i(cove_x, 16)) + Vector3(0.0, 2.74, 1.02)
+		art.part("city_lamp", cp, Vector3(3.4, 0.09, 0.14), Color("#ffd68c"))
+
+	# Turnstile cyan LED threshold strips & green/cyan entry floor stripes
+	for t_x: int in range(5):
+		var z_o := -2.6 + float(t_x) * 1.3
+		art.part("city_lamp", east_mid + Vector3(0.0, 0.94, z_o), Vector3(0.18, 0.06, 0.72), Color("#46ffe8"))
+		art.box(east_mid + Vector3(-0.78, 0.022, z_o), Vector3(0.55, 0.025, 0.42), Color("#26c89a"))
+		art.part("city_lamp", sw_mid + Vector3(z_o, 0.94, 0.0), Vector3(0.72, 0.06, 0.18), Color("#46ffe8"))
+		art.box(sw_mid + Vector3(z_o, 0.022, -0.78), Vector3(0.42, 0.025, 0.55), Color("#26c89a"))
+
+	# Tactile yellow platform safety stripe ("СТОЙТЕ ЗА ЛИНИЕЙ") along track pit edge
+	var track_c: Vector3 = grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0)
+	var line_x: float = track_c.x + 2.15
+	art.box(Vector3(line_x, 0.022, track_c.z), Vector3(0.28, 0.026, 26.4), Color("#eab924"))
+	art.box(Vector3(line_x + 0.24, 0.020, track_c.z), Vector3(0.08, 0.022, 26.4), Color("#1e242a"))
+	for st_i in range(33):
+		var st_z: float = track_c.z - 12.8 + float(st_i) * 0.8
+		art.box(Vector3(line_x, 0.036, st_z), Vector3(0.16, 0.012, 0.16), Color("#ffd954"))
+
+	# Black-and-yellow hazard boundary bars at Escalator landing, Door #0, Door #1 & VaultLaserGate
+	var esc_land: Vector3 = grid.cell_center(Vector2i(5, 1)) + Vector3(0.0, 0.025, 2.35)
+	_build_hazard_bar(art, esc_land, 3.6, false)
+	var d0_c: Vector3 = grid.cell_center(Vector2i(6, 22)) + Vector3(1.0, 0.025, 0.0)
+	var d1_c: Vector3 = grid.cell_center(Vector2i(40, 28)) + Vector3(1.0, 0.025, 0.0)
+	var vg_c: Vector3 = grid.cell_center(Vector2i(40, 35)) + Vector3(1.0, 0.025, 0.0)
+	for dc: Vector3 in [d0_c, d1_c, vg_c]:
+		_build_hazard_bar(art, dc + Vector3(0.0, 0.0, -1.05), 7.2, false)
+		_build_hazard_bar(art, dc + Vector3(0.0, 0.0, 1.05), 7.2, false)
+		# Red doorway safety beacons on side jambs
+		art.part("city_lamp", dc + Vector3(-3.85, 2.50, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
+		art.part("city_lamp", dc + Vector3(3.85, 2.50, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
+
+
+static func _build_hazard_bar(art: DistrictArt.Pieces, center: Vector3, span: float, along_z: bool) -> void:
+	var segs: int = maxi(4, int(round(span / 0.55)))
+	var step_len: float = span / float(segs)
+	for i in segs:
+		var off: float = -span * 0.5 + (float(i) + 0.5) * step_len
+		var p: Vector3 = center + (Vector3(0.0, 0.0, off) if along_z else Vector3(off, 0.0, 0.0))
+		var sz: Vector3 = Vector3(0.26, 0.024, step_len * 0.96) if along_z else Vector3(step_len * 0.96, 0.024, 0.26)
+		art.box(p, sz, Color("#eab924") if (i % 2) == 0 else Color("#181c22"))
 
 
 static func _build_tunnel_barricade(art: DistrictArt.Pieces, center: Vector3, extent: Vector2) -> void:
@@ -769,3 +820,95 @@ static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:
 		var off: Vector3 = s.get("off", Vector3(0.0, 2.85, 0.0))
 		var pos: Vector3 = grid.cell_center(s.cell) + off
 		HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, 3.2, 1.35, 64, 0.15)
+
+
+static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void:
+	var root := Node3D.new()
+	root.name = "MetroLights"
+	parent.add_child(root)
+
+	var specs: Array = []
+	if mid == "metro_komsomolskaya":
+		specs = [
+			{"cell": Vector2i(7, 3), "y": 4.2, "col": Color("#ffd48a"), "range": 16.0, "energy": 2.1},
+			{"cell": Vector2i(11, 10), "y": 3.6, "col": Color("#5ef2e6"), "range": 12.5, "energy": 1.8},
+			{"cell": Vector2i(8, 28), "y": 3.8, "col": Color("#ffb878"), "range": 14.5, "energy": 1.75},
+			{"cell": Vector2i(24, 18), "y": 4.6, "col": Color("#ffda96"), "range": 18.0, "energy": 2.35},
+			{"cell": Vector2i(20, 24), "y": 4.4, "col": Color("#ffe7b8"), "range": 17.0, "energy": 2.2},
+			{"cell": Vector2i(25, 25), "y": 4.5, "col": Color("#ffd180"), "range": 16.0, "energy": 2.0},
+			{"cell": Vector2i(39, 25), "y": 3.8, "col": Color("#8ee4ff"), "range": 15.0, "energy": 1.9},
+			{"cell": Vector2i(39, 41), "y": 4.2, "col": Color("#64ffe0"), "range": 18.0, "energy": 2.25}
+		]
+	else:
+		var base_col := Color("#58ffa8") if mid == "metro_d6" else (Color("#80ff6e") if mid == "metro_gost74" else Color("#ffaa5c"))
+		specs = [
+			{"cell": Vector2i(8, 5), "y": 4.0, "col": base_col, "range": 16.0, "energy": 1.9},
+			{"cell": Vector2i(24, 18), "y": 4.5, "col": base_col, "range": 18.0, "energy": 2.2},
+			{"cell": Vector2i(24, 30), "y": 4.2, "col": base_col, "range": 17.0, "energy": 1.9},
+			{"cell": Vector2i(38, 38), "y": 4.0, "col": base_col, "range": 16.0, "energy": 2.0}
+		]
+	for i in specs.size():
+		var sp: Dictionary = specs[i]
+		var l := OmniLight3D.new()
+		l.name = "StationLight_%d" % i
+		var pos: Vector3 = grid.cell_center(sp.cell)
+		pos.y = float(sp.y)
+		l.position = pos
+		l.light_color = sp.col
+		l.light_energy = float(sp.energy)
+		l.omni_range = float(sp.range)
+		l.omni_attenuation = 1.15
+		l.shadow_enabled = false
+		root.add_child(l)
+
+
+static func _spawn_metro_wall_posters(parent: Node3D, grid: Node) -> void:
+	var root := Node3D.new()
+	root.name = "MetroWallPosters"
+	parent.add_child(root)
+
+	var posters: Array = [
+		{"cell": Vector2i(16, 21), "off": Vector3(1.06, 1.75, 0.0), "yaw": PI * 0.5, "w": 3.0, "h": 0.95, "px": 54, "txt": "КОМСОМОЛЬСКАЯ\nКОЛЬЦЕВАЯ ЛИНИЯ", "bg": Color("#142336"), "bd": Color("#f5d068"), "tc": Color("#fff5d8")},
+		{"cell": Vector2i(16, 27), "off": Vector3(1.06, 1.75, 0.0), "yaw": PI * 0.5, "w": 3.0, "h": 0.95, "px": 54, "txt": "КОМСОМОЛЬСКАЯ\nГЛУБИНА -42 М", "bg": Color("#142336"), "bd": Color("#f5d068"), "tc": Color("#fff5d8")},
+		{"cell": Vector2i(16, 3), "off": Vector3(0.0, 1.85, 1.06), "yaw": 0.0, "w": 2.5, "h": 1.35, "px": 50, "txt": "КАРТА «ТРОЙКА»\nБЕЗЛИМИТ НА БУНКЕР", "bg": Color("#112634"), "bd": Color("#4ef2e0"), "tc": Color("#e8feff")},
+		{"cell": Vector2i(9, 17), "off": Vector3(-1.06, 1.85, 0.0), "yaw": -PI * 0.5, "w": 2.5, "h": 1.35, "px": 50, "txt": "КОФЕ «БУНКЕР-РАФ»\nНА АТОМНОМ МОЛОКЕ", "bg": Color("#2a1b14"), "bd": Color("#ffb648"), "tc": Color("#fff2d6")},
+		{"cell": Vector2i(32, 26), "off": Vector3(-1.06, 1.85, 0.0), "yaw": -PI * 0.5, "w": 2.6, "h": 1.40, "px": 48, "txt": "СДАЧА КВАРТИРЫ В МЕТРО\nДО РЕМОНТА 2 МИН ПЕШКОМ", "bg": Color("#182028"), "bd": Color("#ffd166"), "tc": Color("#fff5d8")},
+		{"cell": Vector2i(28, 31), "off": Vector3(0.0, 1.85, -1.06), "yaw": PI, "w": 2.7, "h": 1.35, "px": 48, "txt": "КУРСЫ «НЕ БУДЬ КАПЧЕЙ»\nДЛЯ МОЛОДЫХ НЕЙРОСЕТЕЙ", "bg": Color("#1c182c"), "bd": Color("#ff6f91"), "tc": Color("#f9ecff")},
+		{"cell": Vector2i(35, 24), "off": Vector3(0.0, 1.85, -1.06), "yaw": PI, "w": 2.7, "h": 1.35, "px": 48, "txt": "ТУР НА ПОВЕРХНОСТЬ\nСВЕЖИЙ ПЕПЕЛ И ВИД НА МКАД", "bg": Color("#201c16"), "bd": Color("#ff9852"), "tc": Color("#fff0dc")},
+		{"cell": Vector2i(38, 31), "off": Vector3(1.06, 1.85, 0.0), "yaw": PI * 0.5, "w": 2.6, "h": 1.35, "px": 46, "txt": "ТРЕБУЕТСЯ СИСАДМИН\nСВОЙ ГАЕЧНЫЙ КЛЮЧ", "bg": Color("#122422"), "bd": Color("#58ffa8"), "tc": Color("#e4fff0")}
+	]
+	for p: Dictionary in posters:
+		var pos: Vector3 = grid.cell_center(p.cell) + Vector3(p.off)
+		HumorProps._make_sign(root, pos, float(p.yaw), str(p.txt), p.bg, p.bd, p.tc, float(p.w), float(p.h), int(p.px), 0.0)
+
+
+static func _spawn_metro_floor_markings(parent: Node3D, grid: Node) -> void:
+	var root := Node3D.new()
+	root.name = "MetroFloorMarkings"
+	parent.add_child(root)
+
+	var track_c: Vector3 = grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0)
+	var marks: Array = [
+		{"pos": grid.cell_center(Vector2i(6, 5)) + Vector3(0.0, 0.04, 0.0), "yaw": 0.0, "txt": "ВЫХОД В ГОРОД ЗАВАЛЕН", "col": Color("#ffd166"), "px": 46},
+		{"pos": grid.cell_center(Vector2i(18, 9)) + Vector3(0.0, 0.04, 0.0), "yaw": 90.0, "txt": "К ПОЕЗДАМ ->", "col": Color("#64e8ff"), "px": 54},
+		{"pos": Vector3(track_c.x + 2.85, 0.04, track_c.z - 2.5), "yaw": -90.0, "txt": "СТОЙТЕ ЗА ЛИНИЕЙ", "col": Color("#eab924"), "px": 50},
+		{"pos": grid.cell_center(Vector2i(35, 21)) + Vector3(0.0, 0.04, 0.0), "yaw": 0.0, "txt": "СЛУЖЕБНЫЙ ТОННЕЛЬ ->", "col": Color("#58ffa8"), "px": 48},
+		{"pos": grid.cell_center(Vector2i(40, 32)) + Vector3(0.0, 0.04, 0.0), "yaw": 90.0, "txt": "ОПАСНО: ЛАБОРАТОРИЯ ЕВА", "col": Color("#ff6858"), "px": 48},
+		{"pos": grid.cell_center(Vector2i(7, 25)) + Vector3(0.0, 0.04, 0.0), "yaw": 90.0, "txt": "КАРЦЕР-ЗАПАД", "col": Color("#ffb648"), "px": 48}
+	]
+	var font: Font = HumorProps._get_font()
+	for i in marks.size():
+		var m: Dictionary = marks[i]
+		var lbl := Label3D.new()
+		lbl.name = "FloorMark_%d" % i
+		lbl.position = m.pos
+		lbl.rotation_degrees = Vector3(-90.0, float(m.yaw), 0.0)
+		lbl.text = str(m.txt)
+		lbl.font = font
+		lbl.font_size = int(m.px)
+		lbl.pixel_size = 0.011
+		lbl.modulate = m.col
+		lbl.outline_modulate = Color("#0c1116")
+		lbl.outline_size = 6
+		lbl.shaded = false
+		root.add_child(lbl)

@@ -182,8 +182,8 @@ func bind_post_fx(fxaa: ShaderMaterial, rays: ShaderMaterial) -> void:
 		if god_rays_mat != null:
 			god_rays_mat.set_shader_parameter("ray_intensity", 0.0)
 		if fxaa_mat != null:
-			fxaa_mat.set_shader_parameter("bloom_intensity", 0.44)
-			fxaa_mat.set_shader_parameter("bloom_threshold", 0.64)
+			fxaa_mat.set_shader_parameter("bloom_intensity", 0.54)
+			fxaa_mat.set_shader_parameter("bloom_threshold", 0.54)
 	elif fxaa_mat != null or god_rays_mat != null:
 		_apply(hour)
 
@@ -225,29 +225,29 @@ func set_underground(enabled: bool, theme: String = "metro_komsomolskaya") -> vo
 		_apply(hour)
 		return
 	paused = true
-	current_night = 0.78
+	current_night = 0.96
 	var is_mayak := theme == "metro_mayakovskaya"
 	var is_d6 := theme == "metro_d6"
 	var is_gost := theme == "metro_gost74"
 	if is_instance_valid(sun):
 		sun.light_color = Color("#78e8d8") if is_d6 else (Color("#a8f09c") if is_gost else (Color("#b5d6f5") if is_mayak else Color("#ffe0b2")))
-		sun.light_energy = 0.92
+		sun.light_energy = 0.24
 		sun.rotation = Vector3(-1.05, -0.55, 0.0)
-		sun.shadow_opacity = 0.48
+		sun.shadow_opacity = 0.35
 	if is_instance_valid(bounce):
 		bounce.light_color = Color("#3b6e6c") if is_d6 else (Color("#496b45") if is_gost else (Color("#5f7d99") if is_mayak else Color("#8a7b68")))
-		bounce.light_energy = 0.36
+		bounce.light_energy = 0.12
 	if env != null:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color("#060a0e")
-		env.ambient_light_color = Color("#325c5e") if is_d6 else (Color("#425e40") if is_gost else (Color("#5d748f") if is_mayak else Color("#786d5e")))
-		env.ambient_light_energy = 0.70
-		env.tonemap_exposure = 1.10
-		env.glow_intensity = 0.54 if (is_d6 or is_gost) else 0.48
+		env.ambient_light_color = Color("#1f3d42") if is_d6 else (Color("#243824") if is_gost else (Color("#283546") if is_mayak else Color("#28303d")))
+		env.ambient_light_energy = 0.24
+		env.tonemap_exposure = 1.06
+		env.glow_intensity = 0.66
 		env.adjustment_contrast = 1.02
 		env.adjustment_saturation = 1.08
 	if is_instance_valid(fog_node) and fog_node.has_method("set_night"):
-		fog_node.set_night(0.78)
+		fog_node.set_night(0.96)
 	if paving_mat != null:
 		paving_mat.set_shader_parameter("cloud_strength", 0.0)
 	for wm: ShaderMaterial in weathered_mats:
@@ -262,10 +262,10 @@ func set_underground(enabled: bool, theme: String = "metro_komsomolskaya") -> vo
 	if god_rays_mat != null:
 		god_rays_mat.set_shader_parameter("ray_intensity", 0.0)
 	if fxaa_mat != null:
-		fxaa_mat.set_shader_parameter("bloom_intensity", 0.44)
-		fxaa_mat.set_shader_parameter("bloom_threshold", 0.64)
-	VehicleLights.set_night(0.78)
-	phase_changed.emit(22.0, 0.78)
+		fxaa_mat.set_shader_parameter("bloom_intensity", 0.54)
+		fxaa_mat.set_shader_parameter("bloom_threshold", 0.54)
+	VehicleLights.set_night(0.96)
+	phase_changed.emit(22.0, 0.96)
 
 
 func apply_biome_preset(map_id: String) -> void:
