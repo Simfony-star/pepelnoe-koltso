@@ -1,0 +1,19 @@
+{
+  "connections": [
+    {"from": "bricks", "from_port": 0, "to": "height_blend", "to_port": 0},
+    {"from": "noise_micro", "from_port": 0, "to": "height_blend", "to_port": 1},
+    {"from": "height_blend", "from_port": 0, "to": "normal_map", "to_port": 0},
+    {"from": "normal_map", "from_port": 0, "to": "Material", "to_port": 3},
+    {"from": "height_blend", "from_port": 0, "to": "Material", "to_port": 5}
+  ],
+  "label": "MoscowCobblePBR",
+  "name": "moscow_cobble",
+  "nodes": [
+    {"name": "Material", "type": "material", "parameters": {"roughness": 0.72, "metallic": 0.0}},
+    {"name": "bricks", "type": "bricks", "parameters": {"columns": 6, "rows": 8, "mortar": 0.08, "bevel": 0.14, "round": 0.12}},
+    {"name": "noise_micro", "type": "fbm2", "parameters": {"scale_x": 16, "scale_y": 16, "iterations": 4}},
+    {"name": "height_blend", "type": "blend2", "parameters": {"amount": 0.22, "blend_type": 0}},
+    {"name": "normal_map", "type": "normal_map", "parameters": {"param0": 1.0, "param1": 0.25}}
+  ],
+  "type": "graph"
+}

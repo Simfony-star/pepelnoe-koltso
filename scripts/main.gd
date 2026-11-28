@@ -140,6 +140,7 @@ var pointer := Vector2.ZERO
 var ui_time := 0.0
 var last_notice := 0
 var selected: Array[int] = []
+var _last_voiced_id := -1
 var left_held := false
 const MATCH_END_DELAY_S := 3.0
 
@@ -546,6 +547,7 @@ func _on_building_finished(team: int, kind: String) -> void:
 		_check_outcome()
 	if team == local_team and is_instance_valid(sound):
 		sound.play("ready", -5.0)
+		sound.play_alert_voice("building")
 
 func _on_unit_ready(team: int, kind: String) -> void:
 	if team != local_team:
@@ -569,6 +571,7 @@ func _on_unit_ready(team: int, kind: String) -> void:
 			hud.show_toast("УБЕР-ЮНИТ: %s готов к бою!" % utitle, Color("#ffd95e"))
 	elif is_instance_valid(sound):
 		sound.play("ready", -6.0, 1.08)
+		sound.play_unit_voice("ready", economy.faction_for(team))
 
 func _bark(attack: bool) -> void:
 	if selected.is_empty(): return
@@ -585,6 +588,8 @@ func _bark(attack: bool) -> void:
 	var phrase: String = str(pool[int(now / 7 + int(u.id)) % pool.size()])
 	var col := Color("#6ec8ff") if int(u.faction) == 0 else Color("#ffd28a")
 	tactics.add_popup(Vector3(u.pos) + Vector3.UP * 0.4, phrase, col)
+	if is_instance_valid(sound):
+		sound.play_unit_voice("attack" if attack else "move", int(u.faction))
 
 func _on_attacked(team: int, pos: Vector3) -> void:
 	if team != local_team:
@@ -604,6 +609,7 @@ func _on_attacked(team: int, pos: Vector3) -> void:
 			campaign_director.on_base_attacked()
 		if is_instance_valid(sound):
 			sound.play("alert", -6.0)
+			sound.play_alert_voice("attack")
 
 func _order_minimap(point: Vector3) -> void:
 	if selected.is_empty():
@@ -964,6 +970,11 @@ func _select_box(rect: Rect2, extend: bool) -> void:
 func _selection_changed() -> void:
 	pick_type = "unit" if not selected.is_empty() else ""
 	pick_id = selected[0] if not selected.is_empty() else -1
+	if pick_id >= 0 and pick_id != _last_voiced_id and is_instance_valid(sound) and is_instance_valid(combat):
+		var sel_u: Dictionary = combat.units.get(pick_id, {})
+		if not sel_u.is_empty():
+			sound.play_unit_voice("select", int(sel_u.faction))
+	_last_voiced_id = pick_id
 	status.text = "Отряд: %d · ПКМ по земле — движение, по противнику — фокус" % selected.size() if pick_id >= 0 else "Отряд не выбран"
 	refresh_panel()
 
@@ -1821,7 +1832,9 @@ func _on_crate_picked(_cid: int, team: int, reward_text: String, pos: Vector3) -
 		StatsStore.add_counter("crates_picked", 1)
 		last_event_pos = pos
 		tactics.add_popup(pos, reward_text, Color("#ffd95e"))
-		if is_instance_valid(sound): sound.play("cash", -8.0, 1.0, 0.45)
+		if is_instance_valid(sound):
+			sound.play("cash", -8.0, 1.0, 0.45)
+			sound.play_alert_voice("crate")
 
 func _on_ruin_cleared(ruin_idx: int, rect: Rect2i, center: Vector3, team: int) -> void:
 	DistrictArt.hide_ruin($Scenery, ruin_idx)

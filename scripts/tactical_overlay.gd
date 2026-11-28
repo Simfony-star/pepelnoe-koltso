@@ -108,6 +108,15 @@ func cluster_stock(cl: Dictionary) -> Dictionary:
 				remaining += rep if rep >= 0 else int(ore_dict.get(c, 0))
 	return {"explored": explored, "remaining": remaining, "initial": int(cl.get("initial", 1)), "live": live}
 
+static func crate_badge_info(kind: String) -> Dictionary:
+	match kind:
+		"heal":
+			return {"label": "ЛЕЧЕНИЕ", "color": Color("#4ae08a"), "icon": "cross"}
+		"rank":
+			return {"label": "РАНГ +1", "color": Color("#58d4ff"), "icon": "rank"}
+		_:
+			return {"label": "+160", "color": Color("#ffd152"), "icon": "coin"}
+
 func flash_vignette(strength: float = 0.65) -> void:
 	damage_vignette = minf(1.0, maxf(damage_vignette, strength))
 
@@ -336,6 +345,39 @@ func _draw() -> void:
 				draw_string(_font, tl + Vector2(14, 13), txt, HORIZONTAL_ALIGNMENT_CENTER, 39, 11, col)
 			draw_rect(Rect2(tl + Vector2(0, 19), Vector2(56, 2.5)), Color(0.05, 0.08, 0.07, 0.88 * alpha_scale))
 			draw_rect(Rect2(tl + Vector2(0, 19), Vector2(56.0 * ratio, 2.5)), col)
+	# Floating type indicators above visible supply crates (credits / heal / rank)
+	if is_instance_valid(economy) and not economy.crates.is_empty():
+		for cr: Dictionary in economy.crates.values():
+			var ccell: Vector2i = Vector2i(cr.cell)
+			if fog != null and not fog.cell_visible(ccell):
+				continue
+			var cw := Vector3(cr.pos) + Vector3.UP * 1.25
+			if camera.is_position_behind(cw):
+				continue
+			var cp := camera.unproject_position(cw).round()
+			if not Rect2(Vector2.ZERO, size).has_point(cp):
+				continue
+			var info: Dictionary = crate_badge_info(str(cr.get("kind", "credits")))
+			var c_col: Color = info.color
+			var lbl_s: String = str(info.label)
+			var bw := 66.0 if lbl_s.length() > 4 else 52.0
+			var tl_c := cp - Vector2(bw * 0.5, 11.0)
+			draw_rect(Rect2(tl_c, Vector2(bw, 17.0)), Color(0.06, 0.09, 0.11, 0.88))
+			draw_rect(Rect2(tl_c, Vector2(bw, 17.0)), c_col, false, 1.3)
+			var ic_x := tl_c.x + 9.0
+			var ic_y := tl_c.y + 8.5
+			var ikind: String = str(info.icon)
+			if ikind == "cross":
+				draw_rect(Rect2(ic_x - 4.0, ic_y - 1.5, 8.0, 3.0), c_col)
+				draw_rect(Rect2(ic_x - 1.5, ic_y - 4.0, 3.0, 8.0), c_col)
+			elif ikind == "rank":
+				draw_polyline(PackedVector2Array([Vector2(ic_x - 4.0, ic_y + 1.0), Vector2(ic_x, ic_y - 3.0), Vector2(ic_x + 4.0, ic_y + 1.0)]), c_col, 1.8, true)
+				draw_polyline(PackedVector2Array([Vector2(ic_x - 3.5, ic_y + 4.0), Vector2(ic_x, ic_y + 0.5), Vector2(ic_x + 3.5, ic_y + 4.0)]), c_col, 1.6, true)
+			else:
+				draw_circle(Vector2(ic_x, ic_y), 4.0, c_col)
+				draw_circle(Vector2(ic_x, ic_y), 1.6, Color(0.18, 0.14, 0.04))
+			if _font != null:
+				draw_string(_font, Vector2(tl_c.x + 15.0, tl_c.y + 12.5), lbl_s, HORIZONTAL_ALIGNMENT_CENTER, bw - 17.0, 10, c_col)
 	# Damaged / broken Moskva bridge indicators
 	for st: Dictionary in economy.grid.bridge_state:
 		if not bool(st.broken) and float(st.hp) >= float(st.max_hp) - 0.5:

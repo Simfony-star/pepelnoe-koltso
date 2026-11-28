@@ -273,7 +273,7 @@ static func _make_roadwork_diorama(parent: Node3D, pos: Vector3) -> void:
 	for cz: Vector3 in [Vector3(-0.82, 0.0, 0.32), Vector3(0.84, 0.0, 0.30), Vector3(-0.56, 0.0, 0.95), Vector3(0.72, 0.0, 0.92)]:
 		_make_cone(rw, cz)
 	parent.add_child(rw)
-	_make_sign(rw, Vector3(0.0, 0.0, -0.35), 0.58, "РЕМОНТ\nПЛИТКИ", Color("#1b262c"), Color("#ff9829"), Color("#ffe699"), 1.95, 0.78, 48, 0.95)
+	_make_sign(rw, Vector3(0.0, 0.0, -0.35), 0.58, "РЕМОНТ\nПЛИТКИ", Color("#1b262c"), Color("#ff9829"), Color("#ffe699"), 1.50, 0.56, 42, 0.72)
 	_tag_prop(rw, "РЕМОНТ ПЛИТКИ", 70.0, true)
 
 
@@ -286,19 +286,17 @@ static func populate(parent: Node3D, grid: Node) -> void:
 	holder.name = "MoscowHumorProps"
 	parent.add_child(holder)
 
-	# Metro 0 (visible in starting camera frame!): sign + 3-scooter pileup + Shawarma 24/7 kiosk
+	# Metro 0 (visible in starting camera frame!): compact shelter sign + 3-scooter pileup + Shawarma 24/7 kiosk
 	var stop0: Dictionary = grid.TRANSIT_STOPS[0]
 	var shelter0: Vector3 = grid.cell_center(stop0.shelter)
 	var taxi0: Vector3 = grid.cell_center(stop0.taxi)
-	_make_sign(holder, shelter0 + Vector3(-0.65, 1.82, -0.15), 0.62, "САМОКАТЫ\nНЕ БРОСАТЬ!", Color("#123c73"), Color("#63c5ff"), Color("#ffffff"), 2.45, 0.80, 48, 0.0)
+	_make_sign(holder, shelter0 + Vector3(-0.65, 1.82, -0.15), 0.62, "САМОКАТЫ\nНЕ БРОСАТЬ!", Color("#123c73"), Color("#63c5ff"), Color("#ffffff"), 1.95, 0.64, 42, 0.0)
 	_make_scooter_pileup(holder, shelter0 + Vector3(-0.78, 0.0, 0.58))
 	_make_shawarma_kiosk(holder, taxi0 + Vector3(0.45, 0.0, -1.45), 0.62)
 
-	# Metro 2 (South bank near enemy side): second Shawarma kiosk + shelter sign
+	# Metro 2 (South bank near enemy side): second Shawarma kiosk
 	var stop2: Dictionary = grid.TRANSIT_STOPS[2]
-	var shelter2: Vector3 = grid.cell_center(stop2.shelter)
 	var station2: Vector3 = grid.cell_center(stop2.station)
-	_make_sign(holder, shelter2 + Vector3(0.0, 1.58, 0.10), 0.62, "ПАРКОВКА\nЗАПРЕЩЕНА", Color("#731616"), Color("#ff7052"), Color("#ffffff"), 2.35, 0.80, 48, 0.0)
 	_make_shawarma_kiosk(holder, station2 + Vector3(0.25, 0.0, 1.35), 0.45)
 
 	# Roadwork "РЕМОНТ ПЛИТКИ" diorama on the open sunlit sidewalk triangle across the intersection
@@ -308,15 +306,3 @@ static func populate(parent: Node3D, grid: Node) -> void:
 			rw_cell = cand
 			break
 	_make_roadwork_diorama(holder, grid.cell_center(rw_cell))
-
-	# Bridge 0 repair joke sign on north embankment (off bridge lanes)
-	var bx0: float = float(grid.plan.BRIDGES[0])
-	var bank0_z: float = float(grid.plan.bank_z(bx0, -1))
-	var br_pos := Vector3((bx0 - 24.0) * 2.0 + 3.4, 0.0, (bank0_z - 24.0) * 2.0 - 2.4)
-	_make_sign(holder, br_pos, 0.62, "РЕМОНТ\nДО ВТОРНИКА", Color("#261b14"), Color("#ffa22e"), Color("#ffe6a3"), 2.45, 0.82, 48, 1.10)
-	_make_cone(holder, br_pos + Vector3(-0.85, 0.0, 0.55))
-	_make_cone(holder, br_pos + Vector3(0.85, 0.0, 0.55))
-
-	# Mid-map Moscow satire billboards near GUM & Boulevards
-	_make_sign(holder, grid.cell_center(Vector2i(26, 13)) + Vector3(0.0, 0.0, -0.35), 0.62, "ИПОТЕКА 30%\nНАВСЕГДА", Color("#221712"), Color("#ff9c38"), Color("#fff0cc"), 2.85, 0.96, 48, 1.45)
-	_make_sign(holder, grid.cell_center(Vector2i(35, 11)), 0.62, "САМОКАТ\nВ КРЕДИТ 0%", Color("#0d1e33"), Color("#3baaff"), Color("#d6f2ff"), 2.75, 0.96, 48, 1.45)

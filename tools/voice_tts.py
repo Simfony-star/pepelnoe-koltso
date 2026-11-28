@@ -89,12 +89,14 @@ def run_batch(json_path: str, out_dir: str, voice: str, radio: bool, speed: floa
             line = str(spec["text"])
             v = str(spec.get("voice", voice))
             r = bool(spec.get("radio", radio))
+            sp = float(spec.get("speed", speed))
         else:
             line = str(spec)
             v = voice
             r = radio
+            sp = speed
         out_path = os.path.join(out_dir, f"{key}.ogg")
-        synthesize_line(line, out_path, voice=v, radio=r, speed=speed)
+        synthesize_line(line, out_path, voice=v, radio=r, speed=sp)
     return 0
 
 

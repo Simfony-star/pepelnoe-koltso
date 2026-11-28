@@ -314,6 +314,7 @@ static func populate(parent: Node3D, grid: Node, art: RefCounted) -> void:
 	paving.shader = GroundShader
 	paving.set_shader_parameter("atlas",atlas)
 	paving.set_shader_parameter("grain",Grain)
+	preload("res://scripts/district_weather.gd").apply_paving_pbr(paving)
 	var base := PlaneMesh.new()
 	base.size = Vector2.ONE * grid.HALF_WORLD * 2.0
 	var ground := MeshInstance3D.new()

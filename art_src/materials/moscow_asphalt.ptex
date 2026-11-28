@@ -1,0 +1,19 @@
+{
+  "connections": [
+    {"from": "agg_coarse", "from_port": 0, "to": "height_blend", "to_port": 0},
+    {"from": "agg_fine", "from_port": 0, "to": "height_blend", "to_port": 1},
+    {"from": "height_blend", "from_port": 0, "to": "normal_map", "to_port": 0},
+    {"from": "normal_map", "from_port": 0, "to": "Material", "to_port": 3},
+    {"from": "height_blend", "from_port": 0, "to": "Material", "to_port": 5}
+  ],
+  "label": "MoscowAsphaltPBR",
+  "name": "moscow_asphalt",
+  "nodes": [
+    {"name": "Material", "type": "material", "parameters": {"roughness": 0.56, "metallic": 0.0}},
+    {"name": "agg_coarse", "type": "fbm2", "parameters": {"scale_x": 8, "scale_y": 8, "iterations": 4}},
+    {"name": "agg_fine", "type": "voronoi", "parameters": {"scale_x": 36, "scale_y": 36, "randomness": 0.9}},
+    {"name": "height_blend", "type": "blend2", "parameters": {"amount": 0.35, "blend_type": 0}},
+    {"name": "normal_map", "type": "normal_map", "parameters": {"param0": 1.0, "param1": 0.22}}
+  ],
+  "type": "graph"
+}

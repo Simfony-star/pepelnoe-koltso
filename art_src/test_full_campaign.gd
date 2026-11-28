@@ -237,6 +237,7 @@ func _run_all() -> void:
 	assert(z1_decals != null, "Z1 must instantiate WallArtDecals")
 	var z1_kry := d_z1.get_node_or_null("Scenery/KrylovMonument")
 	assert(z1_kry != null and z1_kry.find_child("GranitePedestal", true, false) is MeshInstance3D and z1_kry.find_child("BronzeStatue", true, false) is MeshInstance3D, "Z1 Patriki must instantiate sculpted KrylovMonument with GranitePedestal and BronzeStatue")
+	assert(is_instance_valid(d_z1.campaign_radio) and is_instance_valid(d_z1.campaign_radio.voice_player), "Z1 CampaignRadio must have a valid voice_player")
 	assert(z1_decals.get_node_or_null("GroundDecals") != null and z1_decals.get_node_or_null("LandmarkDecals") != null, "Z1 WallArtDecals must contain GroundDecals and LandmarkDecals")
 	var z1_ruin_decals := 0
 	for zd_child: Node in z1_decals.get_children():
@@ -493,10 +494,35 @@ func _run_all() -> void:
 		assert(d_sk.sound.streams.has(s_key), "Missing procedural stream: " + s_key)
 	assert(ResourceLoader.exists("res://assets/models/lithium_node.glb"), "Missing lithium_node.glb pallet model")
 	assert(ResourceLoader.exists("res://assets/models/pond_swan.glb"), "Missing pond_swan.glb model")
-	for amb_glb: String in ["delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor", "civ_metro_worker"]:
-		assert(ResourceLoader.exists("res://assets/models/%s.glb" % amb_glb) and load("res://assets/models/%s.glb" % amb_glb) is PackedScene, "Missing or invalid ambient GLB: " + amb_glb)
+	for amb_glb: String in ["delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor", "civ_metro_worker", "supply_crate_credits", "supply_crate_heal", "supply_crate_rank"]:
+		assert(ResourceLoader.exists("res://assets/models/%s.glb" % amb_glb) and load("res://assets/models/%s.glb" % amb_glb) is PackedScene, "Missing or invalid ambient/crate GLB: " + amb_glb)
 	assert(ResourceLoader.exists("res://assets/textures/moscow_wall_art.png") and load("res://assets/textures/moscow_wall_art.png") is Texture2D, "moscow_wall_art.png must load as Texture2D")
 	assert(ResourceLoader.exists("res://assets/textures/moscow_ground_decals.png") and load("res://assets/textures/moscow_ground_decals.png") is Texture2D, "moscow_ground_decals.png must load as Texture2D")
+	for pbr_k: String in ["pbr_cobble_normal", "pbr_cobble_orm", "pbr_asphalt_normal", "pbr_asphalt_orm", "pbr_facade_normal", "pbr_facade_orm"]:
+		var pbr_path := "res://assets/textures/%s.png" % pbr_k
+		assert(ResourceLoader.exists(pbr_path) and load(pbr_path) is Texture2D, "PBR map must load as Texture2D: " + pbr_path)
+	assert(not FileAccess.get_file_as_string("res://scripts/street_decals.gd").contains('GROUND_UVS["road_bus_a"]'), "road_bus_a decal placement must stay removed")
+	# Crate economy cap, visual differentiation & HUD badges
+	d_sk.economy.crates.clear()
+	d_sk.base._process(0.05)
+	assert(d_sk.economy.MAX_CRATES == 2, "MAX_CRATES must be capped at 2")
+	assert(d_sk.economy.spawn_crate_at(Vector2i(14, 14), "heal") and d_sk.economy.spawn_crate_at(Vector2i(16, 14), "rank"), "Distinct crate spawns must succeed up to MAX_CRATES")
+	assert(not d_sk.economy.spawn_crate_at(Vector2i(18, 14), "cash"), "3rd unforced crate spawn must respect MAX_CRATES=2 cap")
+	d_sk.base._process(0.05)
+	assert(d_sk.base.crate_nodes.size() == 2 and d_sk.base.crate_scenes.size() == 3, "BaseWorld must instantiate distinct crate GLBs")
+	var badge_heal: Dictionary = d_sk.tactics.crate_badge_info("heal")
+	var badge_rank: Dictionary = d_sk.tactics.crate_badge_info("rank")
+	var badge_cash: Dictionary = d_sk.tactics.crate_badge_info("credits")
+	assert(str(badge_heal.label) == "ЛЕЧЕНИЕ" and str(badge_rank.label) == "РАНГ +1" and str(badge_cash.label) == "+160", "Crate badge labels must match crate effects")
+	d_sk.economy.crates.clear()
+	d_sk.base._process(0.05)
+	# Russian radio voices (24 Vorbis .ogg files + SoundBank integration)
+	assert(d_sk.sound.voice_streams.size() == 24, "SoundBank must load all 24 Russian voice lines (got %d)" % d_sk.sound.voice_streams.size())
+	assert(is_instance_valid(d_sk.sound.voice_player), "SoundBank voice_player must be valid")
+	d_sk.sound.muted = false
+	d_sk.sound.play_unit_voice("select", 0)
+	d_sk.sound.play_alert_voice("crate")
+	d_sk.sound.set_muted(true)
 	assert(d_sk.day_night.decal_mats.size() >= 2, "DayNight must track both wall and ground decal materials")
 	var sw_sc := load("res://assets/models/pond_swan.glb") as PackedScene
 	assert(sw_sc != null, "pond_swan.glb must load cleanly")
@@ -780,6 +806,7 @@ func _run_all() -> void:
 			sp.stop()
 			sp.stream = null
 	d_sk.sound.streams.clear()
+	d_sk.sound.voice_streams.clear()
 	d_sk.queue_free()
 	await process_frame
 	await process_frame

@@ -5,6 +5,23 @@ const Weathered := preload("res://scripts/weathered.gdshader")
 const Wind := preload("res://scripts/weed_wind.gdshader")
 const FlowerWind := preload("res://scripts/flower_wind.gdshader")
 const ContactAO := preload("res://scripts/contact_ao.gdshader")
+static var _pbr_cache: Dictionary = {}
+
+static func _pbr_tex(key: String) -> Texture2D:
+	if _pbr_cache.has(key):
+		return _pbr_cache[key] as Texture2D
+	var p := "res://assets/textures/%s.png" % key
+	var tex: Texture2D = load(p) as Texture2D if ResourceLoader.exists(p) else null
+	_pbr_cache[key] = tex
+	return tex
+
+static func apply_paving_pbr(mat: ShaderMaterial) -> void:
+	if mat == null:
+		return
+	for param: String in ["cobble_nrm", "cobble_orm", "asphalt_nrm", "asphalt_orm"]:
+		var tex := _pbr_tex("pbr_%s" % param.replace("_nrm", "_normal"))
+		if tex != null:
+			mat.set_shader_parameter(param, tex)
 
 static func mineral(tint: Color = Color.WHITE, surface: int = 0) -> ShaderMaterial:
 	var mat := ShaderMaterial.new()
@@ -12,6 +29,12 @@ static func mineral(tint: Color = Color.WHITE, surface: int = 0) -> ShaderMateri
 	mat.set_shader_parameter("grain", Grain)
 	mat.set_shader_parameter("tint", tint)
 	mat.set_shader_parameter("surface", surface)
+	var fn := _pbr_tex("pbr_facade_normal")
+	if fn != null:
+		mat.set_shader_parameter("facade_nrm", fn)
+	var fo := _pbr_tex("pbr_facade_orm")
+	if fo != null:
+		mat.set_shader_parameter("facade_orm", fo)
 	return mat
 
 static func plant(parent: Node3D, cracks: PackedVector3Array, roofs: PackedVector3Array, grid: Node) -> void:

@@ -99,6 +99,17 @@ func _init() -> void:
 			found_5g_sign = true
 			break
 	assert(found_5g_sign, "Pavilion 5G signboard not found in MoscowHumorProps")
+	var total_signs := 0
+	for pr_chk: Node in scenery.get_node("MoscowHumorProps").get_children():
+		var t_chk := str(pr_chk.get_meta("prop_title", ""))
+		assert(t_chk.find("МАТЧА") < 0 and t_chk.find("АННУШКА") < 0, "Intrusive Patriki signboard must stay removed: " + t_chk)
+		if t_chk.begins_with("ЩИТ") or t_chk.find("ВЫШКА 5G") >= 0:
+			total_signs += 1
+	assert(total_signs <= 2, "Patriki must have <= 2 large signboards (got %d)" % total_signs)
+	for crate_glb: String in ["supply_crate_credits", "supply_crate_heal", "supply_crate_rank"]:
+		assert(ResourceLoader.exists("res://assets/models/%s.glb" % crate_glb), "Missing crate GLB: " + crate_glb)
+	for pbr_tex: String in ["pbr_cobble_normal", "pbr_cobble_orm", "pbr_asphalt_normal", "pbr_asphalt_orm", "pbr_facade_normal", "pbr_facade_orm"]:
+		assert(ResourceLoader.exists("res://assets/textures/%s.png" % pbr_tex), "Missing PBR texture: " + pbr_tex)
 	assert(scenery.get_node_or_null("VegetationPlots") != null, "patriki vegetation missing")
 	assert(DistrictArt.ruin_slices.size() == grid.ruins.size(), "ruin_slices mismatch")
 	_verify_tree_clearance(scenery, grid, "patriki")

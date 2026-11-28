@@ -280,31 +280,32 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 
 				var front_z := d * 0.5 + 0.165
 
-				# Shopfront fascia or street poster on local +Z facade (camera-visible South or East)
-				if posmod(seed_v + idx, 3) != 0 and front_avail_w >= 2.0:
+				# Shopfront fascia or street poster on local +Z facade (decluttered: ~50% clean classic walls)
+				var wall_roll := posmod(seed_v + idx, 5)
+				if wall_roll in [1, 2] and front_avail_w >= 2.0:
 					var skey: String = SHOP_KEYS[posmod(seed_v + idx, SHOP_KEYS.size())]
-					var fw := clampf(front_avail_w * 0.72, 1.45, 2.55)
+					var fw := clampf(front_avail_w * 0.70, 1.45, 2.45)
 					var fy := 1.28 if design != 3 else 1.46
-					_add_wall_quad(st, bframe * Vector3(front_x_shift, fy, front_z), front_norm, fw, 0.52, WALL_UVS[skey], 0.68)
+					_add_wall_quad(st, bframe * Vector3(front_x_shift, fy, front_z), front_norm, fw, 0.50, WALL_UVS[skey], 0.58)
 					count_quads += 1
-				else:
+				elif wall_roll == 3:
 					var pkey: String = POSTER_KEYS[posmod(seed_v + idx, POSTER_KEYS.size())]
 					var px := front_x_shift + (0.0 if design == 0 else -front_avail_w * 0.22)
-					_add_wall_quad(st, bframe * Vector3(px, 0.94, front_z), front_norm, 1.08, 1.08, WALL_UVS[pkey], 0.0)
+					_add_wall_quad(st, bframe * Vector3(px, 0.94, front_z), front_norm, 1.02, 1.02, WALL_UVS[pkey], 0.0)
 					count_quads += 1
 
 				# Enamel Moscow street plaque on corner of local +Z facade
-				if posmod(seed_v + idx * 2, 5) != 0 and front_avail_w >= 2.2:
+				if posmod(seed_v + idx * 2, 5) == 0 and front_avail_w >= 2.2:
 					var qkey: String = PLAQUE_KEYS[posmod(seed_v + idx, PLAQUE_KEYS.size())]
 					var qx := front_x_shift + front_avail_w * 0.34
 					var qy := 2.02 if eaves > 2.3 else 1.66
 					if design == 0:
 						qx = w * 0.36 if rotated else -w * 0.36
-					_add_wall_quad(st, bframe * Vector3(qx, qy, front_z), front_norm, 0.96, 0.48, WALL_UVS[qkey], 0.08)
+					_add_wall_quad(st, bframe * Vector3(qx, qy, front_z), front_norm, 0.90, 0.44, WALL_UVS[qkey], 0.08)
 					count_quads += 1
 
-				# Camera-facing gable wall artwork (murals, graffiti, bold posters on blank_side gable!)
-				if posmod(seed_v * 5 + idx, 6) != 0:
+				# Occasional camera-facing gable mural on blank side walls
+				if posmod(seed_v * 5 + idx, 5) == 0:
 					var gable_z_shift := 0.0
 					var gable_h := eaves
 					var gable_x := gable_sign * (w * 0.5 + 0.165)
@@ -316,16 +317,10 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 
 					var gkey: String = HERO_GABLE_KEYS[posmod(seed_v + idx * 3, HERO_GABLE_KEYS.size())]
 					var is_wide_mural := (gkey == "mural_soviet" or gkey == "graffiti_tsoi" or gkey == "graffiti_vibe")
-					var gw := clampf(d * (0.62 if is_wide_mural else 0.46), 1.15, 2.35)
-					var gh := minf(gable_h * 0.72, 1.82 if is_wide_mural else 1.42)
+					var gw := clampf(d * (0.58 if is_wide_mural else 0.44), 1.15, 2.20)
+					var gh := minf(gable_h * 0.68, 1.72 if is_wide_mural else 1.32)
 					var gy := clampf(gable_h * 0.54, 0.85, gable_h - gh * 0.5 - 0.14)
 					_add_wall_quad(st, bframe * Vector3(gable_x, gy, gable_z_shift), gable_norm, gw, gh, WALL_UVS[gkey], 0.0)
-					count_quads += 1
-
-				# Rooftop parapet glowing fascia sign on select wide Stalinist / terrace buildings
-				if w >= 5.0 and design in [2, 3, 5] and posmod(seed_v + idx, 4) == 0:
-					var rkey: String = SHOP_KEYS[posmod(seed_v * 3 + 1, SHOP_KEYS.size())]
-					_add_wall_quad(st, bframe * Vector3(front_x_shift, eaves + 0.48, d * 0.42), front_norm, minf(2.75, w * 0.52), 0.62, WALL_UVS[rkey], 0.74)
 					count_quads += 1
 
 		if count_quads > 0:
@@ -399,12 +394,24 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 				if in_patriki_promenade:
 					continue
 				var yaw := 0.0 if horiz else PI * 0.5
+				var clear_lane := false
+				if (horiz and z % 2 == 1 and x % 9 == 4) or (vert and x % 2 == 1 and z % 9 == 4):
+					var step_dir := Vector2i.RIGHT if horiz else Vector2i.DOWN
+					var perp_dir := Vector2i.DOWN if horiz else Vector2i.RIGHT
+					clear_lane = true
+					for off: int in [-2, -1, 1, 2]:
+						var nc: Vector2i = c + step_dir * off
+						if not grid.is_inside(nc) or int(grid.kind_at(nc)) != TILE_ROAD:
+							clear_lane = false
+							break
+						if int(grid.kind_at(nc + perp_dir)) == TILE_ROAD and int(grid.kind_at(nc - perp_dir)) == TILE_ROAD:
+							clear_lane = false
+							break
 				if h % 29 == 5:
 					_add_ground_quad(g_st, pos + Vector3(0.25, 0.0, -0.25), 0.92, 0.92, yaw, GROUND_UVS["road_manhole"], 0.92)
 					g_count += 1
-				elif (horiz and z % 2 == 1 and x % 9 == 4) or (vert and x % 2 == 1 and z % 9 == 4):
-					var rkey := "road_bus_a" if (x + z) % 2 == 0 else "road_arrow"
-					_add_ground_quad(g_st, pos, 1.48, 1.48, yaw, GROUND_UVS[rkey], 0.84)
+				elif clear_lane:
+					_add_ground_quad(g_st, pos, 1.08, 1.08, yaw, GROUND_UVS["road_arrow"], 0.80)
 					g_count += 1
 				elif h % 23 == 7:
 					var touch_curb := false

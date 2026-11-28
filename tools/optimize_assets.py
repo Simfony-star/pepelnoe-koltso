@@ -129,15 +129,81 @@ def cmd_dry_run() -> int:
     return 0
 
 
+def cmd_apply_safe() -> int:
+    tools = get_tools()
+
+    png_files: list[str] = []
+    glb_files: list[str] = []
+    for root, _, files in os.walk(ASSETS_DIR):
+        for f in sorted(files):
+            full = os.path.join(root, f)
+            low = f.lower()
+            if low.endswith(".png"):
+                png_files.append(full)
+            elif low.endswith(".glb"):
+                glb_files.append(full)
+
+    png_before_total = 0
+    png_after_total = 0
+    png_changed = 0
+    for p in png_files:
+        b = os.path.getsize(p)
+        png_before_total += b
+        subprocess.run(
+            [tools["oxipng"], "-o", "4", "--quiet", p],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        a = os.path.getsize(p)
+        png_after_total += a
+        if a < b:
+            png_changed += 1
+            print(f"  PNG  {os.path.relpath(p, ASSETS_DIR)}: {fmt_pct(b, a)}")
+    print(f"PNG_TOTAL ({png_changed}/{len(png_files)} shrunk): {fmt_pct(png_before_total, png_after_total)}")
+
+    glb_before_total = 0
+    glb_after_total = 0
+    glb_changed = 0
+    with tempfile.TemporaryDirectory(prefix="pk_opt_safe_") as tmp:
+        for g in glb_files:
+            b = os.path.getsize(g)
+            glb_before_total += b
+            t1 = os.path.join(tmp, "t1.glb")
+            t2 = os.path.join(tmp, "t2.glb")
+            out = os.path.join(tmp, "out.glb")
+            for p_tmp in (t1, t2, out):
+                if os.path.exists(p_tmp):
+                    os.remove(p_tmp)
+            subprocess.run([tools["gltf_transform"], "dedup", g, t1], check=True, capture_output=True, text=True)
+            subprocess.run([tools["gltf_transform"], "prune", t1, t2], check=True, capture_output=True, text=True)
+            subprocess.run([tools["gltf_transform"], "weld", t2, out], check=True, capture_output=True, text=True)
+            a = os.path.getsize(out) if os.path.exists(out) else b
+            if 0 < a < b:
+                shutil.copy2(out, g)
+                glb_after_total += a
+                glb_changed += 1
+                print(f"  GLB  {os.path.relpath(g, ASSETS_DIR)}: {fmt_pct(b, a)}")
+            else:
+                glb_after_total += b
+    print(f"GLB_TOTAL ({glb_changed}/{len(glb_files)} shrunk): {fmt_pct(glb_before_total, glb_after_total)}")
+    print(f"SAFE_OPT_TOTAL: {fmt_pct(png_before_total + glb_before_total, png_after_total + glb_after_total)}")
+    print("OPTIMIZE_SAFE_OK")
+    return 0
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="GLB/PNG/WebP asset audit and dry-run optimizer")
+    ap = argparse.ArgumentParser(description="GLB/PNG/WebP asset audit and lossless optimizer")
     ap.add_argument("--dry-run", action="store_true", help="Test gltf-transform, oxipng, and cwebp in temp dir")
     ap.add_argument("--audit-all", action="store_true", help="Summarize assets/ sizes by extension")
+    ap.add_argument("--apply-safe", action="store_true", help="Run lossless oxipng -o 4 and safe gltf-transform dedup/prune/weld on assets/")
     args = ap.parse_args()
     if args.audit_all:
         return cmd_audit_all()
     if args.dry_run:
         return cmd_dry_run()
+    if args.apply_safe:
+        return cmd_apply_safe()
     ap.print_help()
     return 1
 

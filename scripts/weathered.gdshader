@@ -1,5 +1,7 @@
 shader_type spatial;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform sampler2D facade_nrm : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D facade_orm : hint_default_white, repeat_enable, filter_linear_mipmap;
 uniform vec4 tint : source_color = vec4(1.0);
 uniform int surface = 0;
 // Instance colours arrive as raw hex values. 0 keeps the former pale reading,
@@ -78,12 +80,15 @@ void fragment() {
 	float drip_streak = (vnoise(vec2(plane.x * 3.4, plane.y * 0.55)) - 0.5) * 0.09 * is_wall * smoothstep(0.9, 2.2, world_pos.y) * tex_fade;
 	float rustication = (1.0 - smoothstep(0.0, 0.07, abs(fract(world_pos.y * 1.9) - 0.5))) * (1.0 - smoothstep(0.95, 1.45, world_pos.y)) * is_wall * tex_fade;
 
-	vec3 bump = vec3((grit - 0.5) * 0.14 + fine_stucco * 0.8 + rib_dir * 0.22, (stain - 0.5) * 0.10 - joint * 0.26 - rustication * 0.18, (grain_detail - 0.5) * 0.14 + fine_stucco * 0.6);
+	vec2 f_uv = m_uv / vec2(6.0, 12.0);
+	vec3 f_nrm_s = texture(facade_nrm, f_uv).xyz * 2.0 - 1.0;
+	vec3 f_orm_s = texture(facade_orm, f_uv).rgb;
+	vec3 bump = vec3((grit - 0.5) * 0.14 + fine_stucco * 0.8 + rib_dir * 0.22 + f_nrm_s.x * 0.22 * is_wall * tex_fade, (stain - 0.5) * 0.10 - joint * 0.26 - rustication * 0.18 + f_nrm_s.y * 0.22 * is_wall * tex_fade, (grain_detail - 0.5) * 0.14 + fine_stucco * 0.6);
 	vec3 w_nrm = normalize(face + bump * 0.50);
 	NORMAL = normalize((VIEW_MATRIX * vec4(w_nrm, 0.0)).xyz);
 
-	ALBEDO = base * (patina + block_tint + fine_stucco - drip_streak) * (1.0 - joint * 0.14 - rustication * 0.08 + roof_rib * 0.14);
-	ROUGHNESS = clamp(mix(0.58 + 0.14 * grit - 0.10 * stain, 0.30 + 0.14 * stain, roof), 0.24, 0.94);
+	ALBEDO = base * (patina + block_tint + fine_stucco - drip_streak) * (1.0 - joint * 0.14 - rustication * 0.08 + roof_rib * 0.14) * mix(1.0, f_orm_s.r, is_wall * tex_fade * 0.28);
+	ROUGHNESS = clamp(mix(0.58 + 0.14 * grit - 0.10 * stain + (f_orm_s.g - 0.5) * 0.16 * is_wall * tex_fade, 0.30 + 0.14 * stain, roof), 0.24, 0.94);
 	SPECULAR = mix(0.46, 0.74, roof) * (1.0 - cloud_mask * 0.55);
 	METALLIC = roof * 0.28;
 

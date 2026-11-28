@@ -490,6 +490,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	paving.set_shader_parameter("atlas", atlas_cache[mid])
 	paving.set_shader_parameter("grain", Grain)
 	paving.set_shader_parameter("square_enabled", 1.0 if mid in ["kremlin_finale", "vdnh_park", "arbat"] else 0.0)
+	preload("res://scripts/district_weather.gd").apply_paving_pbr(paving)
 	var base_mesh := PlaneMesh.new()
 	base_mesh.size = Vector2.ONE * half * 2.0
 	var ground := MeshInstance3D.new()
@@ -754,6 +755,8 @@ static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
 		]
 	}
 	var holder := HumorProps.ensure_holder(parent)
-	for s: Dictionary in presets.get(mid, []):
-		var pos: Vector3 = grid.cell_center(s.cell) + Vector3(0.0, 2.5, 0.0)
-		HumorProps._make_sign(holder, pos, float(s.yaw), str(s.txt), Color("#131a21"), s.bd, Color("#f6eed9"), 3.2, 1.35, 64, 0.14)
+	var s_list: Array = presets.get(mid, [])
+	if not s_list.is_empty():
+		var s: Dictionary = s_list[0]
+		var pos: Vector3 = grid.cell_center(s.cell)
+		HumorProps._make_sign(holder, pos, float(s.yaw), str(s.txt), Color("#131a21"), s.bd, Color("#f6eed9"), 2.10, 0.76, 48, 0.85)

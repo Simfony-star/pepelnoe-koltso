@@ -262,6 +262,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	paving.set_shader_parameter("atlas", patriki_atlas)
 	paving.set_shader_parameter("grain", Grain)
 	paving.set_shader_parameter("square_enabled", 0.0)
+	Weather.apply_paving_pbr(paving)
 	var base_mesh := PlaneMesh.new()
 	base_mesh.size = Vector2.ONE * half * 2.0
 	var ground := MeshInstance3D.new()
@@ -580,18 +581,10 @@ static func _populate_patriki_humor(parent: Node3D, grid: Node) -> void:
 
 	var pav_p: Rect2i = grid.landmark_plots["pavilion"]
 	var pav: Vector3 = (grid.cell_center(pav_p.position) + grid.cell_center(pav_p.end - Vector2i.ONE)) * 0.5
-	HumorProps._make_sign(holder, grid.cell_center(Vector2i(15, 10)) + Vector3(-0.4, 0.0, 0.3), 0.58,
-		"МАТЧА 980 РУБ.\nКОЙКА 45 000 РУБ.", Color("#131c36"), Color("#4be8ff"), Color("#ffffff"), 2.65, 0.92, 64, 0.95)
 	HumorProps._make_sign(holder, pav + Vector3(0.0, 2.36, 1.66), 0.0,
 		"ВЫШКА 5G · ГЛУШИЛКА ТСЖ\nНЕТ СЕТИ — НЕТ АРЕНДЫ", Color("#101920"), Color("#ff9829"), Color("#fff0b3"), 3.20, 0.96, 64, 0.0)
-	HumorProps._make_sign(holder, grid.cell_center(Vector2i(17, 18)) + Vector3(-0.3, 0.0, -0.4), 0.62,
-		"АННУШКА УЖЕ\nРАЗЛИЛА МАСЛО", Color("#132b1c"), Color("#f2c249"), Color("#f6eed9"), 2.30, 0.80, 48, 0.90)
-	HumorProps._make_sign(holder, grid.cell_center(Vector2i(19, 10)) + Vector3(0.2, 0.0, 0.2), 0.55,
-		"ПАРКОВКА ТОЛЬКО\nДЛЯ ГЕЛИКОВ", Color("#1e2126"), Color("#f5c227"), Color("#ffe894"), 2.35, 0.80, 48, 0.95)
-	HumorProps._make_sign(holder, grid.cell_center(Vector2i(24, 32)) + Vector3(0.0, 0.0, 0.4), 0.52,
-		"ТИШИНА ПОСЛЕ 23:00\nШТРАФ: ИПОТЕКА", Color("#4a1414"), Color("#ff6f52"), Color("#ffffff"), 2.45, 0.82, 48, 0.95)
-	HumorProps._make_sign(holder, grid.cell_center(Vector2i(37, 36)) + Vector3(-0.3, 0.0, -0.4), 0.42,
-		"ПОСТ ТСЖ «ТИШИНА»\nСАМОКАТАМ СТОП!", Color("#2a1614"), Color("#ff8a3d"), Color("#fff0cc"), 2.35, 0.80, 48, 0.95)
+	HumorProps._make_sign(holder, grid.cell_center(Vector2i(19, 10)) + Vector3(0.35, 0.0, 0.25), 0.55,
+		"ПАРКОВКА ТОЛЬКО\nДЛЯ ГЕЛИКОВ", Color("#1e2126"), Color("#f5c227"), Color("#ffe894"), 1.85, 0.62, 42, 0.72)
 
 	HumorProps._make_scooter_pileup(holder, grid.cell_center(Vector2i(14, 10)) + Vector3(0.4, 0.0, -0.2))
 	HumorProps._make_scooter_pileup(holder, grid.cell_center(Vector2i(13, 17)) + Vector3(-0.5, 0.0, 0.2))

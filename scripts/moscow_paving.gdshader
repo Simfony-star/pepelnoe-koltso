@@ -2,6 +2,10 @@ shader_type spatial;
 render_mode cull_disabled;
 uniform sampler2D atlas : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform sampler2D cobble_nrm : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D cobble_orm : hint_default_white, repeat_enable, filter_linear_mipmap;
+uniform sampler2D asphalt_nrm : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D asphalt_orm : hint_default_white, repeat_enable, filter_linear_mipmap;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
 uniform float square_enabled = 1.0;
 uniform float cloud_strength : hint_range(0.0, 1.0) = 1.0;
@@ -120,12 +124,20 @@ void fragment() {
 	float agg_dz = vnoise((world_xz + vec2(0.0, 0.04)) * 8.5) - vnoise((world_xz - vec2(0.0, 0.04)) * 8.5);
 	float pave_nx = seam_weight * bevel_x * 0.22 * legible + (grit - 0.5) * 0.10 + agg_dx * 0.16 * grain_fade;
 	float pave_nz = seam_weight * bevel_z * 0.22 * legible + (rough - 0.5) * 0.10 + agg_dz * 0.16 * grain_fade;
+	vec2 p_uv = world_xz / (module * vec2(8.0, 12.0));
+	vec2 a_uv = world_xz * 0.28;
+	vec3 cobble_map_n = texture(cobble_nrm, p_uv).xyz * 2.0 - 1.0;
+	vec3 cobble_orm_v = texture(cobble_orm, p_uv).rgb;
+	vec3 asphalt_map_n = texture(asphalt_nrm, a_uv).xyz * 2.0 - 1.0;
+	vec3 asphalt_orm_v = texture(asphalt_orm, a_uv).rgb;
+	pave_nx += cobble_map_n.x * 0.24 * seam_weight * grain_fade;
+	pave_nz += cobble_map_n.y * 0.24 * seam_weight * grain_fade;
 	float grass_nx = (vnoise((world_xz + vec2(0.03, 0.0)) * 18.0) - vnoise((world_xz - vec2(0.03, 0.0)) * 18.0)) * 0.28 * grain_fade;
 	float grass_nz = (vnoise((world_xz + vec2(0.0, 0.03)) * 18.0) - vnoise((world_xz - vec2(0.0, 0.03)) * 18.0)) * 0.28 * grain_fade;
 	float dirt_nx = (vnoise((world_xz + vec2(0.04, 0.0)) * 12.0) - vnoise((world_xz - vec2(0.04, 0.0)) * 12.0)) * 0.34 * grain_fade;
 	float dirt_nz = (vnoise((world_xz + vec2(0.0, 0.04)) * 12.0) - vnoise((world_xz - vec2(0.0, 0.04)) * 12.0)) * 0.34 * grain_fade;
-	float road_nx = agg_dx * 0.32 * grain_fade + (agg_fine - 0.5) * 0.06 * grain_fade;
-	float road_nz = agg_dz * 0.32 * grain_fade - (agg_fine - 0.5) * 0.06 * grain_fade;
+	float road_nx = agg_dx * 0.32 * grain_fade + (agg_fine - 0.5) * 0.06 * grain_fade + asphalt_map_n.x * 0.18 * grain_fade;
+	float road_nz = agg_dz * 0.32 * grain_fade - (agg_fine - 0.5) * 0.06 * grain_fade + asphalt_map_n.y * 0.18 * grain_fade;
 	float surf_road = clamp(is_asphalt + is_paint, 0.0, 1.0);
 	float ground_nx = mix(mix(pave_nx, dirt_nx, is_soil), grass_nx, is_grass);
 	float ground_nz = mix(mix(pave_nz, dirt_nz, is_soil), grass_nz, is_grass);
@@ -137,7 +149,7 @@ void fragment() {
 	// Rich RA3 warm-graphite bitumen + crisp traffic paint + masonry + soil paths + fresh meadow
 	vec3 neutral_bitumen = vec3(luma * 1.04, luma * 1.01, luma * 0.96);
 	vec3 asphalt_col = mix(ink, neutral_bitumen, 0.85);
-	asphalt_col *= (0.94 + 0.08 * broad + stone);
+	asphalt_col *= (0.94 + 0.08 * broad + stone) * mix(1.0, asphalt_orm_v.r, 0.28 * grain_fade);
 	asphalt_col += vec3(0.014) * smoothstep(0.82, 0.96, agg_fine) * grain_fade;
 	asphalt_col *= (1.0 - crack * 0.52);
 
@@ -149,6 +161,7 @@ void fragment() {
 	float slab_grain = (vnoise(world_xz * 10.0) - 0.5) * 0.12 * grain_fade;
 	float seam_moss = seam * seam_weight * smoothstep(0.58, 0.82, vnoise(world_xz * 0.85)) * (1.0 - is_square * 0.7);
 	vec3 pave_col = ink * mix(vec3(1.0), paver_tint, seam_weight) * (0.86 + 0.14 * broad + 0.08 * rough + mix(slab_grain, granite, seam_weight)) * (1.0 - seam_weight * seam * 0.24 + seam_weight * chip * 0.095);
+	pave_col *= mix(1.0, cobble_orm_v.r, seam_weight * 0.34 * grain_fade);
 	pave_col = mix(pave_col, vec3(0.18, 0.28, 0.11), seam_moss * 0.16);
 
 	float dirt_grain = (vnoise(world_xz * 9.5) - 0.5) * 0.22 + (hash12(floor(world_xz * 24.0)) - 0.5) * 0.14 * grain_fade;
@@ -168,8 +181,8 @@ void fragment() {
 	base_col = mix(base_col, paint_col, is_paint);
 	base_col *= mix(1.0, 0.74, wet_mask) * cloud_tint;
 
-	float rough_dry = mix(mix(0.66 + 0.10 * grit, 0.90, is_soil), 0.86, is_grass);
-	rough_dry = mix(rough_dry, clamp(0.58 - stone * 0.25 - crack * 0.35, 0.28, 0.78), is_asphalt);
+	float rough_dry = mix(mix(0.66 + 0.10 * grit + (cobble_orm_v.g - 0.5) * 0.14 * seam_weight * grain_fade, 0.90, is_soil), 0.86, is_grass);
+	rough_dry = mix(rough_dry, clamp(0.58 - stone * 0.25 - crack * 0.35 + (asphalt_orm_v.g - 0.5) * 0.16 * grain_fade, 0.28, 0.78), is_asphalt);
 	rough_dry = mix(rough_dry, 0.62, is_paint);
 	float spec_dry = mix(mix(0.38, 0.12, is_soil), 0.16, is_grass);
 	spec_dry = mix(spec_dry, 0.50, is_asphalt);

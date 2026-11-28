@@ -43,6 +43,7 @@ var ability_ring: MeshInstance3D
 var ability_ring_mat: StandardMaterial3D
 var crate_nodes: Dictionary = {}
 var crate_scene: PackedScene
+var crate_scenes: Dictionary = {}
 var mine_nodes: Dictionary = {}
 var bridge_blocks: Dictionary = {}
 var shadow_rect_mat: ShaderMaterial
@@ -213,10 +214,12 @@ func _process(dt:float)->void:
 		cn.rotation.z = sin(now_s * 7.5 + float(cid)) * 0.16 if dy > 0.05 else lerpf(cn.rotation.z, 0.0, clampf(dt * 8.0, 0.0, 1.0))
 	for cid: int in economy.crates:
 		if not crate_nodes.has(cid):
+			var ckind := str(economy.crates[cid].get("kind", "credits"))
 			var root := Node3D.new()
 			root.name = "Crate_%d" % cid
-			if crate_scene != null:
-				root.add_child(crate_scene.instantiate())
+			var c_scn: PackedScene = crate_scenes.get(ckind, crate_scenes.get("credits", crate_scene)) as PackedScene
+			if c_scn != null:
+				root.add_child(c_scn.instantiate())
 			else:
 				var fb := MeshInstance3D.new()
 				fb.mesh = BoxMesh.new()
@@ -224,7 +227,9 @@ func _process(dt:float)->void:
 			var halo := MeshInstance3D.new()
 			var pm := PlaneMesh.new()
 			pm.size = Vector2(2.4, 2.4)
-			pm.material = VehicleLights.make_pool_material(Color("#ffd95e"), Color("#fff8d6"), 9)
+			var h_outer := Color("#3ce882") if ckind == "heal" else (Color("#4dd2ff") if ckind == "rank" else Color("#ffd152"))
+			var h_core := Color("#d8ffea") if ckind == "heal" else (Color("#d8f6ff") if ckind == "rank" else Color("#fff6d6"))
+			pm.material = VehicleLights.make_pool_material(h_outer, h_core, 9)
 			halo.mesh = pm
 			halo.position.y = 0.04
 			halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -327,6 +332,11 @@ func setup(map: Grid, model: Economy, light_ranges: Dictionary, lit_mesh: MultiM
 	_make_range_ring()
 	_make_ability_ring()
 	crate_scene = load("res://assets/models/supply_crate.glb") as PackedScene
+	crate_scenes = {
+		"credits": load("res://assets/models/supply_crate_credits.glb") as PackedScene,
+		"heal": load("res://assets/models/supply_crate_heal.glb") as PackedScene,
+		"rank": load("res://assets/models/supply_crate_rank.glb") as PackedScene,
+	}
 	sync()
 
 

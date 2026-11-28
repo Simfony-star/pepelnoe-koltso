@@ -35,6 +35,7 @@ const DATA := {
 	"jammer":{"title":"Глушилка связи","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0}
 }
 const BUILD_REACH := 7
+const MAX_CRATES := 2
 const HARVESTER_COST := 180
 const HARVESTER_SECONDS := 12.0
 const HARVESTER_RETRY := 1.0
@@ -54,7 +55,7 @@ var upgrades: Array[Dictionary] = [{}, {}]
 var crates: Dictionary = {}
 var mines: Dictionary = {}
 var surge_timer := 0.0
-var _crate_timer := 26.0
+var _crate_timer := 75.0
 var _crate_seq := 1
 var _mine_seq := 1
 var ore_left: Dictionary = {}
@@ -123,7 +124,7 @@ func setup(new_grid: Node, new_faction: int = 0, enemy_faction: int = -1, local_
 	crates.clear()
 	mines.clear()
 	surge_timer = 0.0
-	_crate_timer = 26.0
+	_crate_timer = 75.0
 	_crate_seq = 1
 	_mine_seq = 1
 	for i in grid.metro_cells.size():
@@ -645,8 +646,8 @@ func buy_upgrade(key: String, team: int = 0) -> bool:
 
 func advance_crates(units_dict: Dictionary, dt: float) -> void:
 	_crate_timer -= dt
-	if _crate_timer <= 0.0 and crates.size() < 3 and is_instance_valid(grid):
-		_crate_timer = 44.0
+	if _crate_timer <= 0.0 and crates.size() < 1 and is_instance_valid(grid):
+		_crate_timer = 110.0
 		var spots: Array = grid.crate_spots if not (grid.crate_spots as Array).is_empty() else CRATE_SPOTS
 		var spot: Vector2i = spots[(_crate_seq - 1) % spots.size()]
 		var cell := _find_open_crate_cell(spot)
@@ -691,7 +692,9 @@ func advance_crates(units_dict: Dictionary, dt: float) -> void:
 				break
 
 
-func spawn_crate_at(anchor: Vector2i, reward_kind: String = "") -> bool:
+func spawn_crate_at(anchor: Vector2i, reward_kind: String = "", force: bool = false) -> bool:
+	if not force and crates.size() >= MAX_CRATES:
+		return false
 	var cell := _find_open_crate_cell(anchor)
 	if cell == Vector2i(-1, -1):
 		return false

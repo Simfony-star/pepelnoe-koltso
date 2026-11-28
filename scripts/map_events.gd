@@ -12,7 +12,7 @@ signal convoy_captured(team: int, pos: Vector3)
 var grid: Node
 var economy: Node
 var combat: Node
-var next_event_at := 54.0
+var next_event_at := 95.0
 var event_seq := 0
 var elapsed := 0.0
 
@@ -30,7 +30,7 @@ func setup(map: Node, econ: Node, sim: Node) -> void:
 	economy = econ
 	combat = sim
 	elapsed = 0.0
-	next_event_at = 54.0
+	next_event_at = 95.0
 	event_seq = 0
 	_clear_convoy()
 	convoy_scene = load("res://assets/models/moscow_electrobus.glb") as PackedScene
@@ -42,7 +42,7 @@ func advance(dt: float) -> void:
 	elapsed += dt
 	if elapsed >= next_event_at:
 		_trigger_next_event()
-		next_event_at = elapsed + 82.0
+		next_event_at = elapsed + 115.0
 	if convoy_active:
 		_advance_convoy(dt)
 
@@ -50,14 +50,15 @@ func advance(dt: float) -> void:
 func _trigger_next_event() -> void:
 	var kind := event_seq % 3
 	event_seq += 1
+	var drop_kinds: Array = ["credits", "heal"] if (event_seq % 2 == 1) else ["heal", "rank"]
 	var under: bool = is_instance_valid(grid) and bool(grid.get("is_underground"))
 	if under:
 		if kind != 2:
 			var spots: Array = grid.crate_spots if not (grid.crate_spots as Array).is_empty() else [Vector2i(24, 21)]
-			for i in mini(3, spots.size()):
-				economy.spawn_crate_at(spots[i])
+			for i in mini(2, spots.size()):
+				economy.spawn_crate_at(spots[i], drop_kinds[i % drop_kinds.size()])
 			var center: Vector3 = grid.cell_center(spots[0])
-			event_started.emit("ЗАБЫТЫЙ БАГАЖ НА ПЛАТФОРМЕ · 3 ящика снабжения!", center, Color("#ffd95e"))
+			event_started.emit("ЗАБЫТЫЙ БАГАЖ НА ПЛАТФОРМЕ · 2 ящика снабжения!", center, Color("#ffd95e"))
 		else:
 			economy.surge_timer = 15.0
 			event_started.emit("СКАЧОК ТЯГОВОЙ ПОДСТАНЦИИ · +45% к скорости стройки (15 с)!", Vector3.ZERO, Color("#4affdf"))
@@ -65,10 +66,10 @@ func _trigger_next_event() -> void:
 	elif str(grid.get("map_id")) == "patriki" or str(grid.get("map_id")) in grid.BIOME_MAPS:
 		if kind == 0:
 			var spots: Array = grid.crate_spots if not (grid.crate_spots as Array).is_empty() else [Vector2i(23, 14)]
-			for i in mini(3, spots.size()):
-				economy.spawn_crate_at(spots[i])
+			for i in mini(2, spots.size()):
+				economy.spawn_crate_at(spots[i], drop_kinds[i % drop_kinds.size()])
 			var center: Vector3 = grid.cell_center(spots[0])
-			var drop_msg := "ДОСТАВКА НА МАЛУЮ БРОННУЮ · 3 ящика с литием у пруда!" if str(grid.get("map_id")) == "patriki" else "СБРОС СНАБЖЕНИЯ В СЕКТОРЕ · 3 ящика лития!"
+			var drop_msg := "ДОСТАВКА НА МАЛУЮ БРОННУЮ · 2 ящика у пруда!" if str(grid.get("map_id")) == "patriki" else "СБРОС СНАБЖЕНИЯ В СЕКТОРЕ · 2 ящика!"
 			event_started.emit(drop_msg, center, Color("#ffd95e"))
 		elif kind == 1:
 			_spawn_convoy()
@@ -77,12 +78,12 @@ func _trigger_next_event() -> void:
 			event_started.emit("СКАЧОК ЭНЕРГОСЕТИ · +45% к скорости стройки и найма (15 с)!", Vector3.ZERO, Color("#4affdf"))
 		return
 	if kind == 0:
-		# Kremlin Drop: 3 supply crates at Red Square & Zaryadye!
-		var spots := [Vector2i(23, 18), Vector2i(25, 21), Vector2i(31, 20)]
-		for s: Vector2i in spots:
-			economy.spawn_crate_at(s)
+		# Kremlin Drop: 2 supply crates at Red Square & Zaryadye
+		var spots := [Vector2i(23, 18), Vector2i(31, 20)]
+		for i in spots.size():
+			economy.spawn_crate_at(spots[i], drop_kinds[i % drop_kinds.size()])
 		var center: Vector3 = grid.cell_center(Vector2i(24, 19))
-		event_started.emit("РАСПРОДАЖА У ГУМа · 3 ящика халявы на Красной площади!", center, Color("#ffd95e"))
+		event_started.emit("РАСПРОДАЖА У ГУМа · 2 ящика снабжения!", center, Color("#ffd95e"))
 	elif kind == 1:
 		# Lithium Convoy driving across Moscow's north quay road!
 		_spawn_convoy()

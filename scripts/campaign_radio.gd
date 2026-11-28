@@ -22,6 +22,9 @@ var role_lbl: Label
 var body_lbl: Label
 var close_btn: Button
 var sfx: RadioSfx
+var voice_player: AudioStreamPlayer
+var _muted := false
+var _voice_seq := 0
 
 var _queue: Array[Dictionary] = []
 var _active := false
@@ -43,6 +46,9 @@ func _ready() -> void:
 	sfx = RadioSfx.new()
 	sfx.name = "BattleRadioSfx"
 	add_child(sfx)
+	voice_player = AudioStreamPlayer.new()
+	voice_player.name = "RadioVoicePlayer"
+	add_child(voice_player)
 	_build_ui()
 	card.hide()
 
@@ -151,8 +157,11 @@ func _make_label(pos: Vector2, sz: Vector2, pts: int, col: Color, face: String) 
 
 
 func set_muted(is_muted: bool) -> void:
+	_muted = is_muted
 	if is_instance_valid(sfx):
 		sfx.set_muted(is_muted)
+	if _muted and is_instance_valid(voice_player):
+		voice_player.stop()
 
 
 func enqueue(speaker_id: String, text: String, duration: float = 5.4, mood: String = "normal") -> void:
@@ -175,6 +184,8 @@ func dismiss() -> void:
 		return
 	_active = false
 	card.hide()
+	if is_instance_valid(voice_player):
+		voice_player.stop()
 	if is_instance_valid(sfx):
 		sfx.play_close()
 	if not _queue.is_empty():
@@ -223,6 +234,18 @@ func _pop_next() -> void:
 		speaking_changed.emit(true)
 	if is_instance_valid(sfx):
 		sfx.play_open()
+	if not _muted and is_instance_valid(voice_player):
+		var spk := str(_current.get("speaker", "max")).to_lower()
+		var is_fem := spk in ["alisa", "vera", "rkn"]
+		var vkey := ("radio_f_%d" if is_fem else "radio_m_%d") % [1 + (_voice_seq % 2)]
+		_voice_seq += 1
+		var vpath := "res://assets/audio/voices/%s.ogg" % vkey
+		if ResourceLoader.exists(vpath):
+			var vst := load(vpath) as AudioStream
+			if vst != null:
+				voice_player.stream = vst
+				voice_player.volume_db = -2.5
+				voice_player.play()
 
 
 func _get_portrait(path: String) -> Texture2D:
@@ -305,6 +328,10 @@ func _draw_eq() -> void:
 
 
 func _exit_tree() -> void:
+	if is_instance_valid(voice_player):
+		voice_player.stop()
+		voice_player.stream = null
+		voice_player = null
 	if _active:
 		_active = false
 		speaking_changed.emit(false)

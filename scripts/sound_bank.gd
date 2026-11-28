@@ -4,6 +4,8 @@ const RATE := 22050
 const POOL := 20
 
 var streams: Dictionary = {}
+var voice_streams: Dictionary = {}
+var voice_player: AudioStreamPlayer
 var players: Array[AudioStreamPlayer] = []
 var ambient: AudioStreamPlayer
 var ambient_rain: AudioStreamPlayer
@@ -57,6 +59,9 @@ func _ready() -> void:
 	ambient_rhythm.volume_db = -80.0
 	add_child(ambient_rhythm)
 	ambient_rhythm.play()
+	voice_player = AudioStreamPlayer.new()
+	voice_player.name = "VoiceRadioPlayer"
+	add_child(voice_player)
 	_apply_volumes()
 
 func _process(delta: float) -> void:
@@ -162,6 +167,8 @@ func set_muted(is_muted: bool) -> void:
 	if muted:
 		for p in players:
 			p.stop()
+		if is_instance_valid(voice_player):
+			voice_player.stop()
 
 func toggle_mute() -> bool:
 	set_muted(not muted)
@@ -172,6 +179,8 @@ func toggle_mute() -> bool:
 func silence() -> void:
 	for p in players:
 		p.stop()
+	if is_instance_valid(voice_player):
+		voice_player.stop()
 	if is_instance_valid(ambient):
 		ambient.stop()
 	if is_instance_valid(ambient_rain):
@@ -195,8 +204,12 @@ func _exit_tree() -> void:
 		ambient_rhythm.stream = null
 	for p in players:
 		p.stream = null
+	if is_instance_valid(voice_player):
+		voice_player.stream = null
+		voice_player = null
 	players.clear()
 	streams.clear()
+	voice_streams.clear()
 	ambient = null
 	ambient_rain = null
 	ambient_combat = null
@@ -239,7 +252,67 @@ func play_burst(heavy: bool, world_pos: Vector3 = Vector3.ZERO) -> void:
 		play("burst_small", -4.0 + att, 1.0, 0.075)
 		play("shock", -10.5 + att, 1.18, 0.09)
 
+func play_unit_voice(category: String, faction: int = 0) -> void:
+	if muted or sfx_volume <= 0.01 or not is_instance_valid(voice_player) or voice_streams.is_empty():
+		return
+	var now := Time.get_ticks_msec() * 0.001
+	if now < float(cooldowns.get("voice_unit", 0.0)) or now < float(cooldowns.get("voice_alert", 0.0)):
+		return
+	var pool: Array[String] = []
+	if faction == 0:
+		match category:
+			"select": pool = ["syn_sel_1", "syn_sel_2", "syn_sel_3"]
+			"move": pool = ["syn_move_1", "syn_move_2", "syn_move_3"]
+			"attack": pool = ["syn_atk_1", "syn_atk_2"]
+			"ready": pool = ["syn_ready"]
+	else:
+		match category:
+			"select": pool = ["ord_sel_1", "ord_sel_2"]
+			"move": pool = ["ord_move_1", "ord_move_2"]
+			"attack": pool = ["ord_atk_1", "ord_atk_2"]
+			"ready": pool = ["ord_ready"]
+	var avail: Array[String] = []
+	for k: String in pool:
+		if voice_streams.has(k):
+			avail.append(k)
+	if avail.is_empty():
+		return
+	var pick := avail[_rng.randi_range(0, avail.size() - 1)]
+	cooldowns["voice_unit"] = now + 1.35
+	voice_player.stream = voice_streams[pick]
+	voice_player.volume_db = -3.0 + linear_to_db(sfx_volume)
+	voice_player.pitch_scale = 1.03 if faction == 0 else 0.91
+	voice_player.play()
+
+func play_alert_voice(key: String) -> void:
+	if muted or sfx_volume <= 0.01 or not is_instance_valid(voice_player) or voice_streams.is_empty():
+		return
+	var full_key := key if voice_streams.has(key) else ("alert_" + key)
+	if not voice_streams.has(full_key):
+		return
+	var now := Time.get_ticks_msec() * 0.001
+	if now < float(cooldowns.get("voice_alert", 0.0)):
+		return
+	cooldowns["voice_alert"] = now + 4.5
+	cooldowns["voice_unit"] = maxf(float(cooldowns.get("voice_unit", 0.0)), now + 2.2)
+	voice_player.stream = voice_streams[full_key]
+	voice_player.volume_db = -1.5 + linear_to_db(sfx_volume)
+	voice_player.pitch_scale = 1.0
+	voice_player.play()
+
 func _build_streams() -> void:
+	voice_streams.clear()
+	for vk: String in [
+		"syn_sel_1", "syn_sel_2", "syn_sel_3", "syn_move_1", "syn_move_2", "syn_move_3", "syn_atk_1", "syn_atk_2", "syn_ready",
+		"ord_sel_1", "ord_sel_2", "ord_move_1", "ord_move_2", "ord_atk_1", "ord_atk_2", "ord_ready",
+		"alert_attack", "alert_building", "alert_lowpower", "alert_crate",
+		"radio_f_1", "radio_f_2", "radio_m_1", "radio_m_2"
+	]:
+		var vp := "res://assets/audio/voices/%s.ogg" % vk
+		if ResourceLoader.exists(vp):
+			var st := load(vp) as AudioStream
+			if st != null:
+				voice_streams[vk] = st
 	# Snappy 3-round tactical rifle burst with mechanical click & air crack
 	streams["rifle"] = _make_wav(0.22, func(t: float, _d: float, st: Array) -> float:
 		var pulse_i := int(floor(t / 0.068))
