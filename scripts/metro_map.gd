@@ -298,7 +298,7 @@ static func _build_mayakovskaya_grid(grid: Node) -> void:
 	])
 
 	grid.corridor_waypoints.assign([Vector2i(7, 25), Vector2i(24, 18), Vector2i(31, 25)])
-	grid.crate_spots.assign([Vector2i(22, 17), Vector2i(26, 21), Vector2i(18, 31), Vector2i(28, 31), Vector2i(10, 17)])
+	grid.crate_spots.assign([Vector2i(22, 17), Vector2i(26, 21), Vector2i(18, 31), Vector2i(28, 31), Vector2i(20, 17)])
 
 
 static func _carve_rect(grid: Node, rect: Rect2i, kind: int) -> void:
@@ -451,14 +451,14 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			var lp: Vector3 = grid.cell_center(pool_c)
 			art.part("lamp_pool", lp + Vector3(0.0, 0.04, 0.0), Vector3(7.6, 0.02, 7.6), Color("#58ffa8"))
 	elif is_gost:
-		# Brutalist Soviet mainframe CRT computer banks & central kill-switch pedestal
-		for cx in [18, 22, 26, 30]:
+		# Soviet BESM-6 / GOST-74 mainframe tape banks & central lead analog breaker switch
+		for cx: int in [18, 22, 26, 30]:
 			var cp: Vector3 = grid.cell_center(Vector2i(cx, 15))
-			art.box(cp + Vector3(0.0, 1.2, 0.0), Vector3(1.4, 2.4, 1.1), Color("#3d473d"))
-			art.part("city_lamp", cp + Vector3(0.0, 1.5, 0.58), Vector3(0.95, 0.65, 0.06), Color("#80ff6e"))
+			art.place_glb("gost_mainframe_bank", Transform3D(Basis.IDENTITY, cp))
+			art.part("lamp_pool", cp + Vector3(0.0, 0.04, 0.6), Vector3(3.6, 0.02, 3.0), Color("#80ff6e"))
 		var swp: Vector3 = grid.cell_center(Vector2i(24, 22))
-		art.box(swp + Vector3(0.0, 0.6, 0.0), Vector3(1.8, 1.2, 1.8), Color("#58615c"))
-		art.box(swp + Vector3(0.0, 1.7, 0.0), Vector3(0.28, 1.4, 0.28), Color("#d9a23b"))
+		art.place_glb("gost_analog_breaker", Transform3D(Basis.from_scale(Vector3(0.42, 0.42, 0.42)), swp))
+		art.part("lamp_pool", swp + Vector3(0.0, 0.04, 0.0), Vector3(5.8, 0.02, 5.8), Color("#80ff6e"))
 	elif not is_mayak:
 		_build_metro_train(art, grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0))
 		for lz in [19, 23, 27]:
@@ -533,10 +533,8 @@ static func _build_pillar(art: DistrictArt.Pieces, pos: Vector3, is_mayak: bool,
 		# Komsomolskaya octagonal white-marble column with gilded Baroque capital & warm sconces
 		art.place_glb("metro_column_koms", Transform3D(Basis.IDENTITY, pos))
 	else:
-		# Mayakovskaya ribbed stainless-steel arch pylon with burgundy marble base
-		art.box(pos + Vector3(0.0, 0.42, 0.0), Vector3(1.22, 0.84, 1.22), Color("#7a2c2b"))
-		art.box(pos + Vector3(0.0, 1.85, 0.0), Vector3(0.92, 2.05, 0.92), Color("#9aa6b2"))
-		art.box(pos + Vector3(0.0, 2.95, 0.0), Vector3(1.28, 0.28, 1.28), Color("#586573"))
+		# Mayakovskaya ribbed stainless-steel arch pylon with pink rhodonite base
+		art.place_glb("mayak_steel_arch", Transform3D(Basis.IDENTITY, pos))
 
 
 static func _build_metro_train(art: DistrictArt.Pieces, center: Vector3) -> void:

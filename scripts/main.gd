@@ -505,7 +505,9 @@ func _ready() -> void:
 	var lamp_mi := $Scenery.get_node_or_null("District_lamp") as MultiMeshInstance3D
 	var halo_mi := $Scenery.get_node_or_null("District_ore_halo") as MultiMeshInstance3D
 	base.setup(grid, economy, ranges, lamp_mi.multimesh if lamp_mi != null else null, halo_mi.multimesh if halo_mi != null else null, halo_mi.get_meta("halo_sites", []) if halo_mi != null else [])
-	var is_rkn_robots := campaign_mission_id in ["z5", "z6", "m5", "f7"] and not pvp_mode
+	var is_rkn_robots := campaign_mission_id in ["z5", "z6", "m5", "m6", "f7"] and not pvp_mode
+	if campaign_mission_id == "m6" and not pvp_mode and local_team >= 0 and local_team < combat.ability_cd.size():
+		combat.ability_cd[local_team] = 0.0
 	var is_5g_zombies := (campaign_mission_id == "z2") and not pvp_mode
 	troops.rover_enemy_skin = is_rkn_robots
 	troops.zombie_5g_enemy_skin = is_5g_zombies

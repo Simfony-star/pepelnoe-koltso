@@ -3,21 +3,16 @@ extends SceneTree
 const CampaignData = preload("res://scripts/campaign_data.gd")
 const DistrictScene := preload("res://scenes/district.tscn")
 
-const SYNDICATE_IDS := ["z1", "z2", "z3", "z4", "z5", "z6", "f7"]
+const SYNDICATE_IDS := ["z1", "z2", "z3", "z4", "z5", "z6", "f7", "m1", "m2", "m3", "m4", "m5", "m6"]
 
 const SYNDICATE_GLBS := [
-	"krylov_monument.glb", "pond_swan.glb",
-	"metro_column_koms.glb", "metro_controller_booth.glb", "metro_escalator.glb",
-	"metro_sculpture_art.glb", "metro_stained_glass.glb", "metro_train_car.glb",
-	"metro_turnstile_gate.glb", "metro_vent_grille.glb", "scientist_vault.glb", "alisa_hero.glb",
-	"city_federation_tower.glb", "city_evolution_tower.glb", "city_mercury_tower.glb",
-	"city_bagration_bridge.glb", "city_datacenter_node.glb",
-	"mkad_secret_lab.glb", "mkad_ikea_hangar.glb", "mkad_highway_gantry.glb",
-	"mkad_semi_truck.glb", "mkad_checkpoint_post.glb",
-	"ostankino_tv_tower.glb", "ostankino_studio.glb", "ostankino_relay_dish.glb", "ostankino_rkn_monolith.glb",
-	"d6_proxy_core.glb", "d6_bunker_pillar.glb", "d6_server_bank.glb", "d6_laser_turret_gate.glb",
-	"kremlin_spasskaya.glb", "kremlin_basil.glb", "kremlin_ai_citadel.glb", "kremlin_banner_node.glb",
-	"rkn_boss.glb"
+	"arbat_mid_tower.glb", "arbat_stage.glb",
+	"mayak_steel_arch.glb",
+	"zil_tower40.glb", "zil_crane.glb", "zil_factory_hall.glb",
+	"vdnh_arch.glb", "vdnh_fountain.glb", "vdnh_rocket.glb",
+	"msu_main.glb", "msu_overlook.glb",
+	"gost_mainframe_bank.glb", "gost_analog_breaker.glb",
+	"kremlin_spasskaya.glb", "kremlin_basil.glb", "kremlin_ai_citadel.glb", "kremlin_banner_node.glb"
 ]
 
 
@@ -119,7 +114,9 @@ func _audit_mission(mid_id: String) -> void:
 	var cm: Dictionary = CampaignData.get_mission(mid_id)
 	var t0 := Time.get_ticks_usec()
 	var d: Node = DistrictScene.instantiate()
-	d.faction = 0
+	d.faction = int(cm.get("player_faction", cm.get("faction", 0)))
+	if d.faction == 2:
+		d.faction = 0
 	d.campaign_mission_id = mid_id
 	d.difficulty = int(cm.get("difficulty", 1))
 	d.initial_music_muted = true
@@ -245,13 +242,23 @@ func _audit_mission(mid_id: String) -> void:
 
 	# 8. Compare landmark GLB dimensions against plot Rect2i size
 	var plot_glb_map := {
-		"city_federation": "city_federation_tower.glb",
-		"city_evolution": "city_evolution_tower.glb",
+		"mid_tower": "arbat_mid_tower.glb",
+		"arbat_stage": "arbat_stage.glb",
+		"city_fed": "city_federation_tower.glb",
+		"city_evo": "city_evolution_tower.glb",
 		"city_mercury": "city_mercury_tower.glb",
+		"zil_tower40": "zil_tower40.glb",
+		"zil_crane": "zil_crane.glb",
+		"zil_hall": "zil_factory_hall.glb",
 		"mkad_ikea": "mkad_ikea_hangar.glb",
 		"mkad_secret_lab": "mkad_secret_lab.glb",
+		"vdnh_arch": "vdnh_arch.glb",
+		"vdnh_fountain": "vdnh_fountain.glb",
+		"vdnh_rocket": "vdnh_rocket.glb",
 		"ostankino_tower": "ostankino_tv_tower.glb",
 		"ostankino_studio": "ostankino_studio.glb",
+		"msu_main": "msu_main.glb",
+		"msu_overlook": "msu_overlook.glb",
 		"kremlin_spasskaya": "kremlin_spasskaya.glb",
 		"kremlin_basil": "kremlin_basil.glb",
 		"ai_citadel": "kremlin_ai_citadel.glb"

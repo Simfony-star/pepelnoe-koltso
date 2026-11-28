@@ -192,7 +192,7 @@ static func _build_arbat(grid: Node) -> void:
 
 	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(23, 21), Vector2i(33, 31)])
 	grid.corridor_waypoints.assign([Vector2i(13, 22), Vector2i(23, 23), Vector2i(32, 22)])
-	grid.crate_spots.assign([Vector2i(17, 17), Vector2i(28, 28), Vector2i(16, 29), Vector2i(29, 17), Vector2i(11, 27), Vector2i(36, 19)])
+	grid.crate_spots.assign([Vector2i(19, 17), Vector2i(26, 28), Vector2i(16, 29), Vector2i(27, 18), Vector2i(11, 27), Vector2i(36, 19)])
 	_place_ruin_blocks(grid, [
 		Rect2i(16, 16, 2, 2), Rect2i(28, 17, 2, 2), Rect2i(17, 27, 2, 2), Rect2i(27, 27, 2, 2),
 		Rect2i(16, 5, 3, 2), Rect2i(24, 5, 3, 2), Rect2i(5, 18, 3, 3), Rect2i(5, 25, 3, 3),
@@ -249,7 +249,7 @@ static func _build_zil_factory(grid: Node) -> void:
 
 	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(24, 22), Vector2i(34, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 22), Vector2i(24, 21), Vector2i(34, 22)])
-	grid.crate_spots.assign([Vector2i(21, 16), Vector2i(26, 27), Vector2i(15, 15), Vector2i(30, 26), Vector2i(8, 25), Vector2i(39, 17)])
+	grid.crate_spots.assign([Vector2i(21, 16), Vector2i(26, 27), Vector2i(15, 15), Vector2i(27, 26), Vector2i(8, 25), Vector2i(36, 17)])
 	_place_ruin_blocks(grid, [
 		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 17, 3, 3), Rect2i(4, 24, 3, 3),
 		Rect2i(38, 16, 4, 3), Rect2i(38, 23, 4, 3), Rect2i(16, 35, 3, 3), Rect2i(23, 35, 3, 3),
@@ -302,7 +302,7 @@ static func _build_vdnh_park(grid: Node) -> void:
 
 	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(21, 23), Vector2i(34, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 23), Vector2i(24, 19), Vector2i(35, 23)])
-	grid.crate_spots.assign([Vector2i(18, 17), Vector2i(28, 28), Vector2i(18, 28), Vector2i(28, 17), Vector2i(8, 21), Vector2i(39, 24)])
+	grid.crate_spots.assign([Vector2i(20, 17), Vector2i(26, 28), Vector2i(18, 28), Vector2i(28, 17), Vector2i(8, 21), Vector2i(36, 24)])
 	_place_ruin_blocks(grid, [
 		Rect2i(16, 5, 3, 3), Rect2i(23, 5, 3, 3), Rect2i(4, 17, 3, 3), Rect2i(4, 24, 3, 3),
 		Rect2i(38, 16, 3, 3), Rect2i(38, 24, 3, 3), Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3),
@@ -358,7 +358,7 @@ static func _build_msu_hills(grid: Node) -> void:
 
 	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(24, 25), Vector2i(35, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 24), Vector2i(24, 24), Vector2i(35, 24)])
-	grid.crate_spots.assign([Vector2i(17, 18), Vector2i(29, 18), Vector2i(21, 28), Vector2i(29, 28), Vector2i(8, 21), Vector2i(39, 21)])
+	grid.crate_spots.assign([Vector2i(19, 18), Vector2i(29, 18), Vector2i(21, 28), Vector2i(31, 28), Vector2i(8, 21), Vector2i(39, 21)])
 	_place_ruin_blocks(grid, [
 		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 16, 3, 3), Rect2i(4, 24, 3, 3),
 		Rect2i(38, 16, 3, 3), Rect2i(38, 24, 3, 3), Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3),
@@ -757,19 +757,11 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 		var c := _plot_center(grid, plot)
 		match lname:
 			"mid_tower":
-				# Stalinist MID stepped wedding-cake skyscraper + spire
-				art.box(c + Vector3(0, 2.2, 0), Vector3(5.2, 4.4, 5.2), Color("#d4c6ad"))
-				art.box(c + Vector3(0, 5.8, 0), Vector3(3.4, 3.0, 3.4), Color("#ddd0b8"))
-				art.box(c + Vector3(0, 8.6, 0), Vector3(2.0, 2.8, 2.0), Color("#e5dac4"))
-				art.part("shard", c + Vector3(0, 11.8, 0), Vector3(0.45, 3.6, 0.45), Color("#e0a24a"))
-				art.part("city_lamp", c + Vector3(0, 4.6, 2.65), Vector3(2.8, 0.6, 0.1), Color("#ffd27d"))
+				art.place_glb("arbat_mid_tower", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(7.6, 1.0, 7.6), Color("#ffd27d"))
 			"arbat_stage":
-				# Illegal indie concert stage with speakers
-				art.box(c + Vector3(0, 0.45, 0), Vector3(3.6, 0.9, 3.2), Color("#2c3238"))
-				art.box(c + Vector3(-1.4, 2.0, -1.2), Vector3(0.25, 2.4, 0.25), Color("#586570"))
-				art.box(c + Vector3(1.4, 2.0, -1.2), Vector3(0.25, 2.4, 0.25), Color("#586570"))
-				art.box(c + Vector3(0, 3.2, -1.2), Vector3(3.2, 0.25, 0.35), Color("#586570"))
-				art.part("city_lamp", c + Vector3(0, 2.9, -1.0), Vector3(2.6, 0.35, 0.14), Color("#4fe8ff"))
+				art.place_glb("arbat_stage", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(5.6, 1.0, 5.6), Color("#4fe8ff"))
 			"city_fed":
 				art.place_glb("city_federation_tower", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(8.2, 1.0, 7.6), Color("#4fe8ff"))
@@ -780,18 +772,13 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.place_glb("city_mercury_tower", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(8.0, 1.0, 8.0), Color("#ffc468"))
 			"zil_tower40":
-				# Half-built 40-story concrete skeleton with orange safety rails
-				art.box(c + Vector3(0, 5.2, 0), Vector3(6.2, 10.4, 6.2), Color("#8a857e"))
-				for fy in [2.2, 4.4, 6.6, 8.8]:
-					art.box(c + Vector3(0, fy, 0), Vector3(6.8, 0.24, 6.8), Color("#b0aaa0"))
-					art.box(c + Vector3(0, fy + 0.3, 0), Vector3(6.9, 0.12, 6.9), Color("#e66a2e"))
+				art.place_glb("zil_tower40", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(9.4, 1.0, 9.4), Color("#ff9852"))
 			"zil_crane":
-				# Massive red lattice tower crane with counterweight boom
-				art.box(c + Vector3(0, 5.5, 0), Vector3(1.1, 11.0, 1.1), Color("#c9422e"))
-				art.box(c + Vector3(2.4, 10.6, 0), Vector3(9.5, 0.85, 0.95), Color("#d94c36"))
-				art.box(c + Vector3(-2.6, 10.6, 0), Vector3(2.4, 1.1, 1.3), Color("#63666b"))
+				art.place_glb("zil_crane", Transform3D(Basis.IDENTITY, c))
 			"zil_hall":
-				DistrictArt._factory_hall(art, 7.2, 5.2, 17)
+				art.place_glb("zil_factory_hall", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(9.2, 1.0, 7.2), Color("#ffb86c"))
 			"mkad_ikea":
 				art.place_glb("mkad_ikea_hangar", Transform3D(Basis.IDENTITY, c))
 			"mkad_secret_lab":
@@ -803,21 +790,14 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.box(c + Vector3(0, 4.2, 0), Vector3(11.0, 0.8, 7.0), Color("#f2c629"))
 				art.part("city_lamp", c + Vector3(0, 2.8, 3.45), Vector3(5.2, 0.65, 0.1), Color("#ffe169"))
 			"vdnh_arch":
-				# Classical Soviet Triumphal Colonnade Arch
-				for sx in [-1.5, 1.5]:
-					art.box(c + Vector3(sx, 2.2, 0), Vector3(0.95, 4.4, 1.4), Color("#e0d2ba"))
-				art.box(c + Vector3(0, 4.6, 0), Vector3(4.6, 1.0, 1.8), Color("#ede1cb"))
-				art.box(c + Vector3(0, 5.4, 0), Vector3(2.2, 0.8, 1.2), Color("#d6a340"))
+				art.place_glb("vdnh_arch", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(5.4, 1.0, 7.2), Color("#ffd873"))
 			"vdnh_fountain":
-				# Golden "Дружба Тарифов" octagonal dry fountain
-				art.part("round", c + Vector3(0, 0.35, 0), Vector3(3.4, 0.7, 3.4), Color("#c9bca4"))
-				art.part("round", c + Vector3(0, 1.35, 0), Vector3(1.4, 1.8, 1.4), Color("#e8b846"))
-				art.part("city_lamp", c + Vector3(0, 2.35, 0), Vector3(1.6, 0.25, 1.6), Color("#ffd873"))
+				art.place_glb("vdnh_fountain", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(5.6, 1.0, 5.6), Color("#ffd873"))
 			"vdnh_rocket":
-				# Iconic silver Vostok Space Rocket monument on truss stand
-				art.box(c + Vector3(0, 1.1, 0), Vector3(2.6, 2.2, 2.6), Color("#636a73"))
-				art.part("shard", c + Vector3(0, 6.2, 0), Vector3(1.25, 8.8, 1.25), Color("#cfd7de"))
-				art.part("city_lamp", c + Vector3(0, 2.4, 0), Vector3(1.6, 0.35, 1.6), Color("#ff8c42"))
+				art.place_glb("vdnh_rocket", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(7.4, 1.0, 7.4), Color("#ff8c42"))
 			"ostankino_tower":
 				art.place_glb("ostankino_tv_tower", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(9.6, 1.0, 8.0), Color("#5effa8"))
@@ -825,17 +805,11 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.place_glb("ostankino_studio", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(9.6, 1.0, 7.2), Color("#5effa8"))
 			"msu_main":
-				# Grand Stalinist MSU stepped Gothic fortress + golden star spire
-				art.box(c + Vector3(0, 2.0, 0), Vector3(8.6, 4.0, 6.4), Color("#d9ccb4"))
-				art.box(c + Vector3(0, 5.4, 0), Vector3(4.8, 3.8, 4.8), Color("#e3d6bf"))
-				art.box(c + Vector3(0, 8.5, 0), Vector3(2.8, 3.0, 2.8), Color("#ebe0cb"))
-				art.part("shard", c + Vector3(0, 11.8, 0), Vector3(0.55, 3.8, 0.55), Color("#e6b148"))
-				art.part("city_lamp", c + Vector3(0, 7.6, 2.46), Vector3(1.2, 1.2, 0.08), Color("#ffe48c"))
+				art.place_glb("msu_main", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(11.4, 1.0, 9.2), Color("#ffe48c"))
 			"msu_overlook":
-				# Stone Sparrow Hills balustrade parapet overlooking the city
-				art.box(c + Vector3(0, 0.45, 0), Vector3(5.4, 0.9, 2.2), Color("#b0a493"))
-				for bx in [-2.2, -1.1, 0.0, 1.1, 2.2]:
-					art.box(c + Vector3(bx, 1.15, 0.7), Vector3(0.32, 0.65, 0.32), Color("#cfc4b4"))
+				art.place_glb("msu_overlook", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(7.2, 1.0, 5.2), Color("#ffd873"))
 			"kremlin_spasskaya":
 				art.place_glb("kremlin_spasskaya", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(8.2, 1.0, 8.2), Color("#ffcf66"))

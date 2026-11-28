@@ -1036,8 +1036,8 @@ const MISSIONS: Array[Dictionary] = [
 		"map_id": "arbat",
 		"difficulty": 0,
 		"is_metro": false,
-		"playable": false,
-		"stage_hint": "Кампания Ордена в разработке",
+		"playable": true,
+		"stage_hint": "",
 		"art": "res://assets/campaign/briefings/briefing_m1_arbat.jpg",
 		"map_pos": Vector2(564, 76),
 		"label_align": "right",
@@ -1107,7 +1107,17 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.02, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.14,
-				"text": "Арбат свободен от самокатов, наконец-то тишина после одиннадцати. Хотя что-то тревожное творится под землёй на «Маяковской»..."
+				"text": "Арбат свободен от самокатов, наконец-то тишина после одиннадцати. Галина уже кипятит чай в термосе — можно выдохнуть."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m1_yard.jpg",
+				"speaker": "dimon",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Рано отдыхать, Игорь: на «Маяковской» рванул стояк и падает напряжение по всей ветке. Берём инструмент и спускаемся в метро!"
 			}
 		],
 		"epilogue_lose": [
@@ -1122,7 +1132,30 @@ const MISSIONS: Array[Dictionary] = [
 				"text": "Синдикат удержал площадь! Возвращаем дружину в квартал и строим казарму быстрее."
 			}
 		],
-		"radio_script": {}
+		"radio_script": {
+			"intro": [
+				{"speaker": "igor", "text": "Двадцать три ноль-пять. Разворачиваем генератор ТСЖ, переработку и казарму — пора вернуть двору тишину.", "mood": "normal"},
+				{"speaker": "galina", "text": "Колонки у них прямо посреди Арбата! Выходим дружиной и перекрываем их узел питания.", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "max", "text": "О, старшее поколение вышло с термосами! Ребята, держим сцену и не даём выключить стрим!", "mood": "normal"},
+				{"speaker": "dimon", "text": "Я им сейчас такой ремикс синей изолентой устрою — на всю Смоленскую слышно будет!", "mood": "normal"}
+			],
+			"side": [
+				{"speaker": "galina", "text": "Если заберём узел питания на Арбате, получим лишние кредиты и обрежем им подсветку сцены.", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "serega", "text": "Чат, нас реально штурмуют за шум после одиннадцати! Разгоняем самокатчиков по переулкам!", "mood": "alarm"},
+				{"speaker": "igor", "text": "Спокойно, без паники. Держим строй и давим их базу шаг за шагом.", "mood": "normal"}
+			],
+			"act3": [
+				{"speaker": "dimon", "text": "Их площадка уже трещит! Дожимаем штаб Синдиката и расходимся спать!", "mood": "normal"}
+			],
+			"on_metro": [{"speaker": "galina", "text": "Узел питания на Арбате наш! Колонки сразу поутихли.", "mood": "normal"}],
+			"on_barracks": [{"speaker": "igor", "text": "Казарма дружины готова. Набираем бойцов и идём к высотке МИД.", "mood": "normal"}],
+			"on_attack": [{"speaker": "dimon", "text": "Самокатчики полезли к нашему двору! Встречаем плотным огнём!", "mood": "alarm"}],
+			"on_ruin": [{"speaker": "galina", "text": "Нелегальная сцена снесена харвестером! Вот теперь по-нашему.", "mood": "normal"}]
+		}
 	},
 	{
 		"id": "m2",
@@ -1143,8 +1176,8 @@ const MISSIONS: Array[Dictionary] = [
 		"map_id": "metro_mayakovskaya",
 		"difficulty": 0,
 		"is_metro": true,
-		"playable": false,
-		"stage_hint": "Кампания Ордена в разработке",
+		"playable": true,
+		"stage_hint": "",
 		"art": "res://assets/campaign/briefings/briefing_m2_mayakovskaya.jpg",
 		"map_pos": Vector2(564, 140),
 		"label_align": "right",
@@ -1236,20 +1269,18 @@ const MISSIONS: Array[Dictionary] = [
 				{"speaker": "dimon", "text": "Он у меня на страховочном тросе с синей изолентой, умница!", "mood": "alarm"}
 			],
 			"side": [
-				{"speaker": "galina", "text": "На западном техпереходе завал. Харвестер расчистит путь в обход центрального зала.", "mood": "normal"}
+				{"speaker": "galina", "text": "Берём щитовые по пути — каждая откроет шлюзовой затвор, подлечит отряд и подтянет свежих бойцов!", "mood": "normal"}
 			],
 			"act2": [
 				{"speaker": "max", "text": "Прорываемся через мостики к их насосной галерее!", "mood": "alarm"},
-				{"speaker": "igor", "text": "Держать стальные арки! Выкатываем танки на мосты и перекрываем канал!", "mood": "alarm"}
+				{"speaker": "igor", "text": "Держать стальные арки! Бариста-огнемётчики вперёд — перекрываем канал!", "mood": "alarm"}
 			],
 			"act3": [
 				{"speaker": "dimon", "text": "Шлюзы открыты, давление в норме! Дожимаем их базу в дальнем перегоне!", "mood": "normal"}
 			],
-			"on_door": [{"speaker": "dimon", "text": "Шлюзовой затвор пошёл! Можем гнать технику через канал!", "mood": "normal"}],
-			"on_metro": [{"speaker": "galina", "text": "Щитовая наша! И свет горит, и затвор открылся.", "mood": "normal"}],
-			"on_factory": [{"speaker": "dimon", "text": "Ремонтный цех запущен. Под землёй без тяжёлой брони никак.", "mood": "normal"}],
-			"on_ruin": [{"speaker": "igor", "text": "Завал в западном тоннеле убран. Фланг свободен.", "mood": "normal"}],
-			"on_attack": [{"speaker": "galina", "text": "По нашей площадке бьют! Отгоняем их от генераторов!", "mood": "alarm"}]
+			"on_door": [{"speaker": "dimon", "text": "Шлюзовой затвор пошёл! Проходим через затопленный канал!", "mood": "normal"}],
+			"on_metro": [{"speaker": "galina", "text": "Щитовая наша! Затвор открыт, а из тоннеля вышло подкрепление.", "mood": "normal"}],
+			"on_attack": [{"speaker": "galina", "text": "Засада на мостике! Держим инженера за спинами бариста!", "mood": "alarm"}]
 		}
 	},
 	{
@@ -1271,8 +1302,8 @@ const MISSIONS: Array[Dictionary] = [
 		"map_id": "zil_factory",
 		"difficulty": 1,
 		"is_metro": false,
-		"playable": false,
-		"stage_hint": "Кампания Ордена в разработке",
+		"playable": true,
+		"stage_hint": "",
 		"art": "res://assets/campaign/briefings/briefing_m3_zil.jpg",
 		"map_pos": Vector2(564, 204),
 		"label_align": "right",
@@ -1331,7 +1362,17 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.14,
-				"text": "Недострой ЗИЛа отстояли по акту. Двигаемся на ВДНХ — Синдикат уже тянет туда кабели."
+				"text": "Недострой ЗИЛа отстояли по акту БТИ! Синяя печать поставлена, квадратные метры спасены."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m3_crane.jpg",
+				"speaker": "igor",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Только глянь на север: Синдикат уже тянет силовые кабели на ВДНХ. Выводим Офисные БТР — у нас мало времени!"
 			}
 		],
 		"epilogue_lose": [
@@ -1346,7 +1387,29 @@ const MISSIONS: Array[Dictionary] = [
 				"text": "Стройсклад ЗИЛа захвачен. Нельзя бросать наши метры — пробуем прорыв ещё раз."
 			}
 		],
-		"radio_script": {}
+		"radio_script": {
+			"intro": [
+				{"speaker": "igor", "text": "Промзона ЗИЛ и наш сорокаэтажный недострой. Ставим турели на подходах и отбиваем стройсклад.", "mood": "normal"},
+				{"speaker": "gennady", "text": "По реестру БТИ вся эта стройка наша. Качай броню и выводи сеньор-инженеров!", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "serega", "text": "Вы реально собрались воевать за бетонную коробку со сдачей в 2020-каком-то?!", "mood": "normal"},
+				{"speaker": "dimon", "text": "За эту коробку я ещё двенадцать лет платить буду — руки прочь от нашего крана!", "mood": "alarm"}
+			],
+			"side": [
+				{"speaker": "gennady", "text": "Возьмём диспетчерскую ЗИЛа — получим стабильный поток кредитов на оборону.", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "igor", "text": "У них пошли дроны! Прикрываем харвестеры турелями и чиним броню инженерами.", "mood": "alarm"}
+			],
+			"act3": [
+				{"speaker": "dimon", "text": "Кран и цеха за нами! Заходим в их промдвор и закрываем акт приёмки!", "mood": "normal"}
+			],
+			"on_metro": [{"speaker": "gennady", "text": "Диспетчерская ЗИЛа перешла под контроль Ордена по описи!", "mood": "normal"}],
+			"on_barracks": [{"speaker": "igor", "text": "Блок инженеров и бариста в строю — держим темп.", "mood": "normal"}],
+			"on_attack": [{"speaker": "dimon", "text": "Рвутся к недострою! Не дайте им поцарапать фасад!", "mood": "alarm"}],
+			"on_ruin": [{"speaker": "gennady", "text": "Промсклад расчищен — лишние ресурсы в казну ТСЖ.", "mood": "normal"}]
+		}
 	},
 	{
 		"id": "m4",
@@ -1368,8 +1431,8 @@ const MISSIONS: Array[Dictionary] = [
 		"difficulty": 1,
 		"timer_seconds": 480.0,
 		"is_metro": false,
-		"playable": false,
-		"stage_hint": "Кампания Ордена в разработке",
+		"playable": true,
+		"stage_hint": "",
 		"art": "res://assets/campaign/briefings/briefing_m4_vdnh.jpg",
 		"map_pos": Vector2(564, 268),
 		"label_align": "right",
@@ -1428,7 +1491,17 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.02, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.14,
-				"text": "Успели вовремя! Подстанция ВДНХ обесточена, но со стороны МГУ уже идут дроны ИИ."
+				"text": "Успели до полуночи! Подстанция ВДНХ обесточена, а золотой фонтан остался цел."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m4_cosmos.jpg",
+				"speaker": "igor",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Стоп… со стороны Воробьёвых гор идут чужие сигналы. Это не Синдикат — к МГУ стягиваются колонны роботов-доставщиков!"
 			}
 		],
 		"epilogue_lose": [
@@ -1443,7 +1516,29 @@ const MISSIONS: Array[Dictionary] = [
 				"text": "Время вышло — кабели ВДНХ не перекрыты. Собираем БТР и штурмуем быстрее."
 			}
 		],
-		"radio_script": {}
+		"radio_script": {
+			"intro": [
+				{"speaker": "igor", "text": "Восемь минут на таймере! Выводим Офисные БТР на главную аллею ВДНХ и сносим их базу до полуночи.", "mood": "normal"},
+				{"speaker": "galina", "text": "Смотри, какая арка и ракета у «Космоса»… постарайтесь не разнести фонтан, ребята!", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "max", "text": "Наши багги уже у фонтана! Не дадим Ордену вырубить подстанцию «Космоса»!", "mood": "normal"},
+				{"speaker": "gennady", "text": "Мины на боковых аллеях, БТР по центру — всё строго по регламенту.", "mood": "normal"}
+			],
+			"side": [
+				{"speaker": "galina", "text": "Возьмём узел у фонтана «Дружба Тарифов» — и казна пополнится, и фланг прикроем.", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "igor", "text": "Половина времени позади! Не стоим в обороне — давим к павильону «Космос»!", "mood": "alarm"}
+			],
+			"act3": [
+				{"speaker": "gennady", "text": "Остались считанные минуты — дожимаем их серверную базу прямо сейчас!", "mood": "alarm"}
+			],
+			"on_metro": [{"speaker": "galina", "text": "Узел у фонтана наш! Красиво получилось.", "mood": "normal"}],
+			"on_factory": [{"speaker": "igor", "text": "Гараж Офисных БТР запущен — штампуем броню без остановки!", "mood": "normal"}],
+			"on_attack": [{"speaker": "gennady", "text": "Багги Синдиката на аллее! Встречаем броневиками!", "mood": "alarm"}],
+			"on_ruin": [{"speaker": "igor", "text": "Ферма майнеров расчищена — отличный бонус!", "mood": "normal"}]
+		}
 	},
 	{
 		"id": "m5",
@@ -1465,8 +1560,8 @@ const MISSIONS: Array[Dictionary] = [
 		"difficulty": 2,
 		"timer_seconds": 360.0,
 		"is_metro": false,
-		"playable": false,
-		"stage_hint": "Кампания Ордена в разработке",
+		"playable": true,
+		"stage_hint": "",
 		"art": "res://assets/campaign/briefings/briefing_m5_msu.jpg",
 		"map_pos": Vector2(524, 336),
 		"label_align": "right",
@@ -1526,7 +1621,17 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.14,
-				"text": "Смотровую МГУ удержали! Теперь последний шаг — спуститься в архив ГОСТ-74 за аналоговым рубильником."
+				"text": "Смотровая МГУ удержана, блокировка с Воробьёвых гор снята! Теперь вы сами видели, против кого мы все идём."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m5_defense.jpg",
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Девятьсот девяносто девять триллионов… Геннадий прав: эту нейросеть возьмёт только свинцовый рубильник ГОСТ-74 под Лубянкой. Спускаемся!"
 			}
 		],
 		"epilogue_lose": [
@@ -1541,7 +1646,29 @@ const MISSIONS: Array[Dictionary] = [
 				"text": "Воробьёвы горы зачищены автономными дивизиями. Задолженность передана коллекторам ИИ."
 			}
 		],
-		"radio_script": {}
+		"radio_script": {
+			"intro": [
+				{"speaker": "igor", "text": "Шесть минут обороны у МГУ! Ставим турели, разворачиваем Крафт-танки и держим смотровую!", "mood": "normal"},
+				{"speaker": "rila", "text": "Снимаю блокировку со смотровой. Держите периметр — роботы-доставщики РКН идут волна за волной!", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "mosadmin", "text": "Квитанция на 999 триллионов рублей просрочена на 4 секунды. Направляю коллекторских роверов на Воробьёвы горы.", "mood": "mosadmin"},
+				{"speaker": "dimon", "text": "Коллекторских роверов?! Да я на них управу найду — Крафт-танки, огонь по первому эшелону!", "mood": "alarm"}
+			],
+			"side": [
+				{"speaker": "max", "text": "Игорь, это Макс на открытой частоте! В Останкино та же самая дрянь — держитесь там, скоро будем бить её вместе!", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "rila", "text": "Волна усиливается! Качайте броню и урон, не давайте им прорваться к Стройдвору!", "mood": "alarm"}
+			],
+			"act3": [
+				{"speaker": "igor", "text": "Последняя минута под дождём! Стоим насмерть — смотровую не отдадим!", "mood": "alarm"}
+			],
+			"on_metro": [{"speaker": "dimon", "text": "Смотровая точка за нами! И вид красивый, и кредиты капают.", "mood": "normal"}],
+			"on_factory": [{"speaker": "igor", "text": "Танковый завод готов! Выкатываем Крафт-танки на склон!", "mood": "normal"}],
+			"on_attack": [{"speaker": "rila", "text": "Прорыв роверов на периметре! Стягиваем танки и чиним турели!", "mood": "alarm"}],
+			"on_ruin": [{"speaker": "dimon", "text": "Фланговый обход расчищен — свободнее дышится!", "mood": "normal"}]
+		}
 	},
 	{
 		"id": "m6",
@@ -1562,8 +1689,8 @@ const MISSIONS: Array[Dictionary] = [
 		"map_id": "metro_gost74",
 		"difficulty": 1,
 		"is_metro": true,
-		"playable": false,
-		"stage_hint": "Кампания Ордена в разработке",
+		"playable": true,
+		"stage_hint": "",
 		"art": "res://assets/campaign/briefings/briefing_m6_gost74.jpg",
 		"map_pos": Vector2(472, 396),
 		"label_align": "right",
@@ -1622,7 +1749,17 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.14,
-				"text": "Свинцовый рубильник ГОСТ-74 у нас! Выходим на Красную площадь — время объединиться с молодыми и отключить Роскомнадзор-тян."
+				"text": "Свинцовый рубильник ГОСТ-74 у нас! Ни один алгоритм не переспорит советское реле 1974 года."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m6_bunker.jpg",
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Поднимаемся на Красную площадь! Макс уже вышел на связь — время объединить Орден и Синдикат против Роскомнадзор-тян!"
 			}
 		],
 		"epilogue_lose": [
@@ -1637,7 +1774,28 @@ const MISSIONS: Array[Dictionary] = [
 				"text": "Отряд заблокирован в архиве! Перезаряжаем артудар Q и заходим с другой галереи."
 			}
 		],
-		"radio_script": {}
+		"radio_script": {
+			"intro": [
+				{"speaker": "gennady", "text": "Минус шестьдесят четыре метра, архив ГОСТ-74. База наверху — идём штурмовым отрядом с Осадным ЖЭКом и артударом Q!", "mood": "normal"},
+				{"speaker": "igor", "text": "Артудар готов сразу! Берём пульты-терминалы — каждый откроет шлюз, подлечит отряд и подкинет резерв.", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "mosadmin", "text": "Обнаружен несанкционированный доступ к устаревшим реле 1974 года. Высылаю охрану архива.", "mood": "mosadmin"},
+				{"speaker": "galina", "text": "«Без синенькой печати не стрелять»… печать при мне, огонь по роботам!", "mood": "normal"}
+			],
+			"side": [
+				{"speaker": "dimon", "text": "Берегите Осадный ЖЭК и инженера — гаубица разбирает их турели издалека, а артудар Q чистит узкие коридоры!", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "gennady", "text": "Мы в зале советских ЭВМ! В центре стоит свинцовый рубильник ГОСТ-74 — зачищаем охрану и выходим к их штабу!", "mood": "alarm"}
+			],
+			"act3": [
+				{"speaker": "igor", "text": "Последний рывок! Добиваем узел охраны в дальнем зале — и рубильник наш!", "mood": "alarm"}
+			],
+			"on_metro": [{"speaker": "gennady", "text": "Пульт ГОСТ-74 взят! Гермозатвор открыт, отряд получил ремонт и подкрепление!", "mood": "normal"}],
+			"on_door": [{"speaker": "galina", "text": "Гермодверь архива открылась — продвигаемся аккуратно, танки вперёд!", "mood": "normal"}],
+			"on_attack": [{"speaker": "dimon", "text": "Роботы РКН из-за шкафов ЭВМ! Накрываем их залпом Осадного ЖЭКа!", "mood": "alarm"}]
+		}
 	},
 
 	# ==================== ОБЩИЙ ФИНАЛ · СОЮЗ ПРОТИВ ИИ ====================
