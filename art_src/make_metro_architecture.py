@@ -15,6 +15,7 @@ Each GLB merges all sub-meshes into ONE multi-material Mesh object resting clean
 import math
 import os
 import bpy
+import bmesh
 from mathutils import Vector
 
 OUT_DIR = r"C:\Users\Simfony\Desktop\ms\assets\models"
@@ -113,61 +114,182 @@ def export_parts(parts: list, filename: str):
     print(f"METRO_ARCH_OK {filename} verts={len(obj.data.vertices)} z=[{min(zs2):.3f}, {max(zs2):.3f}] size={os.path.getsize(path)}")
 
 
+def add_extruded_yz_profile(parts: list, name: str, x_center: float, width_x: float, yz_pts: list, mat):
+    bm = bmesh.new()
+    x0 = x_center - width_x * 0.5
+    x1 = x_center + width_x * 0.5
+    verts_l = [bm.verts.new((x0, y, z)) for (y, z) in yz_pts]
+    verts_r = [bm.verts.new((x1, y, z)) for (y, z) in yz_pts]
+    bm.faces.new(verts_l[::-1])
+    bm.faces.new(verts_r)
+    n = len(yz_pts)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([verts_l[i], verts_l[j], verts_r[j], verts_r[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    parts.append(obj)
+    return obj
+
+
+def add_extruded_xz_profile(parts: list, name: str, y_center: float, depth_y: float, xz_pts: list, mat):
+    bm = bmesh.new()
+    y0 = y_center - depth_y * 0.5
+    y1 = y_center + depth_y * 0.5
+    verts_f = [bm.verts.new((x, y0, z)) for (x, z) in xz_pts]
+    verts_b = [bm.verts.new((x, y1, z)) for (x, z) in xz_pts]
+    bm.faces.new(verts_f)
+    bm.faces.new(verts_b[::-1])
+    n = len(xz_pts)
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new([verts_f[i], verts_f[j], verts_b[j], verts_b[i]])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(mat)
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    parts.append(obj)
+    return obj
+
+
 def build_escalator():
     clear_scene()
     parts = []
-    steel = make_mat("EscSteel", (0.58, 0.62, 0.66, 1.0), metallic=0.80, roughness=0.30)
-    dark_steel = make_mat("EscDark", (0.18, 0.21, 0.24, 1.0), metallic=0.65, roughness=0.45)
-    mahogany = make_mat("EscWood", (0.34, 0.16, 0.11, 1.0), metallic=0.08, roughness=0.38)
-    rubber = make_mat("EscRubber", (0.07, 0.08, 0.09, 1.0), metallic=0.05, roughness=0.68)
-    brass = make_mat("EscBrass", (0.80, 0.62, 0.26, 1.0), metallic=0.82, roughness=0.28)
-    globe = make_mat("EscGlobe", (1.0, 0.92, 0.72, 1.0), metallic=0.0, roughness=0.20, emission=(1.0, 0.88, 0.60), em_strength=2.4)
-    granite = make_mat("EscGranite", (0.38, 0.30, 0.28, 1.0), metallic=0.05, roughness=0.35)
-    concrete = make_mat("EscRubbleConcrete", (0.42, 0.43, 0.44, 1.0), metallic=0.10, roughness=0.82)
-    rebar = make_mat("EscRebar", (0.28, 0.20, 0.16, 1.0), metallic=0.72, roughness=0.55)
+    steel = make_mat("EscSteel", (0.64, 0.68, 0.72, 1.0), metallic=0.82, roughness=0.28)
+    step_metal = make_mat("EscStepMetal", (0.50, 0.54, 0.58, 1.0), metallic=0.78, roughness=0.34)
+    dark_steel = make_mat("EscDark", (0.14, 0.16, 0.19, 1.0), metallic=0.58, roughness=0.48)
+    safety_yellow = make_mat("EscSafetyYellow", (0.92, 0.72, 0.14, 1.0), metallic=0.08, roughness=0.42)
+    marble = make_mat("EscMarble", (0.85, 0.81, 0.74, 1.0), metallic=0.04, roughness=0.30)
+    granite = make_mat("EscGranite", (0.40, 0.22, 0.20, 1.0), metallic=0.06, roughness=0.34)
+    mahogany = make_mat("EscWood", (0.36, 0.17, 0.11, 1.0), metallic=0.08, roughness=0.34)
+    rubber = make_mat("EscRubber", (0.06, 0.07, 0.08, 1.0), metallic=0.04, roughness=0.62)
+    brass = make_mat("EscBrass", (0.82, 0.63, 0.25, 1.0), metallic=0.85, roughness=0.26)
+    globe = make_mat("EscGlobe", (1.0, 0.93, 0.76, 1.0), metallic=0.0, roughness=0.18, emission=(1.0, 0.88, 0.62), em_strength=2.4)
+    tunnel_void = make_mat("EscVoid", (0.03, 0.04, 0.06, 1.0), metallic=0.0, roughness=0.92)
+    led_green = make_mat("EscLedGreen", (0.18, 0.94, 0.52, 1.0), metallic=0.0, roughness=0.2, emission=(0.18, 0.94, 0.52), em_strength=2.2)
+    led_red = make_mat("EscLedRed", (0.96, 0.22, 0.18, 1.0), metallic=0.0, roughness=0.2, emission=(0.96, 0.22, 0.18), em_strength=2.2)
+    concrete = make_mat("EscRubbleConcrete", (0.42, 0.43, 0.44, 1.0), metallic=0.08, roughness=0.82)
+    rebar = make_mat("EscRebar", (0.28, 0.19, 0.15, 1.0), metallic=0.72, roughness=0.55)
 
-    # Deeper comb plate + taller marble archway lintel at top
-    add_box(parts, "CombPlate", (0.0, -1.92, 0.03), (5.2, 0.72, 0.06), steel)
-    add_box(parts, "TopArchBack", (0.0, 2.02, 1.57), (5.3, 0.42, 3.14), granite)
-    add_box(parts, "TopArchHeader", (0.0, 1.80, 2.94), (5.4, 0.86, 0.42), mahogany)
+    theta = math.radians(30.0)
+    tan30 = math.tan(theta)
+    sin30 = math.sin(theta)
+    cos30 = math.cos(theta)
 
-    # Collapsed concrete slab, rubble chunks & bent rebar sealing the upper exit to the city
-    add_box(parts, "CollapsedSlabL", (-0.82, 1.56, 2.18), (2.75, 1.08, 0.42), concrete, rot=(0.36, -0.22, 0.16))
-    add_box(parts, "CollapsedSlabR", (0.94, 1.62, 2.10), (2.55, 0.96, 0.38), concrete, rot=(-0.28, 0.26, -0.14))
-    add_box(parts, "RubbleBlockA", (-1.55, 1.38, 1.82), (1.15, 0.84, 0.66), granite, rot=(0.18, 0.12, -0.24))
-    add_box(parts, "RubbleBlockB", (0.05, 1.46, 1.88), (1.36, 0.92, 0.62), concrete, rot=(-0.16, -0.14, 0.28))
-    add_box(parts, "RubbleBlockC", (1.62, 1.34, 1.76), (1.08, 0.80, 0.58), granite, rot=(0.24, -0.18, 0.15))
-    for ri, (rx, ry, rz, rrot) in enumerate([
-        (-1.25, 1.18, 2.12, (0.55, 0.20, 0.18)),
-        (-0.42, 1.24, 2.38, (0.40, -0.24, -0.15)),
-        (0.38, 1.22, 2.28, (0.62, 0.15, 0.22)),
-        (1.18, 1.16, 2.02, (0.48, -0.18, -0.20)),
-    ]):
-        add_cyl(parts, f"Rebar_{ri}", (rx, ry, rz), 0.032, 0.028, 1.05, rebar, rot=rrot, segs=8)
-
-    # 3 descending step lanes (13 steps, slope rises toward +Y)
+    # 1. Brushed stainless-steel access floor landing & lane comb plates (front at -Y)
+    add_box(parts, "LandingPlate", (0.0, -1.80, 0.025), (5.24, 0.90, 0.05), steel)
     lane_xs = [-1.62, 0.0, 1.62]
-    slope = math.radians(-28.0)
     for li, lx in enumerate(lane_xs):
-        add_box(parts, f"TrackBase_{li}", (lx, 0.10, 1.08), (1.10, 4.10, 0.20), dark_steel, rot=(slope, 0.0, 0.0))
-        for si in range(13):
-            t = si / 12.0
-            sy = -1.45 + t * 3.15
-            sz = 0.08 + t * 2.17
-            add_box(parts, f"Step_{li}_{si}", (lx, sy, sz), (1.02, 0.26, 0.10), dark_steel)
-            add_box(parts, f"StepLip_{li}_{si}", (lx, sy - 0.12, sz + 0.045), (1.02, 0.03, 0.025), brass)
+        add_box(parts, f"CombPlate_{li}", (lx, -1.38, 0.04), (1.06, 0.22, 0.06), dark_steel)
 
-    # 4 mahogany balustrades + black handrails + 12 classic globe lamps (torshery)
-    bal_xs = [-2.40, -0.81, 0.81, 2.40]
+    # 2. Solid sloped structural escalator ramp wedge underneath steps (zero hollow gaps)
+    add_extruded_yz_profile(
+        parts, "UnderRampBed", 0.0, 5.10,
+        [(-1.35, 0.0), (2.10, 0.0), (2.10, 2.00), (-1.35, 0.04)],
+        dark_steel,
+    )
+
+    # 3. 3 lanes x 16 interlocking aluminum steps with solid vertical risers & yellow safety borders
+    num_steps = 16
+    y_start = -1.35
+    y_end = 1.95
+    dy = (y_end - y_start) / num_steps
+    dz = dy * tan30
+    for li, lx in enumerate(lane_xs):
+        for si in range(num_steps):
+            sy = y_start + (si + 0.5) * dy
+            sz = 0.06 + (si + 0.5) * dz
+            add_box(parts, f"StepTread_{li}_{si}", (lx, sy, sz), (1.04, dy + 0.03, 0.045), step_metal)
+            add_box(parts, f"StepRiser_{li}_{si}", (lx, sy - dy * 0.5, sz - dz * 0.5), (1.04, 0.04, dz + 0.035), dark_steel)
+            # Signature Moscow Metro yellow safety border on front & side step edges
+            add_box(parts, f"StepLipY_{li}_{si}", (lx, sy - dy * 0.5 + 0.015, sz + 0.024), (1.04, 0.036, 0.012), safety_yellow)
+            for sx in (-0.495, 0.495):
+                add_box(parts, f"StepSideY_{li}_{si}_{sx:.2f}", (lx + sx, sy, sz + 0.024), (0.045, dy + 0.01, 0.012), safety_yellow)
+
+    # 4. 4 solid grounded balustrades (outer marble w/ granite plinth; inner mahogany w/ steel skirt) + sloped black handrails
+    bal_xs = [-2.42, -0.81, 0.81, 2.42]
+    slope_dy = 2.08 - (-1.35)
+    z_top_back = 0.90 + slope_dy * tan30
+    slope_len = math.hypot(slope_dy, z_top_back - 0.90)
+    y_mid = (-1.35 + 2.08) * 0.5
+    z_mid = (0.90 + z_top_back) * 0.5
+
     for bi, bx in enumerate(bal_xs):
-        add_box(parts, f"BalFoot_{bi}", (bx, -1.78, 0.46), (0.32, 0.70, 0.92), mahogany)
-        add_box(parts, f"BalSlope_{bi}", (bx, 0.10, 1.52), (0.28, 4.10, 0.92), mahogany, rot=(slope, 0.0, 0.0))
-        add_box(parts, f"BalTrim_{bi}", (bx, 0.10, 2.00), (0.32, 4.16, 0.08), steel, rot=(slope, 0.0, 0.0))
-        add_box(parts, f"Rail_{bi}", (bx, 0.10, 2.06), (0.22, 4.20, 0.09), rubber, rot=(slope, 0.0, 0.0))
-        add_cyl(parts, f"RailNose_{bi}", (bx, -1.80, 0.96), 0.11, 0.11, 0.26, rubber, rot=(math.pi * 0.5, 0.0, 0.0), segs=10)
-        for lj, (ly, lz) in enumerate([(-1.45, 1.15), (-0.15, 1.85), (1.05, 2.50)]):
-            add_cyl(parts, f"LampStem_{bi}_{lj}", (bx, ly, lz + 0.14), 0.045, 0.035, 0.28, brass, segs=10)
-            add_sphere(parts, f"LampGlobe_{bi}_{lj}", (bx, ly, lz + 0.34), 0.14, globe, scale=(1.15, 1.15, 0.85), segs=12, rings=8)
+        is_outer = bi in (0, 3)
+        bw = 0.36 if is_outer else 0.34
+        body_mat = marble if is_outer else mahogany
+        skirt_mat = granite if is_outer else steel
+
+        add_extruded_yz_profile(
+            parts, f"Balustrade_{bi}", bx, bw,
+            [(-2.05, 0.0), (2.08, 0.0), (2.08, z_top_back), (-1.35, 0.90), (-2.05, 0.90)],
+            body_mat,
+        )
+        add_box(parts, f"BalSkirtFront_{bi}", (bx, -1.70, 0.09), (bw + 0.02, 0.72, 0.18), skirt_mat)
+        # Stainless deck molding & continuous rubber handrail: horizontal front apron + +30 deg upward ramp
+        add_box(parts, f"CapFlat_{bi}", (bx, -1.70, 0.915), (bw + 0.03, 0.72, 0.04), steel)
+        add_box(parts, f"RailFlat_{bi}", (bx, -1.70, 0.960), (bw - 0.06, 0.72, 0.07), rubber)
+        add_box(
+            parts, f"CapSlope_{bi}",
+            (bx, y_mid - 0.015 * sin30, z_mid + 0.015 * cos30),
+            (bw + 0.03, slope_len, 0.04), steel, rot=(theta, 0.0, 0.0),
+        )
+        add_box(
+            parts, f"RailSlope_{bi}",
+            (bx, y_mid - 0.060 * sin30, z_mid + 0.060 * cos30),
+            (bw - 0.06, slope_len, 0.07), rubber, rot=(theta, 0.0, 0.0),
+        )
+        # Rounded front C-loop handrail return nose + brushed kickplate
+        add_cyl(parts, f"RailNose_{bi}", (bx, -2.06, 0.915), 0.08, 0.08, bw - 0.05, rubber, rot=(0.0, math.pi * 0.5, 0.0), segs=12)
+        add_box(parts, f"RailReturn_{bi}", (bx, -2.01, 0.79), (bw - 0.07, 0.14, 0.16), rubber)
+        add_box(parts, f"NewelThroat_{bi}", (bx, -2.05, 0.36), (bw - 0.08, 0.05, 0.62), steel)
+        # Front lane indicator light (green open / red stop)
+        led_mat = led_red if bi == 1 else led_green
+        add_box(parts, f"EntryLed_{bi}", (bx, -2.08, 0.64), (0.09, 0.03, 0.09), led_mat)
+
+    # 5. Classic Komsomolskaya cast-bronze pedestal globe lamps ("торшеры") on inner balustrades
+    for bx in (-0.81, 0.81):
+        for lj, ly in enumerate((-0.90, 0.30, 1.45)):
+            lz = 0.96 + (ly + 1.35) * tan30
+            add_cyl(parts, f"LampBase_{bx:.2f}_{lj}", (bx, ly, lz + 0.04), 0.11, 0.08, 0.12, brass, segs=10)
+            add_cyl(parts, f"LampStem_{bx:.2f}_{lj}", (bx, ly, lz + 0.23), 0.062, 0.042, 0.28, brass, segs=10)
+            add_cyl(parts, f"LampCollar_{bx:.2f}_{lj}", (bx, ly, lz + 0.38), 0.048, 0.115, 0.05, brass, segs=12)
+            add_sphere(parts, f"LampGlobe_{bx:.2f}_{lj}", (bx, ly, lz + 0.51), 0.14, globe, scale=(1.05, 1.05, 0.95), segs=14, rings=10)
+
+    # 6. Classical semicircular arched Moscow Metro portal wall + dark tunnel mouth
+    arch_r = 2.24
+    arch_cz = 0.78
+    arch_pts = [(-2.70, 0.0), (-arch_r, 0.0), (-arch_r, arch_cz)]
+    n_arc = 16
+    for ai in range(1, n_arc):
+        ang = math.pi * (1.0 - ai / n_arc)
+        arch_pts.append((math.cos(ang) * arch_r, arch_cz + math.sin(ang) * arch_r))
+    arch_pts.extend([(arch_r, arch_cz), (arch_r, 0.0), (2.70, 0.0), (2.70, 3.24), (-2.70, 3.24)])
+    add_extruded_xz_profile(parts, "PortalArchWall", 2.08, 0.34, arch_pts, marble)
+    add_box(parts, "PortalCornice", (0.0, 2.04, 3.23), (5.52, 0.44, 0.14), granite)
+    add_box(parts, "PortalKeystone", (0.0, 1.91, 3.07), (0.38, 0.16, 0.34), granite)
+    add_box(parts, "PortalBackVoid", (0.0, 2.22, 1.60), (4.54, 0.06, 3.10), tunnel_void)
+
+    # 7. Grounded upper tunnel cave-in slabs wedged inside the arch mouth on top of steps
+    add_box(parts, "CollapsedSlabL", (-0.84, 1.72, 2.38), (1.88, 0.88, 0.32), concrete, rot=(0.34, -0.20, 0.18))
+    add_box(parts, "CollapsedSlabR", (0.86, 1.78, 2.34), (1.82, 0.84, 0.30), concrete, rot=(-0.26, 0.22, -0.15))
+    add_box(parts, "RubbleChunkA", (-1.45, 1.56, 2.06), (0.76, 0.62, 0.42), granite, rot=(0.24, 0.12, -0.22))
+    add_box(parts, "RubbleChunkB", (0.04, 1.62, 2.12), (0.94, 0.68, 0.44), concrete, rot=(-0.18, -0.14, 0.24))
+    add_box(parts, "RubbleChunkC", (1.44, 1.54, 2.02), (0.74, 0.58, 0.40), granite, rot=(0.22, -0.16, 0.16))
+    for ri, (rx, ry, rz, rrot) in enumerate([
+        (-0.98, 1.48, 2.48, (0.62, 0.22, 0.18)),
+        (0.28, 1.52, 2.54, (0.52, -0.24, -0.14)),
+        (1.12, 1.46, 2.42, (0.58, 0.16, -0.22)),
+    ]):
+        add_cyl(parts, f"Rebar_{ri}", (rx, ry, rz), 0.028, 0.024, 0.72, rebar, rot=rrot, segs=8)
 
     export_parts(parts, "metro_escalator.glb")
 
