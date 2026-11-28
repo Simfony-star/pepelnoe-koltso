@@ -436,8 +436,18 @@ func sell_building(id: int, team: int = 0) -> int:
 	return refund_amt
 
 
+func metro_income_rate() -> float:
+	if is_instance_valid(grid) and str(grid.map_id) == "moscow_city":
+		return 12.0
+	return 5.0
+
+
 func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
-	var is_5g: bool = is_instance_valid(grid) and str(grid.map_id) == "patriki"
+	var mid: String = str(grid.map_id) if is_instance_valid(grid) else ""
+	var is_5g: bool = mid == "patriki"
+	var is_dc: bool = mid == "moscow_city"
+	var cap_gain_txt := "Вышка 5G захвачена · +5 кр/с и обзор!" if is_5g else ("Дата-центр захвачен · +12 кр/с и обзор!" if is_dc else "Станция метро захвачена · +5 кр/с и обзор!")
+	var cap_lost_txt := "Противник захватил вышку 5G!" if is_5g else ("Противник захватил дата-центр!" if is_dc else "Противник захватил станцию метро!")
 	for m: Dictionary in metro_points:
 		var c0 := 0
 		var c1 := 0
@@ -457,9 +467,9 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 					m.owner = 0
 					m.progress = 1.0
 					metro_captured.emit(int(m.idx), 0, mpos)
-					_notify_team(0, "Вышка 5G захвачена · +5 кр/с и обзор!" if is_5g else "Станция метро захвачена · +5 кр/с и обзор!")
+					_notify_team(0, cap_gain_txt)
 					if was_rival:
-						_notify_team(1, "Противник захватил вышку 5G!" if is_5g else "Противник захватил станцию метро!")
+						_notify_team(1, cap_lost_txt)
 		elif c1 > 0 and c0 == 0:
 			if int(m.owner) != 1:
 				if int(m.capturing_team) != 1:
@@ -471,9 +481,9 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 					m.owner = 1
 					m.progress = 1.0
 					metro_captured.emit(int(m.idx), 1, mpos)
-					_notify_team(1, "Вышка 5G захвачена · +5 кр/с и обзор!" if is_5g else "Станция метро захвачена · +5 кр/с и обзор!")
+					_notify_team(1, cap_gain_txt)
 					if was_player:
-						_notify_team(0, "Противник захватил вышку 5G!" if is_5g else "Противник захватил станцию метро!")
+						_notify_team(0, cap_lost_txt)
 		elif c0 == 0 and c1 == 0 and int(m.owner) < 0 and not metro_manual_hack_team0:
 			m.progress = maxf(0.0, float(m.progress) - dt * 0.12)
 			if float(m.progress) <= 0.001:
@@ -513,6 +523,9 @@ func _lost_facility(id: int) -> void:
 
 
 func order_harvester(team: int = 0) -> bool:
+	if not is_building_allowed("refinery"):
+		_notify_team(team, "Сбор лития отключён · доход приносят дата-центры")
+		return false
 	if harvest_orders[team] >= 0.0:
 		_notify_team(team, "Харвестер уже заказан")
 		return false
@@ -571,13 +584,15 @@ func _step(dt: float) -> void:
 		if randf() < cost_f or float(b.hp) + heal >= float(b.max_hp) - 0.01:
 			pay(int(b.team), maxi(1, roundi(cost_f)))
 		b.hp = minf(float(b.max_hp), float(b.hp) + heal)
+	var m_rate: float = metro_income_rate()
+	var m_chunk: int = 12 if m_rate >= 10.0 else 10
 	for m: Dictionary in metro_points:
 		var own: int = int(m.owner)
 		if own == 0 or own == 1:
-			m.income_acc = float(m.income_acc) + 5.0 * dt
-			if float(m.income_acc) >= 10.0:
-				m.income_acc = float(m.income_acc) - 10.0
-				deliver(own, 10, Vector3(m.pos))
+			m.income_acc = float(m.income_acc) + m_rate * dt
+			if float(m.income_acc) >= float(m_chunk):
+				m.income_acc = float(m.income_acc) - float(m_chunk)
+				deliver(own, m_chunk, Vector3(m.pos))
 	var finished := false
 	for b: Dictionary in buildings.values():
 		if b.ready:

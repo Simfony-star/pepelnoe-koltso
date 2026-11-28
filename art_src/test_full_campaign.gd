@@ -532,7 +532,62 @@ func _run_all() -> void:
 	d_z2_win.queue_free()
 	await process_frame
 
-	# 5c. Z4 (MKAD Timed): Timer expiration ends in defeat + MapEvents + Radio offset + Destructible biome sign + Landmark click
+	# 5c. Z3 (Moscow-City Data Center Skirmish): 0 lithium, no refinery/harvesters, 3 Data Centers (+12 cr/s), AI works without refinery, 5 City GLBs, no Alisa
+	var d_z3 := _spawn_district(0, 1, "z3")
+	await process_frame
+	assert(d_z3.economy.ore_left.is_empty(), "Z3 Moscow-City must have 0 lithium deposits")
+	assert(d_z3.economy.metro_points.size() == 3 and is_equal_approx(d_z3.economy.metro_income_rate(), 12.0), "Z3 must have 3 Data Centers paying 12 cr/s each")
+	assert(not d_z3.economy.is_building_allowed("refinery"), "Z3 must disallow refinery")
+	assert(not d_z3.panel.cards.refinery.button.visible, "Z3 must hide refinery card")
+	assert(d_z3.panel.order_button.disabled, "Z3 must disable harvester order button")
+	assert(not d_z3.economy.order_harvester(0) and d_z3.economy.harvesters.is_empty(), "Z3 must reject harvester orders and spawn 0 harvesters")
+	for glb_city: String in [
+		"res://assets/models/city_evolution_tower.glb",
+		"res://assets/models/city_federation_tower.glb",
+		"res://assets/models/city_mercury_tower.glb",
+		"res://assets/models/city_bagration_bridge.glb",
+		"res://assets/models/city_datacenter_node.glb"
+	]:
+		assert(ResourceLoader.exists(glb_city), "Missing Moscow-City GLB: " + glb_city)
+	for city_node: String in [
+		"District_city_evolution_tower",
+		"District_city_federation_tower",
+		"District_city_mercury_tower",
+		"District_city_bagration_bridge",
+		"District_city_datacenter_node"
+	]:
+		assert(d_z3.get_node_or_null("Scenery/" + city_node) is MultiMeshInstance3D, "Z3 Scenery missing MultiMeshInstance3D " + city_node)
+	assert(d_z3.get_node_or_null("Scenery/District_moscow_metro") == null, "Z3 Moscow-City must not instantiate street metro pavilions")
+	d_z3.economy.metro_points[0].owner = 0
+	var z3_c0: int = int(d_z3.economy.balances[0])
+	d_z3.advance_match(1.25)
+	assert(int(d_z3.economy.balances[0]) >= z3_c0 + 12, "Z3 captured Data Center must deliver +12 passive credits")
+	for _z3_i in 44:
+		d_z3.advance_match(0.5)
+	var z3_ai_bld := 0
+	var z3_ai_ref := 0
+	for b_z3: Dictionary in d_z3.economy.buildings.values():
+		if int(b_z3.team) == 1:
+			z3_ai_bld += 1
+			if str(b_z3.kind) == "refinery":
+				z3_ai_ref += 1
+	assert(z3_ai_bld >= 2 and z3_ai_ref == 0 and d_z3.economy.harvesters.is_empty(), "Z3 AI must expand without refinery and spawn 0 harvesters (bld=%d ref=%d)" % [z3_ai_bld, z3_ai_ref])
+	var m_z3 := CampaignData.get_mission("z3")
+	assert(m_z3.cast == ["max", "serega", "lena", "igor"], "Z3 cast must be Max, Serega, Lena, Igor (no Alisa)")
+	for z3_sec: Variant in [m_z3.briefing, m_z3.epilogue_win, m_z3.epilogue_lose]:
+		for fr: Dictionary in z3_sec:
+			assert(str(fr.speaker) != "alisa", "Z3 briefing/epilogue must not feature Alisa")
+	for rk_z3: String in ["intro", "act1", "side", "act2", "act3", "on_metro", "on_barracks", "on_attack"]:
+		assert(m_z3.radio_script.has(rk_z3) and not (m_z3.radio_script[rk_z3] as Array).is_empty(), "Z3 radio_script missing " + rk_z3)
+		for rl: Dictionary in m_z3.radio_script[rk_z3]:
+			assert(str(rl.speaker) != "alisa", "Z3 radio_script must not feature Alisa")
+	assert(bool(d_z3.objectives_rows["primary_goal"].get("primary", false)), "Z3 primary_goal must be primary=true")
+	assert(d_z3.objectives_rows.has("metro") and d_z3.objectives_rows.has("barracks") and d_z3.objectives_rows.has("turret") and not d_z3.objectives_rows.has("ruin"), "Z3 objectives must drop ruin and use metro/barracks/turret")
+	d_z3.sound.silence()
+	d_z3.queue_free()
+	await process_frame
+
+	# 5d. Z4 (MKAD Timed): Timer expiration ends in defeat + MapEvents + Radio offset + Destructible biome sign + Landmark click
 	var d_z4 := _spawn_district(0, 1, "z4")
 	await process_frame
 	assert(d_z4.mission_timer_mode == "timed" and d_z4.mission_timer_left > 475.0 and d_z4.mission_timer_left <= 480.0, "Z4 must init 480s timed clock")

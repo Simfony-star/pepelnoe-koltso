@@ -178,8 +178,8 @@ func _init() -> void:
 		var sc_m := Node3D.new()
 		root.add_child(sc_m)
 		var lamps_m: Dictionary = DistrictArt.populate(sc_m, grid)
-		if mp_name == "metro_komsomolskaya":
-			assert(lamps_m.is_empty(), "metro_komsomolskaya solo spec-op must have 0 lithium deposits")
+		if mp_name in ["metro_komsomolskaya", "moscow_city"]:
+			assert(lamps_m.is_empty(), "%s must have 0 lithium deposits" % mp_name)
 		else:
 			assert(lamps_m.size() >= 12, "lithium lamps missing in %s" % mp_name)
 		sc_m.queue_free()

@@ -2200,10 +2200,14 @@ func _jump_to_event() -> void:
 func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	last_event_pos = pos
 	var mine: bool = owner == local_team
-	var is_5g: bool = is_instance_valid(grid) and str(grid.map_id) == "patriki"
+	var mid_m: String = str(grid.map_id) if is_instance_valid(grid) else ""
+	var is_5g: bool = mid_m == "patriki"
+	var is_dc: bool = mid_m == "moscow_city"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if not mission_spec_op_mode:
-		tactics.add_popup(pos + Vector3.UP * 1.5, ("ВЫШКА 5G +5/с" if is_5g else "МЕТРО +5/с") if mine else ("ВЫШКА 5G ПОТЕРЯНА" if is_5g else "МЕТРО ПОТЕРЯНО"), Color("#89e7c2") if mine else Color("#ff8a65"))
+		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else "МЕТРО +5/с")
+		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else "МЕТРО ПОТЕРЯНО")
+		tactics.add_popup(pos + Vector3.UP * 1.5, pop_gain if mine else pop_lost, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if is_instance_valid(sound): sound.play("ready" if mine else "alert", -6.0)
 	if grid.is_underground:
 		grid.unlock_doors_for_terminal(idx)
@@ -2254,7 +2258,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if mine and not pvp_mode and not objectives_done.metro:
 		objectives_done.metro = true
 		economy.deliver(0, 150, pos)
-		panel.show_message("Задача выполнена: Станция метро захвачена (+150 кр.)!")
+		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else "Задача выполнена: Станция метро захвачена (+150 кр.)!")
 		if is_instance_valid(campaign_director):
 			campaign_director.on_metro_captured()
 
@@ -2707,6 +2711,7 @@ func choose_cell(cell: Vector2i) -> void:
 			"arbat_stage": "Сцена Старого Арбата · штраф за децибелы после 23:00",
 			"city_fed": "Башня «Федерация» · майнинг-ферма на 92-м этаже",
 			"city_evo": "Башня «Эволюция» · закручена по спирали выгорания",
+			"city_mercury": "Башня «Меркурий» · золотой фасад на ипотечных бонусах",
 			"city_datacenter": "Дата-центр Сити · кулеры гудят громче ипотеки",
 			"zil_tower40": "Долгострой «ЗИЛ-40» · сдача объекта перенесена в вечность",
 			"zil_crane": "Башенный кран ЗИЛа · поднимает цены на стройматериалы",

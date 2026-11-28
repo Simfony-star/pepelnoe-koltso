@@ -701,6 +701,14 @@ func refresh(selected_kind: String, picked_id: int, pick_type: String, preview: 
 		hint.add_theme_color_override("font_color",MUTED)
 
 func update_order() -> void:
+	if not economy.is_building_allowed("refinery"):
+		order_button.disabled = true
+		order_cost.text = "---"
+		order_cost.add_theme_color_override("font_color", MUTED)
+		order_fill.size.x = 0.0
+		order_status.text = "Сбор запрещён · доход от 3 дата-центров"
+		order_button.tooltip_text = order_status.text
+		return
 	var refinery := false
 	for b: Dictionary in economy.buildings.values():
 		if b.kind == "refinery" and b.ready and b.get("team",0) == economy.local_team:

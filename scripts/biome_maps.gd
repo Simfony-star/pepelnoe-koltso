@@ -100,14 +100,15 @@ static func build_grid(grid: Node, map_id: String) -> void:
 				if grid.is_inside(nc) and grid.kind_at(nc) != TILE_WATER and grid.kind_at(nc) != TILE_RUBBLE:
 					grid._tiles[nc.y * cells + nc.x] = TILE_ROAD
 
-	# 8 Balanced Lithium Deposits (well outside base yards, roads, water & landmarks)
-	var ores := [
-		Vector2i(15, 4), Vector2i(4, 15),
-		Vector2i(19, 8), Vector2i(6, 21), Vector2i(40, 17), Vector2i(21, 39),
-		Vector2i(33, 43), Vector2i(43, 32)
-	]
-	for center: Vector2i in ores:
-		_ore_field(grid, center)
+	# 8 Balanced Lithium Deposits (omitted on moscow_city where Data Centers drive economy)
+	if map_id != "moscow_city":
+		var ores := [
+			Vector2i(15, 4), Vector2i(4, 15),
+			Vector2i(19, 8), Vector2i(6, 21), Vector2i(40, 17), Vector2i(21, 39),
+			Vector2i(33, 43), Vector2i(43, 32)
+		]
+		for center: Vector2i in ores:
+			_ore_field(grid, center)
 
 	# Crater accents outside bases
 	for cr: Vector2i in [Vector2i(14, 14), Vector2i(31, 16), Vector2i(16, 32)]:
@@ -214,7 +215,7 @@ static func _build_moscow_city(grid: Node) -> void:
 	grid.landmark_plots = {
 		"city_fed": Rect2i(16, 15, 3, 3),
 		"city_evo": Rect2i(28, 15, 3, 3),
-		"city_datacenter": Rect2i(17, 28, 3, 2)
+		"city_mercury": Rect2i(16, 27, 3, 3)
 	}
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
@@ -524,17 +525,62 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		var bridge_xs := [13.0, 24.5, 36.0] if mid == "moscow_city" else ([14.0, 24.0, 34.0] if mid == "ostankino" else [13.0, 24.5, 35.0])
 		for bx in bridge_xs:
 			var bpos := Vector3(bx * step - half, 0.0, (wz + wh * 0.5) * step - half)
-			var bw := 8.5 if (mid == "moscow_city" and absf(bx - 24.5) < 1.0) else 6.2
-			art.box(bpos + Vector3(0.0, 0.05, 0.0), Vector3(bw, 0.24, wh * step + 1.4), Color("#3b444f"))
 			if mid == "moscow_city" and absf(bx - 24.5) < 1.0:
-				# Bagration glazed pedestrian canopy arches
-				art.part("shelter_glass", bpos + Vector3(0.0, 2.2, 0.0), Vector3(bw * 0.92, 2.4, wh * step + 1.0), Color("#7be0ff"))
-				art.box(bpos + Vector3(0.0, 3.45, 0.0), Vector3(bw * 0.96, 0.18, wh * step + 1.2), Color("#586e82"))
+				# Bespoke Blender Bagration glazed sky-bridge
+				art.place_glb("city_bagration_bridge", Transform3D(Basis.IDENTITY, bpos))
+				for lz in [-4.2, 0.0, 4.2]:
+					art.part("lamp_pool", bpos + Vector3(0.0, 0.07, lz), Vector3(6.2, 1.0, 3.8), Color("#4fe8ff"))
+			elif mid == "moscow_city":
+				# Flanked cyber road bridges with granite parapets, piers & streetlamps
+				var span_z := wh * step + 2.0
+				art.box(bpos + Vector3(0.0, -0.14, 0.0), Vector3(9.2, 0.36, span_z), Color("#2d3642"))
+				for sx in [-4.15, 4.15]:
+					for sz in [-2.6, 2.6]:
+						art.box(bpos + Vector3(sx, -0.58, sz), Vector3(0.75, 1.24, 1.45), Color("#586370"))
+				for sx in [-4.45, 4.45]:
+					art.box(bpos + Vector3(sx, 0.28, 0.0), Vector3(0.32, 0.44, span_z), Color("#4e5a68"))
+					art.part("city_lamp", bpos + Vector3(sx * 0.94, 0.53, 0.0), Vector3(0.09, 0.06, span_z - 0.6), Color("#4fe8ff"))
+					for sz in [-3.4, 3.4]:
+						art.box(bpos + Vector3(sx, 1.45, sz), Vector3(0.11, 2.35, 0.11), Color("#26313d"))
+						art.part("city_lamp", bpos + Vector3(sx * 0.93, 2.58, sz), Vector3(0.42, 0.12, 0.16), Color("#5ef0ff"))
+						art.part("lamp_pool", bpos + Vector3(sx * 0.62, 0.07, sz), Vector3(3.6, 1.0, 3.6), Color("#4fe8ff"))
+			else:
+				var bw := 6.2
+				art.box(bpos + Vector3(0.0, 0.05, 0.0), Vector3(bw, 0.24, wh * step + 1.4), Color("#3b444f"))
+
+		# Granite canal embankments, parapets & cyber waterfront lamps along moscow_city banks
+		if mid == "moscow_city":
+			var z_north := wz * step - half - 0.14
+			var z_south := (wz + wh) * step - half + 0.14
+			for span: Vector2i in [Vector2i(0, 11), Vector2i(15, 22), Vector2i(27, 34), Vector2i(38, 48)]:
+				var cx := (float(span.x + span.y) * 0.5) * step - half
+				var slen := float(span.y - span.x) * step
+				for bz: float in [z_north, z_south]:
+					var is_n: bool = bz < (wz + wh * 0.5) * step - half
+					art.box(Vector3(cx, -0.34, bz + (0.28 if is_n else -0.28)), Vector3(slen, 0.96, 0.64), Color("#444d59"))
+					art.box(Vector3(cx, 0.22, bz), Vector3(slen, 0.42, 0.30), Color("#636e7d"))
+					art.part("city_lamp", Vector3(cx, 0.45, bz), Vector3(slen - 0.3, 0.06, 0.09), Color("#4fe8ff"))
+				var lx := float(span.x) * step - half + 2.4
+				var lx_end := float(span.y) * step - half - 2.0
+				while lx <= lx_end:
+					for side_i in 2:
+						var bz := z_north if side_i == 0 else z_south
+						var arm_dir := 0.26 if side_i == 0 else -0.26
+						art.box(Vector3(lx, 1.35, bz), Vector3(0.11, 2.25, 0.11), Color("#26313d"))
+						art.part("city_lamp", Vector3(lx, 2.45, bz + arm_dir), Vector3(0.16, 0.10, 0.46), Color("#5ef0ff"))
+						art.part("lamp_pool", Vector3(lx, 0.05, bz + (-1.1 if side_i == 0 else 1.1)), Vector3(3.4, 1.0, 3.0), Color("#4fe8ff"))
+					lx += 7.2
 
 	# Build unique architectural landmarks per biome
 	_build_biome_landmarks(art, grid, mid)
-	for i in grid.metro_cells.size():
-		DistrictArt._metro(art, grid, i)
+	if mid == "moscow_city":
+		for i in grid.metro_cells.size():
+			var dc_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
+			art.place_glb("city_datacenter_node", Transform3D(Basis.IDENTITY, dc_pos))
+			art.part("lamp_pool", dc_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.8, 1.0, 4.8), Color("#4fe8ff"))
+	else:
+		for i in grid.metro_cells.size():
+			DistrictArt._metro(art, grid, i)
 
 	# Lithium & ground props
 	for z: int in grid.CELLS:
@@ -623,18 +669,15 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.box(c + Vector3(1.4, 2.0, -1.2), Vector3(0.25, 2.4, 0.25), Color("#586570"))
 				art.box(c + Vector3(0, 3.2, -1.2), Vector3(3.2, 0.25, 0.35), Color("#586570"))
 				art.part("city_lamp", c + Vector3(0, 2.9, -1.0), Vector3(2.6, 0.35, 0.14), Color("#4fe8ff"))
-			"city_fed", "city_evo":
-				# Towering Moscow-City cyber glass towers
-				var h := 14.5 if lname == "city_fed" else 12.2
-				art.box(c + Vector3(0, h * 0.5, 0), Vector3(4.8, h, 4.8), Color("#1e2d3b"))
-				art.part("glass", c + Vector3(0, h * 0.52, 0), Vector3(5.05, h * 0.88, 5.05), Color("#3f8cb5"))
-				for floor_i in range(3, int(h), 3):
-					art.part("city_lamp", c + Vector3(0, float(floor_i), 0), Vector3(5.16, 0.16, 5.16), Color("#5ef0ff"))
-			"city_datacenter":
-				# Glowing cyan server rack compound
-				art.box(c + Vector3(0, 1.4, 0), Vector3(6.8, 2.8, 3.2), Color("#222b33"))
-				for rx in [-2.2, -0.7, 0.8, 2.3]:
-					art.part("city_lamp", c + Vector3(rx, 1.5, 1.66), Vector3(0.7, 1.8, 0.08), Color("#42e8ff"))
+			"city_fed":
+				art.place_glb("city_federation_tower", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(8.2, 1.0, 7.6), Color("#4fe8ff"))
+			"city_evo":
+				art.place_glb("city_evolution_tower", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(8.0, 1.0, 8.0), Color("#4fe8ff"))
+			"city_mercury":
+				art.place_glb("city_mercury_tower", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(8.0, 1.0, 8.0), Color("#ffc468"))
 			"zil_tower40":
 				# Half-built 40-story concrete skeleton with orange safety rails
 				art.box(c + Vector3(0, 5.2, 0), Vector3(6.2, 10.4, 6.2), Color("#8a857e"))
@@ -756,7 +799,6 @@ static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
 	}
 	var holder := HumorProps.ensure_holder(parent)
 	var s_list: Array = presets.get(mid, [])
-	if not s_list.is_empty():
-		var s: Dictionary = s_list[0]
+	for s: Dictionary in s_list:
 		var pos: Vector3 = grid.cell_center(s.cell)
 		HumorProps._make_sign(holder, pos, float(s.yaw), str(s.txt), Color("#131a21"), s.bd, Color("#f6eed9"), 2.10, 0.76, 48, 0.85)

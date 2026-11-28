@@ -278,10 +278,11 @@ func _run_base(prof: Dictionary) -> void:
 		if b.kind == "yard" and b.ready:
 			has_yard = true
 
+	var uses_refinery: bool = economy.is_building_allowed("refinery")
 	var built_this_tick := false
 	if has_yard:
-		# 1. Power emergency always comes first once opening refinery exists
-		if stock.has("refinery") and economy.demand_by_team[TEAM] > economy.supply_by_team[TEAM]:
+		# 1. Power emergency always comes first once opening refinery exists (or immediately on no-refinery maps)
+		if (stock.has("refinery") or not uses_refinery) and economy.demand_by_team[TEAM] > economy.supply_by_team[TEAM]:
 			if int(stock.get("generator", 0)) < int(prof.generators):
 				built_this_tick = _build("generator", false)
 		# 2. Core opening sequence (non-blocking: if we can't afford factory yet, barracks can still train!)
@@ -298,24 +299,25 @@ func _run_base(prof: Dictionary) -> void:
 		if not built_this_tick and economy.is_building_allowed("turret") and have_turrets < wanted_turrets and (waves_sent >= 1 or difficulty >= 1) and economy.balances[TEAM] >= 185:
 			built_this_tick = _build_turret(prof)
 		# 4. Mid-game economy expansion (2nd refinery)
-		if not commando_mode and not built_this_tick and economy.is_building_allowed("refinery") and int(stock.get("refinery", 0)) < int(prof.refineries) and elapsed >= 95.0 and economy.balances[TEAM] >= 360:
+		if not commando_mode and not built_this_tick and uses_refinery and int(stock.get("refinery", 0)) < int(prof.refineries) and elapsed >= 95.0 and economy.balances[TEAM] >= 360:
 			built_this_tick = _build_at("refinery", SITES.refinery_2, bool(prof.slabs))
 		# 5. Late-game dual factory production
 		if not commando_mode and not built_this_tick and economy.is_building_allowed("factory") and int(stock.get("factory", 0)) < int(prof.factories) and elapsed >= 165.0 and economy.balances[TEAM] >= 480:
 			built_this_tick = _build_at("factory", SITES.factory_2, bool(prof.slabs))
 
-	if not stock.has("refinery"):
+	if uses_refinery and not stock.has("refinery"):
 		return
 
 	# Keep harvester fleet topped up
-	var harvesters := 0
-	for h: Dictionary in economy.harvesters.values():
-		if h.team == TEAM:
-			harvesters += 1
-	var wanted_harv: int = mini(1, int(prof.harvesters)) if commando_mode else int(prof.harvesters)
-	if harvesters < wanted_harv and economy.harvest_orders[TEAM] < 0.0:
-		if economy.order_harvester(TEAM):
-			return
+	if uses_refinery:
+		var harvesters := 0
+		for h: Dictionary in economy.harvesters.values():
+			if h.team == TEAM:
+				harvesters += 1
+		var wanted_harv: int = mini(1, int(prof.harvesters)) if commando_mode else int(prof.harvesters)
+		if harvesters < wanted_harv and economy.harvest_orders[TEAM] < 0.0:
+			if economy.order_harvester(TEAM):
+				return
 
 	# Parallel dual-line recruitment: fill both Barracks AND Factory queues!
 	_train_adaptive(stock, prof)
@@ -604,11 +606,18 @@ func _run_map_control() -> void:
 					best_u.job = "move"
 					guards.erase(best_u)
 					break
-	# 2. Contest neutral/player metro stations on Standard+ difficulty once enough garrison exists
-	if difficulty >= 1 and elapsed >= 35.0 and not commando_mode and guards.size() >= 3 and not economy.metro_points.is_empty():
+	# 2. Contest neutral/player capture points (early & aggressive on no-refinery Data Center maps!)
+	var dc_economy: bool = not economy.is_building_allowed("refinery")
+	var want_capture: bool = (dc_economy and elapsed >= 6.0 and guards.size() >= 1) or (difficulty >= 1 and elapsed >= 35.0 and guards.size() >= 3)
+	if want_capture and not commando_mode and not economy.metro_points.is_empty():
+		var targets: Array[Dictionary] = []
 		for mp: Dictionary in economy.metro_points:
-			if int(mp.owner) == TEAM:
-				continue
+			if int(mp.owner) != TEAM:
+				targets.append(mp)
+		var ai_home: Vector3 = grid.cell_center(grid.SPAWN_CELLS[TEAM])
+		targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return Vector3(a.pos).distance_squared_to(ai_home) < Vector3(b.pos).distance_squared_to(ai_home))
+		for mp: Dictionary in targets:
 			var mpos := Vector3(mp.pos)
 			if _player_turret_near(mpos, 11.0):
 				continue
