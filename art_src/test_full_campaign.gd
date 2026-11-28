@@ -428,6 +428,19 @@ func _run_all() -> void:
 	assert(vl_script.SPECS.has("alisa_hero") and vl_script.SPECS.has("survivor"), "Infantry flashlights must be registered in VehicleLights.SPECS")
 	var start_p_cnt := _team_unit_count(d_z2.combat, 0)
 	assert(start_p_cnt == 1 and d_z2.spec_op_hero_id >= 0 and str(d_z2.combat.units[d_z2.spec_op_hero_id].kind) == "alisa_hero", "Z2 must start solo with 1 Alisa hero unit")
+	# Z2 Narrative Purity + 5G Zombie Skin Verification
+	assert(d_z2.troops.zombie_5g_enemy_skin and d_z2.panel.zombie_5g_enemy_skin, "Z2 must enable 5G zombie enemy skinning")
+	for zv: Dictionary in d_z2.troops.views.values():
+		if int(zv.team) != 0:
+			assert(bool(zv.get("is_zombie_5g", false)) and is_instance_valid(zv.get("zombie_halo")), "Every Z2 enemy must have 5G zombie visuals & Zombie5GHalo")
+	var m_z2 := CampaignData.get_mission("z2")
+	assert(m_z2.cast == ["alisa"], "Z2 cast must contain only Alisa (secret solo descent)")
+	for z2_sec: Variant in [m_z2.briefing, m_z2.epilogue_win, m_z2.epilogue_lose]:
+		for fr: Dictionary in z2_sec:
+			assert(not (str(fr.speaker) in ["max", "serega", "dimon"]), "Z2 briefing/epilogue must exclude HQ/Order leaders")
+	for rk: String in m_z2.radio_script:
+		for rl: Dictionary in m_z2.radio_script[rk]:
+			assert(not (str(rl.speaker) in ["max", "serega", "dimon"]), "Z2 radio_script must exclude HQ/Order leaders")
 	# Strict progression, solid prop collision & train pit lock checks
 	assert(not d_z2.grid.is_walkable(Vector2i(6, 2)) and not d_z2.grid.is_walkable(Vector2i(13, 5)) and d_z2.grid.is_walkable(Vector2i(13, 6)), "Z2 escalator & turnstile wing must block while open turnstile aisle remains walkable")
 	assert(not d_z2.grid.is_walkable(Vector2i(17, 17)) and not d_z2.grid.is_walkable(Vector2i(17, 30)), "Z2 full train track pit must block at portals")

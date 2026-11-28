@@ -432,13 +432,14 @@ func _load_frame(idx: int) -> void:
 		p_st.border_color = accent
 	portrait_stripe.color = accent
 	portrait_rect.texture = _get_tex(str(ch.get("portrait", "")))
+	portrait_rect.modulate = Color(0.14, 0.24, 0.16, 1.0) if bool(fr.get("silhouette", false)) else Color.WHITE
 
 	var d_st := dialog_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	if d_st != null:
 		d_st.border_color = accent
-	speaker_lbl.text = str(ch.get("name", ""))
+	speaker_lbl.text = str(fr.get("speaker_override", ch.get("name", "")))
 	speaker_lbl.add_theme_color_override("font_color", accent)
-	role_lbl.text = str(ch.get("role", "")).to_upper()
+	role_lbl.text = str(fr.get("role_override", ch.get("role", ""))).to_upper()
 	_full_text = str(fr.get("text", ""))
 	text_lbl.text = ""
 

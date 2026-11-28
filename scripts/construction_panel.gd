@@ -75,6 +75,7 @@ var radar: Control
 var visibility_model: Node
 var combat: Node
 var rover_enemy_skin := false
+var zombie_5g_enemy_skin := false
 var selected_units: Array = []
 var tab := "build"
 var tab_build: Button
@@ -826,19 +827,26 @@ func show_unit(unit: Dictionary) -> void:
 	var rnk := int(unit.get("rank", 0))
 	var kills := int(unit.get("kills", 0))
 	var is_rkn_rover := rover_enemy_skin and int(unit.team) != economy.local_team
-	detail_kicker.text = ("РОБОТ РКН-ТЯН" if is_rkn_rover else ("ПРОТИВНИК" if unit.team != economy.local_team else "СВОЙ БОЕЦ")) + (" · РАНГ %d" % rnk if rnk > 0 else "")
-	if unit.team != economy.local_team:
-		detail_kicker.add_theme_color_override("font_color",ALERT)
-		detail_fill.color = ALERT
-	if is_rkn_rover:
-		if unit.kind in ["eva_mech", "mammoth_zhek", "howitzer", "carrier"]:
-			detail_title.text = "Тяжёлый ровер «Голиаф»"
-		elif unit.kind in ["buggy", "neuro", "apc", "craft"]:
-			detail_title.text = "Боевой ровер-доставщик"
-		else:
-			detail_title.text = "Робот-доставщик (РКН)"
+	var is_zombie_5g := zombie_5g_enemy_skin and int(unit.team) != economy.local_team
+	if is_zombie_5g:
+		detail_kicker.text = "ЗОМБИ 5G · «НАДЗОР-9000»" + (" · РАНГ %d" % rnk if rnk > 0 else "")
+		detail_kicker.add_theme_color_override("font_color", Color("#e068ff"))
+		detail_fill.color = Color("#cf4eff")
+		detail_title.text = "Пиро-зомби Ордена (5G)" if str(unit.kind) == "barista" else "Зомби Ордена (5G)"
 	else:
-		detail_title.text = spec.title
+		detail_kicker.text = ("РОБОТ РКН-ТЯН" if is_rkn_rover else ("ПРОТИВНИК" if unit.team != economy.local_team else "СВОЙ БОЕЦ")) + (" · РАНГ %d" % rnk if rnk > 0 else "")
+		if unit.team != economy.local_team:
+			detail_kicker.add_theme_color_override("font_color",ALERT)
+			detail_fill.color = ALERT
+		if is_rkn_rover:
+			if unit.kind in ["eva_mech", "mammoth_zhek", "howitzer", "carrier"]:
+				detail_title.text = "Тяжёлый ровер «Голиаф»"
+			elif unit.kind in ["buggy", "neuro", "apc", "craft"]:
+				detail_title.text = "Боевой ровер-доставщик"
+			else:
+				detail_title.text = "Робот-доставщик (РКН)"
+		else:
+			detail_title.text = spec.title
 	detail_line.text = "Здоровье %d / %d" % [ceili(unit.hp),ceili(unit.max_hp)]
 	var stat_str := "Урон %d · дальность %.1f м" % [roundi(float(spec.damage)),float(spec.range)]
 	if kills > 0:

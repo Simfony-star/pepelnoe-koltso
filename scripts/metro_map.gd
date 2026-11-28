@@ -556,6 +556,14 @@ static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: 
 		art.part("city_lamp", rp + Vector3(-0.22, 1.65, 0.40), Vector3(0.32, 0.08, 0.04), Color("#4ef2e0"))
 		art.part("city_lamp", rp + Vector3(0.24, 1.45, 0.40), Vector3(0.26, 0.08, 0.04), Color("#ffd95e"))
 
+	# 3 Eerie 5G Mind-Control Relay Emitters in non-blocking corners
+	for ep: Vector3 in [
+		grid.cell_center(Vector2i(13, 11)) + Vector3(0.45, 0.0, 0.45),
+		grid.cell_center(Vector2i(31, 18)) + Vector3(0.45, 0.0, -0.45),
+		grid.cell_center(Vector2i(46, 37)) + Vector3(0.45, 0.0, -0.45)
+	]:
+		_build_5g_emitter(art, ep)
+
 	# Architectural North gallery amber cove uplight strips on verified solid wall z=16
 	for cove_x: int in [25, 27, 29]:
 		var cp: Vector3 = grid.cell_center(Vector2i(cove_x, 16)) + Vector3(0.0, 3.16, 1.02)
@@ -582,6 +590,18 @@ static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: 
 		# Red doorway safety beacons on side jambs
 		art.part("city_lamp", dc + Vector3(-3.85, 2.85, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
 		art.part("city_lamp", dc + Vector3(3.85, 2.85, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
+
+
+static func _build_5g_emitter(art: DistrictArt.Pieces, pos: Vector3) -> void:
+	art.box(pos + Vector3(0.0, 0.24, 0.0), Vector3(0.76, 0.48, 0.76), Color("#181e28"))
+	art.box(pos + Vector3(0.0, 1.45, 0.0), Vector3(0.18, 2.55, 0.18), Color("#2c3644"))
+	for ai in 3:
+		var ang := float(ai) * TAU / 3.0
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		art.box(pos + Vector3(0.0, 2.35, 0.0) + dir * 0.18, Vector3(0.22, 0.62, 0.08), Color("#202938"), -ang + PI * 0.5)
+	art.part("city_lamp", pos + Vector3(0.0, 2.35, 0.0), Vector3(0.30, 0.50, 0.30), Color("#e846ff"))
+	art.part("city_lamp", pos + Vector3(0.0, 2.86, 0.0), Vector3(0.28, 0.22, 0.28), Color("#e846ff"))
+	art.part("lamp_pool", pos + Vector3(0.0, 0.04, 0.0), Vector3(4.2, 0.02, 4.2), Color("#c844ff"))
 
 
 static func _build_hazard_bar(art: DistrictArt.Pieces, center: Vector3, span: float, along_z: bool) -> void:

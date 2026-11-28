@@ -20,6 +20,7 @@ var sound:Node
 var on_turret_fire:=Callable()
 var interpolate_remote:=false
 var rover_enemy_skin:=false
+var zombie_5g_enemy_skin:=false
 var boss_audio_energy:=Vector4.ZERO
 
 func set_boss_audio_energy(e:Vector4)->void:
@@ -199,12 +200,16 @@ func _create(unit:Dictionary)->Dictionary:
 	body.add_child(_shadow(unit.kind))
 	var cslot:int=int(sim.economy.color_for(int(unit.team)))
 	var is_rover:bool=rover_enemy_skin and int(unit.team)!=sim.local_team and unit.kind!="rkn_boss"
+	var is_zombie_5g:bool=zombie_5g_enemy_skin and int(unit.team)!=sim.local_team and unit.kind!="rkn_boss"
 	var model:Node3D
+	var z_halo:Node3D=null
 	if is_rover:
 		var rtier:int=2 if unit.kind in ["eva_mech","mammoth_zhek","howitzer","carrier"] else (1 if unit.kind in Models.VEHICLES else 0)
 		model=Models.make_rover(rtier)
 	else:
 		model=Models.make(unit.kind,unit.faction,cslot)
+		if is_zombie_5g:
+			z_halo=_apply_zombie_5g_visual(model)
 	body.add_child(model)
 	var ring:=_ring(unit.kind)
 	body.add_child(ring)
@@ -234,7 +239,7 @@ func _create(unit:Dictionary)->Dictionary:
 			elif nname.begins_with("MiniDrone_") and not nname.begins_with("MiniDroneEye_"):
 				drones_a.append({"node":wn3,"pos0":wn3.position})
 	return {"body":body,"model":model,"ring":ring,"proj":lights.get("proj"),"vol":lights.get("vol"),
-		"is_rover":is_rover,"lidar":model.get_node_or_null("Lidar"),"flag":model.get_node_or_null("Flag"),
+		"is_rover":is_rover,"is_zombie_5g":is_zombie_5g,"zombie_halo":z_halo,"lidar":model.get_node_or_null("Lidar"),"flag":model.get_node_or_null("Flag"),
 		"pelvis":pelvis_n,"torso":model.find_child("Torso",true,false) as Node3D,
 		"leg_l":model.find_child("LegL",true,false) as Node3D,"shin_l":model.find_child("ShinL",true,false) as Node3D,
 		"leg_r":model.find_child("LegR",true,false) as Node3D,"shin_r":model.find_child("ShinR",true,false) as Node3D,
@@ -315,6 +320,77 @@ func _animate_biped(view:Dictionary, unit:Dictionary, mb:float, now:float, kick:
 		torso.rotation.y=-sin(st)*(0.10 if is_mech else 0.13)*w
 		torso.rotation.x=(0.08 if is_mech else 0.12)*w+(0.08 if hp_r<0.40 else 0.0)-kick*(0.10 if is_mech else 0.16)-jolt*0.18+breathe
 		torso.rotation.z=-cos(st)*0.03*w+clampf(-float(view.turn_rate)*0.045, -0.14, 0.14)+jolt*0.10*sin(now*45.0)
+		if bool(view.get("is_zombie_5g",false)):
+			torso.rotation.x+=0.22
+			torso.rotation.z+=sin(now*4.8+float(view.phase))*0.15
+
+
+func _apply_zombie_5g_visual(model:Node3D)->Node3D:
+	var q:Array[Node]=[model]
+	while not q.is_empty():
+		var cur:Node=q.pop_back()
+		for ch in cur.get_children():
+			q.append(ch)
+		if cur is MeshInstance3D:
+			var mi:=cur as MeshInstance3D
+			if mi.mesh==null:continue
+			mi.mesh=mi.mesh.duplicate()
+			for si in mi.mesh.get_surface_count():
+				var smat:=mi.mesh.surface_get_material(si) as StandardMaterial3D
+				if smat==null:continue
+				var nm:=smat.duplicate() as StandardMaterial3D
+				if nm.emission_enabled:
+					nm.albedo_color=Color("#f07aff")
+					nm.emission=Color("#e846ff")
+					nm.emission_energy_multiplier=2.6
+				else:
+					nm.albedo_color=nm.albedo_color.lerp(Color("#6b7a7c"), 0.56)
+					nm.emission_enabled=true
+					nm.emission=Color("#7e28b5")
+					nm.emission_energy_multiplier=0.24
+				mi.mesh.surface_set_material(si, nm)
+
+	var v_mat:=StandardMaterial3D.new()
+	v_mat.albedo_color=Color("#f07aff")
+	v_mat.emission_enabled=true
+	v_mat.emission=Color("#e846ff")
+	v_mat.emission_energy_multiplier=2.8
+	var vm:=BoxMesh.new()
+	vm.size=Vector3(0.28, 0.065, 0.07)
+	vm.material=v_mat
+	var visor:=MeshInstance3D.new()
+	visor.name="Zombie5GVisor"
+	visor.mesh=vm
+	visor.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var head_n:=model.find_child("Head",true,false) as Node3D
+	if is_instance_valid(head_n):
+		visor.position=Vector3(0.0, 0.14, 0.15)
+		head_n.add_child(visor)
+	else:
+		visor.position=Vector3(0.0, 1.15, 0.17)
+		model.add_child(visor)
+
+	var halo:=Node3D.new()
+	halo.name="Zombie5GHalo"
+	halo.position=Vector3(0.0, 1.54, 0.0)
+	var specs:Array=[[0.18, 0.24, Color("#e846ff"), Vector3.ZERO], [0.30, 0.36, Color("#6ef5ff"), Vector3(0.18, 0.0, -0.12)]]
+	for rs in specs:
+		var rm:=TorusMesh.new()
+		rm.inner_radius=float(rs[0])
+		rm.outer_radius=float(rs[1])
+		rm.rings=16
+		rm.ring_segments=8
+		var rmat:=StandardMaterial3D.new()
+		rmat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		rmat.albedo_color=Color(rs[2])
+		rm.material=rmat
+		var ri:=MeshInstance3D.new()
+		ri.mesh=rm
+		ri.rotation=Vector3(rs[3])
+		ri.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		halo.add_child(ri)
+	model.add_child(halo)
+	return halo
 
 
 func _process(dt:float)->void:
@@ -514,6 +590,14 @@ func _process(dt:float)->void:
 				var idle_scan:=sin(now*1.8+float(view.phase))*0.14*(1.0-clampf(mb,0.0,1.0))
 				var h_goal:=clampf(rel_yaw,-0.55,0.55) if a_hold>0.0 else idle_scan
 				head_n.rotation.y=lerp_angle(head_n.rotation.y,h_goal,clampf(dt*6.0,0.0,1.0))
+				if bool(view.get("is_zombie_5g",false)):
+					head_n.rotation.z=sin(now*6.3+float(view.phase))*0.22
+					head_n.rotation.x=0.16+cos(now*5.1+float(view.phase))*0.12
+		var zh_n:=view.get("zombie_halo") as Node3D
+		if is_instance_valid(zh_n):
+			zh_n.position.y=1.54+sin(now*4.2+float(view.phase))*0.05
+			zh_n.rotation.y+=dt*2.4
+			zh_n.scale=Vector3.ONE*(0.92+0.12*sin(now*6.0+float(view.phase)))
 		var recoil_dist:=0.26 if view.kind in ["craft","howitzer","mammoth_zhek"] else 0.15
 		for b_entry:Dictionary in (view.get("barrels",[]) as Array):
 			var bn:=b_entry.get("node") as Node3D

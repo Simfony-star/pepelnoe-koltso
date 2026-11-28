@@ -157,10 +157,14 @@ func set_muted(is_muted: bool) -> void:
 		sfx.set_muted(is_muted)
 
 
-func enqueue(speaker_id: String, text: String, duration: float = 5.4, mood: String = "normal") -> void:
+func enqueue(speaker_id: String, text: String, duration: float = 5.4, mood: String = "normal", extra: Dictionary = {}) -> void:
 	if text.strip_edges().is_empty():
 		return
-	_queue.append({"speaker": speaker_id, "text": text, "duration": duration, "mood": mood})
+	var entry := {"speaker": speaker_id, "text": text, "duration": duration, "mood": mood}
+	for k: String in ["speaker_override", "role_override", "silhouette"]:
+		if extra.has(k):
+			entry[k] = extra[k]
+	_queue.append(entry)
 	if not _active:
 		_pop_next()
 
@@ -169,7 +173,7 @@ func enqueue_batch(lines: Array) -> void:
 	for item: Variant in lines:
 		if item is Dictionary:
 			var d: Dictionary = item
-			enqueue(str(d.get("speaker", "max")), str(d.get("text", "")), float(d.get("duration", 5.4)), str(d.get("mood", "normal")))
+			enqueue(str(d.get("speaker", "max")), str(d.get("text", "")), float(d.get("duration", 5.4)), str(d.get("mood", "normal")), d)
 
 
 func dismiss() -> void:
@@ -206,12 +210,13 @@ func _pop_next() -> void:
 		st.border_color = accent
 	border_stripe.color = accent
 	portrait_bg.color = accent.darkened(0.65)
-	speaker_lbl.text = str(ch.get("name", "Штаб"))
+	speaker_lbl.text = str(_current.get("speaker_override", ch.get("name", "Штаб")))
 	speaker_lbl.add_theme_color_override("font_color", accent)
-	role_lbl.text = str(ch.get("role", "ЭФИР")).to_upper()
+	role_lbl.text = str(_current.get("role_override", ch.get("role", "ЭФИР"))).to_upper()
 
 	var p_path := str(ch.get("portrait", ""))
 	portrait_rect.texture = _get_portrait(p_path)
+	portrait_rect.modulate = Color(0.14, 0.24, 0.16, 1.0) if bool(_current.get("silhouette", false)) else Color.WHITE
 
 	_full_text = str(_current.get("text", ""))
 	_shown_chars = 0.0

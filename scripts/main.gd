@@ -82,7 +82,7 @@ const ATTACK_ALERTS := [
 ]
 const SPEC_OP_ALERTS := [
 	"Контакт в тоннеле! Алиса под огнём!",
-	"Внимание! Патруль Ордена открыл огонь!",
+	"Внимание! Облучённые 5G-зомби открыли огонь!",
 	"Алиса в перестрелке — держи дистанцию!"
 ]
 const HARVESTER_QUIPS := ["Везёт литий без пробок!", "Курьер уже в пути!", "Зато без платной парковки!"]
@@ -462,7 +462,9 @@ func _ready() -> void:
 	var halo_mi := $Scenery.get_node_or_null("District_ore_halo") as MultiMeshInstance3D
 	base.setup(grid, economy, ranges, lamp_mi.multimesh if lamp_mi != null else null, halo_mi.multimesh if halo_mi != null else null, halo_mi.get_meta("halo_sites", []) if halo_mi != null else [])
 	var is_rkn_robots := campaign_mission_id in ["z5", "m5", "f7"] and not pvp_mode
+	var is_5g_zombies := (campaign_mission_id == "z2") and not pvp_mode
 	troops.rover_enemy_skin = is_rkn_robots
+	troops.zombie_5g_enemy_skin = is_5g_zombies
 	troops.bind_fog(fog)
 	troops.sound = sound
 	troops.setup(combat)
@@ -481,13 +483,14 @@ func _ready() -> void:
 	hud.group_clicked.connect(_on_hud_group)
 	hud.unit_clicked.connect(_on_hud_unit)
 	if hud != null:
-		hud.add_feed("Связь установлена · готов к бою", Color("#98d5bd"))
+		hud.add_feed("Связь со штабом потеряна (-42 м) · автономный режим роутера" if mission_spec_op_mode else "Связь установлена · готов к бою", Color("#98d5bd"))
 	ambient_life = AmbientLife.new()
 	ambient_life.name = "AmbientLife"
 	add_child(ambient_life)
 	ambient_life.setup(grid, combat, fog, tactics, troops.effects, sound, hud, is_rkn_robots)
 	panel.setup(economy)
 	panel.rover_enemy_skin = is_rkn_robots
+	panel.zombie_5g_enemy_skin = is_5g_zombies
 	panel.bind_combat(combat)
 	panel.bind_radar(grid,economy,combat,fog,rig)
 	if mission_sabotage_mode:
@@ -2330,8 +2333,11 @@ func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amoun
 			elif combat.units.has(target_id):
 				var ku: Dictionary = combat.units[target_id]
 				var kd: Dictionary = combat.DATA[ku.kind]
+				var k_title := str(kd.title)
+				if troops.zombie_5g_enemy_skin and team != local_team:
+					k_title = "Пиро-зомби Ордена (5G)" if str(ku.kind) == "barista" else "Зомби Ордена (5G)"
 				if bool(kd.get("uber", false)) or str(kd.facility) == "factory":
-					hud.add_feed("%s (%s) уничтожен" % [str(kd.title), "ваш" if team == local_team else "враг"], Color("#ff8765") if team == local_team else Color("#7ef2cc"), "kill")
+					hud.add_feed("%s (%s) уничтожен" % [k_title, "ваш" if team == local_team else "враг"], Color("#ff8765") if team == local_team else Color("#7ef2cc"), "kill")
 
 func _on_combat_exploded(pos: Vector3, heavy: bool) -> void:
 	if not has_node("Scenery"):
