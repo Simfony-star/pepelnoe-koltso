@@ -1227,6 +1227,8 @@ func _physics_process(delta: float) -> void:
 	ui_time -= delta
 	if ui_time <= 0.0:
 		refresh_panel()
+		if touch_mode:
+			_refresh_touch_bar()
 
 func advance_match(delta: float) -> void:
 	if match_over:
@@ -1818,7 +1820,14 @@ func _set_touch_box_mode(active: bool) -> void:
 func _refresh_touch_bar() -> void:
 	if is_instance_valid(touch_ability_btn) and is_instance_valid(combat):
 		touch_ability_btn.visible = combat.ability_enabled
-		touch_ability_btn.text = "ЭМИ" if economy.faction_for(local_team) == 0 else "УДАР"
+		var base_t := "ЭМИ" if economy.faction_for(local_team) == 0 else "УДАР"
+		var cd_val := float(combat.ability_cd[local_team]) if (local_team >= 0 and local_team < combat.ability_cd.size()) else 0.0
+		if cd_val <= 0.1:
+			touch_ability_btn.text = base_t + "!"
+			touch_ability_btn.modulate = Color("#58ffe6") if economy.faction_for(local_team) == 0 else Color("#ffbe42")
+		else:
+			touch_ability_btn.text = "%s %dс" % [base_t, ceili(cd_val)]
+			touch_ability_btn.modulate = Color(0.68, 0.74, 0.78, 0.85)
 
 func _build_touch_bar() -> void:
 	if is_instance_valid(touch_bar):

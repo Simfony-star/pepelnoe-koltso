@@ -208,7 +208,7 @@ func start_campaign_mission(mid: String) -> void:
 	if m.is_empty() or not bool(m.get("playable", false)):
 		return
 	campaign_mission_id = mid
-	var side := 0 if int(m.faction) == 2 else int(m.faction)
+	var side := clampi(int(CampaignStore.load_progress().get("last_faction", 0)), 0, 1) if int(m.faction) == 2 else int(m.faction)
 	CampaignStore.set_last(side, mid)
 	if is_instance_valid(campaign_map):
 		campaign_map.hide()
@@ -221,7 +221,7 @@ func _build_battle_playlist(side: int, mid: String, survival: bool) -> Array[Str
 	if side == 1:
 		if mid in ["m2", "m6"]:
 			return [ORDER_STEALTH[0], ORDER_STEALTH[1], ORDER_MAIN[0], ORDER_MAIN[1]]
-		if survival or mid in ["m4", "m5"]:
+		if survival or mid in ["m4", "m5", "f7"]:
 			return [ORDER_COMBAT[0], ORDER_COMBAT[1], ORDER_MAIN[0], ORDER_MAIN[1]]
 		return [ORDER_MAIN[0], ORDER_MAIN[1], ORDER_COMBAT[0], ORDER_STEALTH[0], ORDER_COMBAT[1], ORDER_STEALTH[1]]
 	if side != 0:

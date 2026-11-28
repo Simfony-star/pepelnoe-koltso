@@ -1311,6 +1311,7 @@ func _run_all() -> void:
 	assert(shell._build_battle_playlist(1, "m2", false)[0].ends_with("order_stealth_1.mp3"), "M2 must start with Order stealth track")
 	assert(shell._build_battle_playlist(1, "m5", false)[0].ends_with("order_combat_1.mp3"), "M5 must start with Order combat track")
 	assert(shell._build_battle_playlist(1, "m6", false)[0].ends_with("order_stealth_1.mp3"), "M6 must start with Order stealth track")
+	assert(shell._build_battle_playlist(1, "f7", false)[0].ends_with("order_combat_1.mp3"), "Order F7 Phase 1 must start with Order combat track")
 	assert(shell._build_battle_playlist(1, "", false).size() == 6, "Order skirmish must rotate all 6 Order tracks")
 	shell._battle_playlist = shell._build_battle_playlist(1, "m1", false)
 	assert(shell._load_battle_track(0), "Order battle track 0 must load cleanly")
