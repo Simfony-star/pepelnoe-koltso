@@ -68,6 +68,7 @@ const UNIT_BARKS := {
 	"craft": {"move": ["IPA 9% в баках!", "Хмель и броня!", "За крафтом на Китай-город!"], "atk": ["Двойной стаут в борт!", "Горечь IBU 1000!", "За бородатый 2014-й!"]},
 	"howitzer": {"move": ["Отключаем горячую воду!", "Сверлим в субботу в 8 утра!", "Капремонт подъехал!"], "atk": ["Платёжка за ЖКХ пришла!", "Лови квитанцию 152 мм!", "Прорыв трубы на районе!"]},
 	"eva_mech": {"move": ["Синхронизация 400%, заказ принят!", "Перешагну любую пробку!", "Титан-курьер на марше!"], "atk": ["Копие Лонгиния: экспресс-доставка!", "Ангел без шансов, рельса пошла!", "Соблюдайте дистанцию, 015-й в деле!"]},
+	"alisa_hero": {"move": ["Роутер на 5 ГГц — сигнал есть!", "Иду тихо по перегону!", "Ща взломаем их шлюзы!"], "atk": ["Лови ЭМИ-импульс, дед!", "Не загораживай тоннель!", "Канал расчищен!"]},
 	"mammoth_zhek": {"move": ["ЖЭК-дредноут выехал на заявку!", "Бур прогрет, асфальт держись!", "Капремонт в масштабе 1:1!"], "atk": ["Два калибра 152 мм — без сдачи!", "Пробурим любую ипотеку!", "Смета подписана кровью!"]}
 }
 const ZOOMER_ANNOYED := ["Бро, хватит тыкать!", "Ты мне экран сломаешь!", "Я ща ливну из катки!", "Всё, ты в ЧС!"]
@@ -179,6 +180,17 @@ var mission_towers_total := 0
 var mission_scouts_trained := 0
 var mission_scouts_target := 0
 var commando_reinforced_terminals: Dictionary = {}
+var mission_spec_op_mode := false
+var spec_op_hero_id := -1
+var spec_op_pow_cell := Vector2i(-1, -1)
+var spec_op_pow_pos := Vector3.ZERO
+var spec_op_pow_rescued := false
+var spec_op_pow_units: Array = []
+var spec_op_vault_pos := Vector3.ZERO
+var spec_op_vault_found := false
+var spec_op_terminals_done := 0
+var spec_op_terminals_target := 0
+var spec_op_hacked_terminals: Dictionary = {}
 var groups: Dictionary = {}
 var _last_group_key := -1
 var _last_group_ms := 0
@@ -300,6 +312,38 @@ func _ready() -> void:
 	mission_scouts_trained = 0
 	mission_scouts_target = 0
 	commando_reinforced_terminals.clear()
+	mission_spec_op_mode = false
+	spec_op_hero_id = -1
+	spec_op_pow_cell = Vector2i(-1, -1)
+	spec_op_pow_pos = Vector3.ZERO
+	spec_op_pow_rescued = false
+	spec_op_pow_units.clear()
+	spec_op_vault_pos = Vector3.ZERO
+	spec_op_vault_found = false
+	spec_op_terminals_done = 0
+	spec_op_terminals_target = 0
+	spec_op_hacked_terminals.clear()
+	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("spec_op"):
+		mission_spec_op_mode = true
+		var so: Dictionary = m_cfg.get("spec_op", {})
+		spec_op_terminals_target = int(so.get("terminals_target", 2))
+		spec_op_pow_cell = Vector2i(so.get("pow_cell", Vector2i(11, 29)))
+		spec_op_pow_pos = grid.cell_center(spec_op_pow_cell)
+		spec_op_pow_units = (so.get("pow_units", []) as Array).duplicate()
+		var vcell := Vector2i(so.get("vault_cell", Vector2i(42, 42)))
+		spec_op_vault_pos = grid.cell_center(vcell)
+		for ge: Array in so.get("garrison", []):
+			combat._spawn(str(ge[0]), 1, combat._nearest_free_cell(ge[1]))
+		for pe: Array in so.get("pow_guards", []):
+			combat._spawn(str(pe[0]), 1, combat._nearest_free_cell(pe[1]))
+		for mc_c: Variant in so.get("med_crates", []):
+			economy.spawn_crate_at(Vector2i(mc_c), "heal", true)
+		var h_kind := str(so.get("hero_kind", "alisa_hero"))
+		for u_id: Variant in combat.units:
+			var ud: Dictionary = combat.units[u_id]
+			if int(ud.team) == local_team and str(ud.kind) == h_kind:
+				spec_op_hero_id = int(ud.id)
+				break
 	if not m_cfg.is_empty() and not pvp_mode:
 		mission_scouts_target = int(m_cfg.get("scouts_target", 0))
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("jammers"):
@@ -445,6 +489,11 @@ func _ready() -> void:
 	get_window().focus_exited.connect(_end_gesture)
 	rig.camera.size = 32.0
 	go_home()
+	_sync_spec_op_markers()
+	if mission_spec_op_mode and spec_op_hero_id >= 0 and combat.units.has(spec_op_hero_id):
+		selected = [spec_op_hero_id]
+		_selection_changed()
+		rig.focus_on(Vector3(combat.units[spec_op_hero_id].pos) + Vector3(4.0, 0.0, 2.0))
 	last_notice = economy.notice_seq
 	var stroke := BoxMesh.new()
 	stroke.size = Vector3.ONE
@@ -1070,6 +1119,8 @@ func advance_match(delta: float) -> void:
 		_update_boss_hud(float(bu.hp), float(bu.max_hp))
 	if is_instance_valid(ambient_life):
 		ambient_life.advance(delta)
+	if mission_spec_op_mode and not pvp_mode:
+		_advance_spec_op()
 	_check_outcome()
 
 func _report_contact() -> void:
@@ -1103,7 +1154,89 @@ func _all_primary_objectives_done() -> bool:
 			return false
 	return has_primary
 
+func _sync_spec_op_markers() -> void:
+	if is_instance_valid(tactics):
+		tactics.spec_op_pow_active = mission_spec_op_mode and not spec_op_pow_rescued
+		tactics.spec_op_pow_pos = spec_op_pow_pos
+		tactics.spec_op_vault_active = mission_spec_op_mode and not spec_op_vault_found
+		tactics.spec_op_vault_pos = spec_op_vault_pos
+	if is_instance_valid(panel) and is_instance_valid(panel.radar):
+		var mk: Array[Dictionary] = []
+		if mission_spec_op_mode:
+			if not spec_op_pow_rescued:
+				mk.append({"pos": spec_op_pow_pos, "color": Color("#4ae08a"), "pulse": false})
+			if not spec_op_vault_found:
+				mk.append({"pos": spec_op_vault_pos, "color": Color("#ffd95e"), "pulse": true})
+		panel.radar.spec_op_markers = mk
+		panel.radar.queue_redraw()
+
+
+func _advance_spec_op() -> void:
+	if not spec_op_pow_rescued and is_instance_valid(combat):
+		var friendly_near := false
+		var enemy_near := false
+		for u: Dictionary in combat.units.values():
+			var d := Vector3(u.pos).distance_to(spec_op_pow_pos)
+			if int(u.team) == local_team and d <= 5.5:
+				friendly_near = true
+			elif int(u.team) != local_team and d <= 6.5:
+				enemy_near = true
+		if friendly_near and not enemy_near:
+			spec_op_pow_rescued = true
+			objectives_done["pows"] = true
+			MetroMap.animate_pow_cage_open($Scenery)
+			var offsets := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+			for pi in spec_op_pow_units.size():
+				var pkind := str(spec_op_pow_units[pi])
+				var pcell := combat._nearest_free_cell(spec_op_pow_cell + offsets[pi % offsets.size()])
+				combat._spawn(pkind, local_team, pcell)
+			if spec_op_hero_id >= 0 and combat.units.has(spec_op_hero_id):
+				var hu: Dictionary = combat.units[spec_op_hero_id]
+				hu.hp = minf(float(hu.max_hp), float(hu.hp) + float(hu.max_hp) * 0.35)
+			if is_instance_valid(troops) and is_instance_valid(troops.effects):
+				troops.effects.spawn_crate_pickup(spec_op_pow_pos, "heal")
+			if is_instance_valid(tactics):
+				tactics.add_popup(spec_op_pow_pos + Vector3.UP * 2.0, "ПЛЕННЫЕ ОСВОБОЖДЕНЫ! (+%d)" % spec_op_pow_units.size(), Color("#4ae08a"))
+			if is_instance_valid(hud):
+				hud.add_feed("Пленные курьеры освобождены (+%d бойцов)!" % spec_op_pow_units.size(), Color("#88f5c8"), "kill")
+			if is_instance_valid(panel):
+				panel.show_message("Пленные бойцы Синдиката освобождены и присоединились к отряду!")
+			if is_instance_valid(sound):
+				sound.play("ready", -4.0)
+			if is_instance_valid(campaign_director):
+				campaign_director.on_pow_rescued()
+			_sync_spec_op_markers()
+			_refresh_objectives()
+	if not spec_op_vault_found and spec_op_hero_id >= 0 and combat.units.has(spec_op_hero_id):
+		var hero: Dictionary = combat.units[spec_op_hero_id]
+		if Vector3(hero.pos).distance_to(spec_op_vault_pos) <= 4.8:
+			spec_op_vault_found = true
+			objectives_done["vault"] = true
+			if is_instance_valid(troops) and is_instance_valid(troops.effects):
+				troops.effects.spawn_crate_pickup(spec_op_vault_pos, "rank")
+				troops.effects.spawn_emp_dome(spec_op_vault_pos, 5.5)
+			if is_instance_valid(tactics):
+				tactics.add_popup(spec_op_vault_pos + Vector3.UP * 2.2, "ФЛЕШКА «ЕВА-015» НАЙДЕНА!", Color("#ffd95e"))
+			if is_instance_valid(hud):
+				hud.add_feed("Найден учёный с зашифрованной флешкой «ЕВА-015»!", Color("#ffd95e"), "uber")
+			if is_instance_valid(campaign_director):
+				campaign_director.on_vault_found()
+			_sync_spec_op_markers()
+			_refresh_objectives()
+			_trigger_match_end(true)
+			return
+	if spec_op_hero_id >= 0 and not combat.units.has(spec_op_hero_id):
+		panel.show_message("Алиса выведена из строя! Спецоперация провалена.")
+		_trigger_match_end(false)
+
+
 func _check_outcome() -> void:
+	if mission_spec_op_mode and not pvp_mode:
+		if spec_op_vault_found:
+			_trigger_match_end(true)
+		elif spec_op_hero_id >= 0 and not combat.units.has(spec_op_hero_id):
+			_trigger_match_end(false)
+		return
 	var player := false
 	var opponent := false
 	for b: Dictionary in economy.buildings.values():
@@ -1779,6 +1912,8 @@ func _refresh_objectives() -> void:
 			lbl.text = "%sНанять самокатчиков (%d/%d)" % [spref, mini(mission_scouts_trained, mission_scouts_target), mission_scouts_target]
 		elif key == "towers_5g" and mission_sabotage_mode:
 			lbl.text = "Доп.: Захватить вышки 5G (%d/%d)" % [_towers_owned_by_local(), mission_towers_total]
+		elif key == "terminals" and mission_spec_op_mode:
+			lbl.text = "Доп.: Взломать гермотерминалы (%d/%d)" % [mini(spec_op_terminals_done, spec_op_terminals_target), spec_op_terminals_target]
 		if is_primary:
 			lbl.add_theme_color_override("font_color", Color("#d4ba58") if done else Color("#ffe68a"))
 		else:
@@ -1942,6 +2077,18 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if is_instance_valid(sound): sound.play("ready" if mine else "alert", -6.0)
 	if grid.is_underground:
 		grid.unlock_doors_for_terminal(idx)
+	if mission_spec_op_mode and not pvp_mode:
+		if mine and not spec_op_hacked_terminals.has(idx):
+			spec_op_hacked_terminals[idx] = true
+			spec_op_terminals_done += 1
+			for u: Dictionary in combat.units.values():
+				if int(u.team) == local_team and float(u.hp) > 0.0:
+					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.35)
+			objectives_done["terminals"] = spec_op_terminals_done >= spec_op_terminals_target
+			tactics.add_popup(pos + Vector3.UP * 2.4, "ТЕРМИНАЛ ВЗЛОМАН · +35% ХП", Color("#4ef2e0"))
+			panel.show_message("Терминал взломан (%d/%d)! Затвор открыт, отряду +35%% ХП!" % [spec_op_terminals_done, spec_op_terminals_target])
+			_refresh_objectives()
+		return
 	if mine and economy.player_no_base and not pvp_mode:
 		if not commando_reinforced_terminals.has(idx):
 			commando_reinforced_terminals[idx] = true
@@ -1987,7 +2134,7 @@ func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
 	if is_instance_valid(rig): rig.shake(0.75, center)
 	if is_instance_valid(sound): sound.play("build", -4.0)
 	if is_instance_valid(campaign_director):
-		campaign_director.on_door_opened()
+		campaign_director.on_door_opened_idx(idx)
 
 func _on_unit_promoted(unit_id: int, rank: int, pos: Vector3) -> void:
 	var u: Dictionary = combat.units.get(unit_id, {})

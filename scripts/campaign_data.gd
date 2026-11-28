@@ -296,12 +296,30 @@ const MISSIONS: Array[Dictionary] = [
 		"station": "Комсомольская",
 		"biome": "Парадное метро · Мрамор",
 		"mission_type": "commando",
-		"mission_type_label": "ТАКТИКА БЕЗ БАЗЫ",
-		"unlock_hint": "Новое: Стример, Баррикада, Скорость (+15%) · Рейд без базы",
-		"star_par_seconds": 330.0,
-		"star_max_losses": 4,
-		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall"], "units": ["scout", "streamer", "survivor", "barista"], "upgrades": ["speed"], "ability": false, "no_base": true, "starting_units": ["scout", "scout", "streamer", "streamer", "streamer", "streamer"], "enemy_starting_units": ["survivor", "survivor", "barista"]},
-		"balance": {"player_credits": 1100, "enemy_credits": 700, "bonus": 0, "first_wave": 115.0, "wave_gap": 90.0, "min_gap": 72.0, "max_wave": 3, "turrets": 1, "harvesters": 1, "raids": false, "allow_ability": false, "commando_cap": 5},
+		"mission_type_label": "СОЛО-СПЕЦОПЕРАЦИЯ",
+		"primary_objective": "Найти источник сигнала в глубине станции",
+		"unlock_hint": "Новое: Стример · Соло-рейд Алисы: гермозатворы, пленные и флешка «ЕВА-015»",
+		"star_par_seconds": 360.0,
+		"star_max_losses": 2,
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall"], "units": ["scout", "streamer", "survivor", "barista"], "upgrades": ["speed"], "ability": false, "no_base": true, "enemy_no_base": true, "starting_units": ["alisa_hero"], "enemy_starting_units": []},
+		"spec_op": {
+			"hero_kind": "alisa_hero",
+			"terminals_target": 2,
+			"pow_cell": Vector2i(11, 29),
+			"pow_units": ["scout", "streamer", "streamer"],
+			"pow_guards": [["survivor", Vector2i(10, 28)], ["barista", Vector2i(13, 29)]],
+			"vault_cell": Vector2i(42, 42),
+			"med_crates": [Vector2i(16, 13), Vector2i(26, 25), Vector2i(36, 22)],
+			"garrison": [
+				["survivor", Vector2i(11, 9)], ["survivor", Vector2i(12, 11)],
+				["survivor", Vector2i(18, 12)], ["survivor", Vector2i(19, 15)],
+				["survivor", Vector2i(21, 21)], ["barista", Vector2i(25, 22)],
+				["survivor", Vector2i(28, 25)],
+				["survivor", Vector2i(39, 36)], ["barista", Vector2i(41, 38)],
+				["survivor", Vector2i(40, 41)], ["barista", Vector2i(43, 40)]
+			]
+		},
+		"balance": {"player_credits": 1100, "enemy_credits": 0, "bonus": 0},
 		"map_id": "metro_komsomolskaya",
 		"difficulty": 0,
 		"is_metro": true,
@@ -310,12 +328,14 @@ const MISSIONS: Array[Dictionary] = [
 		"art": "res://assets/campaign/briefings/briefing_z2_metro.jpg",
 		"map_pos": Vector2(216, 140),
 		"label_align": "left",
-		"cast": ["alisa", "serega", "max", "dimon"],
-		"summary": "Коридорная операция под землёй: малым отрядом без тяжёлой базы пройти сквозь мраморные залы «Комсомольской», вскрыть гермодвери и угнать состав с аккумуляторами.",
-		"landmarks": "Барочные люстры, мраморные своды, застрявший синий состав, турникеты",
+		"cast": ["alisa", "max", "serega", "dimon"],
+		"summary": "Классическая соло-спецоперация: Алиса в одиночку спускается на «Комсомольскую» по следу секретного сигнала с Патриарших. Взламывайте терминалы, открывайте гермозатворы, спасайте пленных бойцов Синдиката и доберитесь до источника сигнала в дальнем тоннеле.",
+		"landmarks": "Барочные люстры, синий состав «Номерной», карцер пленных и терминал учёного",
 		"gags": "Табло «ПОЕЗД ДО ДЕДЛАЙНА — 99 МИН», «ТРОЙКА НЕ ПРОШЛА»",
 		"objectives": [
-			["metro", "Захватить терминал и открыть гермозатвор (+150)"]
+			["vault", "Осн.: Найти источник сигнала в глубине станции", true],
+			["terminals", "Доп.: Взломать гермотерминалы (0/2)", false],
+			["pows", "Доп.: Освободить пленных бойцов Синдиката", false]
 		],
 		"briefing": [
 			{
@@ -327,18 +347,18 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.04, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.15,
-				"text": "Наверху все делят остатки розеток, а под «Комсомольской» стоит целый состав с резервными батареями. Пройдём тихо, без танков — тут каждый шаг слышно."
+				"text": "Тот самый шифрованный пакет с фургона на Патриках привёл меня сюда — прямо на закрытый уровень под «Комсомольской». Если пойду одна с роутером, пройду мимо всех патрулей тихо."
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_z2_train.jpg",
 				"fx": "metro",
-				"speaker": "serega",
+				"speaker": "max",
 				"mood": "normal",
 				"pan_from": Vector2(0.04, 0.01),
 				"pan_to": Vector2(-0.02, -0.02),
 				"zoom_from": 1.10,
 				"zoom_to": 1.18,
-				"text": "Странно всё это... Поезда встали, турникеты искрят сами по себе. Будто город не мы сломали, а кто-то просто нажал кнопку «Приостановить обслуживание»."
+				"text": "Алиса, на линии ещё пропадали наши ребята с доставки — возможно, Орден держит их за западным карцером. Заодно проверь, кто именно крутит сигнал из дальнего бункера."
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_z2_doors.jpg",
@@ -351,7 +371,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, 0.02),
 				"zoom_from": 1.14,
 				"zoom_to": 1.08,
-				"text": "Карта «Тройка» заблокирована! Мы эти станции строили не для того, чтобы вы тут батарейки воровали — держитесь от гермодвери подальше!"
+				"text": "Карта «Тройка» заблокирована! Все гермозатворы на «Комсомольской» переведены в ручной режим — посторонним вход в служебный сектор воспрещён!"
 			}
 		],
 		"epilogue_win": [
@@ -364,56 +384,56 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.04, -0.02),
 				"zoom_from": 1.06,
 				"zoom_to": 1.15,
-				"text": "Аккумуляторы из состава у нас, «Комсомольская» под контролем. Теперь мы не останемся без заряда в темноте."
+				"text": "Ребята... я нашла источник сигнала. Здесь погибший учёный из старого проекта. В его руках была зашифрованная флешка — внутри чертёж боевого прототипа «ЕВА-015»!"
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_z2_metro.jpg",
-				"fx": "metro",
-				"speaker": "serega",
+				"fx": "cyber",
+				"speaker": "max",
 				"mood": "normal",
 				"pan_from": Vector2(0.03, 0.0),
 				"pan_to": Vector2(-0.02, 0.01),
 				"zoom_from": 1.10,
 				"zoom_to": 1.05,
-				"text": "Жаль только, что под землёй мы опять воюем с обычными работягами вместо тех, кто эти поезда вообще остановил."
+				"text": "Сверхмех «ЕВА-015»?! Хватай флешку и выбирайся наверх! По логам терминала следы канала уходят в серверные Москва-Сити — следующий рейд туда."
 			}
 		],
 		"epilogue_lose": [
 			{
 				"bg": "res://assets/campaign/briefings/briefing_z2_doors.jpg",
-				"speaker": "dimon",
+				"speaker": "alisa",
 				"mood": "alarm",
 				"pan_from": Vector2(0.0, 0.0),
 				"pan_to": Vector2(-0.03, 0.01),
 				"zoom_from": 1.08,
 				"zoom_to": 1.14,
-				"text": "Тоннели перекрыты! Возвращайтесь на поверхность, пока у вас фонарики не сели."
+				"text": "Роутер разбит, охрана перекрыла перегон! Нужно откатиться к выходу и зайти на «Комсомольскую» аккуратнее."
 			}
 		],
 		"radio_script": {
 			"intro": [
-				{"speaker": "alisa", "text": "Мы на «Комсомольской». Впереди гермозатворы — захватим ближайший терминал, и двери откроются.", "mood": "normal"},
-				{"speaker": "serega", "text": "Либо пробьёмся харвестером через южный техтоннель. Фары включены, поехали!", "mood": "normal"}
+				{"speaker": "alisa", "text": "Я внутри «Комсомольской». Впереди первый пост — взломаю ближайший терминал, чтобы снять блокировку западного гермозатвора.", "mood": "normal"},
+				{"speaker": "max", "text": "Береги себя, Алиса: если тебя вырубят, операция сразу провалится. Лечись аптечками в переходе!", "mood": "normal"}
 			],
 			"act1": [
-				{"speaker": "dimon", "text": "Куда вы по рельсам на своих самокатах?! Это стратегический узел, а не ваш коворкинг!", "mood": "alarm"},
-				{"speaker": "alisa", "text": "А мы за проезд честно приложили «Тройку», Димон. Просто она у вас списалась в минус.", "mood": "normal"}
+				{"speaker": "dimon", "text": "Кто там в вестибюле турникеты ломает?! Охрана, проверить северный зал!", "mood": "alarm"},
+				{"speaker": "alisa", "text": "Ага, сейчас прямо предъявлю пропуск. Держитесь от моего ЭМИ-карабина подальше.", "mood": "normal"}
 			],
 			"side": [
-				{"speaker": "serega", "text": "В центральном зале стоит брошенный синий состав, а рядом лежат жилы лития и заваленный обход.", "mood": "normal"}
+				{"speaker": "max", "text": "За западным гермозатвором сигнал маячков наших пропавших курьеров. Освободи пленных — в бою подмога пригодится!", "mood": "normal"}
 			],
-			"act2": [
-				{"speaker": "igor", "text": "Подтягиваем бронетехнику к главному залу! Не дадим им разграбить резервные батареи!", "mood": "alarm"},
-				{"speaker": "max", "text": "Держим колонны в центре «Комсомольской» и давим их терминалы!", "mood": "normal"}
+			"on_door_0": [
+				{"speaker": "alisa", "text": "Первый гермозатвор пошёл! Проход к западному карцеру и центральному залу открыт.", "mood": "normal"}
 			],
-			"act3": [
-				{"speaker": "alisa", "text": "Их подземный штаб уже в двух шагах за южным перегоном. Дожимаем!", "mood": "normal"}
+			"on_pow_rescued": [
+				{"speaker": "serega", "text": "Алиса, ты вовремя! Думали, навсегда тут застряли. Пацаны в строю — идём за тобой!", "mood": "normal"}
 			],
-			"on_door": [{"speaker": "alisa", "text": "Гермозатвор пошёл! Проход по тоннелю открыт, заходим во фланг!", "mood": "normal"}],
-			"on_metro": [{"speaker": "serega", "text": "Терминал наш! И питание пошло, и замки на дверях щёлкнули.", "mood": "normal"}],
-			"on_factory": [{"speaker": "max", "text": "Сборочный цех развёрнут прямо на платформе. Погнали!", "mood": "normal"}],
-			"on_ruin": [{"speaker": "serega", "text": "Баррикада в техтоннеле снесена! Теперь есть прямой обход.", "mood": "normal"}],
-			"on_attack": [{"speaker": "alisa", "text": "Нас зажимают у северного зала! Прикрываем базу!", "mood": "alarm"}]
+			"on_door_1": [
+				{"speaker": "alisa", "text": "Южный узел разблокирован! Источник зашифрованного сигнала прямо за этим тоннелем.", "mood": "normal"}
+			],
+			"on_vault_found": [
+				{"speaker": "alisa", "text": "Чёрт... Тут тело учёного. И он до последнего сжимал в руке флешку с чертежом супер-ЕВЫ! Забираю данные!", "mood": "normal"}
+			]
 		}
 	},
 	{

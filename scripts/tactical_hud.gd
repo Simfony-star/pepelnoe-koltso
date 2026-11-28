@@ -12,6 +12,7 @@ const SHORT_NAMES := {
 	"neuro": "Нейро",
 	"carrier": "ПВЗ",
 	"eva_mech": "ЕВА-015",
+	"alisa_hero": "Алиса",
 	"survivor": "Выжив.",
 	"barista": "Бариста",
 	"engineer": "Сеньор",

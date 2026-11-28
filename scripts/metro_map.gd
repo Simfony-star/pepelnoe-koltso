@@ -103,12 +103,12 @@ static func _build_komsomolskaya_grid(grid: Node) -> void:
 	# 2 Interactive Blast Doors
 	grid.blast_doors.assign([
 		{
-			"idx": 0, "name": "Гермозатвор «Кольцевая-Север»", "terminal_idx": 0, "open": false,
+			"idx": 0, "name": "Гермозатвор «Карцер-Запад»", "terminal_idx": 0, "open": false,
 			"horizontal": true, "cells": [Vector2i(5, 22), Vector2i(6, 22), Vector2i(7, 22), Vector2i(8, 22)],
 			"center": grid.cell_center(Vector2i(6, 22)) + Vector3(1.0, 0.0, 0.0)
 		},
 		{
-			"idx": 1, "name": "Гермозатвор «Южный Тоннель»", "terminal_idx": 1, "open": false,
+			"idx": 1, "name": "Гермозатвор «Южный Узел»", "terminal_idx": 1, "open": false,
 			"horizontal": true, "cells": [Vector2i(39, 28), Vector2i(40, 28), Vector2i(41, 28), Vector2i(42, 28)],
 			"center": grid.cell_center(Vector2i(40, 28)) + Vector3(1.0, 0.0, 0.0)
 		}
@@ -334,6 +334,9 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	for door: Dictionary in grid.blast_doors:
 		_spawn_blast_door(parent, door)
 	_spawn_metro_signs(parent, grid, mid)
+	if mid == "metro_komsomolskaya":
+		_spawn_pow_cage(parent, grid)
+		_spawn_scientist_vault(parent, grid)
 
 	return lithium_lamps
 
@@ -473,6 +476,99 @@ static func animate_door_open(scenery: Node3D, idx: int) -> void:
 			mat.albedo_color = Color("#4effa8")
 			mat.emission = Color("#4effa8")
 			beacon.material_override = mat
+
+
+static func _spawn_pow_cage(parent: Node3D, grid: Node) -> void:
+	var cage := Node3D.new()
+	cage.name = "PowCage"
+	cage.position = grid.cell_center(Vector2i(11, 29))
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_color = Color("#2f3942")
+	post_mat.metallic = 0.65
+	post_mat.roughness = 0.45
+	var laser_mat := StandardMaterial3D.new()
+	laser_mat.albedo_color = Color("#ff4638")
+	laser_mat.emission_enabled = true
+	laser_mat.emission = Color("#ff4638")
+	laser_mat.emission_energy_multiplier = 2.4
+	for px: float in [-1.15, 1.15]:
+		for pz: float in [-1.15, 1.15]:
+			var post := MeshInstance3D.new()
+			var pm := BoxMesh.new()
+			pm.size = Vector3(0.18, 2.1, 0.18)
+			pm.material = post_mat
+			post.mesh = pm
+			post.position = Vector3(px, 1.05, pz)
+			cage.add_child(post)
+	var bars := Node3D.new()
+	bars.name = "LaserBars"
+	for by: float in [0.65, 1.25, 1.85]:
+		for sz: float in [-1.15, 1.15]:
+			var bar := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(2.2, 0.07, 0.07)
+			bm.material = laser_mat
+			bar.mesh = bm
+			bar.position = Vector3(0.0, by, sz)
+			bars.add_child(bar)
+	cage.add_child(bars)
+	var beacon := MeshInstance3D.new()
+	beacon.name = "CageBeacon"
+	var bcm := BoxMesh.new()
+	bcm.size = Vector3(0.36, 0.24, 0.36)
+	bcm.material = laser_mat
+	beacon.mesh = bcm
+	beacon.position = Vector3(0.0, 2.22, 0.0)
+	cage.add_child(beacon)
+	parent.add_child(cage)
+
+
+static func animate_pow_cage_open(scenery: Node3D) -> void:
+	if not is_instance_valid(scenery):
+		return
+	var cage := scenery.get_node_or_null("PowCage") as Node3D
+	if cage == null:
+		return
+	var bars := cage.get_node_or_null("LaserBars") as Node3D
+	if bars != null:
+		bars.hide()
+	var beacon := cage.get_node_or_null("CageBeacon") as MeshInstance3D
+	if beacon != null:
+		var gm := StandardMaterial3D.new()
+		gm.albedo_color = Color("#4effa8")
+		gm.emission_enabled = true
+		gm.emission = Color("#4effa8")
+		gm.emission_energy_multiplier = 2.4
+		beacon.material_override = gm
+
+
+static func _spawn_scientist_vault(parent: Node3D, grid: Node) -> void:
+	var vault := Node3D.new()
+	vault.name = "ScientistVault"
+	vault.position = grid.cell_center(Vector2i(42, 42))
+	var packed := load("res://assets/models/scientist_vault.glb") as PackedScene
+	if packed != null:
+		var inst := packed.instantiate() as Node3D
+		if inst != null:
+			vault.add_child(inst)
+	var beam := MeshInstance3D.new()
+	beam.name = "VaultBeacon"
+	var cm := CylinderMesh.new()
+	cm.top_radius = 0.10
+	cm.bottom_radius = 0.24
+	cm.height = 3.2
+	cm.radial_segments = 12
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	bmat.albedo_color = Color(0.28, 0.96, 0.90, 0.42)
+	cm.material = bmat
+	beam.mesh = cm
+	beam.position = Vector3(0.44, 1.75, 0.31)
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vault.add_child(beam)
+	parent.add_child(vault)
 
 
 static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:

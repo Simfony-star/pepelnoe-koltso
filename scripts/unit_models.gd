@@ -25,6 +25,7 @@ const GLB_PATHS := {
 	"barista": "res://assets/models/barista.glb",
 	"engineer": "res://assets/models/engineer.glb",
 	"eva_mech": "res://assets/models/eva_mech.glb",
+	"alisa_hero": "res://assets/models/alisa_hero.glb",
 	"mammoth_zhek": "res://assets/models/mammoth_zhek.glb"
 }
 static var glb_cache := {}
@@ -121,7 +122,7 @@ static func make(kind:String,faction:int,color_slot:int=-1)->Node3D:
 		var scene:PackedScene=glb_cache[kind] as PackedScene
 		if scene!=null:
 			var inst:=scene.instantiate() as Node3D
-			var src_f:int=0 if (kind in ["scout","drone","streamer","buggy","neuro","carrier","eva_mech"]) else 1
+			var src_f:int=0 if (kind in ["scout","drone","streamer","buggy","neuro","carrier","eva_mech","alisa_hero"]) else 1
 			_polish_glb(inst, src_f, cslot)
 			inst.name="Model"
 			return inst

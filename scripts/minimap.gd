@@ -20,6 +20,7 @@ var _last_fog_rev := -1
 var _ore_refresh_in := 0.0
 var drag := false
 var pings: Array[Dictionary] = []
+var spec_op_markers: Array[Dictionary] = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -135,6 +136,9 @@ func draw_marker(record: Dictionary, kind: String) -> void:
 		if is_boss:
 			draw_circle(p, 3.0, tint)
 			draw_arc(p, 5.4, 0.0, TAU, 16, Color("#ffe066", 0.92), 1.4)
+		elif str(record.get("kind", "")) == "alisa_hero":
+			draw_circle(p, 2.3, Color("#4ef2e0"))
+			draw_arc(p, 4.4, 0.0, TAU, 12, Color("#aefcf2", 0.92), 1.2)
 		elif kind == "harvester":
 			draw_rect(Rect2(p-Vector2(1.8,1.8),Vector2(3.6,3.6)),tint)
 		else:
@@ -159,6 +163,13 @@ func _draw() -> void:
 		draw_marker(h,"harvester")
 	for u: Dictionary in combat.units.values():
 		draw_marker(u,"unit")
+	for sm: Dictionary in spec_op_markers:
+		var sp := to_map(Vector3(sm.pos))
+		var sc: Color = Color(sm.color)
+		draw_rect(Rect2(sp - Vector2(3.4, 3.4), Vector2(6.8, 6.8)), UNKNOWN)
+		draw_rect(Rect2(sp - Vector2(2.4, 2.4), Vector2(4.8, 4.8)), sc)
+		if bool(sm.get("pulse", false)):
+			draw_arc(sp, 5.6, 0.0, TAU, 14, Color(sc.r, sc.g, sc.b, 0.85), 1.2)
 	for ping: Dictionary in pings:
 		var t := clampf(float(ping.age) / float(ping.life), 0.0, 1.0)
 		var pulse := fmod(t * 2.5, 1.0)

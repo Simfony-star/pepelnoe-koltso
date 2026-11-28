@@ -489,6 +489,7 @@ func _rally_garrison(pos: Vector3) -> void:
 				focus_id = int(pu.id)
 	var dest_cell := _nearest_walkable(grid.world_to_cell(pos))
 	var pulled := 0
+	var pull_r := 14.0 if (is_instance_valid(grid) and bool(grid.get("is_underground"))) else 22.0
 	for u: Dictionary in combat.units.values():
 		if pulled >= 2:
 			break
@@ -496,7 +497,7 @@ func _rally_garrison(pos: Vector3) -> void:
 			continue
 		if str(u.order) != "guard" or (str(u.job) != "idle" and int(u.target_id) >= 0):
 			continue
-		if Vector3(u.pos).distance_to(pos) <= 22.0 and combat._motion.plan(u, dest_cell):
+		if Vector3(u.pos).distance_to(pos) <= pull_r and combat._motion.plan(u, dest_cell):
 			u.dest = dest_cell
 			u.order = "intercept"
 			u.job = "move"

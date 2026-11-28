@@ -28,6 +28,10 @@ var _dmg_rng := RandomNumberGenerator.new()
 var _ore_clusters: Array[Dictionary] = []
 var _ore_cluster_grid: Object = null
 var _ore_cluster_count := -1
+var spec_op_pow_pos := Vector3.ZERO
+var spec_op_pow_active := false
+var spec_op_vault_pos := Vector3.ZERO
+var spec_op_vault_active := false
 
 func _ready() -> void:
 	_dmg_rng.seed = 918273
@@ -267,6 +271,15 @@ func _draw() -> void:
 			height = 2.45
 		var highlight: bool = u.id in selected or (pick_type == "unit" and pick_id == u.id)
 		_health(u.pos + Vector3.UP*height, u, 32 if heavy else 23, highlight, int(unit_groups.get(u.id, 0)))
+		if str(u.kind) == "alisa_hero" and _font != null:
+			var hp_w: Vector3 = Vector3(u.pos) + Vector3.UP * (height + 0.45)
+			if not camera.is_position_behind(hp_w):
+				var hpx := camera.unproject_position(hp_w).round()
+				if Rect2(Vector2.ZERO, size).has_point(hpx):
+					var abox := Rect2(hpx + Vector2(-28, -24), Vector2(56, 14))
+					draw_rect(abox, Color(0.05, 0.13, 0.16, 0.90))
+					draw_rect(abox, Color("#4ef2e0"), false, 1.2)
+					draw_string(_font, hpx + Vector2(-26, -13), "АЛИСА", HORIZONTAL_ALIGNMENT_CENTER, 52, 10, Color("#b8fff6"))
 	for h: Dictionary in economy.harvesters.values():
 		if h.has("hp") and fog.entity_visible("harvester",h.id):
 			_health(h.pos + Vector3.UP*1.6,h,31,pick_type == "harvester" and pick_id == h.id)
@@ -435,6 +448,27 @@ func _draw() -> void:
 				draw_rect(bbox, Color(0.08, 0.09, 0.11, 0.80))
 				draw_rect(bbox, Color("#a39475"), false, 1.0)
 				draw_string(_font, bpx + Vector2(-40, -3), "БАРРИКАДА", HORIZONTAL_ALIGNMENT_CENTER, 80, 9, Color("#d4c59e"))
+	# Z2 Solo Spec-Op objective badges (POW cage + Scientist Flash Drive)
+	if is_instance_valid(economy) and is_instance_valid(economy.grid) and _font != null:
+		if spec_op_pow_active and fog.cell_explored(economy.grid.world_to_cell(spec_op_pow_pos)):
+			var pw := spec_op_pow_pos + Vector3.UP * 2.55
+			if not camera.is_position_behind(pw):
+				var ppx := camera.unproject_position(pw).round()
+				if Rect2(Vector2.ZERO, size).has_point(ppx):
+					var pbox := Rect2(ppx + Vector2(-62, -14), Vector2(124, 16))
+					draw_rect(pbox, Color(0.05, 0.14, 0.10, 0.90))
+					draw_rect(pbox, Color("#4ae08a"), false, 1.2)
+					draw_string(_font, ppx + Vector2(-59, -2), "ПЛЕННЫЕ · СИНДИКАТ", HORIZONTAL_ALIGNMENT_CENTER, 118, 9, Color("#aef5c8"))
+		if spec_op_vault_active and fog.cell_explored(economy.grid.world_to_cell(spec_op_vault_pos)):
+			var vw := spec_op_vault_pos + Vector3.UP * 2.85
+			if not camera.is_position_behind(vw):
+				var vpx := camera.unproject_position(vw).round()
+				if Rect2(Vector2.ZERO, size).has_point(vpx):
+					var vpulse := 0.72 + 0.28 * sin(float(Time.get_ticks_msec()) * 0.008)
+					var vbox := Rect2(vpx + Vector2(-78, -15), Vector2(156, 17))
+					draw_rect(vbox, Color(0.11, 0.09, 0.05, 0.92))
+					draw_rect(vbox, Color(1.0, 0.82, 0.30, vpulse), false, 1.3)
+					draw_string(_font, vpx + Vector2(-75, -2), "УЧЁНЫЙ · ФЛЕШКА «ЕВА-015»", HORIZONTAL_ALIGNMENT_CENTER, 150, 9, Color("#ffe68a"))
 	# Active Lithium Convoy badge
 	if is_instance_valid(events) and bool(events.convoy_active):
 		var cp: Vector3 = Vector3(events.convoy_pos) + Vector3.UP * 2.5

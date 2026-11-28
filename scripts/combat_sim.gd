@@ -24,6 +24,7 @@ const DATA := {
 	"neuro":{"title":"Нейро-танк","faction":0,"facility":"factory","cost":260,"seconds":13.0,"hp":345,"range":10.2,"damage":42,"speed":3.2,"cooldown":1.70,"weapon":"beam"},
 	"carrier":{"title":"Дрононосец","faction":0,"facility":"factory","cost":450,"seconds":18.0,"hp":510,"range":11.8,"damage":44,"speed":3.1,"cooldown":1.30,"weapon":"pulse"},
 	"eva_mech":{"title":"Меха-Курьер «ЕВА-015»","faction":0,"facility":"factory","cost":850,"seconds":26.0,"hp":1150,"range":13.5,"damage":92,"speed":4.0,"cooldown":1.45,"weapon":"beam","splash":2.4,"uber":true},
+	"alisa_hero":{"title":"Алиса «Кибер-Цундэре»","faction":0,"facility":"","cost":0,"seconds":0.0,"hp":360,"range":7.6,"damage":28,"speed":6.4,"cooldown":0.52,"weapon":"beam","hero":true},
 	"survivor":{"title":"Выживальщик с перцовкой","faction":1,"facility":"barracks","cost":60,"seconds":4.5,"hp":108,"range":3.0,"damage":12,"speed":4.7,"cooldown":0.78,"weapon":"pulse"},
 	"barista":{"title":"Бариста-огнемётчик","faction":1,"facility":"barracks","cost":90,"seconds":6.0,"hp":125,"range":4.4,"damage":10,"speed":4.2,"cooldown":0.57,"weapon":"flame"},
 	"engineer":{"title":"Сеньор-инженер","faction":1,"facility":"barracks","cost":105,"seconds":7.0,"hp":100,"range":2.5,"damage":0,"speed":4.3,"cooldown":0.44,"weapon":"repair"},
@@ -460,6 +461,9 @@ func _step(dt: float) -> void:
 		u["kite_cd"] = maxf(0.0, float(u.get("kite_cd", 0.0)) - dt)
 		if bool(DATA[u.kind].get("uber", false)) and float(u.hp) > 0.0 and float(u.hp) < float(u.max_hp):
 			u.hp = minf(float(u.max_hp), float(u.hp) + 10.0 * dt)
+		elif bool(DATA[u.kind].get("hero", false)) and float(u.hp) > 0.0 and float(u.hp) < float(u.max_hp):
+			if Time.get_ticks_msec() - int(u.get("hit_flash_ms", 0)) >= 4500:
+				u.hp = minf(float(u.max_hp), float(u.hp) + 12.0 * dt)
 		var emp: float = float(u.get("emp_timer", 0.0))
 		if emp > 0.0:
 			u.emp_timer = maxf(0.0, emp - dt)
@@ -1281,7 +1285,7 @@ func _damage(type: String,t: Dictionary,amount: float,attacker_id: int = -1) -> 
 	if attacker_id >= 0 and units.has(attacker_id):
 		hit_dir = hit_pos - Vector3(units[attacker_id].pos)
 		hit_dir.y = 0.0
-	var is_infantry := type == "unit" and str(DATA[t.kind].facility) == "barracks"
+	var is_infantry := type == "unit" and (str(DATA[t.kind].facility) == "barracks" or bool(DATA[t.kind].get("hero", false)))
 	t["hit_flash_ms"] = Time.get_ticks_msec()
 	t.hp = maxf(0,t.hp-amount)
 	var killed: bool = t.hp <= 0.0

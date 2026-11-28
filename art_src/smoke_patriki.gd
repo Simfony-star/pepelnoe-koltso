@@ -262,15 +262,17 @@ func _init() -> void:
 	for b: Dictionary in eco.buildings.values():
 		if b.team == 0: p_bld += 1
 		else: e_bld += 1
-	assert(p_bld == 0 and e_bld == 1, "z2 commando must have 0 player buildings and 1 AI yard")
+	assert(p_bld == 0 and e_bld == 0, "z2 spec-op must have 0 player buildings and 0 AI buildings")
 	sim.allowed_units = (z2_tech.units as Array).duplicate()
 	sim.custom_start_units = (z2_tech.starting_units as Array).duplicate()
 	sim.custom_enemy_start_units = (z2_tech.get("enemy_starting_units", []) as Array).duplicate()
 	sim.setup(grid, eco)
 	var z2_p := 0
 	for u: Dictionary in sim.units.values():
-		if u.team == 0: z2_p += 1
-	assert(z2_p == 6, "z2 commando must spawn 6 starting units")
+		if u.team == 0:
+			assert(u.kind == "alisa_hero", "z2 solo spec-op player start must be alisa_hero")
+			z2_p += 1
+	assert(z2_p == 1, "z2 solo spec-op must spawn 1 hero unit (Alisa)")
 
 	root.queue_free()
 	await process_frame

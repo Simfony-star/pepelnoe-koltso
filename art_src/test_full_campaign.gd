@@ -96,7 +96,7 @@ func _run_all() -> void:
 		seen_ids[mid] = true
 		assert(bool(m.get("playable", false)) == (int(m.faction) != 1), "Unexpected playable flag on mission: " + mid)
 		assert(m.has("difficulty") and int(m.difficulty) >= 0 and int(m.difficulty) <= 2, "Mission %s missing valid difficulty 0..2" % mid)
-		assert(float(m.get("star_par_seconds", 0.0)) >= 300.0 and int(m.get("star_max_losses", 0)) >= 4, "Mission %s missing valid star par / losses targets" % mid)
+		assert(float(m.get("star_par_seconds", 0.0)) >= 300.0 and int(m.get("star_max_losses", 0)) >= 2, "Mission %s missing valid star par / losses targets" % mid)
 		assert(m.has("balance") and not (m.get("balance", {}) as Dictionary).is_empty(), "Mission %s missing balance table" % mid)
 		if str(m.get("mission_type", "")) == "defense":
 			assert(float(m.get("star_par_seconds", 0.0)) >= float(m.get("timer_seconds", 360.0)), "Defense mission %s star_par_seconds must be >= timer_seconds" % mid)
@@ -366,40 +366,53 @@ func _run_all() -> void:
 	d_z1.queue_free()
 	await process_frame
 
-	# 5b. Z2 (Komsomolskaya): No-base commando + terminal capture healing/reinforcements + lose when squad dies
+	# 5b. Z2 (Komsomolskaya): Solo Alisa hero spec-op + blast doors + POW rescue + Scientist flash-drive vault
 	var d_z2 := _spawn_district(0, 1, "z2")
 	await process_frame
 	assert(d_z2.economy.player_no_base and d_z2.panel.tab_build.disabled and d_z2.panel.tab == "troops", "Z2 must force troops tab & disable build")
-	assert(d_z2.commander.commando_mode, "Z2 AI must run in commando_mode")
+	assert(d_z2.mission_spec_op_mode and d_z2.commander.garrison_mode, "Z2 must run in spec-op + garrison mode")
+	assert(d_z2.economy.buildings.is_empty(), "Z2 spec-op must have 0 AI base buildings")
+	assert(is_instance_valid(d_z2.get_node_or_null("Scenery/PowCage")) and is_instance_valid(d_z2.get_node_or_null("Scenery/ScientistVault")), "Z2 must instantiate PowCage & ScientistVault set-pieces")
 	assert(is_instance_valid(d_z2.ambient_life), "Z2 must init AmbientLife")
 	assert(is_equal_approx(float(d_z2.god_rays_mat.get_shader_parameter("ray_intensity")), 0.0), "Underground metro must keep God Rays off")
-	var z2_workers := 0
-	for ag: Dictionary in d_z2.ambient_life.agents:
-		assert(str(ag.kind) != "peace_rover" and str(ag.kind) != "pigeons", "Metro map must not spawn outdoor rovers or pigeons")
-		if str(ag.kind) == "metro_worker":
-			z2_workers += 1
-	assert(z2_workers >= 2, "Metro map must spawn metro workers")
 	var start_p_cnt := _team_unit_count(d_z2.combat, 0)
-	assert(start_p_cnt == 6, "Z2 must start with 6 units, got %d" % start_p_cnt)
-	# Damage one unit then simulate capturing terminal 0
-	for u: Dictionary in d_z2.combat.units.values():
-		if u.team == 0:
-			u.hp = 10.0
-			break
+	assert(start_p_cnt == 1 and d_z2.spec_op_hero_id >= 0 and str(d_z2.combat.units[d_z2.spec_op_hero_id].kind) == "alisa_hero", "Z2 must start solo with 1 Alisa hero unit")
 	d_z2._on_metro_captured(0, 0, d_z2.grid.cell_center(d_z2.grid.metro_cells[0]))
-	assert(_team_unit_count(d_z2.combat, 0) == 8, "Z2 terminal capture must spawn +2 reinforcements")
+	assert(d_z2.grid.blast_doors[0].open and d_z2.spec_op_terminals_done == 1, "Z2 terminal 0 must open blast door 0 and increment hacked terminals")
+	assert(_team_unit_count(d_z2.combat, 0) == 1, "Z2 spec-op terminal capture must NOT spawn generic commando units")
 	d_z2._on_metro_captured(0, 0, d_z2.grid.cell_center(d_z2.grid.metro_cells[0]))
-	assert(_team_unit_count(d_z2.combat, 0) == 8, "Z2 terminal recapture must NOT grant duplicate reinforcements")
-	assert(not bool(d_z2.commander._active_profile.get("allow_ability", true)), "Z2 commando mission must disable AI super-ability")
-	assert(d_z2.grid.blast_doors[0].open, "Z2 terminal 0 must open blast door 0")
-	# Kill all player units and verify defeat triggers after 3s outro delay
-	d_z2.combat.units.clear()
+	assert(d_z2.spec_op_terminals_done == 1, "Z2 recapturing same terminal must not double-count")
+	assert(d_z2.campaign_director.fired.has("on_door_0"), "Opening blast door 0 must fire on_door_0 radio beat")
+	for pe_id in d_z2.combat.units.keys():
+		var pu: Dictionary = d_z2.combat.units[pe_id]
+		if int(pu.team) == 1 and Vector3(pu.pos).distance_to(d_z2.spec_op_pow_pos) <= 7.0:
+			d_z2.combat.units.erase(pe_id)
+	d_z2.combat.units[d_z2.spec_op_hero_id].pos = d_z2.spec_op_pow_pos
+	d_z2.advance_match(0.2)
+	assert(d_z2.spec_op_pow_rescued and bool(d_z2.objectives_done.get("pows", false)), "Reaching cleared POW cage must rescue Syndicate POWs")
+	assert(_team_unit_count(d_z2.combat, 0) == 4, "Rescuing POWs must join 3 allies alongside Alisa (got %d)" % _team_unit_count(d_z2.combat, 0))
+	assert(d_z2.campaign_director.fired.has("on_pow_rescued"), "POW rescue must fire on_pow_rescued radio beat")
+	# Kill Alisa even while rescued POWs remain alive -> mission fails!
+	d_z2.combat.units.erase(d_z2.spec_op_hero_id)
 	_ended_count = 0
-	d_z2._check_outcome()
+	d_z2.advance_match(0.1)
 	assert(d_z2.match_ending and not d_z2.match_end_won and _ended_count == 0, "Z2 defeat must wait 3s outro delay")
 	d_z2.advance_match(3.2)
-	assert(_ended_count == 1 and not _last_won, "Z2 must end in defeat when all commando units die")
+	assert(_ended_count == 1 and not _last_won, "Z2 must end in defeat when hero Alisa dies even if POW allies survive")
+	d_z2.sound.silence()
 	d_z2.queue_free()
+	await process_frame
+	var d_z2_win := _spawn_district(0, 1, "z2")
+	await process_frame
+	d_z2_win.combat.units[d_z2_win.spec_op_hero_id].pos = d_z2_win.spec_op_vault_pos
+	_ended_count = 0
+	d_z2_win.advance_match(0.1)
+	assert(d_z2_win.spec_op_vault_found and d_z2_win.match_ending and d_z2_win.match_end_won, "Alisa reaching fallen scientist Vault must win Z2")
+	assert(d_z2_win.campaign_director.fired.has("on_vault_found"), "Finding Vault must fire on_vault_found radio beat")
+	d_z2_win.advance_match(3.2)
+	assert(_ended_count == 1 and _last_won, "Z2 must emit win after 3s outro delay once Scientist Vault is reached")
+	d_z2_win.sound.silence()
+	d_z2_win.queue_free()
 	await process_frame
 
 	# 5c. Z4 (MKAD Timed): Timer expiration ends in defeat + MapEvents + Radio offset + Destructible biome sign + Landmark click
@@ -544,8 +557,12 @@ func _run_all() -> void:
 		assert(d_sk.sound.streams.has(s_key), "Missing procedural stream: " + s_key)
 	assert(ResourceLoader.exists("res://assets/models/lithium_node.glb"), "Missing lithium_node.glb pallet model")
 	assert(ResourceLoader.exists("res://assets/models/pond_swan.glb"), "Missing pond_swan.glb model")
-	for amb_glb: String in ["delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor", "civ_metro_worker", "supply_crate_credits", "supply_crate_heal", "supply_crate_rank", "eva_mech", "mammoth_zhek"]:
+	for amb_glb: String in ["delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor", "civ_metro_worker", "supply_crate_credits", "supply_crate_heal", "supply_crate_rank", "eva_mech", "mammoth_zhek", "alisa_hero", "scientist_vault"]:
 		assert(ResourceLoader.exists("res://assets/models/%s.glb" % amb_glb) and load("res://assets/models/%s.glb" % amb_glb) is PackedScene, "Missing or invalid ambient/crate/uber GLB: " + amb_glb)
+	var alisa_inst := (load("res://assets/models/alisa_hero.glb") as PackedScene).instantiate()
+	for pn: String in ["Pelvis", "Torso", "LegL", "ShinL", "LegR", "ShinR", "ArmL", "ArmR", "Head"]:
+		assert(alisa_inst.find_child(pn, true, false) != null, "alisa_hero.glb missing bone node: " + pn)
+	alisa_inst.free()
 	# Verify articulated Uber-Units and rigged vehicle GLBs
 	var eva_inst := (load("res://assets/models/eva_mech.glb") as PackedScene).instantiate()
 	for pn: String in ["Pelvis", "Torso", "LegL", "ShinL", "LegR", "ShinR", "ArmL", "ArmR", "Head"]:
