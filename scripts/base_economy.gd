@@ -95,6 +95,7 @@ var allowed_upgrades: Array = []
 var restrict_tech: bool = false
 var player_no_base: bool = false
 var enemy_no_base: bool = false
+var metro_manual_hack_team0: bool = false
 var _dispatch := Dispatch.new()
 var _next_id := 1
 var _order_homes: Array[int] = [-1,-1]
@@ -120,6 +121,7 @@ func setup(new_grid: Node, new_faction: int = 0, enemy_faction: int = -1, local_
 	slab_jobs.clear()
 	repair_buildings.clear()
 	metro_points.clear()
+	metro_manual_hack_team0 = false
 	upgrades = [{}, {}]
 	crates.clear()
 	mines.clear()
@@ -445,7 +447,7 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 				if int(u.team) == 0: c0 += 1
 				else: c1 += 1
 		if c0 > 0 and c1 == 0:
-			if int(m.owner) != 0:
+			if not metro_manual_hack_team0 and int(m.owner) != 0:
 				if int(m.capturing_team) != 0:
 					m.capturing_team = 0
 					m.progress = 0.0
@@ -472,10 +474,21 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 					_notify_team(1, "Вышка 5G захвачена · +5 кр/с и обзор!" if is_5g else "Станция метро захвачена · +5 кр/с и обзор!")
 					if was_player:
 						_notify_team(0, "Противник захватил вышку 5G!" if is_5g else "Противник захватил станцию метро!")
-		elif c0 == 0 and c1 == 0 and int(m.owner) < 0:
+		elif c0 == 0 and c1 == 0 and int(m.owner) < 0 and not metro_manual_hack_team0:
 			m.progress = maxf(0.0, float(m.progress) - dt * 0.12)
 			if float(m.progress) <= 0.001:
 				m.capturing_team = -1
+
+
+func complete_metro_hack(idx: int, team: int = 0) -> bool:
+	if idx < 0 or idx >= metro_points.size():
+		return false
+	var m: Dictionary = metro_points[idx]
+	m.owner = team
+	m.progress = 1.0
+	m.capturing_team = team
+	metro_captured.emit(int(m.idx), team, Vector3(m.pos))
+	return true
 
 
 func transfer_building(id: int, team: int, side: int) -> void:

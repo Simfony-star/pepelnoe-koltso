@@ -23,6 +23,7 @@ const SoundBank = preload("res://scripts/sound_bank.gd")
 const DayNight = preload("res://scripts/day_night.gd")
 const WeatherRain = preload("res://scripts/weather_rain.gd")
 const PauseMenu = preload("res://scripts/pause_menu.gd")
+const TerminalHackModal = preload("res://scripts/terminal_hack_modal.gd")
 const StatsStore = preload("res://scripts/stats_store.gd")
 const MapEvents = preload("res://scripts/map_events.gd")
 const CampaignData = preload("res://scripts/campaign_data.gd")
@@ -78,6 +79,11 @@ const ATTACK_ALERTS := [
 	"Алярм! Враг топчет свежую плитку!",
 	"Внимание! На районе несанкционированный движ!",
 	"Срочно! Кто-то паркуется на вашей базе!"
+]
+const SPEC_OP_ALERTS := [
+	"Контакт в тоннеле! Алиса под огнём!",
+	"Внимание! Патруль Ордена открыл огонь!",
+	"Алиса в перестрелке — держи дистанцию!"
 ]
 const HARVESTER_QUIPS := ["Везёт литий без пробок!", "Курьер уже в пути!", "Зато без платной парковки!"]
 const MINE_QUIPS := ["БАХ! ЯМА ПО ГОСТУ!", "КАСКО НЕ ПОКРОЕТ!", "СЮРПРИЗ ОТ ДОРОЖНИКОВ!"]
@@ -191,6 +197,10 @@ var spec_op_vault_found := false
 var spec_op_terminals_done := 0
 var spec_op_terminals_target := 0
 var spec_op_hacked_terminals: Dictionary = {}
+var terminal_hack_modal: TerminalHackModal
+var hack_modal_open := false
+var spec_op_hack_dismissed: Dictionary = {}
+var spec_op_hack_active_idx := -1
 var groups: Dictionary = {}
 var _last_group_key := -1
 var _last_group_ms := 0
@@ -323,8 +333,12 @@ func _ready() -> void:
 	spec_op_terminals_done = 0
 	spec_op_terminals_target = 0
 	spec_op_hacked_terminals.clear()
+	spec_op_hack_dismissed.clear()
+	spec_op_hack_active_idx = -1
+	hack_modal_open = false
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("spec_op"):
 		mission_spec_op_mode = true
+		economy.metro_manual_hack_team0 = true
 		var so: Dictionary = m_cfg.get("spec_op", {})
 		spec_op_terminals_target = int(so.get("terminals_target", 2))
 		spec_op_pow_cell = Vector2i(so.get("pow_cell", Vector2i(11, 29)))
@@ -422,6 +436,15 @@ func _ready() -> void:
 	pause_menu.sfx_volume_changed.connect(func(v: float): if is_instance_valid(sound): sound.set_sfx_volume(v))
 	pause_menu.restart_requested.connect(func(): _set_paused(false); restart_requested.emit())
 	pause_menu.menu_requested.connect(func(): _set_paused(false); menu_requested.emit())
+	var hack_layer := CanvasLayer.new()
+	hack_layer.name = "HackLayer"
+	hack_layer.layer = 42
+	add_child(hack_layer)
+	terminal_hack_modal = TerminalHackModal.new()
+	terminal_hack_modal.sound = sound
+	hack_layer.add_child(terminal_hack_modal)
+	terminal_hack_modal.hack_completed.connect(_on_terminal_hack_completed)
+	terminal_hack_modal.hack_cancelled.connect(_on_terminal_hack_cancelled)
 	if not pvp_mode:
 		commander.defense_mode = (mission_timer_mode == "defense")
 		commander.commando_mode = economy.player_no_base
@@ -448,6 +471,7 @@ func _ready() -> void:
 	base.bind_fx(troops.effects)
 	troops.sync(selected)
 	tactics.setup(rig.camera,combat,economy,base,fog)
+	tactics.spec_op_terminals_mode = mission_spec_op_mode
 	hud = TacticalHud.new()
 	hud.name = "TacticalHud"
 	$SurveyUI.add_child(hud)
@@ -673,10 +697,11 @@ func _on_attacked(team: int, pos: Vector3) -> void:
 		panel.add_ping(pos, Color("#ff6f52"))
 	if commander.elapsed - last_attack_alert >= 9.0:
 		last_attack_alert = commander.elapsed
-		var alert_idx := int(commander.elapsed) % ATTACK_ALERTS.size()
-		panel.show_message(ATTACK_ALERTS[alert_idx])
+		var apool := SPEC_OP_ALERTS if mission_spec_op_mode else ATTACK_ALERTS
+		var alert_idx := int(commander.elapsed) % apool.size()
+		panel.show_message(apool[alert_idx])
 		if is_instance_valid(hud):
-			hud.add_feed(ATTACK_ALERTS[alert_idx], Color("#ff7c68"), "alert")
+			hud.add_feed(apool[alert_idx], Color("#ff7c68"), "alert")
 		if is_instance_valid(campaign_director):
 			campaign_director.on_base_attacked()
 		if is_instance_valid(sound):
@@ -916,6 +941,11 @@ func make_pin(title: String, color: Color) -> MeshInstance3D:
 	return pin
 
 func _unhandled_input(event: InputEvent) -> void:
+	if hack_modal_open:
+		if event.is_action_pressed("ui_cancel") and is_instance_valid(terminal_hack_modal):
+			terminal_hack_modal.close_modal(true)
+		get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode >= KEY_1 and event.keycode <= KEY_5:
 			_handle_group_key(event.keycode - KEY_0, event.ctrl_pressed)
@@ -1055,11 +1085,11 @@ func _physics_process(delta: float) -> void:
 		sound.camera_focus = rig.focus
 	if god_rays_mat != null and is_instance_valid(rig):
 		god_rays_mat.set_shader_parameter("cam_offset", rig.focus)
-	if pvp_mode or not match_paused:
+	if pvp_mode or (not match_paused and not hack_modal_open):
 		advance_match(delta * (1.0 if pvp_mode else game_speed))
 	if match_over:
 		return
-	if not queries.is_empty() and (pvp_mode or not match_paused):
+	if not queries.is_empty() and (pvp_mode or (not match_paused and not hack_modal_open)):
 		_handle_clicks()
 	base.show_pick(pick_type, pick_id)
 	if economy.notice_seq != last_notice:
@@ -1120,7 +1150,7 @@ func advance_match(delta: float) -> void:
 	if is_instance_valid(ambient_life):
 		ambient_life.advance(delta)
 	if mission_spec_op_mode and not pvp_mode:
-		_advance_spec_op()
+		_advance_spec_op(delta)
 	_check_outcome()
 
 func _report_contact() -> void:
@@ -1171,7 +1201,36 @@ func _sync_spec_op_markers() -> void:
 		panel.radar.queue_redraw()
 
 
-func _advance_spec_op() -> void:
+func _advance_spec_op(delta: float) -> void:
+	if is_instance_valid(economy) and is_instance_valid(combat) and not hack_modal_open:
+		for m: Dictionary in economy.metro_points:
+			var midx: int = int(m.idx)
+			if int(m.owner) == local_team or spec_op_hacked_terminals.has(midx):
+				continue
+			var mpos := Vector3(m.pos)
+			var nearest_f := INF
+			var enemy_near := false
+			for u: Dictionary in combat.units.values():
+				var d := Vector3(u.pos).distance_to(mpos)
+				if int(u.team) == local_team:
+					if d < nearest_f:
+						nearest_f = d
+				elif d <= 6.2:
+					enemy_near = true
+			if nearest_f > 7.5:
+				spec_op_hack_dismissed.erase(midx)
+				m.progress = maxf(0.0, float(m.progress) - delta * 0.35)
+				if float(m.progress) <= 0.001:
+					m.capturing_team = -1
+			elif nearest_f <= 5.2 and not enemy_near:
+				if not spec_op_hack_dismissed.has(midx):
+					m.capturing_team = local_team
+					m.progress = minf(1.0, float(m.progress) + delta / 0.85)
+					if float(m.progress) >= 1.0 - 0.0001:
+						_open_terminal_hack(midx)
+						return
+			else:
+				m.progress = maxf(0.0, float(m.progress) - delta * 0.25)
 	if not spec_op_pow_rescued and is_instance_valid(combat):
 		var friendly_near := false
 		var enemy_near := false
@@ -2037,12 +2096,62 @@ func _ruin_from_click(hit_pos: Vector3, ray: PhysicsRayQueryParameters3D) -> int
 					return mid_idx
 	return grid.ruin_at(grid.world_to_cell(hit_pos))
 
+func _sync_ui_lock_state() -> void:
+	var any_lock := match_paused or hack_modal_open
+	if is_instance_valid(day_night):
+		day_night.paused = any_lock
+	if is_instance_valid(fog):
+		fog.paused = any_lock
+	if is_instance_valid(rig):
+		rig.input_locked = any_lock
+		if any_lock:
+			rig.end_drag()
+
 func _set_paused(p: bool) -> void:
 	match_paused = p
 	if is_instance_valid(pause_menu):
 		pause_menu.visible = p
-	if is_instance_valid(day_night):
-		day_night.paused = p
+	_sync_ui_lock_state()
+
+func _set_hack_open(open: bool) -> void:
+	hack_modal_open = open
+	if open:
+		left_held = false
+		_end_gesture()
+	_sync_ui_lock_state()
+
+func _open_terminal_hack(idx: int) -> void:
+	if not is_instance_valid(terminal_hack_modal) or hack_modal_open or spec_op_hacked_terminals.has(idx):
+		return
+	spec_op_hack_active_idx = idx
+	var door_title := ""
+	if is_instance_valid(grid):
+		for d: Dictionary in grid.blast_doors:
+			if int(d.get("terminal_idx", -1)) == idx:
+				door_title = str(d.get("name", ""))
+				break
+	if door_title.is_empty():
+		door_title = "Сервисный шлюз «Кольцевая-Глубина»"
+	_set_hack_open(true)
+	terminal_hack_modal.open_terminal(idx, door_title)
+
+func _on_terminal_hack_completed(idx: int) -> void:
+	spec_op_hack_active_idx = -1
+	spec_op_hack_dismissed.erase(idx)
+	_set_hack_open(false)
+	if is_instance_valid(economy):
+		economy.complete_metro_hack(idx, local_team)
+		if idx == 2 and idx < economy.metro_points.size() and is_instance_valid(fog):
+			fog.add_reveal(Vector3(economy.metro_points[idx].pos), 14, 18.0)
+
+func _on_terminal_hack_cancelled(idx: int) -> void:
+	spec_op_hack_active_idx = -1
+	spec_op_hack_dismissed[idx] = true
+	if is_instance_valid(economy) and idx >= 0 and idx < economy.metro_points.size():
+		economy.metro_points[idx].progress = 0.0
+		economy.metro_points[idx].capturing_team = -1
+	_set_hack_open(false)
+	_set_status("Взлом прерван · подойдите снова или нажмите ПКМ по терминалу", Color("#ffd95e"))
 
 func _begin_ability() -> void:
 	if not combat.ability_unlocked:
@@ -2080,13 +2189,17 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if mission_spec_op_mode and not pvp_mode:
 		if mine and not spec_op_hacked_terminals.has(idx):
 			spec_op_hacked_terminals[idx] = true
-			spec_op_terminals_done += 1
+			var prev_done := spec_op_terminals_done
+			spec_op_terminals_done = mini(spec_op_terminals_target, spec_op_hacked_terminals.size())
 			for u: Dictionary in combat.units.values():
 				if int(u.team) == local_team and float(u.hp) > 0.0:
 					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.35)
 			objectives_done["terminals"] = spec_op_terminals_done >= spec_op_terminals_target
 			tactics.add_popup(pos + Vector3.UP * 2.4, "ТЕРМИНАЛ ВЗЛОМАН · +35% ХП", Color("#4ef2e0"))
-			panel.show_message("Терминал взломан (%d/%d)! Затвор открыт, отряду +35%% ХП!" % [spec_op_terminals_done, spec_op_terminals_target])
+			if prev_done < spec_op_terminals_done:
+				panel.show_message("Терминал взломан (%d/%d)! Затвор открыт, отряду +35%% ХП!" % [spec_op_terminals_done, spec_op_terminals_target])
+			else:
+				panel.show_message("Дополнительный терминал взломан! Обзор открыт, отряду +35%% ХП!")
 			_refresh_objectives()
 		return
 	if mine and economy.player_no_base and not pvp_mode:
@@ -2462,6 +2575,34 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 			status.text = "Для атаки этого бойца выберите вооружённый отряд"
 			return
 		# Clicked on a friendly unit/building with combat units selected: treat click as a ground move order.
+	if mission_spec_op_mode and not hack_modal_open and is_instance_valid(economy):
+		for m: Dictionary in economy.metro_points:
+			var midx: int = int(m.idx)
+			if int(m.owner) == local_team or spec_op_hacked_terminals.has(midx):
+				continue
+			var mpos := Vector3(m.pos)
+			if hit.position.distance_to(mpos) <= 3.2:
+				spec_op_hack_dismissed.erase(midx)
+				var friendly_close := false
+				var enemy_close := false
+				for u: Dictionary in combat.units.values():
+					var ud := Vector3(u.pos).distance_to(mpos)
+					if int(u.team) == local_team and ud <= 5.5:
+						friendly_close = true
+					elif int(u.team) != local_team and ud <= 6.2:
+						enemy_close = true
+				if friendly_close and not enemy_close:
+					_open_terminal_hack(midx)
+					return
+				var approach_cell: Vector2i = _scouting_approach(Vector2i(m.cell))
+				if approach_cell != NO_CELL and _cmd_move(selected, approach_cell, queue_wp):
+					command_mode = ""
+					if is_instance_valid(hud): hud.clear_sticky_toast()
+					troops.order_marker(mpos, false)
+					if is_instance_valid(sound): sound.play("order", -6.0)
+					_bark(false)
+					_set_status("Алиса направляется ко взлому терминала #%d…" % (midx + 1), Color("#4ef2e0"))
+					return
 	var cell := grid.world_to_cell(hit.position)
 	var exploring := grid.is_inside(cell) and not fog.cell_visible(cell)
 	if exploring and not grid.is_walkable(cell):

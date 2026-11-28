@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform sampler2D coverage_mask : repeat_disable, filter_linear;
 uniform float field_span = 96.0;
+uniform float mask_texel = 0.0104167;
 uniform bool gl_depth = true;
 uniform vec4 remembered_ink : source_color = vec4(0.075, 0.112, 0.138, 1.0);
 uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
@@ -39,15 +40,24 @@ void fragment() {
 	vec2 uv = world.xz / field_span + vec2(0.5);
 	vec2 margin = min(uv, vec2(1.0) - uv) * field_span;
 	float inside = smoothstep(-2.1, 0.1, min(margin.x, margin.y));
-	vec2 state = textureLod(coverage_mask, uv, 0.0).rg * inside;
+	vec2 d = vec2(mask_texel * 0.92);
+	vec2 state = (
+		textureLod(coverage_mask, uv, 0.0).rg * 0.40 +
+		textureLod(coverage_mask, uv + vec2(d.x, d.y), 0.0).rg * 0.15 +
+		textureLod(coverage_mask, uv + vec2(-d.x, d.y), 0.0).rg * 0.15 +
+		textureLod(coverage_mask, uv + vec2(d.x, -d.y), 0.0).rg * 0.15 +
+		textureLod(coverage_mask, uv + vec2(-d.x, -d.y), 0.0).rg * 0.15
+	) * inside;
 
-	// Subtle drifting ash-cloud mist inside unexplored shroud & along the exploration border
+	// Subtle drifting ash-cloud mist curling softly along moving fog edges
 	vec2 m_uv = world.xz * 0.062 + vec2(TIME * 0.032, TIME * 0.018);
 	float mist = noise2(m_uv) * 0.65 + noise2(m_uv * 2.15 - vec2(TIME * 0.022, -TIME * 0.014)) * 0.35;
-	float edge_wisp = (mist - 0.5) * 0.14;
+	float edge_wisp = (mist - 0.5) * 0.18;
+	float edge_r = 4.0 * state.r * (1.0 - state.r);
+	float edge_g = 4.0 * state.g * (1.0 - state.g);
 
-	float visible = smoothstep(0.05, 0.87, clamp(state.r + edge_wisp * (1.0 - state.r), 0.0, 1.0));
-	float mapped = smoothstep(0.11, 0.90, clamp(state.g + edge_wisp * (1.0 - state.g), 0.0, 1.0));
+	float visible = smoothstep(0.04, 0.92, clamp(state.r + edge_wisp * edge_r, 0.0, 1.0));
+	float mapped = smoothstep(0.06, 0.92, clamp(state.g + edge_wisp * edge_g, 0.0, 1.0));
 
 	vec3 shroud_col = mix(vec3(0.014, 0.022, 0.028), vec3(0.055, 0.072, 0.088), mist * smoothstep(-6.0, 4.0, min(margin.x, margin.y)));
 	vec3 ink = mix(remembered_ink.rgb, vec3(0.105, 0.148, 0.215), night_factor) * (0.90 + 0.20 * mist);

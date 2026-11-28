@@ -14,6 +14,7 @@ const ZOOM_STEP := 1.16
 var focus := Vector2(-14.0, -13.0)
 var half_extent: float = 48.0
 var dragging := false
+var input_locked := false
 var drag_anchor := Vector3.ZERO
 var _shake_power := 0.0
 var _shake_time := 0.0
@@ -83,6 +84,10 @@ func _process(delta: float) -> void:
 		if shaking:
 			apply_pose()
 		return
+	if input_locked:
+		if shaking:
+			apply_pose()
+		return
 	var control := get_viewport().gui_get_focus_owner()
 	if control is LineEdit or control is TextEdit:
 		if shaking:
@@ -115,6 +120,8 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
+	if input_locked:
+		return
 	if event.is_action_pressed("pan_drag") and event is InputEventMouseButton:
 		drag_anchor = ground_at(event.position)
 		dragging = true

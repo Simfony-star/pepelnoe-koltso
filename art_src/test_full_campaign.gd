@@ -366,22 +366,50 @@ func _run_all() -> void:
 	d_z1.queue_free()
 	await process_frame
 
-	# 5b. Z2 (Komsomolskaya): Solo Alisa hero spec-op + blast doors + POW rescue + Scientist flash-drive vault
+	# 5b. Z2 (Komsomolskaya): Solo Alisa hero spec-op + smooth fog + terminal hack puzzle + blast doors + POW rescue + Scientist flash-drive vault
 	var d_z2 := _spawn_district(0, 1, "z2")
 	await process_frame
 	assert(d_z2.economy.player_no_base and d_z2.panel.tab_build.disabled and d_z2.panel.tab == "troops", "Z2 must force troops tab & disable build")
 	assert(d_z2.mission_spec_op_mode and d_z2.commander.garrison_mode, "Z2 must run in spec-op + garrison mode")
+	assert(d_z2.economy.metro_manual_hack_team0 and is_instance_valid(d_z2.terminal_hack_modal), "Z2 must enable manual terminal puzzle hacking")
+	assert(d_z2.fog._mask_size == d_z2.grid.CELLS * 2 and d_z2.fog._pixels.size() == d_z2.fog._mask_size * d_z2.fog._mask_size * 2, "Fog must render at 2x sub-cell smooth resolution")
 	assert(d_z2.economy.buildings.is_empty(), "Z2 spec-op must have 0 AI base buildings")
 	assert(is_instance_valid(d_z2.get_node_or_null("Scenery/PowCage")) and is_instance_valid(d_z2.get_node_or_null("Scenery/ScientistVault")), "Z2 must instantiate PowCage & ScientistVault set-pieces")
 	assert(is_instance_valid(d_z2.ambient_life), "Z2 must init AmbientLife")
 	assert(is_equal_approx(float(d_z2.god_rays_mat.get_shader_parameter("ray_intensity")), 0.0), "Underground metro must keep God Rays off")
 	var start_p_cnt := _team_unit_count(d_z2.combat, 0)
 	assert(start_p_cnt == 1 and d_z2.spec_op_hero_id >= 0 and str(d_z2.combat.units[d_z2.spec_op_hero_id].kind) == "alisa_hero", "Z2 must start solo with 1 Alisa hero unit")
-	d_z2._on_metro_captured(0, 0, d_z2.grid.cell_center(d_z2.grid.metro_cells[0]))
-	assert(d_z2.grid.blast_doors[0].open and d_z2.spec_op_terminals_done == 1, "Z2 terminal 0 must open blast door 0 and increment hacked terminals")
-	assert(_team_unit_count(d_z2.combat, 0) == 1, "Z2 spec-op terminal capture must NOT spawn generic commando units")
-	d_z2._on_metro_captured(0, 0, d_z2.grid.cell_center(d_z2.grid.metro_cells[0]))
-	assert(d_z2.spec_op_terminals_done == 1, "Z2 recapturing same terminal must not double-count")
+	# Move Alisa slightly and verify continuous sub-cell fog smoothing updates cleanly without NaN
+	d_z2.combat.units[d_z2.spec_op_hero_id].pos += Vector3(0.9, 0.0, 0.4)
+	d_z2.fog._process(0.05)
+	d_z2.fog._process(0.05)
+	for fi in d_z2.fog._cur_vis.size():
+		assert(is_finite(d_z2.fog._cur_vis[fi]) and d_z2.fog._cur_vis[fi] >= 0.0 and d_z2.fog._cur_vis[fi] <= 1.0, "Fog mask value out of range")
+	# Clear Terminal 0 guards, move Alisa in range -> puzzle modal opens automatically while door stays locked
+	var t0_pos: Vector3 = d_z2.grid.cell_center(d_z2.grid.metro_cells[0])
+	for te_id in d_z2.combat.units.keys():
+		var tu: Dictionary = d_z2.combat.units[te_id]
+		if int(tu.team) == 1 and Vector3(tu.pos).distance_to(t0_pos) <= 7.0:
+			d_z2.combat.units.erase(te_id)
+	d_z2.combat.units[d_z2.spec_op_hero_id].pos = t0_pos
+	d_z2.advance_match(1.0)
+	assert(d_z2.hack_modal_open and d_z2.terminal_hack_modal.is_open() and not d_z2.grid.blast_doors[0].open, "Reaching cleared Terminal 0 must open puzzle modal while blast door stays locked")
+	d_z2.terminal_hack_modal.close_modal(true)
+	assert(not d_z2.hack_modal_open and not d_z2.grid.blast_doors[0].open, "Cancelling puzzle modal must unlock game without opening blast door")
+	d_z2._open_terminal_hack(0)
+	assert(d_z2.terminal_hack_modal.rotate_tile(0, 2, 1), "Rotating circuit tile must update move counter")
+	assert(d_z2.terminal_hack_modal.moves == 1, "Move count must increment on rotate_tile")
+	d_z2.terminal_hack_modal.solve_for_test(true)
+	assert(not d_z2.hack_modal_open and d_z2.grid.blast_doors[0].open and d_z2.spec_op_terminals_done == 1, "Solving Terminal 0 puzzle must open blast door 0 and increment hacked terminals")
+	assert(_team_unit_count(d_z2.combat, 0) == 1, "Z2 spec-op terminal hack must NOT spawn generic commando units")
+	d_z2._open_terminal_hack(1)
+	d_z2.terminal_hack_modal.solve_for_test(true)
+	assert(d_z2.grid.blast_doors[1].open and d_z2.spec_op_terminals_done == 2 and bool(d_z2.objectives_done.get("terminals", false)), "Solving Terminal 1 puzzle must open blast door 1 and complete terminals objective")
+	d_z2.terminal_hack_modal.open_terminal(2, "Bonus Test")
+	d_z2.terminal_hack_modal.solve_for_test(true)
+	assert(d_z2.spec_op_terminals_done == 2, "Optional terminal 2 must not push terminals counter above 2 or break")
+	d_z2._on_metro_captured(0, 0, t0_pos)
+	assert(d_z2.spec_op_terminals_done == 2, "Z2 recapturing same terminal must not double-count")
 	assert(d_z2.campaign_director.fired.has("on_door_0"), "Opening blast door 0 must fire on_door_0 radio beat")
 	for pe_id in d_z2.combat.units.keys():
 		var pu: Dictionary = d_z2.combat.units[pe_id]

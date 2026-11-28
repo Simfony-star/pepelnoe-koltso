@@ -6,6 +6,7 @@ const MASK_SHADER := preload("res://scripts/field_visibility.gdshader")
 const SINGLE_CELL := 1 | (1 << 8)
 const UNIT_VISION := {"scout":10,"drone":8,"buggy":7,"neuro":7,"apc":7,"craft":7,"alisa_hero":9}
 const BUILDING_VISION := {"yard":7,"turret":7,"refinery":5,"generator":5,"barracks":5,"factory":6,"jammer":4}
+const SOFT_BAND := 2.8
 
 var grid:Node
 var local_team:int=0
@@ -14,10 +15,18 @@ var combat:Node
 var visible_cells:=PackedByteArray()
 var explored_cells:=PackedByteArray()
 var revision:=0
+var paused:=false
 
 var _width:=0
+var _mask_size:=0
 var _emitters:Array[Vector4i]=[]
 var _pixels:=PackedByteArray()
+var _tgt_vis:=PackedFloat32Array()
+var _tgt_exp:=PackedFloat32Array()
+var _cur_vis:=PackedFloat32Array()
+var _cur_exp:=PackedFloat32Array()
+var _visual_sample_cd:=0.0
+var _visual_dirty:=false
 var _texture:ImageTexture
 var _material:=ShaderMaterial.new()
 var _screen:MeshInstance3D
@@ -28,6 +37,7 @@ func add_reveal(world_pos:Vector3,radius_cells:int,duration:float)->void:
 	var c:Vector2i=grid.world_to_cell(world_pos)
 	if _inside(c):
 		reveals.append({"cell":c,"radius":radius_cells,"ttl":duration})
+		_visual_sample_cd=0.0
 		refresh()
 
 func tick_reveals(dt:float)->void:
@@ -38,26 +48,41 @@ func tick_reveals(dt:float)->void:
 		if float(reveals[i].ttl)<=0.0:
 			reveals.remove_at(i)
 			changed=true
-	if changed:refresh()
+	if changed:
+		_visual_sample_cd=0.0
+		refresh()
 
 func setup(map:Node,base:Node,army:Node)->void:
 	grid=map
 	economy=base
 	combat=army
 	_width=int(grid.CELLS)
+	_mask_size=_width*2
 	visible_cells.resize(_width*_width)
 	explored_cells.resize(visible_cells.size())
-	_pixels.resize(visible_cells.size()*2)
+	var tex_len:=_mask_size*_mask_size
+	_pixels.resize(tex_len*2)
+	_tgt_vis.resize(tex_len)
+	_tgt_exp.resize(tex_len)
+	_cur_vis.resize(tex_len)
+	_cur_exp.resize(tex_len)
 	visible_cells.fill(0)
 	explored_cells.fill(0)
 	_pixels.fill(0)
+	_tgt_vis.fill(0.0)
+	_tgt_exp.fill(0.0)
+	_cur_vis.fill(0.0)
+	_cur_exp.fill(0.0)
 	_emitters.clear()
 	revision=0
-	_texture=ImageTexture.create_from_image(Image.create_from_data(_width,_width,false,Image.FORMAT_RG8,_pixels))
+	_visual_sample_cd=0.0
+	_visual_dirty=false
+	_texture=ImageTexture.create_from_image(Image.create_from_data(_mask_size,_mask_size,false,Image.FORMAT_RG8,_pixels))
 	_material.shader=MASK_SHADER
 	_material.render_priority=126
 	_material.set_shader_parameter("coverage_mask",_texture)
 	_material.set_shader_parameter("field_span",float(grid.STEP)*_width)
+	_material.set_shader_parameter("mask_texel",1.0/float(_mask_size))
 	_material.set_shader_parameter("gl_depth",RenderingServer.get_current_rendering_method()=="gl_compatibility")
 	if _screen==null:
 		var quad:=QuadMesh.new()
@@ -71,6 +96,8 @@ func setup(map:Node,base:Node,army:Node)->void:
 		_screen.custom_aabb=AABB(Vector3(-1000,-1000,-1000),Vector3(2000,2000,2000))
 		add_child(_screen)
 	refresh()
+	_sample_visual_targets()
+	_snap_visual()
 
 func set_night(nf:float)->void:
 	if _material!=null:
@@ -181,11 +208,164 @@ func refresh()->void:
 	for i in visible_cells.size():
 		if visible_cells[i]!=0:
 			explored_cells[i]=1
-		_pixels[i*2]=255 if visible_cells[i]!=0 else 0
-		_pixels[i*2+1]=255 if explored_cells[i]!=0 else 0
-	_texture.update(Image.create_from_data(_width,_width,false,Image.FORMAT_RG8,_pixels))
+	_visual_sample_cd=0.0
 	revision+=1
 	coverage_changed.emit()
+
+func _process(delta:float)->void:
+	if paused or _mask_size<=0 or not is_instance_valid(grid) or not is_instance_valid(economy) or not is_instance_valid(combat):
+		return
+	var dt:=minf(delta,0.1)
+	_visual_sample_cd-=dt
+	if _visual_sample_cd<=0.0:
+		_sample_visual_targets()
+		_visual_sample_cd=0.04
+	if _visual_dirty:
+		_blend_visual(dt)
+
+func _sample_visual_targets()->void:
+	if _mask_size<=0 or not is_instance_valid(grid) or not is_instance_valid(economy) or not is_instance_valid(combat):
+		return
+	_tgt_vis.fill(0.0)
+	var step:float=float(grid.STEP)
+	var span:float=step*float(_width)
+	var half:float=span*0.5
+	var world_to_tex:float=float(_mask_size)/span
+	var cell_to_tex:float=float(_mask_size)/float(_width)
+	for b:Dictionary in economy.buildings.values():
+		if int(b.get("team",0))!=local_team:continue
+		var rect:Rect2i=b.rect
+		var reach:int=BUILDING_VISION.get(b.kind,5) if b.ready else 2
+		var min_x:float=float(rect.position.x)*cell_to_tex-0.5
+		var min_z:float=float(rect.position.y)*cell_to_tex-0.5
+		var max_x:float=float(rect.end.x)*cell_to_tex-0.5
+		var max_z:float=float(rect.end.y)*cell_to_tex-0.5
+		_stamp_rect_soft(min_x,min_z,max_x,max_z,(float(reach)+0.55)*cell_to_tex)
+	for unit:Dictionary in combat.units.values():
+		if int(unit.get("team",0))==local_team:
+			var up:Vector3=unit.pos
+			var fx:float=(up.x+half)*world_to_tex-0.5
+			var fz:float=(up.z+half)*world_to_tex-0.5
+			var vis:float=float(UNIT_VISION.get(unit.kind,6))
+			_stamp_circle_soft(fx,fz,(vis+0.55)*cell_to_tex)
+	for h:Dictionary in economy.harvesters.values():
+		if int(h.get("team",0))==local_team:
+			var hp:Vector3=h.pos
+			var fx:float=(hp.x+half)*world_to_tex-0.5
+			var fz:float=(hp.z+half)*world_to_tex-0.5
+			_stamp_circle_soft(fx,fz,(5.0+0.55)*cell_to_tex)
+	for m:Dictionary in economy.metro_points:
+		if int(m.owner)==local_team:
+			var mp:Vector3=grid.cell_center(m.cell)
+			var fx:float=(mp.x+half)*world_to_tex-0.5
+			var fz:float=(mp.z+half)*world_to_tex-0.5
+			_stamp_circle_soft(fx,fz,(5.0+0.55)*cell_to_tex)
+	for rev:Dictionary in reveals:
+		var rp:Vector3=grid.cell_center(rev.cell)
+		var fx:float=(rp.x+half)*world_to_tex-0.5
+		var fz:float=(rp.z+half)*world_to_tex-0.5
+		_stamp_circle_soft(fx,fz,(float(rev.radius)+0.55)*cell_to_tex)
+	for i in _tgt_vis.size():
+		if _tgt_vis[i]>_tgt_exp[i]:
+			_tgt_exp[i]=_tgt_vis[i]
+	_visual_dirty=true
+
+func _stamp_circle_soft(fx:float,fz:float,r_tex:float)->void:
+	var r2:=r_tex*r_tex
+	var inner_r:=maxf(0.0,r_tex-SOFT_BAND)
+	var inner_r2:=inner_r*inner_r
+	var x0:=maxi(0,floori(fx-r_tex))
+	var x1:=mini(_mask_size-1,ceili(fx+r_tex))
+	var z0:=maxi(0,floori(fz-r_tex))
+	var z1:=mini(_mask_size-1,ceili(fz+r_tex))
+	for z in range(z0,z1+1):
+		var dz:=float(z)-fz
+		var dz2:=dz*dz
+		var row:=z*_mask_size
+		for x in range(x0,x1+1):
+			var dx:=float(x)-fx
+			var d2:=dx*dx+dz2
+			if d2>=r2:continue
+			var idx:=row+x
+			if d2<=inner_r2:
+				_tgt_vis[idx]=1.0
+			else:
+				var t:=clampf((r_tex-sqrt(d2))/SOFT_BAND,0.0,1.0)
+				var val:=t*t*(3.0-2.0*t)
+				if val>_tgt_vis[idx]:
+					_tgt_vis[idx]=val
+
+func _stamp_rect_soft(min_x:float,min_z:float,max_x:float,max_z:float,r_tex:float)->void:
+	var r2:=r_tex*r_tex
+	var inner_r:=maxf(0.0,r_tex-SOFT_BAND)
+	var inner_r2:=inner_r*inner_r
+	var x0:=maxi(0,floori(min_x-r_tex))
+	var x1:=mini(_mask_size-1,ceili(max_x+r_tex))
+	var z0:=maxi(0,floori(min_z-r_tex))
+	var z1:=mini(_mask_size-1,ceili(max_z+r_tex))
+	for z in range(z0,z1+1):
+		var dz:=0.0
+		if float(z)<min_z:dz=min_z-float(z)
+		elif float(z)>max_z:dz=float(z)-max_z
+		var dz2:=dz*dz
+		var row:=z*_mask_size
+		for x in range(x0,x1+1):
+			var dx:=0.0
+			if float(x)<min_x:dx=min_x-float(x)
+			elif float(x)>max_x:dx=float(x)-max_x
+			var d2:=dx*dx+dz2
+			if d2>=r2:continue
+			var idx:=row+x
+			if d2<=inner_r2:
+				_tgt_vis[idx]=1.0
+			else:
+				var t:=clampf((r_tex-sqrt(d2))/SOFT_BAND,0.0,1.0)
+				var val:=t*t*(3.0-2.0*t)
+				if val>_tgt_vis[idx]:
+					_tgt_vis[idx]=val
+
+func _snap_visual()->void:
+	var total:=_mask_size*_mask_size
+	for i in total:
+		_cur_vis[i]=_tgt_vis[i]
+		_cur_exp[i]=_tgt_exp[i]
+		_pixels[i*2]=roundi(_cur_vis[i]*255.0)
+		_pixels[i*2+1]=roundi(_cur_exp[i]*255.0)
+	_upload_mask()
+	_visual_dirty=false
+
+func _blend_visual(dt:float)->void:
+	var a_open:=1.0-exp(-6.8*dt)
+	var a_close:=1.0-exp(-2.4*dt)
+	var a_exp:=1.0-exp(-5.8*dt)
+	var any_moving:=false
+	var total:=_mask_size*_mask_size
+	for i in total:
+		var tv:=_tgt_vis[i]
+		var cv:=_cur_vis[i]
+		if absf(tv-cv)>0.0025:
+			cv=lerpf(cv,tv,a_open if tv>cv else a_close)
+			any_moving=true
+		else:
+			cv=tv
+		_cur_vis[i]=cv
+		var te:=_tgt_exp[i]
+		var ce:=_cur_exp[i]
+		if absf(te-ce)>0.0025:
+			ce=lerpf(ce,te,a_exp)
+			any_moving=true
+		else:
+			ce=te
+		_cur_exp[i]=ce
+		_pixels[i*2]=clampi(roundi(cv*255.0),0,255)
+		_pixels[i*2+1]=clampi(roundi(ce*255.0),0,255)
+	_upload_mask()
+	if not any_moving:
+		_visual_dirty=false
+
+func _upload_mask()->void:
+	if _texture!=null and _mask_size>0:
+		_texture.update(Image.create_from_data(_mask_size,_mask_size,false,Image.FORMAT_RG8,_pixels))
 
 func _inside(c:Vector2i)->bool:
 	return c.x>=0 and c.y>=0 and c.x<_width and c.y<_width
