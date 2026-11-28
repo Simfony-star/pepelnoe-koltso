@@ -74,6 +74,10 @@ func on_pow_rescued() -> void:
 	_fire_reactive("on_pow_rescued")
 
 
+func on_terminal_2_smashed() -> void:
+	_fire_reactive("on_terminal_2")
+
+
 func on_vault_found() -> void:
 	_fire_reactive("on_vault_found")
 

@@ -38,6 +38,8 @@ static func build_grid(grid: Node, map_id: String) -> void:
 		grid.blast_doors[1].name = "Гермозал ГОСТ-74"
 	elif not is_mayak:
 		_build_komsomolskaya_grid(grid)
+		if map_id == "metro_komsomolskaya":
+			grid.metro_cells[2] = Vector2i(39, 33)
 	else:
 		_build_mayakovskaya_grid(grid)
 
@@ -352,6 +354,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	_spawn_metro_signs(parent, grid, mid)
 	if mid == "metro_komsomolskaya":
 		_spawn_pow_cage(parent, grid)
+		_spawn_vault_laser_gate(parent, grid)
 		_spawn_scientist_vault(parent, grid)
 
 	return lithium_lamps
@@ -617,6 +620,68 @@ static func animate_pow_cage_open(scenery: Node3D) -> void:
 	if bars != null:
 		bars.hide()
 	var beacon := cage.get_node_or_null("CageBeacon") as MeshInstance3D
+	if beacon != null:
+		var gm := StandardMaterial3D.new()
+		gm.albedo_color = Color("#4effa8")
+		gm.emission_enabled = true
+		gm.emission = Color("#4effa8")
+		gm.emission_energy_multiplier = 2.4
+		beacon.material_override = gm
+
+
+static func _spawn_vault_laser_gate(parent: Node3D, grid: Node) -> void:
+	var gate := Node3D.new()
+	gate.name = "VaultLaserGate"
+	gate.position = grid.cell_center(Vector2i(40, 35)) + Vector3(1.0, 0.0, 0.0)
+	var post_mat := StandardMaterial3D.new()
+	post_mat.albedo_color = Color("#28323a")
+	post_mat.metallic = 0.72
+	post_mat.roughness = 0.38
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.albedo_color = Color("#ff4638")
+	beam_mat.emission_enabled = true
+	beam_mat.emission = Color("#ff4638")
+	beam_mat.emission_energy_multiplier = 2.5
+	for sx: float in [-3.75, 3.75]:
+		var pylon := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = Vector3(0.45, 2.55, 0.45)
+		pm.material = post_mat
+		pylon.mesh = pm
+		pylon.position = Vector3(sx, 1.27, 0.0)
+		gate.add_child(pylon)
+	var beams := Node3D.new()
+	beams.name = "LaserBeams"
+	for ly: float in [0.75, 1.45, 2.15]:
+		var bm_mesh := BoxMesh.new()
+		bm_mesh.size = Vector3(7.1, 0.08, 0.08)
+		bm_mesh.material = beam_mat
+		var bar := MeshInstance3D.new()
+		bar.mesh = bm_mesh
+		bar.position = Vector3(0.0, ly, 0.0)
+		beams.add_child(bar)
+	gate.add_child(beams)
+	var beacon := MeshInstance3D.new()
+	beacon.name = "GateBeacon"
+	var bc_mesh := BoxMesh.new()
+	bc_mesh.size = Vector3(0.44, 0.30, 0.44)
+	bc_mesh.material = beam_mat
+	beacon.mesh = bc_mesh
+	beacon.position = Vector3(-3.75, 2.68, 0.0)
+	gate.add_child(beacon)
+	parent.add_child(gate)
+
+
+static func animate_vault_gate_open(scenery: Node3D) -> void:
+	if not is_instance_valid(scenery):
+		return
+	var gate := scenery.get_node_or_null("VaultLaserGate") as Node3D
+	if gate == null:
+		return
+	var beams := gate.get_node_or_null("LaserBeams") as Node3D
+	if beams != null:
+		beams.hide()
+	var beacon := gate.get_node_or_null("GateBeacon") as MeshInstance3D
 	if beacon != null:
 		var gm := StandardMaterial3D.new()
 		gm.albedo_color = Color("#4effa8")

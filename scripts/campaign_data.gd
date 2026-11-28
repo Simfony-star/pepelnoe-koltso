@@ -304,7 +304,7 @@ const MISSIONS: Array[Dictionary] = [
 		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall"], "units": ["scout", "streamer", "survivor", "barista"], "upgrades": ["speed"], "ability": false, "no_base": true, "enemy_no_base": true, "starting_units": ["alisa_hero"], "enemy_starting_units": []},
 		"spec_op": {
 			"hero_kind": "alisa_hero",
-			"terminals_target": 2,
+			"terminals_target": 3,
 			"pow_cell": Vector2i(11, 29),
 			"pow_units": ["scout", "streamer", "streamer"],
 			"pow_guards": [["survivor", Vector2i(10, 28)], ["barista", Vector2i(13, 29)]],
@@ -334,7 +334,7 @@ const MISSIONS: Array[Dictionary] = [
 		"gags": "Табло «ПОЕЗД ДО ДЕДЛАЙНА — 99 МИН», «ТРОЙКА НЕ ПРОШЛА»",
 		"objectives": [
 			["vault", "Осн.: Найти источник сигнала в глубине станции", true],
-			["terminals", "Доп.: Взломать гермотерминалы (0/2)", false],
+			["terminals", "Доп.: Взломать гермотерминалы (0/3)", false],
 			["pows", "Доп.: Освободить пленных бойцов Синдиката", false]
 		],
 		"briefing": [
@@ -423,13 +423,16 @@ const MISSIONS: Array[Dictionary] = [
 				{"speaker": "max", "text": "За западным гермозатвором сигнал маячков наших пропавших курьеров. Освободи пленных — в бою подмога пригодится!", "mood": "normal"}
 			],
 			"on_door_0": [
-				{"speaker": "alisa", "text": "Первый гермозатвор пошёл! Проход к западному карцеру и центральному залу открыт.", "mood": "normal"}
+				{"speaker": "alisa", "text": "Серьёзно, злой ИИ повесил капчу со светофорами на гермозатвор?! Проход к карцеру и центральному залу открыт.", "mood": "normal"}
 			],
 			"on_pow_rescued": [
 				{"speaker": "serega", "text": "Алиса, ты вовремя! Думали, навсегда тут застряли. Пацаны в строю — идём за тобой!", "mood": "normal"}
 			],
 			"on_door_1": [
-				{"speaker": "alisa", "text": "Южный узел разблокирован! Источник зашифрованного сигнала прямо за этим тоннелем.", "mood": "normal"}
+				{"speaker": "alisa", "text": "Южный узел открыт! Похоже, ИИ в истерике включил свой последний «непроходимый» протокол на шлюзе впереди.", "mood": "normal"}
+			],
+			"on_terminal_2": [
+				{"speaker": "alisa", "text": "Разводной ключ №32 — лучший квантовый дешифратор! Лазерный шлюз погас, путь к источнику сигнала свободен!", "mood": "normal"}
 			],
 			"on_vault_found": [
 				{"speaker": "alisa", "text": "Чёрт... Тут тело учёного. И он до последнего сжимал в руке флешку с чертежом супер-ЕВЫ! Забираю данные!", "mood": "normal"}

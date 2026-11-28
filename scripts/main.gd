@@ -2131,7 +2131,7 @@ func _open_terminal_hack(idx: int) -> void:
 				door_title = str(d.get("name", ""))
 				break
 	if door_title.is_empty():
-		door_title = "Сервисный шлюз «Кольцевая-Глубина»"
+		door_title = "Шлюз «Лаборатория ЕВА-015»" if idx == 2 else "Терминал #%d" % (idx + 1)
 	_set_hack_open(true)
 	terminal_hack_modal.open_terminal(idx, door_title)
 
@@ -2141,8 +2141,22 @@ func _on_terminal_hack_completed(idx: int) -> void:
 	_set_hack_open(false)
 	if is_instance_valid(economy):
 		economy.complete_metro_hack(idx, local_team)
-		if idx == 2 and idx < economy.metro_points.size() and is_instance_valid(fog):
-			fog.add_reveal(Vector3(economy.metro_points[idx].pos), 14, 18.0)
+		if idx == 2 and idx < economy.metro_points.size():
+			var tpos := Vector3(economy.metro_points[idx].pos)
+			MetroMap.animate_vault_gate_open($Scenery)
+			if is_instance_valid(troops) and is_instance_valid(troops.effects):
+				troops.effects.spawn_emp_dome(tpos, 4.5)
+				troops.effects.spawn_crate_pickup(tpos, "rank")
+			if is_instance_valid(tactics):
+				tactics.add_popup(tpos + Vector3.UP * 3.1, "РАЗДОЛБАНО КЛЮЧОМ! ШЛЮЗ ОТКРЫТ!", Color("#ffd95e"))
+			if is_instance_valid(rig):
+				rig.shake(0.95, tpos)
+			if is_instance_valid(sound):
+				sound.play("explosion", -5.0)
+			if is_instance_valid(fog):
+				fog.add_reveal(tpos, 14, 18.0)
+			if is_instance_valid(campaign_director):
+				campaign_director.on_terminal_2_smashed()
 
 func _on_terminal_hack_cancelled(idx: int) -> void:
 	spec_op_hack_active_idx = -1
