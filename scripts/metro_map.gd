@@ -8,6 +8,7 @@ const DistrictArt := preload("res://scripts/district_art.gd")
 const HumorProps := preload("res://scripts/moscow_humor_props.gd")
 const MetroFloorShader := preload("res://scripts/metro_floor.gdshader")
 const WaterShader := preload("res://scripts/moskva_water.gdshader")
+const TrainAnimator := preload("res://scripts/metro_train_animator.gd")
 
 
 const TILE_ASH := 0
@@ -349,6 +350,10 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		_spawn_pow_cage(parent, grid)
 		_spawn_vault_laser_gate(parent, grid)
 		_spawn_scientist_vault(parent, grid)
+		var train_anim := TrainAnimator.new()
+		train_anim.name = "District_metro_train_car"
+		parent.add_child(train_anim)
+		train_anim.setup(grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0), -13.55, 13.55)
 
 	return lithium_lamps
 
@@ -391,18 +396,12 @@ static func _build_metro_train(art: DistrictArt.Pieces, center: Vector3) -> void
 		art.box(center + Vector3(rx, 0.10, 0.0), Vector3(0.10, 0.10, 27.6), Color("#9eaab4"))
 	# High-voltage shielded contact third rail along west track wall
 	art.box(center + Vector3(-1.38, 0.17, 0.0), Vector3(0.18, 0.18, 27.0), Color("#e6b622"))
-	# North & South tunnel portals with railway semaphore lights
+	# North & South tunnel portals with deep dark tunnel mouths (animated cars clip cleanly inside)
 	for pz: float in [-13.4, 13.4]:
 		art.box(center + Vector3(-1.65, 1.45, pz), Vector3(0.55, 2.90, 0.90), Color("#1d242b"))
 		art.box(center + Vector3(1.65, 1.45, pz), Vector3(0.55, 2.90, 0.90), Color("#1d242b"))
 		art.box(center + Vector3(0.0, 2.75, pz), Vector3(3.85, 0.55, 0.92), Color("#252d36"))
-		art.part("city_lamp", center + Vector3(1.52, 2.05, pz + (-0.50 if pz < 0.0 else 0.50)), Vector3(0.20, 0.20, 0.12), Color("#ff4238") if pz > 0.0 else Color("#4eff98"))
-	# 4 coupled "Nomeroy" 81-717/714 blue metro train cars resting on the rails
-	for i in 4:
-		var cz := center.z + (float(i) - 1.5) * 4.55
-		var p := Vector3(center.x, 0.14, cz)
-		var yaw := PI if i == 0 else 0.0
-		art.place_glb("metro_train_car", Transform3D(Basis(Vector3.UP, yaw), p))
+		art.box(center + Vector3(0.0, 1.35, pz + (-0.28 if pz < 0.0 else 0.28)), Vector3(3.2, 2.6, 0.12), Color("#06090d"))
 
 
 static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: Node) -> void:

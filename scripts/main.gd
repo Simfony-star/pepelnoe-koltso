@@ -2106,6 +2106,9 @@ func _sync_ui_lock_state() -> void:
 		rig.input_locked = any_lock
 		if any_lock:
 			rig.end_drag()
+	var train_anim := get_node_or_null("Scenery/District_metro_train_car")
+	if train_anim != null and "paused" in train_anim:
+		train_anim.set("paused", any_lock)
 
 func _set_paused(p: bool) -> void:
 	match_paused = p
