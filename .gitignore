@@ -14,6 +14,10 @@ __pycache__/
 tools/__pycache__/
 art_src/__pycache__/
 
+# Krita / Material Maker autosaves & backups
+*.kra~
+*.ptex~
+
 # Large generated screenshots, Blender backups, diffs, and QA dumps
 art_src/shots/
 art_src/blend/

@@ -45,3 +45,26 @@
   oxipng -o 4 file.png
   cwebp -q 84 source.png -o target.webp
   ```
+
+---
+
+## Этап 2 — 3D, текстуры и скелетная анимация (установлены и проверены)
+
+### 4. Material Maker 1.7 (`material_maker`)
+- Путь: `C:\Users\Simfony\AppData\Local\Microsoft\WinGet\Packages\RodZill4.MaterialMaker_Microsoft.Winget.Source_8wekyb3d8bbwe\material_maker_1_7_windows\material_maker.exe` (также доступен по алиасу `material_maker`).
+- Исходные `.ptex`-графы складываем в `art_src/materials/`, экспортируем каналы `512x512` / `1024x1024` (`albedo`, `normal`, `orm`) для Godot 4.7.2 WebGL2 и сжимаем PNG через `oxipng -o 4`.
+
+### 5. Krita 5.3.5
+- Путь: `C:\Program Files\Krita (x64)\bin\krita.exe`
+- Послойные исходники `.kra` для вывесок, граффити, иконок и декора — в `art_src/materials/` (`*.kra~` исключены в `.gitignore`).
+
+### 6. Mixamo / Tripo / Meshy -> Blender 5.3 -> Godot GLB
+- Скрипт: `tools/mixamo_to_glb.py`
+- Самотест конвейера (`FBX -> удаление mixamorig: -> нормализация 1.35м и z=0 -> GLB с анимацией`):
+  ```powershell
+  & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python-exit-code 1 --python tools\mixamo_to_glb.py -- --self-test
+  ```
+- Конвертация анимированной модели Mixamo `.fbx` или статичного меша Tripo/Meshy:
+  ```powershell
+  & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python-exit-code 1 --python tools\mixamo_to_glb.py -- --input raw.fbx --output assets\models\unit.glb --height 1.35
+  ```
