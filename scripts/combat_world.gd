@@ -405,9 +405,6 @@ func _process(dt:float)->void:
 				var back_em:=-Vector3(sin(float(unit.yaw)),0.0,cos(float(unit.yaw)))
 				effects.dust(unit.pos,back_em,true)
 				view.step_dust_cd=0.38
-			if observed and mb>0.25 and float(view.get("tread_cd",0.0))<=0.0:
-				effects.spawn_tread_mark(unit.pos, float(unit.yaw), true)
-				view["tread_cd"]=0.24
 		elif is_veh or view.kind=="scout" or is_rover:
 			var k_rot:float=50.0 if is_veh else 66.0
 			var c_rot:float=8.4 if is_veh else 10.2
@@ -441,10 +438,10 @@ func _process(dt:float)->void:
 				var back_m:=-Vector3(sin(float(unit.yaw)),0.0,cos(float(unit.yaw)))
 				effects.dust(unit.pos,back_m,true)
 				view.step_dust_cd=0.38
-			if is_veh and observed and mb>0.25 and float(view.get("tread_cd",0.0))<=0.0:
-				var is_heavy_veh:bool=view.kind in ["eva_mech","mammoth_zhek","craft","howitzer"]
+			if is_veh and view.kind != "eva_mech" and observed and float(view.get("prev_speed",0.0))>0.65 and mb>0.25 and float(view.get("tread_cd",0.0))<=0.0:
+				var is_heavy_veh:bool=view.kind in ["mammoth_zhek","craft","howitzer","neuro"]
 				effects.spawn_tread_mark(unit.pos, float(unit.yaw), is_heavy_veh)
-				view["tread_cd"]=0.24 if view.kind in ["eva_mech","mammoth_zhek"] else 0.30
+				view["tread_cd"]=0.22 if is_heavy_veh else 0.26
 			if et>0.0 and str(view.emote_kind)=="promote":
 				model.position.y=maxf(0.0,heave)+sin(em_prog*PI)*0.16
 				model.rotation.x=pitch-kick*(0.06 if is_veh else 0.03)+lunge*0.22-sin(em_prog*PI)*0.12
@@ -534,6 +531,8 @@ func _process(dt:float)->void:
 		if is_instance_valid(drill_n):
 			var d_spin:=9.5 if (mb>0.15 or float(view.get("aim_hold",0.0))>0.1) else 2.6
 			drill_n.rotation.z+=dt*d_spin
+			if observed and (mb>0.15 or float(view.get("aim_hold",0.0))>0.1) and randf()<dt*6.5:
+				effects.spawn_drill_sparks(drill_n.global_position)
 		var radar_n:=view.get("radar") as Node3D
 		if is_instance_valid(radar_n):
 			radar_n.rotation.y+=dt*2.3

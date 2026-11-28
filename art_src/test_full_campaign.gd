@@ -768,6 +768,30 @@ func _run_all() -> void:
 	var mam_b0_pos0 := Vector3((vw_mam.barrels as Array)[0]["pos0"])
 	assert(mam_b0.position.distance_to(mam_b0_pos0) > 0.01, "Mammoth-ZHEK fired barrel must recoil along Z")
 
+	# Step 3: Grooved tread mark shader, time-based fade, and colored pickup/VFX lights
+	var tread_sh := load("res://scripts/tread_mark.gdshader") as Shader
+	assert(tread_sh != null, "tread_mark.gdshader must load cleanly")
+	var cam := d_sk.get_viewport().get_camera_3d()
+	var fx_pos := Vector3(craft_u.pos)
+	if is_instance_valid(cam):
+		fx_pos = cam.global_position + (-cam.global_transform.basis.z) * 14.0
+		fx_pos.y = 0.0
+	d_sk.troops.effects.spawn_tread_mark(fx_pos, 0.4, false)
+	assert(d_sk.troops.effects.tread_marks.size() >= 1, "spawn_tread_mark must add track decal")
+	var tm: MeshInstance3D = d_sk.troops.effects.tread_marks[d_sk.troops.effects.tread_marks.size() - 1]
+	assert(tm.material_override is ShaderMaterial, "TreadMark must use ShaderMaterial tread shader")
+	d_sk.troops.effects.spawn_crate_pickup(fx_pos, "heal")
+	assert(d_sk.troops.effects.blast_lights.size() >= 1, "spawn_crate_pickup must allocate blast light")
+	var bl_has_green := false
+	for bl_entry in d_sk.troops.effects.blast_lights:
+		var bl_l := bl_entry["light"] as OmniLight3D
+		if is_instance_valid(bl_l) and bl_l.light_color.g > 0.75:
+			bl_has_green = true
+	assert(bl_has_green, "heal pickup flash light must tint bright green")
+	for _ft in 24:
+		d_sk.troops.effects._process(0.5)
+	assert(not tm.visible, "TreadMark must fade and hide after 10s")
+
 	# Combat damage signal + hit-flash + floating damage popup check
 	var test_u: Dictionary = d_sk.combat._spawn("survivor", 1, Vector2i(10, 10))
 	if test_u.is_empty():

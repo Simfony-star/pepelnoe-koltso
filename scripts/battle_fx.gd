@@ -4,6 +4,7 @@ const RA3_ADD := preload("res://scripts/ra3_fx_add.gdshader")
 const RA3_SMOKE := preload("res://scripts/ra3_smoke.gdshader")
 const HEAT_SHOCK := preload("res://scripts/heat_shock.gdshader")
 const SCORCH_SHADER := preload("res://scripts/scorch_mark.gdshader")
+const TREAD_SHADER := preload("res://scripts/tread_mark.gdshader")
 
 const LIMIT := 440
 const DEBRIS_LIMIT := 36
@@ -52,6 +53,7 @@ var scorches:Array[MeshInstance3D]=[]
 var blood_decals:Array[MeshInstance3D]=[]
 var blood_ages:Array[float]=[]
 var tread_marks:Array[MeshInstance3D]=[]
+var tread_ages:Array[float]=[]
 var wrecks:Array[Dictionary]=[]
 var blast_lights:Array[Dictionary]=[]
 var pending_pops:Array[Dictionary]=[]
@@ -111,7 +113,8 @@ func prewarm_shaders(center:Vector3)->void:
 		bl_pw.node.material_override = _blood_mat()
 	var tr_pw := _spawn("flash", "scorch", center + Vector3(-0.8, 0.036, 0.0), Color("#1e1a18"), false, 0.05, 0.35)
 	if tr_pw:
-		tr_pw.node.material_override = _surface(Color("#1e1a18"), false, 6)
+		tr_pw.node.material_override = _tread_mat(0, false)
+	var _tr_pw_h := _tread_mat(0, true)
 	var bd_pw := _spawn("blood", "orb", center + Vector3(0.2, 0.4, 0.2), BLOOD_BRIGHT, false, 0.05, 0.08)
 	if bd_pw:
 		bd_pw.v = Vector3(0.2, 1.0, 0.0)
@@ -364,28 +367,67 @@ func spawn_promotion(pos:Vector3)->void:
 	var gold := Color("#ffd95e")
 	_starburst(pos + Vector3.UP * 1.1, 3.2, HOT, gold, 0.45)
 	_shockwave(pos, 4.4, HOT, gold, 0.55)
+	_flash_light(pos + Vector3.UP * 1.4, 2.8, 7.5, 0.35, gold)
 	for i in 10:
 		var ang := TAU * float(i) / 10.0 + rng.randf_range(-0.2, 0.2)
 		var v := Vector3(cos(ang) * rng.randf_range(1.2, 2.8), rng.randf_range(2.8, 5.4), sin(ang) * rng.randf_range(1.2, 2.8))
 		_ball("spark", pos + Vector3.UP * 0.6, v, Color("#ffe37d"), rng.randf_range(0.06, 0.11), rng.randf_range(0.35, 0.65))
+
+func spawn_crate_pickup(pos:Vector3, kind:String = "credits")->void:
+	if not _camera_near(pos, pos + Vector3.UP * 2.0): return
+	var col := Color("#ffd152")
+	if kind == "heal":
+		col = Color("#3ce882")
+	elif kind == "rank":
+		col = Color("#4dd2ff")
+	_line(pos + Vector3.UP * 0.1, pos + Vector3.UP * 5.2, col, 0.16, 0.42)
+	_shockwave(Vector3(pos.x, 0.14, pos.z), 3.4, HOT, col, 0.42)
+	_starburst(pos + Vector3.UP * 0.85, 2.2, HOT, col, 0.34)
+	_flash_light(pos + Vector3.UP * 1.1, 2.4, 6.2, 0.28, col)
+	for i in 10:
+		var ang := TAU * float(i) / 10.0 + rng.randf_range(-0.2, 0.2)
+		var v := Vector3(cos(ang) * rng.randf_range(1.0, 2.6), rng.randf_range(2.6, 5.2), sin(ang) * rng.randf_range(1.0, 2.6))
+		_ball("spark", pos + Vector3.UP * 0.45, v, col.lerp(HOT, 0.35), rng.randf_range(0.06, 0.10), rng.randf_range(0.32, 0.58))
+
+func spawn_drill_sparks(pos:Vector3)->void:
+	if not _camera_near(pos, pos + Vector3.UP): return
+	_sparks(pos, 3, false)
+	dust(pos, Vector3(0.0, 0.22, 0.0), false)
 
 func spawn_tread_mark(pos:Vector3, yaw:float, heavy:bool = false)->void:
 	if not _camera_near(pos, pos + Vector3.UP): return
 	var mark:MeshInstance3D
 	if tread_marks.size() >= TREAD_LIMIT:
 		mark = tread_marks.pop_front()
+		if tread_ages.size() > 0:
+			tread_ages.pop_front()
 	else:
 		mark = MeshInstance3D.new()
 		mark.name = "TreadMark"
 		mark.mesh = _mesh("scorch")
 		mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mark)
-	mark.material_override = _surface(Color("#1e1a18"), false, 6)
+	mark.material_override = _tread_mat(0, heavy)
+	mark.set_meta("heavy_track", heavy)
 	mark.position = Vector3(pos.x, 0.036 + float(tread_marks.size() % 8) * 0.0008, pos.z)
 	mark.rotation.y = yaw
-	mark.scale = Vector3(1.55 if heavy else 1.15, 1.0, 1.35 if heavy else 0.95)
+	mark.scale = Vector3(1.52 if heavy else 1.24, 1.0, 1.65 if heavy else 1.45)
 	mark.show()
 	tread_marks.append(mark)
+	tread_ages.append(0.0)
+
+func _tread_mat(step:int, heavy:bool)->ShaderMaterial:
+	var q_step:int = clampi(step, 0, 5)
+	var key := "tread_%d_%d" % [1 if heavy else 0, q_step]
+	if surfaces.has(key):
+		return surfaces[key]
+	var m := ShaderMaterial.new()
+	m.shader = TREAD_SHADER
+	m.render_priority = 3
+	m.set_shader_parameter("heavy_track", 1.0 if heavy else 0.0)
+	m.set_shader_parameter("fade", clampf(1.0 - float(q_step) * 0.17, 0.08, 1.0))
+	surfaces[key] = m
+	return m
 
 func _surface(c:Color,lit:bool,opacity:int=12)->StandardMaterial3D:
 	var q_op:int=12 if opacity>=12 else clampi(int(round(float(opacity)/3.0))*3,3,9)
@@ -435,7 +477,7 @@ func _spawn(mode:String,form:String,p:Vector3,tint:Color,lit:bool,life:float,siz
 	live.append(f)
 	return f
 
-func _flash_light(pos:Vector3, energy:float, radius:float, duration:float)->void:
+func _flash_light(pos:Vector3, energy:float, radius:float, duration:float, tint:Color = Color("#ffa454"))->void:
 	var slot:Dictionary={}
 	for entry in blast_lights:
 		if float(entry.left)<=0.0:
@@ -445,7 +487,7 @@ func _flash_light(pos:Vector3, energy:float, radius:float, duration:float)->void
 		if blast_lights.size()<3:
 			var l:=OmniLight3D.new()
 			l.name="BlastLight_%d"%blast_lights.size()
-			l.light_color=Color("#ffa454")
+			l.light_color=tint
 			l.omni_attenuation=1.55
 			add_child(l)
 			slot={"light":l,"left":0.0,"max":duration,"energy":energy}
@@ -453,6 +495,7 @@ func _flash_light(pos:Vector3, energy:float, radius:float, duration:float)->void
 		else:
 			slot=blast_lights[0]
 	var light:OmniLight3D=slot.light
+	light.light_color=tint
 	light.position=pos
 	light.omni_range=radius
 	light.light_energy=energy
@@ -697,6 +740,7 @@ func clear()->void:
 		if is_instance_valid(t_mark):
 			t_mark.queue_free()
 	tread_marks.clear()
+	tread_ages.clear()
 	for entry in blast_lights:
 		entry.left=0.0
 		if is_instance_valid(entry.light):
@@ -816,7 +860,7 @@ func _heat_haze(pos:Vector3, size_:float, life:float, strength:float=0.014)->voi
 
 func spawn_emp_dome(pos:Vector3, radius:float=11.5)->void:
 	if not _camera_near(pos, pos + Vector3.UP * 4.0): return
-	_flash_light(pos + Vector3.UP * 2.4, 3.6, radius * 1.4, 0.55)
+	_flash_light(pos + Vector3.UP * 2.4, 3.6, radius * 1.4, 0.55, CYAN_EDGE)
 	var dome:=_spawn("emp_dome", "dome", Vector3(pos.x, 0.05, pos.z), CYAN_EDGE, true, 0.88, radius * 2.15)
 	if dome:
 		dome.node.material_override = _ra3_add(2, 0, CYAN_CORE, CYAN_EDGE, 2.45)
@@ -857,25 +901,28 @@ func fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 		"blade":
 			_lightning(start, target, signal_color, CYAN_CORE if faction == 0 else HOT, 3, 0.16, 0.085, 0.16)
 			var near:=target-dir*minf(0.45,dist*0.35)
-			var tip:=near+arc*0.56+Vector3.UP*0.32
-			var middle:=near+dir*0.34+Vector3.UP*0.18
-			var tail:=near-arc*0.56-Vector3.UP*0.04
-			_line(tip,middle,signal_color,0.14,0.18)
-			_line(middle,tail,HOT,0.10,0.18)
-			_starburst(target, 1.35, CYAN_CORE if faction == 0 else HOT, signal_color, 0.16)
-			_shockwave(Vector3(target.x, 0.15, target.z), 1.45, CYAN_CORE if faction == 0 else HOT, signal_color, 0.18)
-			_flash_light(target + Vector3.UP * 0.3, 0.9, 3.2, 0.12)
-			_sparks(target,9,false)
+			var p0:=near+arc*0.66+Vector3.UP*0.38
+			var p1:=near+dir*0.26+arc*0.24+Vector3.UP*0.26
+			var p2:=near+dir*0.36-arc*0.20+Vector3.UP*0.14
+			var p3:=near-arc*0.64-Vector3.UP*0.02
+			_line(p0,p1,signal_color,0.16,0.18)
+			_line(p1,p2,CYAN_CORE if faction == 0 else HOT,0.13,0.18)
+			_line(p2,p3,HOT,0.10,0.18)
+			_starburst(target, 1.45, CYAN_CORE if faction == 0 else HOT, signal_color, 0.17)
+			_shockwave(Vector3(target.x, 0.15, target.z), 1.55, CYAN_CORE if faction == 0 else HOT, signal_color, 0.18)
+			_flash_light(target + Vector3.UP * 0.3, 1.05, 3.5, 0.14, signal_color)
+			_sparks(target,11,false)
 		"beam":
 			# Signature RA3 Tesla / Prism crackling electric arc + razor core tracer!
 			var segs:=clampi(roundi(dist * 0.72), 4, 7)
-			_line(start, target, HOT, 0.11, 0.18)
+			_line(start, target, HOT, 0.12, 0.18)
 			_lightning(start, target, signal_color, CYAN_CORE if faction == 0 else HOT, segs, 0.26, 0.15, 0.22)
-			_starburst(start, 1.45, CYAN_CORE if faction == 0 else HOT, signal_color, 0.16)
-			_starburst(target, 1.85, CYAN_CORE if faction == 0 else HOT, signal_color, 0.20)
-			_shockwave(Vector3(target.x, 0.16, target.z), 2.1, CYAN_CORE if faction == 0 else HOT, signal_color, 0.24)
-			_flash_light(target + Vector3.UP * 0.3, 1.5, 5.2, 0.16)
-			_sparks(target,9,true)
+			_lightning(start, target, CYAN_CORE if faction == 0 else HOT, signal_color, max(3, segs - 1), 0.16, 0.09, 0.18)
+			_starburst(start, 1.50, CYAN_CORE if faction == 0 else HOT, signal_color, 0.16)
+			_starburst(target, 1.95, CYAN_CORE if faction == 0 else HOT, signal_color, 0.21)
+			_shockwave(Vector3(target.x, 0.16, target.z), 2.25, CYAN_CORE if faction == 0 else HOT, signal_color, 0.24)
+			_flash_light(target + Vector3.UP * 0.3, 1.65, 5.6, 0.18, signal_color)
+			_sparks(target,11,true)
 		"repair","capture":
 			var c:=Color("#76eb9f") if weapon=="repair" else Color("#ffd670")
 			_lightning(start, target, c, Color("#f2fff8"), 3, 0.14, 0.055, 0.20)
@@ -883,14 +930,16 @@ func fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 				var f:=_spawn("transfer","orb",start.lerp(target,j*0.22),c,true,0.24,0.13)
 				if f:f.end=target
 		"flame":
-			_starburst(start, 1.05, Color("#d4f4ff"), FLAME, 0.14)
-			for i in 7:
-				var frac:float=(i+1)/7.0
-				var f:=_spawn("plume","dome",start,HOT if i<2 else (FLAME if i%2 else EMBER),true,0.22+frac*0.24,0.24+frac*0.64)
+			_starburst(start, 1.25, Color("#d4f4ff"), FLAME, 0.16)
+			_flash_light(start.lerp(target, 0.55) + Vector3.UP * 0.4, 1.45, 4.6, 0.18, FLAME)
+			for i in 10:
+				var frac:float=(i+1)/10.0
+				var f:=_spawn("plume","dome",start,HOT if i<3 else (FLAME if i%2 else EMBER),true,0.20+frac*0.26,0.22+frac*0.66)
 				if f:
-					f.p=start.lerp(target,frac*0.28)
-					f.end=start.lerp(target,frac)+arc*rng.randf_range(-0.34,0.34)*frac+Vector3.UP*(frac*0.22)
-					f.node.material_override = _ra3_add(0, 0, HOT, EMBER, 2.15)
+					f.p=start.lerp(target,frac*0.26)
+					f.end=start.lerp(target,frac)+arc*rng.randf_range(-0.32,0.32)*frac+Vector3.UP*(frac*0.24)
+					f.node.material_override = _ra3_add(0, 0, HOT, EMBER, 2.25)
+			_sparks(target, 7, false)
 			_heat_haze(start.lerp(target, 0.65) + Vector3.UP * 0.4, 1.8, 0.65, 0.016)
 			var sm:=_spawn("smoke","orb",target,COAL,false,0.65,0.52)
 			if sm:
@@ -1175,6 +1224,20 @@ func _process(dt:float)->void:
 			var shrink := 1.0 - clampf((b_age - 8.0) / 3.0, 0.0, 1.0)
 			var base_sc: Vector2 = bmark.get_meta("base_scale", Vector2(0.45, 0.45))
 			bmark.scale = Vector3(base_sc.x * shrink, 1.0, base_sc.y * shrink)
+	for i in range(tread_marks.size()):
+		if i >= tread_ages.size():
+			break
+		var tmark: MeshInstance3D = tread_marks[i]
+		if not is_instance_valid(tmark) or not tmark.visible:
+			continue
+		var t_age: float = tread_ages[i] + dt
+		tread_ages[i] = t_age
+		if t_age >= 10.0:
+			tmark.hide()
+		elif t_age > 6.0:
+			var step := clampi(int(((t_age - 6.0) / 4.0) * 5.0) + 1, 1, 5)
+			var is_hv := bool(tmark.get_meta("heavy_track", false))
+			tmark.material_override = _tread_mat(step, is_hv)
 	for i in range(live.size()-1,-1,-1):
 		var f:=live[i]
 		f.age+=dt

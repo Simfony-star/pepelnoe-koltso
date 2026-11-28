@@ -1834,6 +1834,13 @@ func _on_crate_picked(_cid: int, team: int, reward_text: String, pos: Vector3) -
 		StatsStore.add_counter("crates_picked", 1)
 		last_event_pos = pos
 		tactics.add_popup(pos, reward_text, Color("#ffd95e"))
+		var ckind := "credits"
+		if "Шаурма" in reward_text:
+			ckind = "heal"
+		elif "Повышение" in reward_text:
+			ckind = "rank"
+		if is_instance_valid(troops) and is_instance_valid(troops.effects):
+			troops.effects.spawn_crate_pickup(pos, ckind)
 		if is_instance_valid(sound):
 			sound.play("cash", -8.0, 1.0, 0.45)
 			sound.play_alert_voice("crate")
