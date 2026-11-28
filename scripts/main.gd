@@ -1145,7 +1145,7 @@ func advance_match(delta: float) -> void:
 	if is_instance_valid(campaign_director):
 		campaign_director.advance(delta)
 	if mission_timer_left > 0.0:
-		mission_timer_left = maxf(0.0, mission_timer_left - delta)
+		mission_timer_left = maxf(0.0, mission_timer_left - delta * _ostankino_hack_rate())
 		_update_mission_timer_ui()
 		if mission_timer_left <= 0.001:
 			_trigger_match_end(mission_timer_mode == "defense")
@@ -1894,6 +1894,20 @@ func _build_mission_timer_panel() -> void:
 	mission_timer_label = lbl
 	_update_mission_timer_ui()
 
+func _ostankino_hack_rate() -> float:
+	if mission_timer_mode != "defense" or not is_instance_valid(grid) or str(grid.map_id) != "ostankino" or not is_instance_valid(economy):
+		return 1.0
+	var owned := 0
+	for m: Dictionary in economy.metro_points:
+		if int(m.owner) == local_team:
+			owned += 1
+	match owned:
+		0: return 1.0
+		1: return 1.20
+		2: return 1.45
+		_: return 1.75
+
+
 func _update_mission_timer_ui() -> void:
 	if is_instance_valid(mission_timer_box):
 		var vw := get_viewport().get_visible_rect().size.x
@@ -1903,7 +1917,12 @@ func _update_mission_timer_ui() -> void:
 		var mm := total_s / 60
 		var ss := total_s % 60
 		if mission_timer_mode == "defense":
-			mission_timer_label.text = "ОБОРОНА ПОЗИЦИЙ · %02d:%02d" % [mm, ss]
+			if is_instance_valid(grid) and str(grid.map_id) == "ostankino":
+				var hrate := _ostankino_hack_rate()
+				mission_timer_label.text = ("ВЗЛОМ ЭФИРА · %02d:%02d (×%.2f)" % [mm, ss, hrate]) if hrate > 1.01 else ("ВЗЛОМ ЭФИРА · %02d:%02d" % [mm, ss])
+				mission_timer_label.add_theme_color_override("font_color", Color("#72ffa8") if hrate > 1.01 else Color("#f6eed9"))
+			else:
+				mission_timer_label.text = "ОБОРОНА ПОЗИЦИЙ · %02d:%02d" % [mm, ss]
 		elif mission_lab_mode:
 			mission_timer_label.text = "ЗАЧИСТКА ЛАБЫ · %02d:%02d" % [mm, ss]
 			if total_s <= 60:
@@ -2279,11 +2298,14 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	var is_5g: bool = mid_m == "patriki"
 	var is_dc: bool = mid_m == "moscow_city"
 	var is_mkad: bool = mid_m == "mkad_highway"
+	var is_ost: bool = mid_m == "ostankino"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if not mission_spec_op_mode:
-		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else "МЕТРО +5/с"))
-		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else "МЕТРО ПОТЕРЯНО"))
+		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if is_ost else "МЕТРО +5/с")))
+		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if is_ost else "МЕТРО ПОТЕРЯНО")))
 		tactics.add_popup(pos + Vector3.UP * 1.5, pop_gain if mine else pop_lost, Color("#89e7c2") if mine else Color("#ff8a65"))
+	if is_ost:
+		_update_mission_timer_ui()
 	if is_instance_valid(sound): sound.play("ready" if mine else "alert", -6.0)
 	if grid.is_underground:
 		grid.unlock_doors_for_terminal(idx)
@@ -2334,7 +2356,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if mine and not pvp_mode and not objectives_done.metro:
 		objectives_done.metro = true
 		economy.deliver(0, 150, pos)
-		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else "Задача выполнена: Станция метро захвачена (+150 кр.)!"))
+		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else "Задача выполнена: Станция метро захвачена (+150 кр.)!")))
 		if is_instance_valid(campaign_director):
 			campaign_director.on_metro_captured()
 

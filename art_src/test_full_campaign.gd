@@ -669,12 +669,41 @@ func _run_all() -> void:
 	d_z4_base.queue_free()
 	await process_frame
 
-	# 5d. Z5 (Ostankino Defense): Rain storm + defense mode + timer survival victory
+	# 5e. Z5 (Ostankino Defense): Rain storm + defense mode + 4 Ostankino GLBs + Relay Hack Boost + radio + survival victory
 	var d_z5 := _spawn_district(0, 2, "z5")
 	await process_frame
 	assert(d_z5.mission_timer_mode == "defense" and d_z5.commander.defense_mode, "Z5 must init defense mode")
 	assert(d_z5.economy.balances[0] == 1350, "Z5 player starting credits must match balance table (got %d)" % d_z5.economy.balances[0])
 	assert(d_z5.commander.next_wave_at >= 50.0, "Z5 first defense wave must hold >= 50s")
+	for glb_ost: String in [
+		"res://assets/models/ostankino_tv_tower.glb",
+		"res://assets/models/ostankino_studio.glb",
+		"res://assets/models/ostankino_relay_dish.glb",
+		"res://assets/models/ostankino_rkn_monolith.glb"
+	]:
+		assert(ResourceLoader.exists(glb_ost), "Missing Ostankino GLB: " + glb_ost)
+	for ost_node: String in [
+		"District_ostankino_tv_tower",
+		"District_ostankino_studio",
+		"District_ostankino_relay_dish",
+		"District_ostankino_rkn_monolith"
+	]:
+		assert(d_z5.get_node_or_null("Scenery/" + ost_node) is MultiMeshInstance3D, "Z5 Scenery missing MultiMeshInstance3D " + ost_node)
+	assert(d_z5.get_node_or_null("Scenery/District_moscow_metro") == null, "Z5 Ostankino must replace metro pavilions with relay dishes")
+	assert(is_equal_approx(d_z5._ostankino_hack_rate(), 1.0), "Z5 0 relays must run at 1.0x hack speed")
+	d_z5.economy.metro_points[0].owner = 0
+	assert(is_equal_approx(d_z5._ostankino_hack_rate(), 1.20), "Z5 1 relay must boost hack rate to 1.20x")
+	d_z5.economy.metro_points[1].owner = 0
+	assert(is_equal_approx(d_z5._ostankino_hack_rate(), 1.45), "Z5 2 relays must boost hack rate to 1.45x")
+	d_z5.economy.metro_points[2].owner = 0
+	assert(is_equal_approx(d_z5._ostankino_hack_rate(), 1.75), "Z5 3 relays must boost hack rate to 1.75x")
+	var t_before_ost: float = float(d_z5.mission_timer_left)
+	d_z5.advance_match(1.0)
+	assert(absf((t_before_ost - float(d_z5.mission_timer_left)) - 1.75) < 0.05, "Z5 timer must accelerate by 1.75x with all 3 relays held")
+	assert(d_z5.mission_timer_label.text.find("1.75") >= 0, "Z5 timer label must show 1.75x hack boost: " + d_z5.mission_timer_label.text)
+	var m_z5 := CampaignData.get_mission("z5")
+	for rk_z5: String in ["intro", "act1", "side", "act2", "act3", "on_metro", "on_factory", "on_ruin", "on_attack"]:
+		assert(m_z5.radio_script.has(rk_z5) and not (m_z5.radio_script[rk_z5] as Array).is_empty(), "Z5 radio_script missing " + rk_z5)
 	d_z5.commander._spawn_defense_wave()
 	for z5_eu: Dictionary in d_z5.combat.units.values():
 		if int(z5_eu.team) == 1:
@@ -687,6 +716,7 @@ func _run_all() -> void:
 	assert(d_z5.match_ending and d_z5.match_end_won and _ended_count == 0, "Z5 victory must wait 3s outro delay")
 	d_z5.advance_match(3.2)
 	assert(_ended_count == 1 and _last_won, "Z5 defense timer reaching 0 must win")
+	d_z5.sound.silence()
 	d_z5.queue_free()
 	await process_frame
 

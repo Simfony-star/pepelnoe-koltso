@@ -341,18 +341,21 @@ func _draw() -> void:
 		var is_5g: bool = mid_m == "patriki"
 		var is_dc: bool = mid_m == "moscow_city"
 		var is_mkad: bool = mid_m == "mkad_highway"
-		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else "M"))
+		var is_ost: bool = mid_m == "ostankino"
+		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else ("ЭФИР" if is_ost else "M")))
 		var rate_i: int = roundi(economy.metro_income_rate()) if is_instance_valid(economy) else 5
 		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else ("%s  ВРАГ" % prefix if own >= 0 else "%s  НЕЙТР." % prefix)
-		draw_rect(Rect2(mp - Vector2(32, 12), Vector2(64, 16)), Color(0.08, 0.13, 0.15, 0.86))
-		draw_rect(Rect2(mp - Vector2(32, 12), Vector2(64, 16)), col, false, 1.2)
+		var badge_w := 74.0 if prefix.length() > 3 else 64.0
+		var half_bw := badge_w * 0.5
+		draw_rect(Rect2(mp - Vector2(half_bw, 12.0), Vector2(badge_w, 16.0)), Color(0.08, 0.13, 0.15, 0.86))
+		draw_rect(Rect2(mp - Vector2(half_bw, 12.0), Vector2(badge_w, 16.0)), col, false, 1.2)
 		if _font != null:
-			draw_string(_font, mp + Vector2(-30, 0), label_txt, HORIZONTAL_ALIGNMENT_CENTER, 60, 10, col)
+			draw_string(_font, mp + Vector2(-half_bw + 2.0, 0.0), label_txt, HORIZONTAL_ALIGNMENT_CENTER, badge_w - 4.0, 10, col)
 		var cap_p: float = float(m.progress)
 		if cap_p > 0.01 and cap_p < 0.999:
 			var cap_c := ALLY if int(m.capturing_team) == int(economy.local_team) else FOE
-			draw_rect(Rect2(mp + Vector2(-32, 6), Vector2(64, 3)), BACK)
-			draw_rect(Rect2(mp + Vector2(-32, 6), Vector2(64.0 * cap_p, 3)), cap_c)
+			draw_rect(Rect2(mp + Vector2(-half_bw, 6.0), Vector2(badge_w, 3.0)), BACK)
+			draw_rect(Rect2(mp + Vector2(-half_bw, 6.0), Vector2(badge_w * cap_p, 3.0)), cap_c)
 	# Remaining harvest stock counters above explored resource deposit clusters
 	if is_instance_valid(economy) and is_instance_valid(economy.grid):
 		for cl: Dictionary in get_ore_clusters():

@@ -544,9 +544,42 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 						art.box(bpos + Vector3(sx, 1.45, sz), Vector3(0.11, 2.35, 0.11), Color("#26313d"))
 						art.part("city_lamp", bpos + Vector3(sx * 0.93, 2.58, sz), Vector3(0.42, 0.12, 0.16), Color("#5ef0ff"))
 						art.part("lamp_pool", bpos + Vector3(sx * 0.62, 0.07, sz), Vector3(3.6, 1.0, 3.6), Color("#4fe8ff"))
+			elif mid == "ostankino":
+				var span_z_ost := wh * step + 2.0
+				art.box(bpos + Vector3(0.0, -0.14, 0.0), Vector3(8.8, 0.34, span_z_ost), Color("#303842"))
+				for sx: float in [-4.05, 4.05]:
+					for sz: float in [-3.6, 3.6]:
+						art.box(bpos + Vector3(sx, -0.58, sz), Vector3(0.70, 1.24, 1.35), Color("#555e68"))
+				for sx: float in [-4.25, 4.25]:
+					art.box(bpos + Vector3(sx, 0.28, 0.0), Vector3(0.28, 0.42, span_z_ost), Color("#49535e"))
+					art.part("city_lamp", bpos + Vector3(sx * 0.94, 0.51, 0.0), Vector3(0.08, 0.06, span_z_ost - 0.6), Color("#5effa8"))
+					for sz: float in [-4.5, 4.5]:
+						art.box(bpos + Vector3(sx, 1.35, sz), Vector3(0.10, 2.15, 0.10), Color("#232c35"))
+						art.part("city_lamp", bpos + Vector3(sx * 0.93, 2.42, sz), Vector3(0.36, 0.12, 0.16), Color("#5effa8"))
+						art.part("lamp_pool", bpos + Vector3(sx * 0.60, 0.07, sz), Vector3(3.4, 1.0, 3.4), Color("#5effa8"))
 			else:
 				var bw := 6.2
 				art.box(bpos + Vector3(0.0, 0.05, 0.0), Vector3(bw, 0.24, wh * step + 1.4), Color("#3b444f"))
+
+		# Granite & emerald pond embankments along open Ostankino Pond basins (x = 16..22 & 26..32)
+		if mid == "ostankino":
+			var z_north_ost := wz * step - half - 0.14
+			var z_south_ost := (wz + wh) * step - half + 0.14
+			for span: Vector2i in [Vector2i(16, 22), Vector2i(26, 32)]:
+				var cx_o := (float(span.x + span.y) * 0.5) * step - half
+				var slen_o := float(span.y - span.x) * step
+				for bz_o: float in [z_north_ost, z_south_ost]:
+					var is_no: bool = bz_o < (wz + wh * 0.5) * step - half
+					art.box(Vector3(cx_o, -0.34, bz_o + (0.28 if is_no else -0.28)), Vector3(slen_o, 0.96, 0.62), Color("#464e58"))
+					art.box(Vector3(cx_o, 0.22, bz_o), Vector3(slen_o, 0.40, 0.28), Color("#636c77"))
+					art.part("city_lamp", Vector3(cx_o, 0.44, bz_o), Vector3(slen_o - 0.3, 0.06, 0.08), Color("#5effa8"))
+				var lx_o := (float(span.x) + 3.0) * step - half
+				for side_o in 2:
+					var bz_o := z_north_ost if side_o == 0 else z_south_ost
+					var arm_o := 0.24 if side_o == 0 else -0.24
+					art.box(Vector3(lx_o, 1.30, bz_o), Vector3(0.10, 2.15, 0.10), Color("#232c35"))
+					art.part("city_lamp", Vector3(lx_o, 2.38, bz_o + arm_o), Vector3(0.16, 0.10, 0.42), Color("#5effa8"))
+					art.part("lamp_pool", Vector3(lx_o, 0.05, bz_o + (-1.1 if side_o == 0 else 1.1)), Vector3(3.6, 1.0, 3.2), Color("#5effa8"))
 
 		# Granite canal embankments, parapets & cyber waterfront lamps along moscow_city banks
 		if mid == "moscow_city":
@@ -603,6 +636,11 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		for ts: Array in truck_specs:
 			var tpos := Vector3(float(ts[0]) * step - half, 0.0, float(ts[1]) * step - half)
 			art.place_glb("mkad_semi_truck", Transform3D(Basis(Vector3.UP, float(ts[2])), tpos))
+	elif mid == "ostankino":
+		for i in grid.metro_cells.size():
+			var rel_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
+			art.place_glb("ostankino_relay_dish", Transform3D(Basis.IDENTITY, rel_pos))
+			art.part("lamp_pool", rel_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.6, 1.0, 4.6), Color("#5effa8"))
 	else:
 		for i in grid.metro_cells.size():
 			DistrictArt._metro(art, grid, i)
@@ -743,15 +781,11 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.part("shard", c + Vector3(0, 6.2, 0), Vector3(1.25, 8.8, 1.25), Color("#cfd7de"))
 				art.part("city_lamp", c + Vector3(0, 2.4, 0), Vector3(1.6, 0.35, 1.6), Color("#ff8c42"))
 			"ostankino_tower":
-				# Colossal Ostankino TV Tower needle spire with glowing observation decks
-				art.part("round", c + Vector3(0, 1.5, 0), Vector3(4.6, 3.0, 4.6), Color("#6e7782"))
-				art.part("shard", c + Vector3(0, 9.8, 0), Vector3(2.2, 16.5, 2.2), Color("#cfd6de"))
-				art.part("round", c + Vector3(0, 9.2, 0), Vector3(3.2, 0.85, 3.2), Color("#2d3945"))
-				art.part("city_lamp", c + Vector3(0, 9.2, 0), Vector3(3.35, 0.32, 3.35), Color("#5effa8"))
-				art.part("city_lamp", c + Vector3(0, 17.8, 0), Vector3(0.45, 0.65, 0.45), Color("#ff473d"))
+				art.place_glb("ostankino_tv_tower", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(9.6, 1.0, 8.0), Color("#5effa8"))
 			"ostankino_studio":
-				art.box(c + Vector3(0, 1.9, 0), Vector3(6.8, 3.8, 4.8), Color("#3c4652"))
-				art.part("city_lamp", c + Vector3(0, 3.9, 0), Vector3(6.9, 0.22, 4.9), Color("#63f2a8"))
+				art.place_glb("ostankino_studio", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(9.6, 1.0, 7.2), Color("#5effa8"))
 			"msu_main":
 				# Grand Stalinist MSU stepped Gothic fortress + golden star spire
 				art.box(c + Vector3(0, 2.0, 0), Vector3(8.6, 4.0, 6.4), Color("#d9ccb4"))
@@ -784,11 +818,15 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 					art.box(c + Vector3(mx, 6.6, -1.6 if mx != 0 else 1.4), Vector3(1.4, 6.8, 0.65), Color("#0e151a"))
 					art.part("city_lamp", c + Vector3(mx, 7.6, -1.25 if mx != 0 else 1.75), Vector3(1.1, 0.35, 0.08), Color("#6eff9c"))
 
-	# Bonus biome atmosphere: floating SEELE monolith pylons above Ostankino & Kremlin Finale
+	# Bonus biome atmosphere: floating SEELE cyber monoliths above Ostankino & Kremlin Finale
 	if mid in ["ostankino", "kremlin_finale"]:
-		for mp: Vector3 in [Vector3(-12.0, 9.5, -6.0), Vector3(14.0, 10.5, 4.0), Vector3(4.0, 11.0, -14.0)]:
-			art.box(mp, Vector3(1.4, 4.4, 0.45), Color("#10181f"))
-			art.part("city_lamp", mp + Vector3(0, 0.8, 0.26), Vector3(1.05, 0.28, 0.06), Color("#6eff9c"))
+		var mon_specs: Array = [
+			[Vector3(-12.0, 8.2, -6.0), 0.25],
+			[Vector3(14.0, 9.2, 4.0), -0.35],
+			[Vector3(4.0, 9.6, -14.0), 0.12]
+		]
+		for ms: Array in mon_specs:
+			art.place_glb("ostankino_rkn_monolith", Transform3D(Basis(Vector3.UP, float(ms[1])), Vector3(ms[0])))
 
 
 static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
