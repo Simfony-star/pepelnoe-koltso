@@ -193,10 +193,10 @@ func _open_campaign_map() -> void:
 
 func start_campaign_mission(mid: String) -> void:
 	var m := CampaignData.get_mission(mid)
-	if m.is_empty():
+	if m.is_empty() or not bool(m.get("playable", false)):
 		return
 	campaign_mission_id = mid
-	var side := int(CampaignStore.load_progress().get("last_faction", 0)) if int(m.faction) == 2 else int(m.faction)
+	var side := 0 if int(m.faction) == 2 else int(m.faction)
 	CampaignStore.set_last(side, mid)
 	if is_instance_valid(campaign_map):
 		campaign_map.hide()

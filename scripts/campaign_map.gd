@@ -104,7 +104,7 @@ func _build_shell() -> void:
 	_make_label(top, "СХЕМА МОСКОВСКОГО МЕТРО   /   СЮЖЕТНАЯ КАМПАНИЯ", Vector2(20, 6), Vector2(620, 20), 12, BLUE_LINE, "mono")
 	_make_label(top, "ВЫБОР ОПЕРАЦИИ", Vector2(20, 24), Vector2(360, 32), 24, PAPER, "headline")
 
-	var f_names := ["Все ветки", "Синяя · Самокат", "Красная · Ипотека"]
+	var f_names := ["Все ветки", "Синяя · Самокат", "Красная · Скоро"]
 	var f_vals := [-1, 0, 1]
 	filter_buttons.clear()
 	for i in 3:
@@ -117,7 +117,7 @@ func _build_shell() -> void:
 		fb.add_theme_font_size_override("font_size", 13)
 		filter_buttons.append(fb)
 
-	count_lbl = _make_label(top, "Пройдено: 0 / 13", Vector2(920, 16), Vector2(174, 30), 13, GREEN_UI, "mono")
+	count_lbl = _make_label(top, "Пройдено: 0 / 7", Vector2(920, 16), Vector2(174, 30), 13, GREEN_UI, "mono")
 	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	_make_btn(top, "BackMenu", "В меню", Vector2(1110, 13), Vector2(100, 36), RED_LINE, func(): back_requested.emit())
@@ -153,7 +153,7 @@ func _build_shell() -> void:
 	footer.color = Color("#091117")
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_frame.add_child(footer)
-	_make_label(footer, "ЛИНИЯ 1: СИНДИКАТ (1–6)   ·   ЛИНИЯ 2: ОРДЕН (1–6)   ·   ПЕРЕСАДКА В ФИНАЛ У КРЕМЛЯ", Vector2(18, 6), Vector2(744, 22), 11, MUTED, "mono")
+	_make_label(footer, "ЛИНИЯ 1: СИНДИКАТ (Z1–Z6)   ·   ЛИНИЯ 2: ОРДЕН (ЗАКРЫТО НА РЕМОНТ)   ·   ФИНАЛ: КРЕМЛЬ (F7)", Vector2(18, 6), Vector2(744, 22), 11, MUTED, "mono")
 
 	# Right dossier panel (428 x 594)
 	dossier_panel = Panel.new()
@@ -178,12 +178,19 @@ func _build_shell() -> void:
 
 func refresh() -> void:
 	progress = CampaignStore.load_progress()
-	if selected_id.is_empty() or CampaignData.get_mission(selected_id).is_empty():
+	if selected_id.is_empty() or not bool(CampaignData.get_mission(selected_id).get("playable", false)):
 		selected_id = str(progress.get("last_mission", "z1"))
-		if CampaignData.get_mission(selected_id).is_empty():
+		if not bool(CampaignData.get_mission(selected_id).get("playable", false)):
 			selected_id = "z1"
 	if is_instance_valid(count_lbl):
-		count_lbl.text = "Пройдено: %d / %d" % [CampaignStore.completed_count(progress), CampaignData.MISSIONS.size()]
+		var active_done := 0
+		var active_total := 0
+		for cm: Dictionary in CampaignData.MISSIONS:
+			if bool(cm.get("playable", false)):
+				active_total += 1
+				if CampaignStore.is_completed(str(cm.id), progress):
+					active_done += 1
+		count_lbl.text = "Пройдено: %d / %d" % [active_done, active_total]
 	_rebuild_station_nodes()
 	_rebuild_dossier()
 	if is_instance_valid(map_canvas):
@@ -218,6 +225,7 @@ func _rebuild_station_nodes() -> void:
 			continue
 		var mid := str(m.id)
 		var pos: Vector2 = m.map_pos
+		var playable := bool(m.get("playable", false))
 		var unlocked := CampaignStore.is_unlocked(mid, f, int(m.index), progress)
 		var done := CampaignStore.is_completed(mid, progress)
 		var btn := Button.new()
@@ -231,7 +239,12 @@ func _rebuild_station_nodes() -> void:
 		else:
 			btn.position = pos - Vector2(18, 18)
 			btn.size = Vector2(36, 36)
-		btn.tooltip_text = "F7 · ЗАСЕКРЕЧЕНО (пройдите любую ветку до конца)" if (is_fin and not unlocked) else "%s · %s (%s)" % [str(m.code), str(m.title), str(m.location)]
+		if is_fin and not unlocked:
+			btn.tooltip_text = "F7 · ЗАСЕКРЕЧЕНО (пройдите любую ветку до конца)"
+		elif not playable:
+			btn.tooltip_text = "%s · %s (Временно закрыто — кампания Ордена в разработке)" % [str(m.code), str(m.title)]
+		else:
+			btn.tooltip_text = "%s · %s (%s)" % [str(m.code), str(m.title), str(m.location)]
 		btn.mouse_entered.connect(func():
 			hovered_id = mid
 			if is_instance_valid(map_canvas): map_canvas.queue_redraw())
@@ -278,7 +291,16 @@ func _draw_station_node(btn: Button, m: Dictionary, unlocked: bool, done: bool) 
 			btn.draw_circle(c, 4.2, GOLD_UI)
 		return
 
-	var col := BLUE_LINE if f == 0 else RED_LINE
+	var playable := bool(m.get("playable", false))
+	var col := BLUE_LINE if f == 0 else (RED_LINE if playable else Color("#6e5351"))
+	if not playable and not is_fin:
+		if is_sel or is_hov:
+			btn.draw_circle(c, 12.5, Color(0.45, 0.35, 0.34, 0.18))
+			btn.draw_arc(c, 12.5, 0.0, TAU, 24, Color(0.68, 0.54, 0.53, 0.55), 1.4, true)
+		btn.draw_circle(c, 7.2, Color("#0b1218"))
+		btn.draw_arc(c, 7.2, 0.0, TAU, 22, Color("#4e565d"), 2.1, true)
+		btn.draw_line(c + Vector2(-4.4, 4.4), c + Vector2(4.4, -4.4), Color("#7a5c59"), 1.8, true)
+		return
 	if is_sel or is_hov:
 		var pulse := 13.5 + (sin(anim_t * 5.0) * 1.8 if is_sel else 0.0)
 		btn.draw_circle(c, pulse, Color(col.r, col.g, col.b, 0.20 if is_sel else 0.12))
@@ -364,23 +386,22 @@ static func _build_metro_svg_tex(filter_mode: int = -1) -> ImageTexture:
 			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#040a0f" stroke-opacity="0.78" stroke-width="8.2" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x - 13.0, sp.y])
 			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#2ca4ff" stroke-width="4.8" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x - 13.0, sp.y])
 
-	# Transparent Lebedev-style Line 2 (Red) with G1-tangent Q-curve & dark casing
+	# Muted closed Line 2 (Order — inactive / under renovation)
 	if filter_mode != 0:
 		var d2 := "M 564,44 L 564,268 Q 564,289.85 549.7,306.4 L 524,336 L 472,396 L 406,462"
-		s.append('<path d="%s" fill="none" stroke="#040a0f" stroke-opacity="0.78" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>' % d2)
-		s.append('<path d="%s" fill="none" stroke="#f05442" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>' % d2)
-		s.append('<circle cx="564" cy="34" r="14.5" fill="#040a0f" fill-opacity="0.78"/>')
-		s.append('<circle cx="564" cy="34" r="12" fill="#f05442"/>')
+		s.append('<path d="%s" fill="none" stroke="#040a0f" stroke-opacity="0.55" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>' % d2)
+		s.append('<path d="%s" fill="none" stroke="#694644" stroke-opacity="0.58" stroke-width="5.2" stroke-dasharray="7 6" stroke-linecap="round" stroke-linejoin="round"/>' % d2)
+		s.append('<circle cx="564" cy="34" r="14.0" fill="#040a0f" fill-opacity="0.65"/>')
+		s.append('<circle cx="564" cy="34" r="11.5" fill="#5a3d3c"/>')
 		for sp: Vector2 in [Vector2(564, 76), Vector2(564, 140), Vector2(564, 204), Vector2(564, 268), Vector2(524, 336), Vector2(472, 396)]:
-			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#040a0f" stroke-opacity="0.78" stroke-width="8.2" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x + 13.0, sp.y])
-			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#f05442" stroke-width="4.8" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x + 13.0, sp.y])
+			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#694644" stroke-opacity="0.58" stroke-width="4.2" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x + 12.0, sp.y])
 
 	# Iconic Lebedev Twin-Circle Interchange Capsule at F7 (390, 462)
 	s.append('<rect x="355" y="443" width="70" height="38" rx="19" fill="#040a0f" fill-opacity="0.82"/>')
 	s.append('<rect x="358" y="446" width="64" height="32" rx="16" fill="#0e1b24" stroke="#ffd166" stroke-width="2.2"/>')
 	s.append('<line x1="374" y1="462" x2="406" y2="462" stroke="#ffd166" stroke-width="2.6"/>')
 	s.append('<circle cx="374" cy="462" r="8.5" fill="#0b141b" stroke="#2ca4ff" stroke-width="3.4"/>')
-	s.append('<circle cx="406" cy="462" r="8.5" fill="#0b141b" stroke="#f05442" stroke-width="3.4"/>')
+	s.append('<circle cx="406" cy="462" r="8.5" fill="#0b141b" stroke="#694644" stroke-width="3.0"/>')
 	s.append('</svg>')
 
 	var img := Image.new()
@@ -423,9 +444,8 @@ func _draw_metro_map() -> void:
 		_draw_route_train(0, BLUE_LINE)
 	if line_filter != 0:
 		map_canvas.draw_string(bold, Vector2(560, 39), "2", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#091318"))
-		map_canvas.draw_string(mono, Vector2(584, 38) + sh_off, "ОРДЕН ИПОТЕКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, sh_col)
-		map_canvas.draw_string(mono, Vector2(584, 38), "ОРДЕН ИПОТЕКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RED_LINE)
-		_draw_route_train(1, RED_LINE)
+		map_canvas.draw_string(mono, Vector2(584, 38) + sh_off, "ОРДЕН ИПОТЕКИ · В РАЗРАБОТКЕ", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, sh_col)
+		map_canvas.draw_string(mono, Vector2(584, 38), "ОРДЕН ИПОТЕКИ · В РАЗРАБОТКЕ", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#8f7876"))
 
 	# Airy borderless 2-line Lebedev station typography with subtle shadow for crisp contrast
 	for m: Dictionary in CampaignData.MISSIONS:
@@ -435,15 +455,16 @@ func _draw_metro_map() -> void:
 			continue
 		var mid := str(m.id)
 		var pos: Vector2 = m.map_pos
+		var playable := bool(m.get("playable", false))
 		var unlocked := CampaignStore.is_unlocked(mid, f, int(m.index), progress)
 		var done := CampaignStore.is_completed(mid, progress)
 		var is_sel := mid == selected_id
 		var is_hov := mid == hovered_id
-		var col := GOLD_UI if is_fin else (BLUE_LINE if f == 0 else RED_LINE)
+		var col := GOLD_UI if is_fin else (BLUE_LINE if f == 0 else (RED_LINE if playable else Color("#7a5c59")))
 
 		var fin_secret := is_fin and not unlocked
 		var st_str := "Кремль · ???" if fin_secret else str(m.station)
-		var sub_str := ("ФИНАЛ · ДОСЬЕ ЗАСЕКРЕЧЕНО" if fin_secret else "ФИНАЛ · РЕШАЮЩИЙ ШТУРМ КРЕМЛЯ") if is_fin else ("%s · %s" % [str(m.code), "МЕТРО" if bool(m.is_metro) else "ГОРОД"])
+		var sub_str := ("ФИНАЛ · ДОСЬЕ ЗАСЕКРЕЧЕНО" if fin_secret else "ФИНАЛ · РЕШАЮЩИЙ ШТУРМ КРЕМЛЯ") if is_fin else (("%s · ЗАКРЫТО" % str(m.code)) if not playable else ("%s · %s" % [str(m.code), "МЕТРО" if bool(m.is_metro) else "ГОРОД"]))
 		var title_font := bold if (is_sel or is_hov or is_fin) else font
 		var title_sz := 15 if is_fin else 14
 		var sz_t := title_font.get_string_size(st_str, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz)
@@ -451,9 +472,11 @@ func _draw_metro_map() -> void:
 		var block_w := maxf(sz_t.x, sz_s.x)
 
 		var title_col := Color("#ffffff") if (is_sel or is_hov) else (Color("#e8f0f2") if (unlocked or done) else Color("#7d94a0"))
-		if is_fin:
+		if not playable and not is_fin:
+			title_col = Color("#b8c2c8") if (is_sel or is_hov) else Color("#7e8a92")
+		elif is_fin:
 			title_col = GOLD_UI if (unlocked or done or is_sel or is_hov) else Color("#c9a966")
-		var sub_col := col if (is_sel or is_hov) else Color("#728d9a")
+		var sub_col := col if (is_sel or is_hov) else (Color("#7a6866") if (not playable and not is_fin) else Color("#728d9a"))
 
 		var star_x := 0.0
 		var align := str(m.get("label_align", "right"))
@@ -584,6 +607,8 @@ func _rebuild_dossier() -> void:
 	preview_rect.texture = art_tex
 	if fin_secret:
 		preview_rect.modulate = Color(0.14, 0.17, 0.21, 1.0)
+	elif not playable:
+		preview_rect.modulate = Color(0.34, 0.36, 0.40, 1.0)
 	preview_mat = ShaderMaterial.new()
 	preview_mat.shader = ART_SHADER
 	preview_mat.set_shader_parameter("view_size", Vector2(392.0, 162.0))
@@ -612,6 +637,18 @@ func _rebuild_dossier() -> void:
 		frame.add_child(secret_ov)
 		var sec_lbl := _make_label(secret_ov, "ЗАСЕКРЕЧЕНО", Vector2(101, 69), Vector2(190, 26), 15, GOLD_UI, "mono")
 		sec_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	elif not playable:
+		var closed_ov := Control.new()
+		closed_ov.position = Vector2.ZERO
+		closed_ov.size = Vector2(392, 162)
+		closed_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		closed_ov.draw.connect(func():
+			closed_ov.draw_rect(Rect2(0, 0, 392, 162), Color(0.03, 0.05, 0.08, 0.48), true)
+			closed_ov.draw_rect(Rect2(76, 62, 240, 38), Color(0.08, 0.10, 0.13, 0.94), true)
+			closed_ov.draw_rect(Rect2(76, 62, 240, 38), Color("#9d736e"), false, 1.5))
+		frame.add_child(closed_ov)
+		var cl_lbl := _make_label(closed_ov, "ЗАКРЫТО · В РАЗРАБОТКЕ", Vector2(76, 69), Vector2(240, 26), 13, Color("#e0bab4"), "mono")
+		cl_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	elif done:
 		var m_stars: int = CampaignStore.get_stars(selected_id, progress)
 		var bt_sec: int = int((progress.get("best_times", {}) as Dictionary).get(selected_id, 0))
@@ -675,7 +712,7 @@ func _rebuild_dossier() -> void:
 		_make_label(clr, "УСЛОВИЕ ДОПУСКА", Vector2(38, 14), Vector2(336, 18), 11, GOLD_UI, "mono")
 		_make_label(clr, "Пройдите финальную станцию любой из веток:", Vector2(14, 42), Vector2(364, 22), 12, PAPER, "body")
 		_make_label(clr, "Z6 · Метро-2 · Д-6 (Синяя ветка)", Vector2(14, 70), Vector2(364, 18), 11, BLUE_LINE, "mono")
-		_make_label(clr, "M6 · Метро-2 · Архив (Красная ветка)", Vector2(14, 90), Vector2(364, 18), 11, RED_LINE, "mono")
+		_make_label(clr, "M6 · Метро-2 · Архив (в разработке)", Vector2(14, 90), Vector2(364, 18), 11, MUTED, "mono")
 		var note_lbl := _make_label(clr, "После разблокировки откроются брифинг, состав командиров и цели операции.", Vector2(14, 118), Vector2(364, 38), 11, MUTED, "body")
 		note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
@@ -797,11 +834,21 @@ func _rebuild_dossier() -> void:
 		var l_lbl := _make_label(dossier_panel, "Пройдите прошлую\nстанцию ветки", Vector2(266, 520), Vector2(146, 48), 12, MUTED, "body")
 		l_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	else:
-		_make_btn(dossier_panel, "PreviewBrief", "СМОТРЕТЬ БРИФИНГ ›", Vector2(18, 518), Vector2(232, 54), accent, func():
-			briefing_requested.emit(selected_id, false))
-		var h_lbl := _make_label(dossier_panel, str(m.get("stage_hint", "В разработке")), Vector2(260, 520), Vector2(152, 48), 12, GOLD_UI, "body")
-		h_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		h_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var closed_bar := Panel.new()
+		closed_bar.name = "OrderClosedBar"
+		closed_bar.position = Vector2(18, 518)
+		closed_bar.size = Vector2(392, 54)
+		closed_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var cbst := StyleBoxFlat.new()
+		cbst.bg_color = Color("#121a20")
+		cbst.set_border_width_all(1)
+		cbst.border_width_left = 3
+		cbst.border_color = Color("#6e5351")
+		closed_bar.add_theme_stylebox_override("panel", cbst)
+		dossier_panel.add_child(closed_bar)
+		var cb_lbl := _make_label(closed_bar, "МИССИЯ ВРЕМЕННО ЗАКРЫТА · В РАЗРАБОТКЕ", Vector2(0, 14), Vector2(392, 26), 12, Color("#cfa7a2"), "mono")
+		cb_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cb_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 
 func _draw_dossier_badge(ctrl: Control, is_primary: bool, is_done: bool) -> void:

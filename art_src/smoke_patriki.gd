@@ -147,7 +147,7 @@ func _init() -> void:
 	var seen_biomes := {}
 	var seen_maps := {}
 	for m: Dictionary in CampaignData.MISSIONS:
-		assert(bool(m.get("playable", false)), "mission must be playable: %s" % str(m.id))
+		assert(bool(m.get("playable", false)) == (int(m.faction) != 1), "playable flag mismatch for mission: %s" % str(m.id))
 		assert(not str(m.get("mission_type", "")).is_empty(), "missing mission_type: %s" % str(m.id))
 		assert(not str(m.get("mission_type_label", "")).is_empty(), "missing mission_type_label: %s" % str(m.id))
 		assert(not str(m.get("unlock_hint", "")).is_empty(), "missing unlock_hint: %s" % str(m.id))

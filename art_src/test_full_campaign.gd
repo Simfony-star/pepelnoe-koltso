@@ -94,7 +94,7 @@ func _run_all() -> void:
 		var mid := str(m.id)
 		assert(not seen_ids.has(mid), "Duplicate mission id: " + mid)
 		seen_ids[mid] = true
-		assert(bool(m.get("playable", false)), "Not playable: " + mid)
+		assert(bool(m.get("playable", false)) == (int(m.faction) != 1), "Unexpected playable flag on mission: " + mid)
 		assert(m.has("difficulty") and int(m.difficulty) >= 0 and int(m.difficulty) <= 2, "Mission %s missing valid difficulty 0..2" % mid)
 		assert(float(m.get("star_par_seconds", 0.0)) >= 300.0 and int(m.get("star_max_losses", 0)) >= 4, "Mission %s missing valid star par / losses targets" % mid)
 		assert(m.has("balance") and not (m.get("balance", {}) as Dictionary).is_empty(), "Mission %s missing balance table" % mid)
@@ -207,6 +207,13 @@ func _run_all() -> void:
 	cmap.progress = {"completed": {"z6": true}}
 	cmap._rebuild_dossier()
 	assert(cmap.dossier_panel.get_node_or_null("BriefAndPlay") != null, "Unlocked F7 must show full dossier & play button")
+	cmap.progress = {"completed": {}}
+	cmap.refresh()
+	assert(cmap.count_lbl.text.ends_with("/ 7"), "CampaignMap count must reflect 7 active missions (got %s)" % cmap.count_lbl.text)
+	cmap.selected_id = "m1"
+	cmap._rebuild_dossier()
+	assert(cmap.dossier_panel.get_node_or_null("BriefAndPlay") == null and cmap.dossier_panel.get_node_or_null("QuickStart") == null and cmap.dossier_panel.get_node_or_null("PreviewBrief") == null, "Inactive Order M1 must hide all play/preview buttons")
+	assert(cmap.dossier_panel.get_node_or_null("OrderClosedBar") != null, "Inactive Order M1 must show OrderClosedBar status banner")
 	ui_root.queue_free()
 	await process_frame
 
