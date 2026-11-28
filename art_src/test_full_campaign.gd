@@ -313,8 +313,17 @@ func _run_all() -> void:
 	for _si in 5:
 		d_z1._on_unit_ready(0, "scout")
 	assert(bool(d_z1.objectives_done.get("scouts", false)) and not d_z1.match_ending, "Z1 completing secondary objectives must NOT end match early")
+	var z1_rs: Dictionary = CampaignData.get_mission("z1").get("radio_script", {})
+	assert(z1_rs.has("on_jammer_1") and z1_rs.has("on_jammer_2") and z1_rs.has("on_jammer_3"), "Z1 must define reactive radio beats for all 3 jammers")
+	var first_jid: int = int(d_z1.mission_jammer_ids[0])
+	var jm_v: Dictionary = d_z1.base.structures.get(first_jid, {})
+	assert(is_instance_valid(jm_v.get("jwave")) and is_instance_valid(jm_v.get("head")) and is_instance_valid(jm_v.get("beacon")), "Z1 3D jammer view must include Head, Beacon, and JammerWave")
+	d_z1.economy.remove_building(first_jid)
+	assert(d_z1.campaign_director.fired.has("on_jammer_1"), "Destroying 1st jammer must fire on_jammer_1 radio beat")
+	assert(d_z1.last_event_pos.distance_to(Vector3(d_z1.mission_jammer_pos[int(d_z1.mission_jammer_ids[1])])) < 0.2, "Destroying 1st jammer must auto-target last_event_pos at remaining jammer")
 	for jid: int in d_z1.mission_jammer_ids:
-		d_z1.economy.remove_building(jid)
+		if d_z1.economy.buildings.has(jid):
+			d_z1.economy.remove_building(jid)
 	d_z1._check_outcome()
 	assert(d_z1.match_ending and d_z1.match_end_won and _ended_count == 0, "Z1 destroying all 3 jammers must start 3s victory banner outro before finishing")
 	assert(not d_z1.grid.is_walkable(Vector2i(18, 19)) and not d_z1.ambient_life._is_safe_ground(Vector2i(18, 19)), "Patriki chamfered pond corners must stay unwalkable water")

@@ -440,11 +440,15 @@ static func _build_landmarks(art: DistrictArt.Pieces, grid: Node) -> void:
 	for dx: float in [-2.0, 0.0, 2.0]:
 		art.box(Vector3(dx, 3.92, 0.48), Vector3(0.62, 0.56, 0.46), Color("#f0dfc0"))
 		art.part("glass", Vector3(dx, 3.92, 0.72), Vector3(0.40, 0.36, 0.04), Color("#334a59"))
-	# Wooden veranda deck + umbrellas + golden bollards
+	# Wooden veranda deck + bistro tables & chairs + umbrellas + golden bollards
 	art.box(Vector3(0.0, 0.08, 1.25), Vector3(7.0, 0.16, 1.3), Color("#7a5436"))
 	for ux: float in [-2.0, 0.0, 2.0]:
 		art.part("round", Vector3(ux, 0.72, 1.25), Vector3(0.06, 1.25, 0.06), Color("#262b2e"))
 		art.part("turret_cap", Vector3(ux, 1.42, 1.25), Vector3(1.15, 0.36, 1.15), Color("#f2ede0"))
+		art.part("round", Vector3(ux, 0.42, 1.25), Vector3(0.46, 0.06, 0.46), Color("#efe6d2"))
+		art.part("round", Vector3(ux, 0.28, 1.25), Vector3(0.08, 0.24, 0.08), Color("#2a3036"))
+		for cx_off: float in [-0.34, 0.34]:
+			art.box(Vector3(ux + cx_off, 0.30, 1.25), Vector3(0.20, 0.18, 0.22), Color("#3c4a52"))
 	for bx: float in [-3.1, -2.0, -0.9, 0.2, 1.3, 2.4, 3.3]:
 		art.part("round", Vector3(bx, 0.28, 2.05), Vector3(0.11, 0.56, 0.11), Color("#e3b63b"))
 	# Two detailed Mercedes G-Class ("Гелик") SUVs parked along the veranda curb
@@ -590,6 +594,8 @@ static func _populate_patriki_humor(parent: Node3D, grid: Node) -> void:
 	HumorProps._make_scooter_pileup(holder, grid.cell_center(Vector2i(13, 17)) + Vector3(-0.5, 0.0, 0.2))
 	HumorProps._make_cone(holder, grid.cell_center(Vector2i(14, 17)))
 	HumorProps._make_cone(holder, grid.cell_center(Vector2i(23, 32)) + Vector3(-0.8, 0.0, 0.4))
+	HumorProps._make_cone(holder, grid.cell_center(Vector2i(22, 10)) + Vector3(0.4, 0.0, 0.5))
+	HumorProps._make_cone(holder, grid.cell_center(Vector2i(16, 32)) + Vector3(0.4, 0.0, 0.5))
 
 
 static func _build_krylov_monument(parent: Node3D, grid: Node) -> void:

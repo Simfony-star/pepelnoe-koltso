@@ -65,6 +65,13 @@ func on_door_opened() -> void:
 	_fire_reactive("on_door")
 
 
+func on_jammer_destroyed(done_n: int, total: int) -> void:
+	var key := "on_jammer_%d" % done_n
+	if done_n >= total and script_data.has("on_jammer_3"):
+		key = "on_jammer_3"
+	_fire_reactive(key)
+
+
 func _fire_reactive(key: String) -> void:
 	if fired.has(key) or not is_instance_valid(radio):
 		return

@@ -106,7 +106,18 @@ func _process(dt:float)->void:
 		if str(b.kind)=="jammer":
 			var jhead:Node3D=view.get("head")
 			if is_instance_valid(jhead):
-				jhead.rotation.y+=dt*1.65
+				jhead.rotation.y+=dt*1.85
+			var jwave:Node3D=view.get("jwave")
+			var jt:float=float(view.get("jwave_t",0.0))+dt
+			view["jwave_t"]=jt
+			if is_instance_valid(jwave):
+				var phase:float=fmod(jt,2.0)*0.5
+				var jrad:float=lerpf(0.55,2.6,phase)
+				jwave.scale=Vector3(jrad,lerpf(0.9,0.25,phase),jrad)
+				jwave.position.y=3.15+phase*0.45
+			if is_instance_valid(view.get("beacon")):
+				var b_sc:float=1.06+0.22*sin(jt*5.0)
+				(view.beacon as Node3D).scale=Vector3(0.30*b_sc,0.32*b_sc,0.30*b_sc)
 		var hs:float=float(view.get("hit_shake",0.0))
 		if hs>0.005:
 			hs=maxf(0.0,hs-dt*4.5)
@@ -139,11 +150,11 @@ func _process(dt:float)->void:
 					roof_off = Vector3(sin(jt * 3.1 + float(id)) * 0.9, 0.0, cos(jt * 2.7 + float(id)) * 0.9)
 				fx.damage_smoke(view.body.position+Vector3.UP*top_y+roof_off,critical)
 				view.smoke_cd=0.24 if critical else 0.48
-			elif b.ready and b.powered and b.kind in ["factory","refinery","generator"] and float(view.smoke_cd)<=0.0:
+			elif b.ready and b.powered and b.kind in ["factory","refinery","generator","jammer"] and float(view.smoke_cd)<=0.0:
 				var tops:Dictionary=CHIMNEY.get(b.kind,{})
-				var vent:Vector3=tops.get(int(b.faction),Vector3(-0.6,float(HEIGHT.get(b.kind,2.4))+0.15,-0.8))
+				var vent:Vector3=Vector3(-1.15,1.35,-0.35) if str(b.kind)=="jammer" else tops.get(int(b.faction),Vector3(-0.6,float(HEIGHT.get(b.kind,2.4))+0.15,-0.8))
 				fx.damage_smoke(view.body.position+vent,false)
-				view.smoke_cd=1.35
+				view.smoke_cd=1.50 if str(b.kind)=="jammer" else 1.35
 	var sdt: float = minf(dt, 0.05)
 	for id:int in vehicles:
 		var view:Dictionary=vehicles[id]
@@ -472,7 +483,7 @@ func sync() -> void:
 			var head_node := model.get_node_or_null("Head") as Node3D
 			var t_lights := VehicleLights.attach_turret(head_node, cslot) if b.kind == "turret" else {}
 			structures[b.id] = {"body":body, "model":model, "faction":b.faction, "color_slot":cslot, "pool":night_pool,
-				"beacon":model.get_node_or_null("Beacon"),"head":head_node,
+				"beacon":model.get_node_or_null("Beacon"),"head":head_node,"jwave":model.get_node_or_null("JammerWave"),"jwave_t":float(b.id)*0.45,
 				"t_proj":t_lights.get("proj"),"t_vol":t_lights.get("vol"),
 				"barrel":model.find_child("Barrel",true,false),"recoil":0.0,"smoke_cd":0.0,"build_cd":0.0,"hit_shake":0.0}
 		var view: Dictionary = structures[b.id]

@@ -533,12 +533,26 @@ func _on_facility_lost(bid: int) -> void:
 	objectives_done["jammers"] = done_n >= mission_jammers_total
 	var jpos: Vector3 = mission_jammer_pos.get(bid, Vector3.ZERO)
 	economy.deliver(local_team, 100, jpos)
+	if is_instance_valid(troops) and is_instance_valid(troops.effects):
+		troops.effects.spawn_emp_dome(jpos, 6.2)
+	if is_instance_valid(tactics):
+		tactics.add_popup(jpos + Vector3.UP * 1.4, "ГЛУШИЛКА %d/%d · +100 КР." % [done_n, mission_jammers_total], Color("#88f5c8"))
+	if is_instance_valid(campaign_director):
+		campaign_director.on_jammer_destroyed(done_n, mission_jammers_total)
 	if is_instance_valid(hud):
 		hud.add_feed("Глушилка связи уничтожена (%d/%d) · +100 кр." % [done_n, mission_jammers_total], Color("#88f5c8"), "kill")
 	if done_n >= mission_jammers_total:
 		panel.show_message("Все глушилки уничтожены! Связь восстановлена — победа!")
 	else:
-		panel.show_message("Глушилка уничтожена (%d/%d) · +100 кр.!" % [done_n, mission_jammers_total])
+		panel.show_message("Глушилка уничтожена (%d/%d) · +100 кр.! Следующая цель отмечена на радаре." % [done_n, mission_jammers_total])
+		for next_jid: int in mission_jammer_ids:
+			if economy.buildings.has(next_jid):
+				var next_p: Vector3 = Vector3(mission_jammer_pos.get(next_jid, Vector3.ZERO))
+				last_event_pos = next_p
+				panel.add_ping(next_p, Color("#f5cf47"))
+				if is_instance_valid(tactics):
+					tactics.add_edge_alert(next_p, Color("#f5cf47"), "!")
+				break
 	_refresh_objectives()
 	_check_outcome()
 

@@ -395,29 +395,52 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 
 
 static func _jammer(n:Node3D)->void:
-	_foundation(n, 3.76, 3.76, true)
-	# Hazard corner bollards around perimeter
+	_foundation(n, 3.84, 3.84, true)
+	# Hazard corner bollards + sandbag checkpoint walls along two edges + safety cones
 	for sx: float in [-1.58, 1.58]:
 		for sz: float in [-1.58, 1.58]:
 			_box(n, sx, 0.44, sz, 0.22, 0.36, 0.22, CAUTION)
-	# Order RЭБ signal-jammer utility van & diesel generator unit
+	_box(n, 0.0, 0.42, -1.66, 2.72, 0.34, 0.34, RATION)
+	_box(n, 1.66, 0.42, 0.0, 0.34, 0.34, 2.72, RATION)
+	for cpos: Vector3 in [Vector3(-1.62, 0.38, 1.56), Vector3(1.62, 0.38, 1.56), Vector3(-1.62, 0.38, -1.62), Vector3(1.62, 0.38, -1.62)]:
+		_part(n, "bevel", cpos, Vector3(0.28, 0.36, 0.28), SAFFRON)
+	# Order RЭБ signal-jammer utility van, diesel generator + exhaust & red fuel barrel
 	_box(n, 0.0, 0.86, 0.15, 1.72, 1.16, 2.65, Color("#ebe7dc"))
 	_box(n, 0.0, 0.82, 0.15, 1.78, 0.26, 2.70, SAFFRON)
 	_box(n, 0.0, 0.96, 1.49, 1.24, 0.44, 0.06, WINDOW)
 	_box(n, -1.15, 0.62, -0.35, 0.56, 0.72, 1.32, OXIDE)
+	_round(n, -1.24, 1.14, -0.78, 0.10, 0.42, STEEL)
+	_round(n, 1.14, 0.62, -1.02, 0.52, 0.68, OXIDE)
 	_vent(n, Vector3(0.0, 1.48, 0.45), 1.10, 0.85)
-	# Steel lattice mast + rotating directional jammer array + glowing red beacon
+	# Steel lattice mast + rotating directional jammer array + glowing red beacon + pulsing wave ring
 	for lx: float in [-0.36, 0.36]:
 		for lz: float in [-0.36, 0.36]:
 			_beam(n, Vector3(lx, 1.42, -0.35 + lz), Vector3(lx * 0.35, 2.95, -0.35 + lz * 0.35), 0.10, 0.10, STEEL)
 	_round(n, 0.0, 2.95, -0.35, 0.68, 0.20, OXIDE)
 	var head := _group(n, "Head", Vector3(0.0, 3.12, -0.35))
-	_box(head, 0.0, 0.0, 0.0, 1.45, 0.18, 0.22, STEEL)
-	_box(head, 0.0, 0.14, 0.16, 1.68, 0.08, 0.08, Color("#ff5a36"))
-	_round(head, -0.76, 0.02, 0.08, 0.56, 0.14, CHALK)
-	_round(head, 0.76, 0.02, -0.08, 0.56, 0.14, CHALK)
-	var beacon := _part(n, "tube", Vector3(0.0, 3.55, -0.35), Vector3(0.28, 0.30, 0.28), Color("#ff3828"), Vector3.ZERO, true)
+	_box(head, 0.0, 0.0, 0.0, 1.55, 0.18, 0.24, STEEL)
+	_part(head, "box", Vector3(0.0, 0.16, 0.18), Vector3(1.74, 0.09, 0.09), Color("#ff5a36"), Vector3.ZERO, true)
+	_round(head, -0.80, 0.02, 0.08, 0.60, 0.15, CHALK)
+	_round(head, 0.80, 0.02, -0.08, 0.60, 0.15, CHALK)
+	var beacon := _part(n, "tube", Vector3(0.0, 3.55, -0.35), Vector3(0.30, 0.32, 0.30), Color("#ff3828"), Vector3.ZERO, true)
 	beacon.name = "Beacon"
+	var jw_mesh := TorusMesh.new()
+	jw_mesh.outer_radius = 1.0
+	jw_mesh.inner_radius = 0.89
+	jw_mesh.rings = 32
+	jw_mesh.ring_segments = 6
+	var jw_mat := StandardMaterial3D.new()
+	jw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	jw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	jw_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	jw_mat.albedo_color = Color(1.0, 0.28, 0.16, 0.72)
+	jw_mesh.material = jw_mat
+	var jw := MeshInstance3D.new()
+	jw.name = "JammerWave"
+	jw.mesh = jw_mesh
+	jw.position = Vector3(0.0, 3.20, -0.35)
+	jw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(jw)
 
 static func _foundation(root:Node3D,w:float,d:float,order:bool)->void:
 	_box(root,0,0.10,0,w,0.20,d,CEMENT if order else SLATE)

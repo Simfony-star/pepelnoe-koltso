@@ -281,7 +281,11 @@ func _draw() -> void:
 			if is_jammer and _font != null and not camera.is_position_behind(top):
 				var jp := camera.unproject_position(top).round()
 				if Rect2(Vector2.ZERO, size).has_point(jp):
-					draw_string(_font, jp + Vector2(-36, -10), "ГЛУШИЛКА", HORIZONTAL_ALIGNMENT_CENTER, 72, 10, Color("#ffe066"))
+					var jbox := Rect2(jp + Vector2(-55, -24), Vector2(110, 16))
+					draw_rect(jbox, Color(0.11, 0.08, 0.06, 0.90))
+					var jpulse := 0.72 + 0.28 * sin(float(Time.get_ticks_msec()) * 0.008)
+					draw_rect(jbox, Color(0.96, 0.81, 0.28, jpulse), false, 1.3)
+					draw_string(_font, jp + Vector2(-52, -12), "ЦЕЛЬ · ГЛУШИЛКА", HORIZONTAL_ALIGNMENT_CENTER, 104, 10, Color("#ffe066"))
 		if highlight and b.team == int(economy.local_team) and combat.rally_points.has(b.id):
 			var rcell: Vector2i = combat.rally_points[b.id]
 			var from_w: Vector3 = base.footprint_center(b.rect) + Vector3.UP * 0.4
@@ -407,6 +411,30 @@ func _draw() -> void:
 			var r_ratio := clampf(float(economy.grid.ruin_hp[idx_i]) / maxf(1.0, float(economy.grid.RUIN_MAX_HP)), 0.0, 1.0)
 			draw_rect(Rect2(rpx - Vector2(21, 5), Vector2(42, 6)), BACK)
 			draw_rect(Rect2(rpx - Vector2(20, 4), Vector2(40.0 * r_ratio, 4)), LOW if r_ratio > 0.3 else FOE)
+	# Patriki planter barricades hint badges
+	if is_instance_valid(economy) and is_instance_valid(economy.grid) and str(economy.grid.map_id) == "patriki" and _font != null:
+		for bi in mini(3, economy.grid.ruins.size()):
+			if economy.grid.demolished_ruins.has(bi):
+				continue
+			var bcell: Vector2i = economy.grid.ruins[bi].position
+			if not fog.cell_explored(bcell):
+				continue
+			var bpos: Vector3 = economy.grid.ruin_center(bi) + Vector3.UP * 1.75
+			if camera.is_position_behind(bpos):
+				continue
+			var bpx := camera.unproject_position(bpos).round()
+			if not Rect2(Vector2.ZERO, size).has_point(bpx):
+				continue
+			if pick_type == "harvester":
+				var hbox := Rect2(bpx + Vector2(-62, -14), Vector2(124, 16))
+				draw_rect(hbox, Color(0.10, 0.09, 0.06, 0.90))
+				draw_rect(hbox, Color("#ffd95e"), false, 1.2)
+				draw_string(_font, bpx + Vector2(-59, -2), "ПКМ · СНЕСТИ (+ЛОМ)", HORIZONTAL_ALIGNMENT_CENTER, 118, 10, Color("#ffd95e"))
+			elif fog.cell_visible(bcell):
+				var bbox := Rect2(bpx + Vector2(-42, -14), Vector2(84, 15))
+				draw_rect(bbox, Color(0.08, 0.09, 0.11, 0.80))
+				draw_rect(bbox, Color("#a39475"), false, 1.0)
+				draw_string(_font, bpx + Vector2(-40, -3), "БАРРИКАДА", HORIZONTAL_ALIGNMENT_CENTER, 80, 9, Color("#d4c59e"))
 	# Active Lithium Convoy badge
 	if is_instance_valid(events) and bool(events.convoy_active):
 		var cp: Vector3 = Vector3(events.convoy_pos) + Vector3.UP * 2.5
