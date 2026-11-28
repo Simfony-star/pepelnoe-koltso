@@ -211,12 +211,41 @@ func _create(unit:Dictionary)->Dictionary:
 	var lights:=VehicleLights.attach_unit(body,model,unit.kind,int(unit.faction),cslot)
 	var pelvis_n:=model.find_child("Pelvis",true,false) as Node3D
 	var quad_n:=model.find_child("Quadrotor",true,false) as Node3D
+	var barrels_a:Array[Dictionary]=[]
+	for bname:String in ["Barrel","BarrelL","BarrelR","ArmL","ArmR"]:
+		var bn:=model.find_child(bname,true,false) as Node3D
+		if is_instance_valid(bn):
+			barrels_a.append({"node":bn,"pos0":bn.position,"kick":0.0})
+	var wheels_a:Array[Node3D]=[]
+	var rotors_a:Array[Node3D]=[]
+	var drones_a:Array[Dictionary]=[]
+	var walk_q:Array[Node]=[model]
+	while not walk_q.is_empty():
+		var wn:Node=walk_q.pop_back()
+		for wch:Node in wn.get_children():
+			walk_q.append(wch)
+		if wn is Node3D:
+			var wn3:=wn as Node3D
+			var nname:=String(wn3.name)
+			if nname.begins_with("Wheel_"):
+				wheels_a.append(wn3)
+			elif nname.begins_with("Rotor_"):
+				rotors_a.append(wn3)
+			elif nname.begins_with("MiniDrone_") and not nname.begins_with("MiniDroneEye_"):
+				drones_a.append({"node":wn3,"pos0":wn3.position})
 	return {"body":body,"model":model,"ring":ring,"proj":lights.get("proj"),"vol":lights.get("vol"),
 		"is_rover":is_rover,"lidar":model.get_node_or_null("Lidar"),"flag":model.get_node_or_null("Flag"),
 		"pelvis":pelvis_n,"torso":model.find_child("Torso",true,false) as Node3D,
 		"leg_l":model.find_child("LegL",true,false) as Node3D,"shin_l":model.find_child("ShinL",true,false) as Node3D,
 		"leg_r":model.find_child("LegR",true,false) as Node3D,"shin_r":model.find_child("ShinR",true,false) as Node3D,
 		"quadrotor":quad_n,
+		"turret":model.find_child("Turret",true,false) as Node3D,
+		"head":model.find_child("Head",true,false) as Node3D,
+		"radar":model.find_child("RadarDish",true,false) as Node3D,
+		"drill":model.find_child("SpiralDrill",true,false) as Node3D,
+		"barrels":barrels_a,"barrel_alt":0,
+		"wheels":wheels_a,"rotors":rotors_a,"minidrones":drones_a,
+		"aim_world_yaw":float(unit.yaw),"aim_hold":0.0,
 		"pelvis_y0":pelvis_n.position.y if is_instance_valid(pelvis_n) else 0.0,
 		"quad_pos0":quad_n.position if is_instance_valid(quad_n) else Vector3.ZERO,
 		"boss_halo_out":model.get_node_or_null("BossHaloOuter"),"boss_halo_in":model.get_node_or_null("BossHaloInner"),
@@ -329,7 +358,8 @@ func _process(dt:float)->void:
 		var kick:=float(view.recoil)
 		var lunge:=float(view.get("lunge",0.0))
 		var observed:bool=view.body.visible
-		model.position.z=lunge*0.42-kick*(0.18 if is_veh else 0.11)
+		var has_barrels:bool=not (view.get("barrels",[]) as Array).is_empty()
+		model.position.z=lunge*0.42-kick*(0.06 if has_barrels else (0.18 if is_veh else 0.11))
 		if view.kind=="rkn_boss":
 			var rt:=minf(1.0,float(view.get("rise_t",1.0))+dt/2.4)
 			view["rise_t"]=rt
@@ -459,6 +489,67 @@ func _process(dt:float)->void:
 		if observed and float(unit.get("emp_timer",0.0))>0.05 and float(view.emp_cd)<=0.0:
 			effects.spawn_emp_sparks(unit.pos+Vector3.UP*(0.85 if is_veh else 0.65))
 			view.emp_cd=0.26
+		# Articulated turrets, barrels, wheels, carrier deck & Mammoth spiral drill
+		var turret_n:=view.get("turret") as Node3D
+		var head_n:=view.get("head") as Node3D
+		if is_instance_valid(turret_n) or is_instance_valid(head_n):
+			var tgt_id:int=int(unit.get("target_id",-1))
+			if tgt_id>=0:
+				var tgt:Dictionary=sim._entity(str(unit.get("target_type","")),tgt_id)
+				if not tgt.is_empty():
+					var tpos:=Vector3.ZERO
+					if tgt.has("pos"):
+						tpos=Vector3(tgt.pos)
+					elif tgt.has("rect") and is_instance_valid(sim.grid):
+						var tr:Rect2i=tgt.rect
+						tpos=(sim.grid.cell_center(tr.position)+sim.grid.cell_center(tr.end-Vector2i.ONE))*0.5
+					if tpos!=Vector3.ZERO:
+						var aim_d:=Vector3(tpos.x-float(unit.pos.x),0.0,tpos.z-float(unit.pos.z))
+						if aim_d.length_squared()>0.04:
+							view["aim_world_yaw"]=atan2(aim_d.x,aim_d.z)
+							view["aim_hold"]=1.6
+			var a_hold:float=maxf(0.0,float(view.get("aim_hold",0.0))-dt)
+			view["aim_hold"]=a_hold
+			var rel_yaw:=wrapf(float(view.get("aim_world_yaw",float(unit.yaw)))-float(view.body.rotation.y),-PI,PI) if a_hold>0.0 else 0.0
+			if is_instance_valid(turret_n):
+				turret_n.rotation.y=lerp_angle(turret_n.rotation.y,rel_yaw,clampf(dt*(7.5 if a_hold>0.0 else 3.5),0.0,1.0))
+			if is_instance_valid(head_n):
+				var idle_scan:=sin(now*1.8+float(view.phase))*0.14*(1.0-clampf(mb,0.0,1.0))
+				var h_goal:=clampf(rel_yaw,-0.55,0.55) if a_hold>0.0 else idle_scan
+				head_n.rotation.y=lerp_angle(head_n.rotation.y,h_goal,clampf(dt*6.0,0.0,1.0))
+		var recoil_dist:=0.26 if view.kind in ["craft","howitzer","mammoth_zhek"] else 0.15
+		for b_entry:Dictionary in (view.get("barrels",[]) as Array):
+			var bn:=b_entry.get("node") as Node3D
+			if not is_instance_valid(bn):continue
+			var bk:=maxf(0.0,float(b_entry.get("kick",0.0))-dt*5.2)
+			b_entry["kick"]=bk
+			bn.position=Vector3(b_entry.get("pos0",bn.position))+Vector3(0.0,0.0,-bk*recoil_dist)
+		var wheel_rate:=4.6 if view.kind=="scout" else 3.2
+		var spd_w:float=float(view.prev_speed)
+		if spd_w>0.02:
+			for wn:Node3D in (view.get("wheels",[]) as Array):
+				if is_instance_valid(wn):
+					wn.rotation.x+=spd_w*dt*wheel_rate
+		var drill_n:=view.get("drill") as Node3D
+		if is_instance_valid(drill_n):
+			var d_spin:=9.5 if (mb>0.15 or float(view.get("aim_hold",0.0))>0.1) else 2.6
+			drill_n.rotation.z+=dt*d_spin
+		var radar_n:=view.get("radar") as Node3D
+		if is_instance_valid(radar_n):
+			radar_n.rotation.y+=dt*2.3
+		for r_n:Node3D in (view.get("rotors",[]) as Array):
+			if is_instance_valid(r_n):
+				r_n.rotation.y+=dt*24.0
+		var md_arr:Array=view.get("minidrones",[])
+		for mi in md_arr.size():
+			var md_e:Dictionary=md_arr[mi]
+			var md_n:=md_e.get("node") as Node3D
+			if is_instance_valid(md_n):
+				var p0:=Vector3(md_e.get("pos0",md_n.position))
+				var ph:=now*4.2+float(view.phase)+float(mi)*2.1
+				md_n.position=Vector3(p0.x,p0.y+sin(ph)*0.08,p0.z)
+				md_n.rotation.z=sin(ph*0.7)*0.09
+				md_n.rotation.x=cos(ph*0.6)*0.07
 		if observed and float(unit.max_hp)>0.0:
 			var ratio:=float(unit.hp)/float(unit.max_hp)
 			if ratio<0.5 and float(view.smoke_cd)<=0.0:
@@ -543,6 +634,19 @@ func _fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 			best_id=id
 	if best_id>=0:
 		var v:Dictionary=views[best_id]
+		var d_aim:=Vector3(target.x-origin.x,0.0,target.z-origin.z)
+		if d_aim.length_squared()>0.01:
+			v["aim_world_yaw"]=atan2(d_aim.x,d_aim.z)
+			v["aim_hold"]=2.6
+		var b_arr:Array=v.get("barrels",[])
+		if b_arr.size()>=2:
+			var b_idx:int=int(v.get("barrel_alt",0))%b_arr.size()
+			b_arr[b_idx]["kick"]=1.0
+			var other_idx:int=(b_idx+1)%b_arr.size()
+			b_arr[other_idx]["kick"]=maxf(float(b_arr[other_idx].get("kick",0.0)),0.25)
+			v["barrel_alt"]=b_idx+1
+		elif b_arr.size()==1:
+			b_arr[0]["kick"]=1.0
 		var heavy_shot:bool=weapon in ["shell","beam"]
 		if weapon=="blade" or str(v.kind)=="scout":
 			v["lunge"]=1.0

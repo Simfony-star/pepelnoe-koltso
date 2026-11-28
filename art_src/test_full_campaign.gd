@@ -495,8 +495,23 @@ func _run_all() -> void:
 		assert(d_sk.sound.streams.has(s_key), "Missing procedural stream: " + s_key)
 	assert(ResourceLoader.exists("res://assets/models/lithium_node.glb"), "Missing lithium_node.glb pallet model")
 	assert(ResourceLoader.exists("res://assets/models/pond_swan.glb"), "Missing pond_swan.glb model")
-	for amb_glb: String in ["delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor", "civ_metro_worker", "supply_crate_credits", "supply_crate_heal", "supply_crate_rank"]:
-		assert(ResourceLoader.exists("res://assets/models/%s.glb" % amb_glb) and load("res://assets/models/%s.glb" % amb_glb) is PackedScene, "Missing or invalid ambient/crate GLB: " + amb_glb)
+	for amb_glb: String in ["delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor", "civ_metro_worker", "supply_crate_credits", "supply_crate_heal", "supply_crate_rank", "eva_mech", "mammoth_zhek"]:
+		assert(ResourceLoader.exists("res://assets/models/%s.glb" % amb_glb) and load("res://assets/models/%s.glb" % amb_glb) is PackedScene, "Missing or invalid ambient/crate/uber GLB: " + amb_glb)
+	# Verify articulated Uber-Units and rigged vehicle GLBs
+	var eva_inst := (load("res://assets/models/eva_mech.glb") as PackedScene).instantiate()
+	for pn: String in ["Pelvis", "Torso", "LegL", "ShinL", "LegR", "ShinR", "ArmL", "ArmR", "Head"]:
+		assert(eva_inst.find_child(pn, true, false) != null, "eva_mech.glb missing bone node: " + pn)
+	eva_inst.free()
+	var mam_inst := (load("res://assets/models/mammoth_zhek.glb") as PackedScene).instantiate()
+	for pn: String in ["Hull", "SpiralDrill", "Turret", "BarrelL", "BarrelR"]:
+		assert(mam_inst.find_child(pn, true, false) != null, "mammoth_zhek.glb missing node: " + pn)
+	mam_inst.free()
+	for veh_glb: String in ["craft_tank", "neuro_tank", "office_apc", "cyber_buggy", "siege_howitzer"]:
+		var v_sc := load("res://assets/models/%s.glb" % veh_glb) as PackedScene
+		assert(v_sc != null, "Missing rigged vehicle GLB: " + veh_glb)
+		var vi := v_sc.instantiate()
+		assert(vi.find_child("Turret", true, false) != null, veh_glb + ".glb missing Turret pivot")
+		vi.free()
 	assert(ResourceLoader.exists("res://assets/textures/moscow_wall_art.png") and load("res://assets/textures/moscow_wall_art.png") is Texture2D, "moscow_wall_art.png must load as Texture2D")
 	assert(ResourceLoader.exists("res://assets/textures/moscow_ground_decals.png") and load("res://assets/textures/moscow_ground_decals.png") is Texture2D, "moscow_ground_decals.png must load as Texture2D")
 	for pbr_k: String in ["pbr_cobble_normal", "pbr_cobble_orm", "pbr_asphalt_normal", "pbr_asphalt_orm", "pbr_facade_normal", "pbr_facade_orm"]:
@@ -725,6 +740,33 @@ func _run_all() -> void:
 		if hl * hr < -0.01:
 			opp_hip = true
 	assert(opp_hip, "Walking infantry hips must swing in opposite phases")
+
+	# Articulated vehicle turrets, alternate barrels, mammoth spiral drill, carrier deck & scooter wheels
+	var craft_u: Dictionary = d_sk.combat._spawn("craft", 1, d_sk.combat._nearest_free_cell(Vector2i(14, 14)))
+	var mam_u: Dictionary = d_sk.combat._spawn("mammoth_zhek", 1, d_sk.combat._nearest_free_cell(Vector2i(16, 14)))
+	var car_u: Dictionary = d_sk.combat._spawn("carrier", 0, d_sk.combat._nearest_free_cell(Vector2i(12, 14)))
+	assert(not craft_u.is_empty() and not mam_u.is_empty() and not car_u.is_empty(), "Must spawn craft, mammoth_zhek, and carrier")
+	d_sk.fog.add_reveal(Vector3(craft_u.pos), 8, 10.0)
+	d_sk.fog.refresh()
+	d_sk.troops.sync([])
+	var vw_craft: Dictionary = d_sk.troops.views[int(craft_u.id)]
+	var vw_mam: Dictionary = d_sk.troops.views[int(mam_u.id)]
+	var vw_car: Dictionary = d_sk.troops.views[int(car_u.id)]
+	assert(is_instance_valid(vw_craft.get("turret")) and (vw_craft.get("barrels", []) as Array).size() == 1, "Craft tank view must expose Turret & Barrel")
+	assert(is_instance_valid(vw_mam.get("turret")) and is_instance_valid(vw_mam.get("drill")) and (vw_mam.get("barrels", []) as Array).size() == 2, "Mammoth-ZHEK view must expose Turret, SpiralDrill, and twin barrels")
+	assert(is_instance_valid(vw_car.get("radar")) and (vw_car.get("rotors", []) as Array).size() >= 4 and (vw_car.get("wheels", []) as Array).size() == 8, "Carrier view must expose RadarDish, rotors, and 8 wheels")
+	var drill_z0: float = (vw_mam.drill as Node3D).rotation.z
+	var radar_y0: float = (vw_car.radar as Node3D).rotation.y
+	d_sk.troops._fire(Vector3(craft_u.pos) + Vector3.UP * 0.9, Vector3(craft_u.pos) + Vector3(5.0, 0.9, 0.0), "shell", 1)
+	d_sk.troops._fire(Vector3(mam_u.pos) + Vector3.UP * 1.1, Vector3(mam_u.pos) + Vector3(5.0, 1.1, 0.0), "shell", 1)
+	d_sk.troops._process(0.08)
+	d_sk.troops._process(0.08)
+	assert(absf((vw_craft.turret as Node3D).rotation.y) > 0.02, "Craft tank turret must track fired target yaw")
+	assert(absf((vw_mam.drill as Node3D).rotation.z - drill_z0) > 0.1, "Mammoth-ZHEK SpiralDrill must spin")
+	assert(absf((vw_car.radar as Node3D).rotation.y - radar_y0) > 0.1, "Carrier RadarDish must spin")
+	var mam_b0 := (vw_mam.barrels as Array)[0]["node"] as Node3D
+	var mam_b0_pos0 := Vector3((vw_mam.barrels as Array)[0]["pos0"])
+	assert(mam_b0.position.distance_to(mam_b0_pos0) > 0.01, "Mammoth-ZHEK fired barrel must recoil along Z")
 
 	# Combat damage signal + hit-flash + floating damage popup check
 	var test_u: Dictionary = d_sk.combat._spawn("survivor", 1, Vector2i(10, 10))

@@ -23,7 +23,9 @@ const GLB_PATHS := {
 	"streamer": "res://assets/models/streamer.glb",
 	"survivor": "res://assets/models/survivor.glb",
 	"barista": "res://assets/models/barista.glb",
-	"engineer": "res://assets/models/engineer.glb"
+	"engineer": "res://assets/models/engineer.glb",
+	"eva_mech": "res://assets/models/eva_mech.glb",
+	"mammoth_zhek": "res://assets/models/mammoth_zhek.glb"
 }
 static var glb_cache := {}
 static var mesh_cache := {}
@@ -113,18 +115,18 @@ static func make(kind:String,faction:int,color_slot:int=-1)->Node3D:
 	if kind=="rkn_boss":
 		return make_rkn_boss()
 	var cslot:int=faction if color_slot<0 else clampi(color_slot,0,1)
-	if kind=="eva_mech":
-		return _make_eva_mech(cslot)
 	if GLB_PATHS.has(kind):
 		if not glb_cache.has(kind):
 			glb_cache[kind]=load(GLB_PATHS[kind])
 		var scene:PackedScene=glb_cache[kind] as PackedScene
 		if scene!=null:
 			var inst:=scene.instantiate() as Node3D
-			var src_f:int=0 if (kind in ["scout","drone","streamer","buggy","neuro","carrier"]) else 1
+			var src_f:int=0 if (kind in ["scout","drone","streamer","buggy","neuro","carrier","eva_mech"]) else 1
 			_polish_glb(inst, src_f, cslot)
 			inst.name="Model"
 			return inst
+	if kind=="eva_mech":
+		return _make_eva_mech(cslot)
 	var key:="%s_%d_%d"%[kind,faction,cslot]
 	if not mesh_cache.has(key):
 		var k:=Kit.new()
