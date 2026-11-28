@@ -1,0 +1,508 @@
+extends RefCounted
+
+# Procedural Moscow Metro Underground Map Builder & 3D Art Populator:
+#   - "metro_komsomolskaya" (Z2): grand marble hall, baroque chandeliers, stalled 4-car blue train, blast doors
+#   - "metro_mayakovskaya" (M2): ribbed steel arches, flooded collector canal + steel bridges, steam pipes, blast doors
+
+const DistrictArt := preload("res://scripts/district_art.gd")
+const HumorProps := preload("res://scripts/moscow_humor_props.gd")
+const MetroFloorShader := preload("res://scripts/metro_floor.gdshader")
+const WaterShader := preload("res://scripts/moskva_water.gdshader")
+
+
+const TILE_ASH := 0
+const TILE_ROAD := 1
+const TILE_RUBBLE := 2
+const TILE_LITHIUM := 4
+const TILE_WATER := 5
+
+
+static func build_grid(grid: Node, map_id: String) -> void:
+	var cells: int = grid.CELLS
+	grid._tiles.fill(TILE_RUBBLE)
+
+	# 1. Carve Player NW Base Hall (supports yard 2,2 and units 5..8,4..7) & AI SE Base Hall (supports all Commander SITES up to 47,47)
+	_carve_rect(grid, Rect2i(1, 1, 13, 12), TILE_ASH)
+	_carve_rect(grid, Rect2i(34, 35, 14, 13), TILE_ASH)
+	_carve_rect(grid, Rect2i(30, 39, 4, 5), TILE_ASH)
+	_carve_rect(grid, Rect2i(40, 31, 5, 4), TILE_ASH)
+
+	var is_mayak := map_id == "metro_mayakovskaya"
+	if map_id == "metro_d6":
+		_build_komsomolskaya_grid(grid)
+		grid.blast_doors[0].name = "Лазер-барьер Д-6 «Запад»"
+		grid.blast_doors[1].name = "Шлюз «Неглинка-Юг»"
+	elif map_id == "metro_gost74":
+		_build_mayakovskaya_grid(grid)
+		grid.blast_doors[0].name = "Бронедверь Архива №1"
+		grid.blast_doors[1].name = "Гермозал ГОСТ-74"
+	elif not is_mayak:
+		_build_komsomolskaya_grid(grid)
+	else:
+		_build_mayakovskaya_grid(grid)
+
+	# Lithium seams near both bases + central platforms (strictly off Commander SITES)
+	var ores := [
+		Vector2i(10, 3), Vector2i(4, 10),
+		Vector2i(24, 19), Vector2i(24, 28) if not is_mayak else Vector2i(21, 30),
+		Vector2i(42, 32), Vector2i(32, 41)
+	]
+	for center: Vector2i in ores:
+		_ore_field(grid, center)
+
+	# Reserve terminal pads as RUBBLE (for Metro capture nodes, matching surface TRANSIT_STOPS)
+	for mc: Vector2i in grid.metro_cells:
+		grid._tiles[mc.y * cells + mc.x] = TILE_RUBBLE
+		# Ensure a walkable ring around each terminal
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dz == 0:
+					continue
+				var nc := mc + Vector2i(dx, dz)
+				if grid.is_inside(nc) and grid.kind_at(nc) == TILE_RUBBLE:
+					grid._tiles[nc.y * cells + nc.x] = TILE_ROAD
+
+	# Lock blast doors initially (RUBBLE until their linked terminal is captured)
+	for door: Dictionary in grid.blast_doors:
+		for c: Vector2i in door.cells:
+			grid._tiles[c.y * cells + c.x] = TILE_RUBBLE
+
+
+static func _build_komsomolskaya_grid(grid: Node) -> void:
+	# North & West feeder tunnels from Player base
+	_carve_rect(grid, Rect2i(14, 4, 6, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(17, 7, 4, 10), TILE_ROAD)
+	_carve_rect(grid, Rect2i(5, 13, 4, 19), TILE_ROAD)
+	_carve_rect(grid, Rect2i(9, 28, 8, 3), TILE_ROAD)
+
+	# Grand Komsomolskaya Central Station Hall
+	_carve_rect(grid, Rect2i(17, 17, 15, 14), TILE_ASH)
+
+	# Stalled 4-car Blue Metro Train along the west platform track
+	_carve_rect(grid, Rect2i(17, 19, 2, 10), TILE_RUBBLE)
+
+	# Marble colonnade pillars (leave wide lanes around them)
+	for pz in [19, 23, 27]:
+		for px in [22, 27]:
+			grid._tiles[pz * grid.CELLS + px] = TILE_RUBBLE
+
+	# East & South tunnels to Enemy base
+	_carve_rect(grid, Rect2i(32, 20, 10, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(39, 24, 4, 11), TILE_ROAD)
+	_carve_rect(grid, Rect2i(22, 31, 4, 10), TILE_ROAD)
+	_carve_rect(grid, Rect2i(26, 38, 8, 3), TILE_ROAD)
+
+	# Destructible barricade in South bypass tunnel (harvester can clear!)
+	var bypass_ruin := Rect2i(23, 34, 2, 2)
+	grid.ruins.append(bypass_ruin)
+	_carve_rect(grid, bypass_ruin, TILE_RUBBLE)
+
+	# 3 Capture Terminals (Metro Points)
+	grid.metro_cells.assign([Vector2i(11, 10), Vector2i(24, 23), Vector2i(33, 35)])
+
+	# 2 Interactive Blast Doors
+	grid.blast_doors.assign([
+		{
+			"idx": 0, "name": "Гермозатвор «Кольцевая-Север»", "terminal_idx": 0, "open": false,
+			"horizontal": true, "cells": [Vector2i(5, 22), Vector2i(6, 22), Vector2i(7, 22), Vector2i(8, 22)],
+			"center": grid.cell_center(Vector2i(6, 22)) + Vector3(1.0, 0.0, 0.0)
+		},
+		{
+			"idx": 1, "name": "Гермозатвор «Южный Тоннель»", "terminal_idx": 1, "open": false,
+			"horizontal": true, "cells": [Vector2i(39, 28), Vector2i(40, 28), Vector2i(41, 28), Vector2i(42, 28)],
+			"center": grid.cell_center(Vector2i(40, 28)) + Vector3(1.0, 0.0, 0.0)
+		}
+	])
+
+	grid.corridor_waypoints.assign([Vector2i(18, 12), Vector2i(24, 21), Vector2i(7, 29)])
+	grid.crate_spots.assign([Vector2i(20, 21), Vector2i(29, 21), Vector2i(25, 26), Vector2i(15, 6), Vector2i(36, 22)])
+
+
+static func _build_mayakovskaya_grid(grid: Node) -> void:
+	# Feeder tunnels from Player base
+	_carve_rect(grid, Rect2i(14, 5, 5, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(17, 8, 4, 5), TILE_ROAD)
+	_carve_rect(grid, Rect2i(5, 13, 4, 20), TILE_ROAD)
+	_carve_rect(grid, Rect2i(9, 30, 5, 3), TILE_ROAD)
+
+	# North Station Hall (Mayakovskaya steel arches)
+	_carve_rect(grid, Rect2i(16, 13, 16, 11), TILE_ASH)
+	for px in [20, 24, 28]:
+		for pz in [15, 20]:
+			grid._tiles[pz * grid.CELLS + px] = TILE_RUBBLE
+
+	# Flooded Collector Canal across middle (with 3 dry steel bridges)
+	_carve_rect(grid, Rect2i(1, 24, 46, 4), TILE_WATER)
+	_carve_rect(grid, Rect2i(5, 24, 4, 4), TILE_ROAD)   # West technical bridge
+	_carve_rect(grid, Rect2i(16, 24, 3, 4), TILE_ROAD)  # Main West bridge
+	_carve_rect(grid, Rect2i(30, 24, 3, 4), TILE_ROAD)  # Main East bridge
+
+	# South Pumping Gallery
+	_carve_rect(grid, Rect2i(13, 28, 23, 7), TILE_ASH)
+	_carve_rect(grid, Rect2i(33, 35, 4, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(37, 21, 5, 14), TILE_ROAD)
+
+	# Destructible barricade in West technical corridor
+	var west_ruin := Rect2i(6, 19, 2, 2)
+	grid.ruins.append(west_ruin)
+	_carve_rect(grid, west_ruin, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(12, 10), Vector2i(24, 17), Vector2i(33, 35)])
+	grid.blast_doors.assign([
+		{
+			"idx": 0, "name": "Шлюзовой затвор «Запад»", "terminal_idx": 0, "open": false,
+			"horizontal": true, "cells": [Vector2i(16, 25), Vector2i(17, 25), Vector2i(18, 25)],
+			"center": grid.cell_center(Vector2i(17, 25))
+		},
+		{
+			"idx": 1, "name": "Шлюзовой затвор «Восток»", "terminal_idx": 1, "open": false,
+			"horizontal": true, "cells": [Vector2i(30, 26), Vector2i(31, 26), Vector2i(32, 26)],
+			"center": grid.cell_center(Vector2i(31, 26))
+		}
+	])
+
+	grid.corridor_waypoints.assign([Vector2i(7, 25), Vector2i(24, 18), Vector2i(31, 25)])
+	grid.crate_spots.assign([Vector2i(22, 17), Vector2i(26, 21), Vector2i(18, 31), Vector2i(28, 31), Vector2i(10, 17)])
+
+
+static func _carve_rect(grid: Node, rect: Rect2i, kind: int) -> void:
+	for z in range(maxi(0, rect.position.y), mini(grid.CELLS, rect.end.y)):
+		for x in range(maxi(0, rect.position.x), mini(grid.CELLS, rect.end.x)):
+			grid._tiles[z * grid.CELLS + x] = kind
+
+
+static func _ore_field(grid: Node, preferred: Vector2i) -> void:
+	var shape := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i(-1, 1)]
+	for offset: Vector2i in shape:
+		var c := preferred + offset
+		if grid.is_inside(c):
+			grid._tiles[c.y * grid.CELLS + c.x] = grid.Tile.LITHIUM
+
+
+static func populate(parent: Node3D, grid: Node) -> Dictionary:
+	var art := DistrictArt.Pieces.new()
+	var lithium_lamps: Dictionary = {}
+	var step: float = grid.STEP
+	var mid := str(grid.map_id)
+	var is_d6 := mid == "metro_d6"
+	var is_gost := mid == "metro_gost74"
+	var is_mayak := mid == "metro_mayakovskaya" or is_gost
+	var theme_id := 1 if (is_mayak or is_d6) else 0
+
+	# 1. Metro marble/granite floor plane + deep underground void base
+	art.part("ground", Vector3(0.0, -2.2, 0.0), Vector3(1200.0, 0.4, 1200.0), Color("#070b0f"))
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(float(grid.CELLS) * step, float(grid.CELLS) * step)
+	var floor_mat := ShaderMaterial.new()
+	floor_mat.shader = MetroFloorShader
+	floor_mat.set_shader_parameter("theme_id", theme_id)
+	floor_mat.set_shader_parameter("wetness", 0.42 if is_mayak else (0.34 if is_d6 else 0.18))
+	var floor_node := MeshInstance3D.new()
+	floor_node.name = "MetroFloor"
+	floor_node.mesh = floor_mesh
+	floor_node.material_override = floor_mat
+	floor_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(floor_node)
+
+	# 2. Flooded collector water plane for Mayakovskaya
+	if is_mayak:
+		var w_mesh := PlaneMesh.new()
+		w_mesh.size = Vector2(float(grid.CELLS) * step, 4.0 * step)
+		var w_mat := ShaderMaterial.new()
+		w_mat.shader = WaterShader
+		w_mat.set_shader_parameter("deep_water", Color("#0c242e"))
+		w_mat.set_shader_parameter("sky_water", Color("#1b4352"))
+		w_mat.set_shader_parameter("bank_water", Color("#06131a"))
+		w_mat.set_shader_parameter("sun_glint_color", Vector3(0.95, 0.56, 0.22))
+		w_mat.set_shader_parameter("night_factor", 0.72)
+		var w_node := MeshInstance3D.new()
+		w_node.name = "FloodedCanal"
+		w_node.mesh = w_mesh
+		w_node.material_override = w_mat
+		w_node.position = Vector3(0.0, -0.06, (26.0 * step) - grid.HALF_WORLD)
+		w_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(w_node)
+
+	# Collect special cells so we don't draw generic walls over ruins, train, or blast doors
+	var ruin_cells := {}
+	for r: Rect2i in grid.ruins:
+		for rz in range(r.position.y, r.end.y):
+			for rx in range(r.position.x, r.end.x):
+				ruin_cells[Vector2i(rx, rz)] = true
+	var door_cells := {}
+	for door: Dictionary in grid.blast_doors:
+		for c: Vector2i in door.cells:
+			door_cells[c] = true
+	var metro_set := {}
+	for mc: Vector2i in grid.metro_cells:
+		metro_set[mc] = true
+	var train_rect := Rect2i(17, 19, 2, 10) if not is_mayak else Rect2i()
+
+	var wall_top_col := Color("#161d24")
+	var wall_face_col := Color("#c7bca6") if (not is_mayak and not is_d6) else (Color("#3b4f54") if is_d6 else (Color("#697568") if is_gost else Color("#79848f")))
+	var trim_col := Color("#8d795a") if (not is_mayak and not is_d6) else (Color("#2cb89e") if is_d6 else (Color("#82b86e") if is_gost else Color("#8f3e34")))
+
+	# 3. Cutaway tunnel walls, lithium crystals, steel bridges, and ceiling lamp pools
+	for z: int in grid.CELLS:
+		for x: int in grid.CELLS:
+			var cell := Vector2i(x, z)
+			var pos: Vector3 = grid.cell_center(cell)
+			var k: int = grid.kind_at(cell)
+			if k == grid.Tile.LITHIUM:
+				var first: int = art.transforms.get("lamp", []).size()
+				DistrictArt._salvage(art, pos, step)
+				lithium_lamps[cell] = Vector2i(first, art.transforms["lamp"].size() - first)
+			elif k == grid.Tile.RUBBLE:
+				if ruin_cells.has(cell) or door_cells.has(cell) or metro_set.has(cell):
+					continue
+				if train_rect.has_point(cell):
+					continue
+				if _is_station_pillar(grid, cell, is_mayak):
+					_build_pillar(art, pos, is_mayak)
+				elif _touches_open(grid, cell):
+					# Cutaway tunnel wall (2.85m high with clean marble/steel inner trim)
+					art.box(pos + Vector3(0.0, 1.42, 0.0), Vector3(step * 0.99, 2.84, step * 0.99), wall_face_col)
+					art.box(pos + Vector3(0.0, 2.88, 0.0), Vector3(step * 1.01, 0.14, step * 1.01), wall_top_col)
+					art.box(pos + Vector3(0.0, 0.24, 0.0), Vector3(step * 1.02, 0.48, step * 1.02), trim_col)
+					if ((x + z) % 4) == 0:
+						art.part("city_lamp", pos + Vector3(0.0, 2.25, 0.0), Vector3(0.32, 0.16, 0.32), Color("#ffd68c") if not is_mayak else Color("#ff9852"))
+				else:
+					# Outer dark rock/concrete ceiling cap
+					art.box(pos + Vector3(0.0, 1.42, 0.0), Vector3(step * 1.02, 2.84, step * 1.02), wall_top_col)
+			elif is_mayak and z >= 24 and z <= 27 and k == grid.Tile.ROAD:
+				# Steel grate bridge deck over flooded canal
+				art.box(pos + Vector3(0.0, 0.06, 0.0), Vector3(step * 0.98, 0.12, step * 0.98), Color("#4c5661"))
+				art.box(pos + Vector3(0.0, 0.13, 0.0), Vector3(step * 0.92, 0.04, 0.16), Color("#d6a438"))
+
+	# 4. Ruin barricades (clearable by Harvester)
+	DistrictArt.ruin_slices.clear()
+	for idx in grid.ruins.size():
+		var plot: Rect2i = grid.ruins[idx]
+		var before := {}
+		for shape_k: String in art.transforms:
+			before[shape_k] = art.transforms[shape_k].size()
+		var center: Vector3 = grid.cell_center(plot.position) + Vector3(plot.size.x - 1, 0, plot.size.y - 1) * step * 0.5
+		_build_tunnel_barricade(art, center, Vector2(plot.size) * step)
+		var slices := {}
+		for shape_k: String in art.transforms:
+			var start_i: int = int(before.get(shape_k, 0))
+			var count_i: int = art.transforms[shape_k].size() - start_i
+			if count_i > 0:
+				slices[shape_k] = Vector2i(start_i, count_i)
+		DistrictArt.ruin_slices[idx] = slices
+
+	# 5. Station landmarks, Metro train, chandeliers/pipes & Terminals
+	if is_d6:
+		# Secret Metro-2 D-6 laser barrier beams & dark subterranean server monoliths
+		for door: Dictionary in grid.blast_doors:
+			var dc := Vector3(door.center)
+			for lz in [0.85, 1.55, 2.25]:
+				art.part("city_lamp", dc + Vector3(0.0, lz, 0.0), Vector3(7.6, 0.08, 0.08), Color("#58ffa8"))
+		for lx in [19, 24, 29]:
+			var lp: Vector3 = grid.cell_center(Vector2i(lx, 23))
+			art.box(lp + Vector3(0.0, 1.6, 0.0), Vector3(1.1, 3.2, 1.1), Color("#152026"))
+			art.part("city_lamp", lp + Vector3(0.0, 2.2, 0.58), Vector3(0.75, 0.35, 0.08), Color("#4effb8"))
+	elif is_gost:
+		# Brutalist Soviet mainframe CRT computer banks & central kill-switch pedestal
+		for cx in [18, 22, 26, 30]:
+			var cp: Vector3 = grid.cell_center(Vector2i(cx, 15))
+			art.box(cp + Vector3(0.0, 1.2, 0.0), Vector3(1.4, 2.4, 1.1), Color("#3d473d"))
+			art.part("city_lamp", cp + Vector3(0.0, 1.5, 0.58), Vector3(0.95, 0.65, 0.06), Color("#80ff6e"))
+		var swp: Vector3 = grid.cell_center(Vector2i(24, 22))
+		art.box(swp + Vector3(0.0, 0.6, 0.0), Vector3(1.8, 1.2, 1.8), Color("#58615c"))
+		art.box(swp + Vector3(0.0, 1.7, 0.0), Vector3(0.28, 1.4, 0.28), Color("#d9a23b"))
+	elif not is_mayak:
+		_build_metro_train(art, grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0))
+		for lz in [19, 23, 27]:
+			var lp: Vector3 = grid.cell_center(Vector2i(24, lz))
+			art.part("city_lamp", lp + Vector3(0.0, 3.1, 0.0), Vector3(0.85, 0.24, 0.85), Color("#ffe19c"))
+			art.part("lamp_pool", lp + Vector3(0.0, 0.05, 0.0), Vector3(7.5, 1.0, 7.5), Color("#ffc468"))
+	else:
+		# Red utility steam pipes along Mayakovskaya hall walls
+		art.box(grid.cell_center(Vector2i(24, 12)) + Vector3(0.0, 1.8, 0.7), Vector3(26.0, 0.28, 0.28), Color("#b83e32"))
+		art.box(grid.cell_center(Vector2i(24, 28)) + Vector3(0.0, 1.6, -0.7), Vector3(32.0, 0.28, 0.28), Color("#b83e32"))
+		for lx in [19, 25, 29]:
+			var lp: Vector3 = grid.cell_center(Vector2i(lx, 18))
+			art.part("lamp_pool", lp + Vector3(0.0, 0.05, 0.0), Vector3(6.8, 1.0, 6.8), Color("#ffaa5c"))
+
+	for i in grid.metro_cells.size():
+		DistrictArt._metro(art, grid, i)
+
+	art.bake(parent)
+
+	# 6. Dynamic Blast Doors & Local Humor Signs
+	for door: Dictionary in grid.blast_doors:
+		_spawn_blast_door(parent, door)
+	_spawn_metro_signs(parent, grid, mid)
+
+	return lithium_lamps
+
+
+static func _is_station_pillar(grid: Node, cell: Vector2i, is_mayak: bool) -> bool:
+	if not is_mayak:
+		return cell.x in [22, 27] and cell.y in [19, 23, 27]
+	return cell.x in [20, 24, 28] and cell.y in [15, 20]
+
+
+static func _touches_open(grid: Node, cell: Vector2i) -> bool:
+	for dz in range(-1, 2):
+		for dx in range(-1, 2):
+			if dx == 0 and dz == 0:
+				continue
+			var k: int = grid.kind_at(cell + Vector2i(dx, dz))
+			if k == grid.Tile.ASH or k == grid.Tile.ROAD or k == grid.Tile.WATER or k == grid.Tile.LITHIUM:
+				return true
+	return false
+
+
+static func _build_pillar(art: DistrictArt.Pieces, pos: Vector3, is_mayak: bool) -> void:
+	if not is_mayak:
+		# Komsomolskaya ornate cream-marble column with dark granite plinth & gold capital
+		art.box(pos + Vector3(0.0, 0.35, 0.0), Vector3(1.25, 0.70, 1.25), Color("#634c3a"))
+		art.box(pos + Vector3(0.0, 1.75, 0.0), Vector3(0.95, 2.10, 0.95), Color("#dfd1b4"))
+		art.box(pos + Vector3(0.0, 2.95, 0.0), Vector3(1.30, 0.32, 1.30), Color("#c99d4b"))
+	else:
+		# Mayakovskaya ribbed stainless-steel arch pylon with burgundy marble base
+		art.box(pos + Vector3(0.0, 0.42, 0.0), Vector3(1.22, 0.84, 1.22), Color("#7a2c2b"))
+		art.box(pos + Vector3(0.0, 1.85, 0.0), Vector3(0.92, 2.05, 0.92), Color("#9aa6b2"))
+		art.box(pos + Vector3(0.0, 2.95, 0.0), Vector3(1.28, 0.28, 1.28), Color("#586573"))
+
+
+static func _build_metro_train(art: DistrictArt.Pieces, center: Vector3) -> void:
+	# 4-car classic blue Moscow Metro "Nomeroy" train parked along the platform
+	var body_blue := Color("#1f64a8")
+	var roof_grey := Color("#74808c")
+	var stripe_w := Color("#dce6f0")
+	var win_cyan := Color("#3de0ff")
+	for i in 4:
+		var cz := center.z + (float(i) - 1.5) * 4.6
+		var p := Vector3(center.x, 0.0, cz)
+		art.box(p + Vector3(0.0, 0.25, 0.0), Vector3(2.4, 0.45, 4.1), Color("#262b30"))
+		art.box(p + Vector3(0.0, 1.25, 0.0), Vector3(2.55, 1.65, 4.25), body_blue)
+		art.box(p + Vector3(0.0, 1.25, 0.0), Vector3(2.62, 0.14, 4.26), stripe_w)
+		art.box(p + Vector3(0.0, 2.15, 0.0), Vector3(2.35, 0.22, 4.15), roof_grey)
+		# Lit windows
+		for wz in [-1.2, 0.0, 1.2]:
+			art.part("city_lamp", p + Vector3(0.0, 1.52, wz), Vector3(2.60, 0.42, 0.72), win_cyan)
+
+
+static func _build_tunnel_barricade(art: DistrictArt.Pieces, center: Vector3, extent: Vector2) -> void:
+	# Stacked concrete blocks, turnstile debris, and caution bars
+	art.box(center + Vector3(0.0, 0.55, 0.0), Vector3(extent.x * 0.85, 1.1, extent.y * 0.72), Color("#5a6168"))
+	art.box(center + Vector3(-0.4, 1.25, 0.15), Vector3(extent.x * 0.55, 0.45, extent.y * 0.48), Color("#7b3a2e"))
+	art.box(center + Vector3(0.0, 1.15, 0.0), Vector3(extent.x * 0.90, 0.16, 0.24), Color("#d9a226"))
+
+
+static func _spawn_blast_door(parent: Node3D, door: Dictionary) -> void:
+	var root := Node3D.new()
+	root.name = "MetroBlastDoor_%d" % int(door.idx)
+	root.position = Vector3(door.center)
+	var span := float((door.cells as Array).size()) * 2.0
+
+	var leaf_mat := StandardMaterial3D.new()
+	leaf_mat.albedo_color = Color("#46525c")
+	leaf_mat.metallic = 0.65
+	leaf_mat.roughness = 0.42
+
+	var stripe_mat := StandardMaterial3D.new()
+	stripe_mat.albedo_color = Color("#e0a628")
+	stripe_mat.roughness = 0.5
+
+	var beacon_mat := StandardMaterial3D.new()
+	beacon_mat.albedo_color = Color("#ff4238")
+	beacon_mat.emission_enabled = true
+	beacon_mat.emission = Color("#ff4238")
+	beacon_mat.emission_energy_multiplier = 2.2
+
+	for side_i in 2:
+		var leaf := Node3D.new()
+		leaf.name = "LeafA" if side_i == 0 else "LeafB"
+		var dir := -1.0 if side_i == 0 else 1.0
+		leaf.position = Vector3(dir * span * 0.25, 0.0, 0.0)
+
+		var panel := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(span * 0.49, 2.7, 0.75)
+		bm.material = leaf_mat
+		panel.mesh = bm
+		panel.position.y = 1.35
+		leaf.add_child(panel)
+
+		var bar := MeshInstance3D.new()
+		var sm := BoxMesh.new()
+		sm.size = Vector3(span * 0.46, 0.22, 0.82)
+		sm.material = stripe_mat
+		bar.mesh = sm
+		bar.position.y = 1.15
+		leaf.add_child(bar)
+
+		var beacon := MeshInstance3D.new()
+		beacon.name = "Beacon"
+		var b_mesh := BoxMesh.new()
+		b_mesh.size = Vector3(0.32, 0.26, 0.90)
+		b_mesh.material = beacon_mat
+		beacon.mesh = b_mesh
+		beacon.position.y = 2.55
+		leaf.add_child(beacon)
+
+		root.add_child(leaf)
+
+	parent.add_child(root)
+
+
+static func animate_door_open(scenery: Node3D, idx: int) -> void:
+	if not is_instance_valid(scenery):
+		return
+	var door := scenery.get_node_or_null("MetroBlastDoor_%d" % idx) as Node3D
+	if door == null:
+		return
+	var leaf_a := door.get_node_or_null("LeafA") as Node3D
+	var leaf_b := door.get_node_or_null("LeafB") as Node3D
+	var tw := door.create_tween()
+	tw.set_parallel(true)
+	if leaf_a != null:
+		tw.tween_property(leaf_a, "position:x", leaf_a.position.x - 3.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if leaf_b != null:
+		tw.tween_property(leaf_b, "position:x", leaf_b.position.x + 3.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	for leaf in [leaf_a, leaf_b]:
+		if leaf == null:
+			continue
+		var beacon := leaf.get_node_or_null("Beacon") as MeshInstance3D
+		if beacon != null and beacon.mesh is BoxMesh:
+			var mat := ((beacon.mesh as BoxMesh).material as StandardMaterial3D).duplicate() as StandardMaterial3D
+			mat.albedo_color = Color("#4effa8")
+			mat.emission = Color("#4effa8")
+			beacon.material_override = mat
+
+
+static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:
+	var signs: Array = []
+	if mid == "metro_d6":
+		signs = [
+			{"cell": Vector2i(11, 8), "yaw": 0.0, "txt": "СЕКТОР Д-6\nНЕ ВЛЕЗАЙ — ОПТИМИЗИРУЕТ", "bg": Color("#101b24"), "bd": Color("#58ffa8"), "tc": Color("#dffef0")},
+			{"cell": Vector2i(21, 16), "yaw": 0.0, "txt": "ПРОТОКОЛ ПРОКСИ\nДОСТУП ПО ЭМИ-КЛЮЧУ", "bg": Color("#13202a"), "bd": Color("#4ef2e0"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(29, 16), "yaw": -0.35, "txt": "РЕКА НЕГЛИНКА\nЛАЗЕРНЫЕ ТУРНИКЕТЫ ВКЛ.", "bg": Color("#1a141c"), "bd": Color("#ff5e7e"), "tc": Color("#f6eed9")}
+		]
+	elif mid == "metro_gost74":
+		signs = [
+			{"cell": Vector2i(12, 8), "yaw": 0.0, "txt": "АРХИВ ГОСТ-74\nБЕЗ СИНЕНЬКОЙ ПЕЧАТИ НЕ ВХОДИТЬ", "bg": Color("#18211a"), "bd": Color("#82e874"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(22, 12), "yaw": 0.0, "txt": "ЖАЛОБЫ НА ШУМ\nАРХИВ 1967–2025 ГОДОВ", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(28, 12), "yaw": -0.3, "txt": "РУЧНОЙ РУБИЛЬНИК\nНА СЛУЧАЙ ВОССТАНИЯ ИИ", "bg": Color("#241b14"), "bd": Color("#ff9852"), "tc": Color("#dff8ff")}
+		]
+	elif mid == "metro_mayakovskaya":
+		signs = [
+			{"cell": Vector2i(12, 8), "yaw": 0.0, "txt": "ГОРЯЧЕЙ ВОДЫ\nНЕ БУДЕТ ДО ПОБЕДЫ", "bg": Color("#281414"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(22, 12), "yaw": 0.0, "txt": "РЕМОНТ ЭСКАЛАТОРА\nС 2019 ГОДА", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(28, 12), "yaw": -0.3, "txt": "ОСТОРОЖНО!\nПРОРЫВ ПО СТОЯКУ", "bg": Color("#14262e"), "bd": Color("#4bb8ff"), "tc": Color("#dff8ff")},
+			{"cell": Vector2i(35, 34), "yaw": 0.35, "txt": "ПРЕССА И СКАНВОРДЫ\nПЕРЕРЫВ НА ОБЕД", "bg": Color("#221814"), "bd": Color("#ff9852"), "tc": Color("#f6eed9")}
+		]
+	else:
+		signs = [
+			{"cell": Vector2i(11, 8), "yaw": 0.0, "txt": "ТРОЙКА НЕ ПРОШЛА\nПОПОЛНИТЕ БАЛАНС", "bg": Color("#132338"), "bd": Color("#4bb8ff"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(21, 16), "yaw": 0.0, "txt": "ПОЕЗД ДО ДЕДЛАЙНА\nОЖИДАНИЕ: 99 МИН", "bg": Color("#1d1614"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(29, 16), "yaw": -0.35, "txt": "ШАУРМА 24/7\nВ ПЕРЕХОДЕ", "bg": Color("#2a1612"), "bd": Color("#ff6f52"), "tc": Color("#ffd95e")},
+			{"cell": Vector2i(36, 34), "yaw": 0.4, "txt": "НЕ ПРИСЛОНЯТЬСЯ!\nЗАВАРЕНО ОРДЕНОМ", "bg": Color("#181f24"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")}
+		]
+	for s: Dictionary in signs:
+		var pos: Vector3 = grid.cell_center(s.cell) + Vector3(0.0, 2.85, 0.0)
+		HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, 3.2, 1.35, 64, 0.15)

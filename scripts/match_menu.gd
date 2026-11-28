@@ -1,0 +1,752 @@
+extends Control
+
+signal campaign_requested()
+signal start_requested(faction: int, difficulty: int, survival: bool)
+signal restart_requested()
+signal menu_requested()
+signal campaign_next_requested(mission_id: String)
+signal campaign_map_requested()
+signal music_toggled()
+signal pvp_quick_requested(faction: int)
+signal pvp_create_requested(faction: int)
+signal pvp_join_requested(code: String, faction: int)
+signal pvp_cancel_requested()
+
+const StatsStore := preload("res://scripts/stats_store.gd")
+
+const INK := Color("#0e1518")
+const PAPER := Color("#f6eed9")
+const MUTED := Color("#c6d1cb")
+const MINT := Color("#5cb8ff")
+const COPPER := Color("#ecad7e")
+const SIDES := ["Синдикат Самоката","Орден Ипотеки"]
+const DIFFICULTIES := ["Чилл","Нормис","Душнила"]
+const BG_ART := preload("res://assets/menu_kremlin.jpg")
+const BG_SHADER := preload("res://scripts/menu_bg.gdshader")
+const FIRE_SOURCES: Array[Vector2] = [
+	Vector2(0.525, 0.530),
+	Vector2(0.595, 0.490),
+	Vector2(0.642, 0.452),
+	Vector2(0.626, 0.585),
+	Vector2(0.728, 0.515),
+	Vector2(0.634, 0.785),
+	Vector2(0.642, 0.775)
+]
+
+var faction_buttons: Array[Button] = []
+var diff_buttons: Array[Button] = []
+var restart_button: Button
+var menu_button: Button
+var music_button: Button
+var music_label: Label
+var music_icon: Control
+var music_muted := false
+var content: Control
+var bg_rect: TextureRect
+var bg_mat: ShaderMaterial
+var ember_layer: Control
+var fonts := {}
+var end_screen := false
+var won_round := false
+var loading_screen := false
+var loading_progress := 0.0
+var loading_accent := MINT
+var loading_status_label: Label
+var loading_pct_label: Label
+var loading_bar: Control
+var selected_side := 0
+var selected_difficulty := 1
+var selected_survival := false
+var selected_pvp := false
+var pvp_faction := 0
+var pvp_state := "idle"
+var pvp_code := ""
+var pvp_join_code := ""
+var pvp_message := ""
+var anim_time := 0.0
+var parallax := Vector2.ZERO
+var embers: Array[Dictionary] = []
+var leaves: Array[Dictionary] = []
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	resized.connect(fit_content)
+	_setup_background()
+	_setup_embers()
+	if content == null: show_start()
+
+func _setup_background() -> void:
+	bg_rect = TextureRect.new()
+	bg_rect.name = "KremlinArt"
+	bg_rect.texture = BG_ART
+	bg_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	bg_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg_mat = ShaderMaterial.new()
+	bg_mat.shader = BG_SHADER
+	bg_mat.set_shader_parameter("tex_size", BG_ART.get_size())
+	bg_rect.material = bg_mat
+	add_child(bg_rect)
+	move_child(bg_rect, 0)
+	ember_layer = Control.new()
+	ember_layer.name = "EmberLayer"
+	ember_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ember_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ember_layer.draw.connect(_draw_embers)
+	add_child(ember_layer)
+	move_child(ember_layer, 1)
+
+func _setup_embers() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 94817
+	embers.clear()
+	for i in 76:
+		embers.append({
+			"src": i % FIRE_SOURCES.size(),
+			"jitter": Vector2(rng.randf_range(-0.016, 0.016), rng.randf_range(-0.010, 0.008)),
+			"phase": rng.randf(),
+			"speed": rng.randf_range(0.15, 0.36),
+			"rise": rng.randf_range(0.20, 0.54),
+			"drift": rng.randf_range(-0.055, 0.105),
+			"sway_f": rng.randf_range(2.4, 5.6),
+			"sway_a": rng.randf_range(0.006, 0.020),
+			"radius": rng.randf_range(0.45, 1.15)
+		})
+	leaves.clear()
+	for i in 14:
+		leaves.append({
+			"y": rng.randf_range(0.48, 0.94),
+			"phase": rng.randf(),
+			"speed": rng.randf_range(0.045, 0.095),
+			"bob": rng.randf_range(1.6, 3.4),
+			"spin": rng.randf_range(2.2, 5.4),
+			"size": rng.randf_range(2.4, 4.6),
+			"warm": i % 3 == 0
+		})
+
+func _process(delta: float) -> void:
+	if not visible: return
+	anim_time += delta
+	var mouse_norm := Vector2.ZERO
+	if size.x > 1.0 and size.y > 1.0:
+		mouse_norm = (get_local_mouse_position() / size - Vector2(0.5, 0.5)).clamp(Vector2(-0.5, -0.5), Vector2(0.5, 0.5))
+	parallax = parallax.lerp(-mouse_norm * Vector2(26.0, 14.0), clampf(delta * 4.5, 0.0, 1.0))
+	if is_instance_valid(bg_mat):
+		bg_mat.set_shader_parameter("view_size", size)
+		bg_mat.set_shader_parameter("parallax", parallax)
+		bg_mat.set_shader_parameter("victory_tint", 1.0 if (end_screen and won_round) else 0.0)
+	if is_instance_valid(ember_layer):
+		ember_layer.queue_redraw()
+	if loading_screen and is_instance_valid(loading_bar):
+		loading_bar.queue_redraw()
+
+func prepare() -> void:
+	if content == null:
+		content = Control.new()
+		content.name = "Layout"
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(content)
+		content.size = Vector2(1280,720)
+		for family in ["headline","body","mono"]:
+			var font := SystemFont.new()
+			match family:
+				"headline":
+					font.font_names = PackedStringArray(["Bahnschrift","Arial","DejaVu Sans"])
+					font.font_weight = 700
+				"body":
+					font.font_names = PackedStringArray(["Segoe UI","Helvetica Neue","DejaVu Sans"])
+				"mono":
+					font.font_names = PackedStringArray(["Consolas","Menlo","DejaVu Sans Mono"])
+			fonts[family] = font
+	else:
+		for child in content.get_children():
+			content.remove_child(child)
+			child.queue_free()
+	faction_buttons.clear()
+	diff_buttons.clear()
+	restart_button = null
+	menu_button = null
+	loading_status_label = null
+	loading_pct_label = null
+	loading_bar = null
+	music_button = choice("MusicToggle",Vector2(1078,656),152,38,MINT if not music_muted else COPPER,func(): music_toggled.emit())
+	music_icon = Control.new()
+	music_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	music_icon.position = Vector2(18, 7)
+	music_icon.size = Vector2(24, 24)
+	music_icon.draw.connect(_draw_music_icon)
+	music_button.add_child(music_icon)
+	music_label = label(music_button,"Музыка",Vector2(48,0),92,36,15,MUTED if music_muted else PAPER,"headline")
+	music_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	visible = true
+	fit_content()
+	queue_redraw()
+
+func _draw_music_icon() -> void:
+	if not is_instance_valid(music_icon): return
+	var col: Color = COPPER if music_muted else MINT
+	# Vector speaker cone
+	var body := PackedVector2Array([Vector2(3, 9), Vector2(7, 9), Vector2(12, 4.5), Vector2(12, 19.5), Vector2(7, 15), Vector2(3, 15)])
+	music_icon.draw_colored_polygon(body, col)
+	if music_muted:
+		music_icon.draw_line(Vector2(15, 8.5), Vector2(21, 15.5), col, 2.0, true)
+		music_icon.draw_line(Vector2(21, 8.5), Vector2(15, 15.5), col, 2.0, true)
+	else:
+		music_icon.draw_arc(Vector2(13.5, 12.0), 4.0, -0.78, 0.78, 10, col, 1.8, true)
+		music_icon.draw_arc(Vector2(13.5, 12.0), 7.5, -0.78, 0.78, 12, col, 1.8, true)
+
+func set_music_muted(is_muted: bool) -> void:
+	music_muted = is_muted
+	if is_instance_valid(music_label):
+		music_label.text = "Музыка"
+		music_label.add_theme_color_override("font_color", MUTED if music_muted else PAPER)
+	if is_instance_valid(music_icon):
+		music_icon.queue_redraw()
+
+func fit_content() -> void:
+	if content == null: return
+	var zoom := minf(size.x/1280.0,size.y/720.0)
+	content.scale = Vector2.ONE*zoom
+	content.position = (size-Vector2(1280,720)*zoom)*0.5
+	queue_redraw()
+
+func label(parent: Control, value: String, at: Vector2, width: float, height: float, pts: int, tint: Color, face: String) -> Label:
+	var node := Label.new()
+	node.add_theme_font_override("font",fonts[face])
+	node.add_theme_font_size_override("font_size",pts)
+	node.add_theme_color_override("font_color",tint)
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.position = at
+	node.size = Vector2(width,height)
+	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	node.text = value
+	parent.add_child(node)
+	return node
+
+func stripe(parent: Control, at: Vector2, dimensions: Vector2, tint: Color) -> void:
+	var rule := ColorRect.new()
+	rule.color = tint
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rule.position = at
+	rule.size = dimensions
+	parent.add_child(rule)
+
+func choice(name_: String, at: Vector2, width: float, height: float, accent: Color, action: Callable) -> Button:
+	var btn := Button.new()
+	btn.name = name_
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal","hover","pressed","focus"]:
+		var style := StyleBoxFlat.new()
+		style.bg_color = {"normal":Color("#24302ff7"),"hover":Color("#34403a"),"pressed":Color("#475347"),"focus":Color.TRANSPARENT}[state]
+		style.border_width_left = 3
+		style.border_color = accent
+		if state == "focus":
+			style.set_border_width_all(2)
+			style.draw_center = false
+		style.set_content_margin_all(0)
+		btn.add_theme_stylebox_override(state,style)
+	btn.position = at
+	btn.size = Vector2(width,height)
+	btn.pressed.connect(action)
+	content.add_child(btn)
+	return btn
+
+func show_start() -> void:
+	end_screen = false
+	loading_screen = false
+	prepare()
+	label(content,"ПЕПЕЛЬНОЕ",Vector2(66,126),520,90,77,PAPER,"headline")
+	label(content,"КОЛЬЦО",Vector2(66,196),470,92,81,PAPER,"headline")
+	label(content,"В руинах Москвы не осталось ни Wi-Fi, ни скидок на кофе.\nДелите последний литий и выясните, чьё поколение право.",Vector2(70,295),490,56,17,MUTED,"body")
+	label(content,"РЕЖИМ И СЛОЖНОСТЬ ПРОТИВНИКА" if not selected_pvp else "РЕЖИМ · ОНЛАЙН 1×1",Vector2(70,356),490,20,13,MINT,"mono")
+	var mode_names := ["Кампания", "Схватка", "Выживание", "PvP 1×1"]
+	for m in 4:
+		var m_on: bool = (m == 1 and not selected_survival and not selected_pvp) or (m == 2 and selected_survival) or (m == 3 and selected_pvp)
+		var m_acc: Color = Color("#ffd166") if m == 0 else (COPPER if m_on else Color("#4a5c58"))
+		var mbtn := choice("Mode_%d" % m, Vector2(70 + m * 116, 380), 111, 32, m_acc, _select_mode.bind(m))
+		var mlbl := label(mbtn, mode_names[m], Vector2(0, 0), 111, 30, 13, PAPER if (m == 0 or m_on) else MUTED, "headline")
+		mlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if selected_pvp:
+		_build_pvp_panel()
+	else:
+		for d in 3:
+			var accent: Color = MINT if d == selected_difficulty else Color("#4a5c58")
+			var dbtn := choice("Diff_%d" % d,Vector2(70+d*156,418),148,34,accent,_select_difficulty.bind(d))
+			var lbl := label(dbtn,DIFFICULTIES[d],Vector2(0,0),148,32,15,PAPER if d == selected_difficulty else MUTED,"headline")
+			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			diff_buttons.append(dbtn)
+		label(content,"ВЫБЕРИТЕ ПОКОЛЕНИЕ ДЛЯ НАЧАЛА МАТЧА",Vector2(70,460),490,20,13,COPPER,"mono")
+		var descriptions := ["Влетают на самокатах, стримят бой и кидают дроны","Платили ипотеку 30 лет — не отдадут ни метра"]
+		for i in 2:
+			var accent: Color = MINT if i == 0 else COPPER
+			var btn := choice("SyndicateStart" if i == 0 else "OrderStart",Vector2(70,486+i*78),460,69,accent,func(): start_requested.emit(i, selected_difficulty, selected_survival))
+			btn.tooltip_text = "Начать матч за фракцию «%s»" % SIDES[i]
+			label(btn,SIDES[i],Vector2(18,5),390,32,23,PAPER,"headline")
+			label(btn,descriptions[i],Vector2(19,37),390,24,14,MUTED,"body")
+			label(btn,"›",Vector2(424,10),26,47,36,accent,"headline")
+			faction_buttons.append(btn)
+	var st := StatsStore.load_stats()
+	var best_t := "—" if int(st.best_time_s) <= 0 else ("%d:%02d" % [int(st.best_time_s) / 60, int(st.best_time_s) % 60])
+	label(content,"РЕКОРДЫ: Победы %d / %d  ·  Лучшее время %s  ·  Выживание: волна %d" % [int(st.wins_0), int(st.wins_1), best_t, int(st.best_survival_wave)],
+		Vector2(70, 650), 620, 24, 13, MUTED, "mono")
+
+func _select_mode(m: int) -> void:
+	if m == 0:
+		if selected_pvp and pvp_state != "idle":
+			pvp_cancel_requested.emit()
+			pvp_state = "idle"
+		campaign_requested.emit()
+		return
+	if selected_pvp and m != 3 and pvp_state != "idle":
+		pvp_cancel_requested.emit()
+		pvp_state = "idle"
+	selected_survival = m == 2
+	selected_pvp = m == 3
+	show_start()
+
+func _build_pvp_panel() -> void:
+	if pvp_state == "idle":
+		label(content,"ВАША ФРАКЦИЯ",Vector2(70,422),300,20,13,COPPER,"mono")
+		for i in 2:
+			var on: bool = pvp_faction == i
+			var accent: Color = MINT if i == 0 else COPPER
+			var fb := choice("PvpFaction_%d" % i,Vector2(70+i*234,444),226,38,accent if on else Color("#4a5c58"),func(): _pvp_pick(i))
+			var fl := label(fb,SIDES[i],Vector2(0,0),226,36,15,PAPER if on else MUTED,"headline")
+			fl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var quick := choice("PvpQuick",Vector2(70,496),460,56,MINT,func(): _pvp_go("quick"))
+		label(quick,"Найти соперника",Vector2(18,3),380,32,23,PAPER,"headline")
+		label(quick,"Быстрый бой 1×1 с первым свободным игроком",Vector2(19,34),400,20,13,MUTED,"body")
+		label(quick,"›",Vector2(424,6),26,44,34,MINT,"headline")
+		var create := choice("PvpCreate",Vector2(70,562),226,44,COPPER,func(): _pvp_go("create"))
+		label(create,"Создать комнату",Vector2(14,2),200,40,17,PAPER,"headline")
+		var le := LineEdit.new()
+		le.name = "PvpCodeInput"
+		le.position = Vector2(308,562)
+		le.size = Vector2(118,44)
+		le.max_length = 4
+		le.placeholder_text = "КОД"
+		le.text = pvp_join_code
+		le.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		le.add_theme_font_override("font",fonts["mono"])
+		le.add_theme_font_size_override("font_size",22)
+		le.text_changed.connect(func(t: String) -> void: pvp_join_code = t.strip_edges().to_upper())
+		le.text_submitted.connect(func(_t: String) -> void: _pvp_go("join"))
+		content.add_child(le)
+		var join := choice("PvpJoin",Vector2(432,562),98,44,MINT,func(): _pvp_go("join"))
+		label(join,"Войти",Vector2(0,2),98,40,17,PAPER,"headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label(content,"Друг создаёт комнату и присылает 4-значный код · «Войти» подключает по коду",Vector2(70,612),470,32,12,MUTED,"body")
+		if not pvp_message.is_empty():
+			label(content,pvp_message,Vector2(70,640),470,22,13,COPPER,"body")
+	else:
+		var card := Panel.new()
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		card.position = Vector2(70,430)
+		card.size = Vector2(460,190)
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color("#121c1ff0")
+		style.border_width_left = 4
+		style.border_color = MINT
+		card.add_theme_stylebox_override("panel", style)
+		content.add_child(card)
+		if pvp_state == "waiting_room" and not pvp_code.is_empty():
+			label(card,"КОД КОМНАТЫ — ПЕРЕДАЙТЕ ДРУГУ",Vector2(22,14),420,22,13,MINT,"mono")
+			label(card,pvp_code,Vector2(22,38),300,70,62,PAPER,"headline")
+			var copy := choice("PvpCopy",Vector2(70+310,430+52),130,40,COPPER,func(): _pvp_copy())
+			label(copy,"Копировать",Vector2(0,2),130,36,15,PAPER,"headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			label(card,"Ждём игрока по коду…",Vector2(22,114),420,24,16,MUTED,"body")
+		else:
+			label(card,"ПОИСК СОПЕРНИКА",Vector2(22,14),420,22,13,MINT,"mono")
+			label(card,"Ищем соперника…" if pvp_state != "connecting" else "Подключаемся к серверу…",Vector2(22,46),420,44,28,PAPER,"headline")
+			label(card,"Фракция: %s" % SIDES[pvp_faction],Vector2(22,98),420,24,15,MUTED,"body")
+		var cancel := choice("PvpCancel",Vector2(70,430+190-48),180,38,COPPER,func(): _pvp_cancel())
+		label(cancel,"Отмена",Vector2(0,1),180,36,16,PAPER,"headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func _pvp_pick(i: int) -> void:
+	pvp_faction = i
+	show_start()
+
+func _pvp_go(kind: String) -> void:
+	pvp_message = ""
+	if kind == "join":
+		var code := pvp_join_code.strip_edges().to_upper()
+		if code.length() != 4:
+			pvp_message = "Введите 4-значный код комнаты"
+			show_start()
+			return
+		pvp_state = "connecting"
+		show_start()
+		pvp_join_requested.emit(code, pvp_faction)
+		return
+	pvp_state = "connecting"
+	show_start()
+	if kind == "quick":
+		pvp_quick_requested.emit(pvp_faction)
+	else:
+		pvp_create_requested.emit(pvp_faction)
+
+func _pvp_cancel() -> void:
+	pvp_state = "idle"
+	pvp_code = ""
+	pvp_cancel_requested.emit()
+	show_start()
+
+func _pvp_copy() -> void:
+	if not pvp_code.is_empty():
+		DisplayServer.clipboard_set(pvp_code)
+
+func set_pvp_waiting(mode: String, code: String) -> void:
+	pvp_state = "waiting_room" if mode == "room" else "waiting_quick"
+	pvp_code = code
+	pvp_message = ""
+	if visible and not loading_screen and not end_screen:
+		show_start()
+
+func set_pvp_error(msg: String) -> void:
+	pvp_state = "idle"
+	pvp_code = ""
+	pvp_message = msg
+	if visible and not loading_screen and not end_screen:
+		show_start()
+
+func reset_pvp() -> void:
+	pvp_state = "idle"
+	pvp_code = ""
+	pvp_message = ""
+
+func _select_difficulty(level: int) -> void:
+	selected_difficulty = clampi(level, 0, 2)
+	show_start()
+
+func show_loading(side: int, level: int, mission_label: String = "") -> void:
+	end_screen = false
+	loading_screen = true
+	selected_side = clampi(side, 0, 1)
+	selected_difficulty = clampi(level, 0, 2)
+	loading_accent = MINT if selected_side == 0 else COPPER
+	loading_progress = 0.16
+	prepare()
+	if is_instance_valid(music_button):
+		music_button.hide()
+	var card := Panel.new()
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.position = Vector2(70, 250)
+	card.size = Vector2(510, 214)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#0f191ef5")
+	style.set_corner_radius_all(4)
+	style.set_border_width_all(1)
+	style.border_width_left = 4
+	style.border_color = Color(loading_accent.r, loading_accent.g, loading_accent.b, 0.55)
+	style.shadow_color = Color(0.0, 0.0, 0.0, 0.45)
+	style.shadow_size = 10
+	card.add_theme_stylebox_override("panel", style)
+	content.add_child(card)
+	stripe(card, Vector2.ZERO, Vector2(4, 214), loading_accent)
+	var kicker := "ЗАГРУЗКА ОПЕРАЦИИ   /   %s" % mission_label.to_upper() if not mission_label.is_empty() else "ЗАГРУЗКА МАТЧА   /   МОСКВА"
+	var klbl := label(card, kicker, Vector2(26, 20), 458, 22, 13, loading_accent, "mono")
+	klbl.clip_text = true
+	label(card, SIDES[selected_side], Vector2(26, 48), 458, 44, 34, PAPER, "headline")
+	label(card, "Сложность: %s" % DIFFICULTIES[selected_difficulty], Vector2(26, 94), 458, 24, 15, MUTED, "body")
+	loading_bar = Control.new()
+	loading_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	loading_bar.position = Vector2(26, 134)
+	loading_bar.size = Vector2(458, 18)
+	loading_bar.draw.connect(_draw_loading_bar)
+	card.add_child(loading_bar)
+	loading_status_label = label(card, "Разворачиваем карту Москвы…", Vector2(26, 162), 376, 26, 15, PAPER, "body")
+	loading_status_label.clip_text = true
+	loading_pct_label = label(card, "%d%%" % roundi(loading_progress * 100.0), Vector2(410, 162), 74, 26, 14, loading_accent, "mono")
+	loading_pct_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	loading_bar.queue_redraw()
+
+func set_loading_progress(progress: float, status_text: String) -> void:
+	loading_progress = clampf(progress, 0.0, 1.0)
+	if is_instance_valid(loading_status_label):
+		loading_status_label.text = status_text
+	if is_instance_valid(loading_pct_label):
+		loading_pct_label.text = "%d%%" % roundi(loading_progress * 100.0)
+	if is_instance_valid(loading_bar):
+		loading_bar.queue_redraw()
+
+func _draw_loading_bar() -> void:
+	if not is_instance_valid(loading_bar): return
+	var w := loading_bar.size.x
+	var h := loading_bar.size.y
+	var bh := 10.0
+	var by := (h - bh) * 0.5
+	var track_sb := StyleBoxFlat.new()
+	track_sb.bg_color = Color("#0b1318")
+	track_sb.set_corner_radius_all(3)
+	track_sb.set_border_width_all(1)
+	track_sb.border_color = Color(loading_accent.r, loading_accent.g, loading_accent.b, 0.30)
+	loading_bar.draw_style_box(track_sb, Rect2(0.0, by, w, bh))
+
+	var inner_w := w - 4.0
+	var fill_w := clampf(inner_w * loading_progress, 8.0, inner_w)
+	var y0 := by + 2.0
+	var y1 := by + bh - 2.0
+	var x0 := 2.0
+	var x1 := x0 + fill_w
+	var c_left := loading_accent.darkened(0.28)
+	var c_right := loading_accent.lightened(0.22)
+	var pts := PackedVector2Array([Vector2(x0, y0), Vector2(x1, y0), Vector2(x1, y1), Vector2(x0, y1)])
+	var cols := PackedColorArray([c_left, c_right, c_right, c_left])
+	loading_bar.draw_polygon(pts, cols)
+	loading_bar.draw_line(Vector2(x0, y0 + 0.5), Vector2(x1, y0 + 0.5), Color(1.0, 1.0, 1.0, 0.24), 1.0)
+	if fill_w >= 4.0:
+		loading_bar.draw_rect(Rect2(x1 - 3.0, y0, 3.0, y1 - y0), Color(1.0, 1.0, 1.0, 0.65))
+	for ti in range(1, 10):
+		var tx := floorf(w * float(ti) * 0.1)
+		loading_bar.draw_line(Vector2(tx, y0), Vector2(tx, y1), Color(0.04, 0.08, 0.10, 0.36), 1.0)
+
+func show_result(won: bool, faction: int, elapsed: float, delivered: int, waves: int, extra: Dictionary = {}) -> void:
+	end_screen = true
+	loading_screen = false
+	won_round = won
+	selected_side = clampi(faction,0,1)
+	prepare()
+	var accent: Color = MINT if won else COPPER
+	stripe(content,Vector2(70,110),Vector2(37,3),accent)
+	label(content,"ПЕПЕЛЬНОЕ КОЛЬЦО   /   ИТОГ МАТЧА",Vector2(70,125),460,27,14,accent,"mono")
+	label(content,"Победа!" if won else "Район слит",Vector2(66,177),492,92,76,PAPER,"headline")
+	label(content,SIDES[selected_side],Vector2(69,272),456,35,27,PAPER,"headline")
+	var verdict := ""
+	var v_idx := floori(elapsed) % 3
+	if won:
+		var z_wins := [
+			"Миллениалы отменены! Самокаты безраздельно правят Садовым.",
+			"Стрим набрал миллион донатов! Все хрущёвки сданы в каршеринг.",
+			"Нейросети победили ипотеку: на Арбате теперь сплошной коворкинг."
+		]
+		var m_wins := [
+			"Ипотека закрыта досрочно! На районе тихо и пахнет лавандовым рафом.",
+			"Самокаты разрядились, ЖКХ выставило счёт: победа строго по ГОСТу!",
+			"Вражеский бунт подавлен — все на корпоратив с оливье!"
+		]
+		verdict = z_wins[v_idx] if selected_side == 0 else m_wins[v_idx]
+	else:
+		var loses := [
+			"Вашу базу снесли под реновацию. Придётся искать новую хрущёвку.",
+			"Управляющая компания отключила свет и отобрала литий за неуплату.",
+			"Ваш штаб отменили в комментариях и закатали в свежую плитку."
+		]
+		verdict = loses[v_idx]
+	label(content,verdict,Vector2(70,309),490,48,17,MUTED,"body")
+	var seconds := maxi(0,floori(elapsed))
+	var totals := ["%d:%02d" % [floori(seconds/60.0),seconds%60],str(maxi(0,delivered)),str(maxi(0,waves))]
+	var titles := ["ВРЕМЯ МАТЧА","ДОСТАВЛЕНО ЛИТИЯ","ВОЛН ОТБИТО"]
+	stripe(content,Vector2(70,378),Vector2(460,1),Color("#64756d"))
+	for i in 3:
+		var x := 70+i*153
+		label(content,titles[i],Vector2(x,387),151,20,12,MUTED,"mono")
+		label(content,totals[i],Vector2(x-1,408),149,40,32,accent,"headline")
+	var sub_titles := ["УНИЧТОЖЕНО / ПОТЕРИ","СНЕСЕНО ДОМОВ","ЯЩИКИ СНАБЖЕНИЯ"]
+	var sub_vals := ["%d / %d" % [int(extra.get("kills", 0)), int(extra.get("losses", 0))], str(int(extra.get("ruins", 0))), str(int(extra.get("crates", 0)))]
+	for i in 3:
+		var x := 70+i*153
+		label(content,sub_titles[i],Vector2(x,452),151,18,11,MUTED,"mono")
+		label(content,sub_vals[i],Vector2(x-1,470),149,28,22,PAPER,"headline")
+	stripe(content,Vector2(70,504),Vector2(460,1),Color("#64756d"))
+	restart_button = choice("PlayAgain",Vector2(70,521),209,54,accent,restart_requested.emit)
+	menu_button = choice("ChangeFaction",Vector2(291,521),239,54,COPPER,menu_requested.emit)
+	label(restart_button,"Ещё раз",Vector2(18,4),170,44,21,PAPER,"headline")
+	label(menu_button,"Сменить фракцию",Vector2(18,4),205,44,21,PAPER,"headline")
+
+func _draw_vector_star(ctrl: Control, center: Vector2, r_out: float, r_in: float, filled: bool, fill_col: Color, edge_col: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var ang: float = -PI * 0.5 + float(i) * (TAU / 10.0)
+		var rad: float = r_out if (i % 2) == 0 else r_in
+		pts.append(center + Vector2(cos(ang), sin(ang)) * rad)
+	if filled:
+		ctrl.draw_circle(center, r_out * 1.15, Color(fill_col.r, fill_col.g, fill_col.b, 0.20))
+	ctrl.draw_colored_polygon(pts, fill_col)
+	var ring := PackedVector2Array()
+	for p: Vector2 in pts:
+		ring.append(p)
+	ring.append(pts[0])
+	ctrl.draw_polyline(ring, edge_col, 1.5, true)
+
+func show_campaign_result(summary: Dictionary) -> void:
+	end_screen = true
+	loading_screen = false
+	var won: bool = bool(summary.get("won", false))
+	won_round = won
+	selected_side = clampi(int(summary.get("faction", 0)), 0, 1)
+	prepare()
+	var accent: Color = MINT if selected_side == 0 else COPPER
+	if won:
+		accent = Color("#58e0b0")
+	var gold := Color("#ffd95e")
+	var code := str(summary.get("code", ""))
+	var mtitle := str(summary.get("title", "Миссия"))
+	var stars: int = clampi(int(summary.get("stars", 0)), 0, 3)
+	var prev_stars: int = clampi(int(summary.get("best_stars_prev", 0)), 0, 3)
+	stripe(content, Vector2(70, 52), Vector2(44, 3), accent)
+	label(content, "ПЕПЕЛЬНОЕ КОЛЬЦО   /   ИТОГИ МИССИИ · %s" % code, Vector2(70, 62), 480, 22, 13, accent, "mono")
+	if won and stars > prev_stars:
+		label(content, "НОВЫЙ РЕКОРД!", Vector2(560, 62), 180, 22, 13, gold, "mono")
+	label(content, "Миссия выполнена!" if won else "Миссия провалена", Vector2(68, 88), 580, 62, 54, PAPER, "headline")
+	label(content, "%s · %s" % [mtitle, SIDES[selected_side]], Vector2(70, 154), 600, 28, 21, MUTED, "headline")
+
+	var star_box := Panel.new()
+	star_box.name = "CampaignStarsPanel"
+	star_box.position = Vector2(70, 192)
+	star_box.size = Vector2(590, 74)
+	star_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var s_st := StyleBoxFlat.new()
+	s_st.bg_color = Color("#121c1fe8")
+	s_st.border_width_left = 4
+	s_st.border_color = gold if stars > 0 else COPPER
+	star_box.add_theme_stylebox_override("panel", s_st)
+	content.add_child(star_box)
+	var stars_ctrl := Control.new()
+	stars_ctrl.position = Vector2(12, 5)
+	stars_ctrl.size = Vector2(190, 64)
+	stars_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stars_ctrl.draw.connect(func() -> void:
+		for si in 3:
+			var filled: bool = si < stars
+			_draw_vector_star(
+				stars_ctrl,
+				Vector2(28.0 + float(si) * 60.0, 32.0),
+				22.0, 10.0, filled,
+				gold if filled else Color("#243239"),
+				Color("#fff3b8") if filled else Color("#4a5c64")
+			))
+	star_box.add_child(stars_ctrl)
+	var grade := "ПОПРОБУЙТЕ ЕЩЁ РАЗ"
+	if stars == 3:
+		grade = "ИДЕАЛЬНАЯ ОПЕРАЦИЯ"
+	elif stars == 2:
+		grade = "ОТЛИЧНАЯ РАБОТА"
+	elif stars == 1:
+		grade = "ЗАДАЧА ВЫПОЛНЕНА"
+	label(star_box, grade, Vector2(214, 12), 360, 26, 20, gold if stars > 0 else COPPER, "headline")
+	label(star_box, "Оценка: %d из 3 звёзд" % stars, Vector2(214, 40), 360, 20, 13, MUTED, "mono")
+
+	var criteria: Array = summary.get("star_criteria", [])
+	for ci in mini(criteria.size(), 3):
+		var cdict: Dictionary = criteria[ci]
+		var cdone: bool = bool(cdict.get("done", false))
+		var cy: float = 280.0 + float(ci) * 30.0
+		var chk := Control.new()
+		chk.position = Vector2(72.0, cy + 4.0)
+		chk.size = Vector2(18.0, 18.0)
+		chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chk.draw.connect(func() -> void:
+			var r := Rect2(1.0, 1.0, 16.0, 16.0)
+			if ci == 0:
+				if cdone:
+					chk.draw_rect(r, Color(0.32, 0.25, 0.04, 0.95), true)
+					chk.draw_rect(r, Color("#ffd84d"), false, 1.4)
+					chk.draw_polyline(PackedVector2Array([Vector2(4.0, 9.2), Vector2(7.6, 13.0), Vector2(14.0, 5.0)]), Color("#fff4b8"), 2.2, true)
+				else:
+					chk.draw_rect(r, Color(0.20, 0.16, 0.03, 0.90), true)
+					chk.draw_rect(r, Color("#f5cf47"), false, 1.3)
+			elif ci == 1:
+				if cdone:
+					chk.draw_rect(r, Color(0.09, 0.31, 0.19, 0.95), true)
+					chk.draw_rect(r, Color("#5cf09a"), false, 1.4)
+					chk.draw_polyline(PackedVector2Array([Vector2(4.0, 9.2), Vector2(7.6, 13.0), Vector2(14.0, 5.0)]), Color("#c4ffdc"), 2.2, true)
+				else:
+					chk.draw_rect(r, Color(0.04, 0.17, 0.10, 0.90), true)
+					chk.draw_rect(r, Color("#4ae08a"), false, 1.3)
+			elif cdone:
+				chk.draw_rect(r, Color(0.11, 0.30, 0.24, 0.95), true)
+				chk.draw_rect(r, Color("#6ef0ba"), false, 1.4)
+				chk.draw_polyline(PackedVector2Array([Vector2(4.0, 9.2), Vector2(7.6, 13.0), Vector2(14.0, 5.0)]), Color("#8affce"), 2.2, true)
+			else:
+				chk.draw_rect(r, Color(0.08, 0.12, 0.14, 0.90), true)
+				chk.draw_rect(r, Color("#566a70"), false, 1.3))
+		content.add_child(chk)
+		var crit_col := (Color("#ffe68a") if ci == 0 else (Color("#aef5c8") if ci == 1 else PAPER)) if cdone else MUTED
+		label(content, str(cdict.get("label", "")), Vector2(98.0, cy), 560.0, 24.0, 15, crit_col, "body")
+
+	stripe(content, Vector2(70, 378), Vector2(590, 1), Color("#64756d"))
+	var seconds := maxi(0, floori(float(summary.get("elapsed_s", 0.0))))
+	var stat_titles := ["ВРЕМЯ", "ФРАГИ / ПОТЕРИ", "ДОБЫТО ЛИТИЯ", "ГЛУШИЛКИ / 5G" if bool(summary.get("sabotage", false)) else "РУИНЫ / ЯЩИКИ"]
+	var fourth_val := "%d/%d · %d/%d" % [int(summary.get("jammers_destroyed", 0)), int(summary.get("jammers_total", 0)), int(summary.get("towers_captured", 0)), int(summary.get("towers_total", 0))] if bool(summary.get("sabotage", false)) else "%d / %d" % [int(summary.get("ruins", 0)), int(summary.get("crates", 0))]
+	var stat_vals := [
+		"%d:%02d" % [seconds / 60, seconds % 60],
+		"%d / %d" % [int(summary.get("kills", 0)), int(summary.get("losses", 0))],
+		str(maxi(0, int(summary.get("delivered", 0)))),
+		fourth_val
+	]
+	for si in 4:
+		var sx: float = 70.0 + float(si) * 148.0
+		label(content, stat_titles[si], Vector2(sx, 390), 144, 18, 11, MUTED, "mono")
+		label(content, stat_vals[si], Vector2(sx - 1, 410), 144, 34, 24, accent, "headline")
+	stripe(content, Vector2(70, 454), Vector2(590, 1), Color("#64756d"))
+
+	var next_id := str(summary.get("next_id", ""))
+	if won and not next_id.is_empty():
+		var nxt := choice("NextMission", Vector2(70, 472), 232, 54, Color("#58e0b0"), func(): campaign_next_requested.emit(next_id))
+		label(nxt, "Следующая ›", Vector2(18, 4), 196, 44, 21, PAPER, "headline")
+		restart_button = choice("PlayAgain", Vector2(314, 472), 166, 54, accent, restart_requested.emit)
+		label(restart_button, "Ещё раз", Vector2(18, 4), 130, 44, 20, PAPER, "headline")
+		menu_button = choice("CampaignMapBtn", Vector2(492, 472), 168, 54, COPPER, campaign_map_requested.emit)
+		label(menu_button, "К миссиям", Vector2(18, 4), 134, 44, 20, PAPER, "headline")
+	else:
+		restart_button = choice("PlayAgain", Vector2(70, 472), 210, 54, accent, restart_requested.emit)
+		label(restart_button, "Ещё раз", Vector2(18, 4), 174, 44, 21, PAPER, "headline")
+		menu_button = choice("CampaignMapBtn", Vector2(296, 472), 220, 54, COPPER, campaign_map_requested.emit)
+		label(menu_button, "К миссиям", Vector2(18, 4), 184, 44, 21, PAPER, "headline")
+
+func polygon(points: Array, tint: Color) -> void:
+	var verts := PackedVector2Array()
+	for p in points: verts.append(Vector2(float(p[0]),float(p[1])))
+	draw_colored_polygon(verts,tint)
+
+func tower(x: float, base: float, width: float, height: float, depth: float, face: Color, lights: bool, rng: RandomNumberGenerator) -> void:
+	var top := base-height
+	polygon([[x,top],[x+width,top],[x+width,base],[x,base]],face)
+	polygon([[x+width,top],[x+width+depth,top-depth*0.52],[x+width+depth,base-depth*0.52],[x+width,base]],face.darkened(0.35))
+	polygon([[x,top],[x+depth,top-depth*0.52],[x+width+depth,top-depth*0.52],[x+width,top]],face.lightened(0.16))
+	if width >= 18:
+		for row in range(1,int(height / 13)):
+			for col in range(0,int((width-5)/10)):
+				var tint := face.darkened(0.35)
+				if lights and rng.randf() < 0.13: tint = Color("#dba77d")
+				draw_rect(Rect2(x+4+col*10,top+row*13,4,4),tint)
+
+func _draw_embers() -> void:
+	if size.x <= 1.0 or size.y <= 1.0 or BG_ART == null or not is_instance_valid(ember_layer):
+		return
+	var tex_sz := BG_ART.get_size()
+	var cover := maxf(size.x / maxf(1.0, tex_sz.x), size.y / maxf(1.0, tex_sz.y))
+	var breathe := 1.034 + 0.012 * sin(anim_time * 0.42)
+	var draw_sz := tex_sz * cover * breathe
+	var drift := Vector2(sin(anim_time * 0.27) * 9.0, cos(anim_time * 0.21) * 5.0) + parallax
+	var draw_pos := (size - draw_sz) * 0.5 + drift
+	for e in embers:
+		var life := fmod(anim_time * float(e.speed) + float(e.phase), 1.0)
+		var origin: Vector2 = FIRE_SOURCES[int(e.src)] + Vector2(e.jitter)
+		var sway_t := anim_time * float(e.sway_f) + float(e.phase) * TAU
+		var u := origin.x + float(e.drift) * pow(life, 1.15) + sin(sway_t) * float(e.sway_a) * life
+		var v := origin.y - float(e.rise) * pow(life, 0.85)
+		var prev_life := maxf(0.0, life - 0.018)
+		var prev_u := origin.x + float(e.drift) * pow(prev_life, 1.15) + sin(sway_t - 0.12) * float(e.sway_a) * prev_life
+		var prev_v := origin.y - float(e.rise) * pow(prev_life, 0.85)
+		var pos := draw_pos + Vector2(u * draw_sz.x, v * draw_sz.y)
+		var prev_pos := draw_pos + Vector2(prev_u * draw_sz.x, prev_v * draw_sz.y)
+		var flicker := 0.65 + 0.35 * sin(anim_time * 13.0 + float(e.phase) * 37.0)
+		var alpha := (1.0 - life * life) * smoothstep(0.0, 0.09, life) * flicker
+		var r := float(e.radius) * (1.08 - life * 0.45)
+		var heat := Color(1.0, lerpf(0.92, 0.32, life), lerpf(0.55, 0.06, life), alpha)
+		ember_layer.draw_line(prev_pos, pos, Color(heat.r, heat.g, heat.b, alpha * 0.52), maxf(0.65, r * 0.75), true)
+		ember_layer.draw_circle(pos, r * 1.55, Color(heat.r, heat.g * 0.65, 0.1, alpha * 0.16))
+		ember_layer.draw_circle(pos, r, heat)
+	for lf in leaves:
+		var life := fmod(anim_time * float(lf.speed) + float(lf.phase), 1.0)
+		var lx := draw_pos.x + draw_sz.x * (0.28 + life * 0.74)
+		var ly := draw_pos.y + draw_sz.y * (float(lf.y) + sin(anim_time * float(lf.bob) + float(lf.phase) * TAU) * 0.035 - life * 0.06)
+		var a := anim_time * float(lf.spin) + float(lf.phase) * TAU
+		var sz := float(lf.size)
+		var alpha := sin(life * PI) * 0.58
+		var col := Color(0.54, 0.42, 0.22, alpha) if lf.warm else Color(0.24, 0.46, 0.22, alpha)
+		var dir := Vector2(cos(a), sin(a)) * sz
+		var side := Vector2(-sin(a), cos(a)) * (sz * 0.42)
+		var pts := PackedVector2Array([Vector2(lx, ly) - dir, Vector2(lx, ly) + side, Vector2(lx, ly) + dir, Vector2(lx, ly) - side])
+		ember_layer.draw_colored_polygon(pts, col)

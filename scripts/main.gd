@@ -1,0 +1,2873 @@
+extends Node3D
+
+signal match_ended(won: bool)
+signal restart_requested()
+signal menu_requested()
+signal music_volume_changed(vol: float)
+signal audio_mute_changed(is_muted: bool)
+signal radio_duck_changed(duck: bool)
+signal boss_phase_started()
+
+const DistrictGrid = preload("res://scripts/district_grid.gd")
+const CameraRig = preload("res://scripts/rts_camera.gd")
+const DistrictArt = preload("res://scripts/district_art.gd")
+const BaseEconomy = preload("res://scripts/base_economy.gd")
+const BaseWorld = preload("res://scripts/base_world.gd")
+const ConstructionPanel = preload("res://scripts/construction_panel.gd")
+const CombatSim = preload("res://scripts/combat_sim.gd")
+const CombatWorld = preload("res://scripts/combat_world.gd")
+const TacticalOverlay = preload("res://scripts/tactical_overlay.gd")
+const Commander = preload("res://scripts/enemy_commander.gd")
+const FogOfWar = preload("res://scripts/fog_of_war.gd")
+const SoundBank = preload("res://scripts/sound_bank.gd")
+const DayNight = preload("res://scripts/day_night.gd")
+const WeatherRain = preload("res://scripts/weather_rain.gd")
+const PauseMenu = preload("res://scripts/pause_menu.gd")
+const StatsStore = preload("res://scripts/stats_store.gd")
+const MapEvents = preload("res://scripts/map_events.gd")
+const CampaignData = preload("res://scripts/campaign_data.gd")
+const CampaignRadio = preload("res://scripts/campaign_radio.gd")
+const CampaignDirector = preload("res://scripts/campaign_director.gd")
+const MetroMap = preload("res://scripts/metro_map.gd")
+const TacticalHud = preload("res://scripts/tactical_hud.gd")
+const HumorProps = preload("res://scripts/moscow_humor_props.gd")
+const AmbientLife = preload("res://scripts/ambient_life.gd")
+const NO_CELL := Vector2i(-1, -1)
+const Codec := preload("res://scripts/pvp_codec.gd")
+const FxaaShader := preload("res://scripts/fxaa_post.gdshader")
+const GodRaysShader := preload("res://scripts/god_rays.gdshader")
+const AudioReactiveArena = preload("res://scripts/audio_reactive_arena.gd")
+var audio_arena: AudioReactiveArena
+var fxaa_mat: ShaderMaterial
+var god_rays_mat: ShaderMaterial
+var f7_boss_phase := 0
+var f7_boss_id := -1
+var _last_enemy_bldg_pos := Vector3.ZERO
+var boss_hud_panel: Panel
+var boss_hp_fill: ColorRect
+var boss_hp_label: Label
+var boss_hud_style: StyleBoxFlat
+var match_end_banner: Panel
+const PVP_TAUNTS := ["Го 1×1 у Кремля!", "Где плитка?!", "Отключаю воду!", "GG WP!"]
+const FIRST_PROMPT := "Маршрут · выберите начальную клетку левой кнопкой"
+const ZOOMER_MOVE := ["Вайб!","Летим на фулл!","Скип!","Го туда!","Батарея 11%","Ща порешаем","На чилле"]
+const ZOOMER_ATK := ["Кринж!","Лови дизлайк!","Отменяем!","Стрим пошёл!","Репорт!","Без шансов!"]
+const MILLEN_MOVE := ["Ща созвонимся","Спина болит…","По ГОСТу!","Кофеин на нуле","Идём в офис","Ок, принято"]
+const MILLEN_ATK := ["Сделай потише!","В 2007-м и не такое видели!","Оформляем акт!","Выгораю!","За ипотеку!","Закрываем тикет!"]
+const UNIT_BARKS := {
+	"scout": {"move": ["На тротуаре не жмись!", "Батарея 11%, успею!", "Звоночек сломан!", "По встречке быстрее!"], "atk": ["Лови рулём по коленям!", "Скипнул тебя!", "Подрезаю по-московски!"]},
+	"drone": {"move": ["GPS опять во Внуково!", "Птичка на взлёте!", "Снимаю с квадрика!"], "atk": ["Улыбочку, вы в рилсе!", "Доставка прямо в каску!", "Сброс контента!"]},
+	"streamer": {"move": ["Чат, куда идём?", "Донат пришёл — бежим!", "Стрим не лагай!"], "atk": ["Кринж! Отменяем!", "Лови страйк за АП!", "Чат, жмём F!", "Репорт за токсичность!"]},
+	"buggy": {"move": ["Каршеринг не мой, го!", "Парковка платная — валим!", "Неон на максимум!"], "atk": ["Штраф с камеры — тебе!", "Прокатим с ветерком!", "Турбо-вайб пошёл!"]},
+	"neuro": {"move": ["Промпт принят!", "Галлюцинирую маршрут!", "Думаю 0.3 секунды…"], "atk": ["Ошибка 404: твоя база!", "Сгенерировал тебе взрыв!", "Токены не жалеем!"]},
+	"carrier": {"move": ["Выпускайте рой курьеров!", "Мобильный ПВЗ в пути!", "Склад на колёсах!"], "atk": ["Доставка за 15 мин!", "Оцените на 5 звёзд!", "Ваш заказ: полный разнос!"]},
+	"survivor": {"move": ["Спина ноет к дождю…", "Где тревожный рюкзак?", "В 2007-м дороги были лучше!"], "atk": ["Лови перцовочку!", "Тишина после 23:00!", "Понаехали на самокатах!"]},
+	"barista": {"move": ["На овсяном или кокосовом?", "Кофеин на нуле…", "Ща заварю покрепче!"], "atk": ["Лавандовый раф 900°C!", "Прожарка: уголёк!", "С вас 650 рублей!"]},
+	"engineer": {"move": ["Опять на проде горит…", "Без ТЗ не чиню!", "Ща синей изолентой!"], "atk": ["Закрываю тикет!", "Хотфикс в пятницу!", "Отправил в бэклог!"]},
+	"apc": {"move": ["Едем на тимбилдинг!", "В офисе печеньки привезли!", "Опенспейс на гусеницах!"], "atk": ["Созвон без камеры — огонь!", "Дедлайн вчера!", "Согласовано в 3 инстанциях!"]},
+	"craft": {"move": ["IPA 9% в баках!", "Хмель и броня!", "За крафтом на Китай-город!"], "atk": ["Двойной стаут в борт!", "Горечь IBU 1000!", "За бородатый 2014-й!"]},
+	"howitzer": {"move": ["Отключаем горячую воду!", "Сверлим в субботу в 8 утра!", "Капремонт подъехал!"], "atk": ["Платёжка за ЖКХ пришла!", "Лови квитанцию 152 мм!", "Прорыв трубы на районе!"]},
+	"eva_mech": {"move": ["Синхронизация 400%, заказ принят!", "Перешагну любую пробку!", "Титан-курьер на марше!"], "atk": ["Копие Лонгиния: экспресс-доставка!", "Ангел без шансов, рельса пошла!", "Соблюдайте дистанцию, 015-й в деле!"]},
+	"mammoth_zhek": {"move": ["ЖЭК-дредноут выехал на заявку!", "Бур прогрет, асфальт держись!", "Капремонт в масштабе 1:1!"], "atk": ["Два калибра 152 мм — без сдачи!", "Пробурим любую ипотеку!", "Смета подписана кровью!"]}
+}
+const ZOOMER_ANNOYED := ["Бро, хватит тыкать!", "Ты мне экран сломаешь!", "Я ща ливну из катки!", "Всё, ты в ЧС!"]
+const MILLEN_ANNOYED := ["У меня вообще-то обед!", "За переработку доплатишь?", "Напиши в почту, не дёргай!", "Звоню в трудовую инспекцию!"]
+const ATTACK_ALERTS := [
+	"Тревога! По вашей жилплощади прилетает!",
+	"Алярм! Враг топчет свежую плитку!",
+	"Внимание! На районе несанкционированный движ!",
+	"Срочно! Кто-то паркуется на вашей базе!"
+]
+const HARVESTER_QUIPS := ["Везёт литий без пробок!", "Курьер уже в пути!", "Зато без платной парковки!"]
+const MINE_QUIPS := ["БАХ! ЯМА ПО ГОСТУ!", "КАСКО НЕ ПОКРОЕТ!", "СЮРПРИЗ ОТ ДОРОЖНИКОВ!"]
+
+@export_enum("Синдикат Самоката", "Орден Ипотеки") var faction: int = 0
+@export var difficulty: int = 1
+@export var survival_mode: bool = false
+@export var campaign_mission_id: String = ""
+@export var map_id: String = "center"
+var initial_music_muted := false
+var initial_music_volume := 0.72
+var campaign_radio: Control
+var campaign_director: Node
+var _campaign_title := ""
+var _campaign_objectives: Array = []
+var mission_timer_left := -1.0
+var mission_timer_mode := ""
+var mission_timer_box: Panel
+var mission_timer_label: Label
+var pvp_mode := false
+var pvp_is_host := true
+var local_team := 0
+var enemy_faction := -1
+var pvp_client: Node
+var pvp_opponent_name := "Соперник"
+var _snap_accum := 0.0
+var _snap_n := 0
+var _pvp_elapsed := 0.0
+var _peer_ready := false
+var _wait_peer := 0.0
+var _got_snap := false
+var _ready_cd := 0.2
+var _last_attack_ev_ms := 0
+var _chat_log: Array[Dictionary] = []
+var _chat_box: Label
+var _chat_input: LineEdit
+@onready var grid: DistrictGrid = $District
+@onready var rig: CameraRig = $CameraRig
+@onready var status: Label = $SurveyUI/RoutePanel/Status
+@onready var route: Node3D = $Route
+@onready var economy: BaseEconomy = $BaseEconomy
+@onready var base: BaseWorld = $BaseWorld
+@onready var panel: ConstructionPanel = $SurveyUI/Construction
+@onready var combat: CombatSim = $Combat
+@onready var troops: CombatWorld = $Troops
+@onready var tactics: TacticalOverlay = $SurveyUI/Tactics
+@onready var commander: Commander = $EnemyCommander
+@onready var fog: FogOfWar = $FogOfWar
+
+var start_cell := NO_CELL
+var finished := false
+var queries: Array[Dictionary] = []
+var trace := MultiMeshInstance3D.new()
+var origin_marker: MeshInstance3D
+var end_marker: MeshInstance3D
+var tool := ""
+var pick_type := ""
+var pick_id := -1
+var preview: Dictionary = {}
+var pointer := Vector2.ZERO
+var ui_time := 0.0
+var last_notice := 0
+var selected: Array[int] = []
+var left_held := false
+const MATCH_END_DELAY_S := 3.0
+
+var down_at := Vector2.ZERO
+var additive := false
+var match_over := false
+var match_ending := false
+var match_end_won := false
+var match_end_delay := 0.0
+var sight_time := 0.0
+var reported_attackers := {}
+var last_contact_alert := -60.0
+var last_attack_alert := -60.0
+var last_attack_ping := -60.0
+var sound: SoundBank
+var day_night: DayNight
+var weather_rain: WeatherRain
+var pause_menu: PauseMenu
+var map_events: MapEvents
+var ambient_life: Node3D
+var game_speed := 1.0
+var match_paused := false
+var command_mode := ""
+var last_event_pos := Vector3.ZERO
+var session_ruins := 0
+var session_crates := 0
+var objectives_label: Label
+var objectives_rows: Dictionary = {}
+var objectives_done := {"metro": false, "factory": false, "ruin": false}
+var objectives_bottom_y := 134.0
+var mission_sabotage_mode := false
+var mission_jammer_ids: Array[int] = []
+var mission_jammer_pos: Dictionary = {}
+var mission_jammers_total := 0
+var mission_towers_total := 0
+var mission_scouts_trained := 0
+var mission_scouts_target := 0
+var groups: Dictionary = {}
+var _last_group_key := -1
+var _last_group_ms := 0
+var _last_unit_click_id := -1
+var _last_unit_click_ms := 0
+var _last_bark_ms := 0
+var _poke_unit_id := -1
+var _poke_count := 0
+var _poke_ms := 0
+var hud: TacticalHud
+var _streak_kills := 0
+var _streak_last_ms := 0
+const DRAG_DISTANCE := 6.0
+
+func _ready() -> void:
+	_setup_fxaa_layer()
+	pointer = get_viewport().get_mouse_position()
+	sound = SoundBank.new()
+	sound.name = "SoundBank"
+	add_child(sound)
+	if not campaign_mission_id.is_empty():
+		var cm0 := CampaignData.get_mission(campaign_mission_id)
+		if not cm0.is_empty():
+			map_id = str(cm0.get("map_id", "center"))
+	grid.setup(map_id)
+	var ranges := DistrictArt.populate($Scenery, grid)
+	day_night = DayNight.new()
+	day_night.name = "DayNight"
+	add_child(day_night)
+	day_night.setup($Sun, $Environment, $Scenery)
+	day_night.bind_post_fx(fxaa_mat, god_rays_mat)
+	weather_rain = WeatherRain.new()
+	weather_rain.name = "WeatherRain"
+	add_child(weather_rain)
+	weather_rain.setup(rig, $Scenery)
+	if grid.is_underground:
+		day_night.set_underground(true, map_id)
+		weather_rain.underground = true
+		sound.set_biome(map_id, true)
+	else:
+		day_night.apply_biome_preset(map_id)
+		weather_rain.apply_biome_weather(map_id)
+		sound.set_biome(map_id, false)
+		preload("res://scripts/district_weather.gd").drift(rig)
+		if map_id == "kremlin_finale":
+			audio_arena = AudioReactiveArena.new()
+			audio_arena.name = "AudioReactiveArena"
+			add_child(audio_arena)
+			audio_arena.setup($Environment, $Sun, $BounceLight, grid, troops, rig)
+	rig.set_bounds(DistrictGrid.CELLS * DistrictGrid.STEP * 0.5)
+	if has_node("Scenery/VegetationPlots"):
+		economy.ground_cleared.connect($Scenery/VegetationPlots.clear_footprint)
+	economy.credits_delivered.connect(_on_credits_delivered)
+	economy.building_finished.connect(_on_building_finished)
+	economy.facility_lost.connect(_on_facility_lost)
+	economy.ruin_cleared.connect(_on_ruin_cleared)
+	economy.metro_captured.connect(_on_metro_captured)
+	economy.crate_picked.connect(_on_crate_picked)
+	economy.mine_detonated.connect(_on_mine_detonated)
+	grid.bridge_changed.connect(_on_bridge_changed)
+	grid.blast_door_opened.connect(_on_blast_door_opened)
+	economy.restrict_tech = false
+	economy.allowed_buildings = []
+	economy.allowed_upgrades = []
+	economy.player_no_base = false
+	economy.enemy_no_base = false
+	combat.restrict_tech = false
+	combat.allowed_units = []
+	combat.ability_unlocked = true
+	combat.custom_start_units = []
+	combat.custom_enemy_start_units = []
+	if not campaign_mission_id.is_empty():
+		var cm_tech := CampaignData.get_mission(campaign_mission_id)
+		var tech: Dictionary = cm_tech.get("tech", {})
+		if not tech.is_empty():
+			var is_rest := bool(tech.get("restricted", true))
+			economy.restrict_tech = is_rest
+			economy.allowed_buildings = (tech.get("buildings", []) as Array).duplicate()
+			economy.allowed_upgrades = (tech.get("upgrades", []) as Array).duplicate()
+			economy.player_no_base = bool(tech.get("no_base", false))
+			economy.enemy_no_base = bool(tech.get("enemy_no_base", false))
+			combat.restrict_tech = is_rest
+			combat.allowed_units = (tech.get("units", []) as Array).duplicate()
+			combat.ability_unlocked = bool(tech.get("ability", true))
+			combat.custom_start_units = (tech.get("starting_units", []) as Array).duplicate()
+			combat.custom_enemy_start_units = (tech.get("enemy_starting_units", []) as Array).duplicate()
+	economy.setup(grid, faction, enemy_faction, local_team)
+	combat.pvp_mode = pvp_mode
+	combat.local_team = local_team
+	combat.setup(grid,economy)
+	var m_cfg: Dictionary = {} if campaign_mission_id.is_empty() else CampaignData.get_mission(campaign_mission_id)
+	if not m_cfg.is_empty() and bool(m_cfg.get("fortified_enemy", false)) and not pvp_mode:
+		economy.balances[0] = 1800
+		economy.balances[1] = 2400
+		for sk: String in ["generator", "barracks", "factory"]:
+			var s_pos: Vector2i = commander.SITES[sk]
+			var rect := Rect2i(s_pos, BaseEconomy.DATA[sk].size)
+			if grid.reserve_footprint(rect, economy._next_id):
+				economy._make_building(sk, rect, 1.0, true, 1)
+		for tc: Vector2i in commander.TURRET_SITES:
+			var trect := Rect2i(tc, BaseEconomy.DATA.turret.size)
+			if grid.is_walkable(tc) and grid.reserve_footprint(trect, economy._next_id):
+				economy._make_building("turret", trect, 1.0, true, 1)
+		economy._refresh_power()
+		for bk_i in ["neuro", "craft"]:
+			var c_hint := Vector2i(6, 5) if bk_i == "neuro" else Vector2i(8, 5)
+			combat._spawn(bk_i, local_team, combat._nearest_free_cell(c_hint))
+	mission_sabotage_mode = false
+	mission_jammer_ids.clear()
+	mission_jammer_pos.clear()
+	mission_jammers_total = 0
+	mission_towers_total = 0
+	mission_scouts_trained = 0
+	mission_scouts_target = 0
+	if not m_cfg.is_empty() and not pvp_mode:
+		mission_scouts_target = int(m_cfg.get("scouts_target", 0))
+	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("jammers"):
+		mission_sabotage_mode = true
+		for jcfg: Dictionary in m_cfg.get("jammers", []):
+			var jcell: Vector2i = jcfg.cell
+			var jrect := Rect2i(jcell, BaseEconomy.DATA.jammer.size)
+			var jid: int = int(economy._next_id)
+			if grid.reserve_footprint(jrect, jid):
+				economy._make_building("jammer", jrect, 1.0, true, 1)
+				mission_jammer_ids.append(jid)
+				mission_jammer_pos[jid] = grid.cell_center(jrect.position) + Vector3(jrect.size.x - 1, 0, jrect.size.y - 1) * (DistrictGrid.STEP * 0.5)
+			for g_entry: Array in jcfg.get("guards", []):
+				combat._spawn(str(g_entry[0]), 1, combat._nearest_free_cell(g_entry[1]))
+		for tg_squad: Array in m_cfg.get("tower_guards", []):
+			for g_entry: Array in tg_squad:
+				combat._spawn(str(g_entry[0]), 1, combat._nearest_free_cell(g_entry[1]))
+		mission_jammers_total = mission_jammer_ids.size()
+		mission_towers_total = economy.metro_points.size()
+	combat.unit_ready.connect(_on_unit_ready)
+	combat.attacked.connect(_on_attacked)
+	combat.unit_promoted.connect(_on_unit_promoted)
+	combat.ability_triggered.connect(_on_ability_triggered)
+	combat.vehicle_wrecked.connect(_on_vehicle_wrecked)
+	combat.damaged.connect(_on_combat_damaged)
+	combat.environment_damaged.connect(_on_environment_damaged)
+	combat.exploded.connect(_on_combat_exploded)
+	combat.attacker_spotted.connect(func(p: Vector3, tm: int): if tm == local_team: fog.add_reveal(p, 2, 2.8))
+	map_events = MapEvents.new()
+	map_events.name = "MapEvents"
+	add_child(map_events)
+	map_events.setup(grid, economy, combat)
+	map_events.event_started.connect(_on_map_event)
+	map_events.convoy_captured.connect(_on_convoy_captured)
+	tactics.events = map_events
+	if pvp_mode:
+		_build_pvp_chat()
+	else:
+		if not campaign_mission_id.is_empty():
+			var cm := CampaignData.get_mission(campaign_mission_id)
+			if not cm.is_empty():
+				_campaign_title = "%s · %s" % [str(cm.code), str(cm.title)]
+				_campaign_objectives = cm.get("objectives", [])
+				campaign_radio = CampaignRadio.new()
+				campaign_radio.name = "CampaignRadio"
+				$SurveyUI.add_child(campaign_radio)
+				campaign_radio.speaking_changed.connect(func(a: bool): radio_duck_changed.emit(a))
+				campaign_director = CampaignDirector.new()
+				campaign_director.name = "CampaignDirector"
+				add_child(campaign_director)
+				campaign_director.setup(self, campaign_mission_id, campaign_radio)
+				var mt := str(cm.get("mission_type", ""))
+				var tsec := float(cm.get("timer_seconds", 0.0))
+				if tsec > 0.0 and mt in ["timed", "defense"]:
+					mission_timer_left = tsec
+					mission_timer_mode = mt
+					_build_mission_timer_panel()
+					if is_instance_valid(campaign_radio):
+						campaign_radio.top_offset = 64.0
+		_build_objectives_panel()
+		if campaign_mission_id == "f7" and not pvp_mode:
+			_build_boss_hud()
+	var pause_layer := CanvasLayer.new()
+	pause_layer.name = "PauseLayer"
+	pause_layer.layer = 40
+	add_child(pause_layer)
+	pause_menu = PauseMenu.new()
+	pause_layer.add_child(pause_menu)
+	pause_menu.resumed.connect(func(): _set_paused(false))
+	pause_menu.speed_changed.connect(func(spd: float): game_speed = spd)
+	pause_menu.set_music_volume(initial_music_volume)
+	sound.set_music_volume(initial_music_volume)
+	pause_menu.music_volume_changed.connect(func(v: float):
+		if is_instance_valid(sound): sound.set_music_volume(v)
+		music_volume_changed.emit(v))
+	pause_menu.sfx_volume_changed.connect(func(v: float): if is_instance_valid(sound): sound.set_sfx_volume(v))
+	pause_menu.restart_requested.connect(func(): _set_paused(false); restart_requested.emit())
+	pause_menu.menu_requested.connect(func(): _set_paused(false); menu_requested.emit())
+	if not pvp_mode:
+		commander.defense_mode = (mission_timer_mode == "defense")
+		commander.commando_mode = economy.player_no_base
+		commander.garrison_mode = economy.enemy_no_base
+		commander.setup(grid,economy,combat,difficulty,survival_mode)
+	fog.local_team = local_team
+	fog.setup(grid,economy,combat)
+	day_night.bind_fog(fog)
+	economy.player_has_mapped = fog.cell_explored
+	economy.player_sees_cell = fog.cell_visible
+	combat.player_can_see = fog.entity_visible
+	base.bind_fog(fog)
+	var lamp_mi := $Scenery.get_node_or_null("District_lamp") as MultiMeshInstance3D
+	var halo_mi := $Scenery.get_node_or_null("District_ore_halo") as MultiMeshInstance3D
+	base.setup(grid, economy, ranges, lamp_mi.multimesh if lamp_mi != null else null, halo_mi.multimesh if halo_mi != null else null, halo_mi.get_meta("halo_sites", []) if halo_mi != null else [])
+	var is_rkn_robots := campaign_mission_id in ["z5", "m5", "f7"] and not pvp_mode
+	troops.rover_enemy_skin = is_rkn_robots
+	troops.bind_fog(fog)
+	troops.sound = sound
+	troops.setup(combat)
+	troops.effects.on_shake = rig.shake
+	troops.on_turret_fire = base.turret_fired
+	base.bind_fx(troops.effects)
+	troops.sync(selected)
+	tactics.setup(rig.camera,combat,economy,base,fog)
+	hud = TacticalHud.new()
+	hud.name = "TacticalHud"
+	$SurveyUI.add_child(hud)
+	hud.setup(combat, economy)
+	hud.set_feed_top(objectives_bottom_y)
+	hud.command_pressed.connect(_on_hud_command)
+	hud.group_clicked.connect(_on_hud_group)
+	hud.unit_clicked.connect(_on_hud_unit)
+	if hud != null:
+		hud.add_feed("Связь установлена · готов к бою", Color("#98d5bd"))
+	ambient_life = AmbientLife.new()
+	ambient_life.name = "AmbientLife"
+	add_child(ambient_life)
+	ambient_life.setup(grid, combat, fog, tactics, troops.effects, sound, hud, is_rkn_robots)
+	panel.setup(economy)
+	panel.rover_enemy_skin = is_rkn_robots
+	panel.bind_combat(combat)
+	panel.bind_radar(grid,economy,combat,fog,rig)
+	if mission_sabotage_mode:
+		for jp: Vector3 in mission_jammer_pos.values():
+			panel.add_ping(jp, Color("#f5cf47"))
+		for mp: Dictionary in economy.metro_points:
+			panel.add_ping(Vector3(mp.pos), Color("#4ae08a"))
+	panel.map_focused.connect(rig.focus_on)
+	panel.map_ordered.connect(_order_minimap)
+	panel.mute_toggled.connect(_toggle_mute)
+	panel.time_cycled.connect(_cycle_time)
+	panel.ability_requested.connect(_begin_ability)
+	panel.pause_requested.connect(func(): _set_paused(not match_paused))
+	panel.repair_requested.connect(_do_repair)
+	panel.sell_requested.connect(_on_sell_building)
+	panel.upgrade_requested.connect(_on_buy_upgrade)
+	panel.event_clicked.connect(_jump_to_event)
+	panel.unit_ordered.connect(_train)
+	panel.build_chosen.connect(choose_tool)
+	panel.build_cancelled.connect(cancel_tool)
+	panel.harvester_ordered.connect(_order_harvester)
+	panel.return_home.connect(go_home)
+	get_window().focus_exited.connect(_end_gesture)
+	rig.camera.size = 32.0
+	go_home()
+	last_notice = economy.notice_seq
+	var stroke := BoxMesh.new()
+	stroke.size = Vector3.ONE
+	stroke.material = marker_material(Color("#8ef4ec"))
+	trace.name = "Trace"
+	trace.multimesh = MultiMesh.new()
+	trace.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	trace.multimesh.mesh = stroke
+	trace.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	route.add_child(trace)
+	origin_marker = make_pin("Start", Color("#7feddf"))
+	end_marker = make_pin("Finish", Color("#ffc477"))
+	if pvp_mode:
+		_setup_pvp()
+	refresh_panel()
+
+func go_home() -> void:
+	# Frame the construction yard and its nearest resource field together.
+	var home_off := Vector3(10,0,4) if local_team == 0 else Vector3(-10,0,-4)
+	rig.focus_on(grid.cell_center(DistrictGrid.SPAWN_CELLS[local_team]) + home_off)
+
+func _set_status(msg: String, col: Color = Color("#f6f1dc"), sticky: bool = false) -> void:
+	if is_instance_valid(status):
+		status.text = msg
+	if is_instance_valid(hud):
+		hud.show_toast(msg, col, sticky)
+
+func go_to_contact() -> void:
+	for b: Dictionary in economy.buildings.values():
+		if b.team != local_team and fog.entity_visible("building",b.id):
+			rig.focus_on(base.footprint_center(b.rect) + Vector3(2,0,0))
+			return
+	for u: Dictionary in combat.units.values():
+		if u.team != local_team and fog.entity_visible("unit",u.id):
+			rig.focus_on(u.pos)
+			return
+	_set_status("Противника не видно. Отправьте разведку в туман.", Color("#a8b8b4"))
+
+func _toggle_mute() -> void:
+	if is_instance_valid(sound):
+		var m_state: bool = sound.toggle_mute()
+		panel.set_muted(m_state)
+		if is_instance_valid(campaign_radio):
+			campaign_radio.set_muted(m_state)
+		audio_mute_changed.emit(m_state)
+
+func _cycle_time() -> void:
+	if is_instance_valid(day_night):
+		day_night.advance_phase()
+		if is_instance_valid(sound):
+			sound.play("click", -7.0)
+		panel.show_message("Время суток: %s (%s)" % [day_night.phase_name(), day_night.formatted_time()])
+		refresh_panel()
+
+func _on_credits_delivered(team: int, amount: int, pos: Vector3) -> void:
+	if team != local_team or amount <= 0:
+		return
+	tactics.add_popup(pos, "+%d" % amount, Color("#88f5c8"))
+	var is_passive_drip := false
+	if amount <= 15 and is_instance_valid(economy):
+		for mp: Dictionary in economy.metro_points:
+			if pos.distance_squared_to(Vector3(mp.pos)) <= 4.0:
+				is_passive_drip = true
+				break
+	if not is_passive_drip and is_instance_valid(sound):
+		sound.play("cash", -11.0, 1.0, 0.45)
+
+func _jammers_destroyed() -> int:
+	var done := 0
+	for jid: int in mission_jammer_ids:
+		if not economy.buildings.has(jid):
+			done += 1
+	return done
+
+func _towers_owned_by_local() -> int:
+	var owned := 0
+	for mp: Dictionary in economy.metro_points:
+		if int(mp.owner) == local_team:
+			owned += 1
+	return owned
+
+func _on_facility_lost(bid: int) -> void:
+	if not mission_sabotage_mode or not (bid in mission_jammer_ids):
+		return
+	var done_n: int = _jammers_destroyed()
+	objectives_done["jammers"] = done_n >= mission_jammers_total
+	var jpos: Vector3 = mission_jammer_pos.get(bid, Vector3.ZERO)
+	economy.deliver(local_team, 100, jpos)
+	if is_instance_valid(hud):
+		hud.add_feed("Глушилка связи уничтожена (%d/%d) · +100 кр." % [done_n, mission_jammers_total], Color("#88f5c8"), "kill")
+	if done_n >= mission_jammers_total:
+		panel.show_message("Все глушилки уничтожены! Связь восстановлена — победа!")
+	else:
+		panel.show_message("Глушилка уничтожена (%d/%d) · +100 кр.!" % [done_n, mission_jammers_total])
+	_refresh_objectives()
+	_check_outcome()
+
+func _on_building_finished(team: int, kind: String) -> void:
+	if team == local_team and not pvp_mode and objectives_rows.has(kind) and not bool(objectives_done.get(kind, false)):
+		objectives_done[kind] = true
+		economy.deliver(0, 150, grid.cell_center(DistrictGrid.SPAWN_CELLS[0]))
+		panel.show_message("Задача выполнена: %s (+150 кр.)!" % BaseEconomy.building_title(kind, economy.faction_for(team)))
+		if is_instance_valid(campaign_director):
+			if kind == "barracks":
+				campaign_director.on_barracks_built()
+			elif kind == "factory":
+				campaign_director.on_factory_built()
+		_refresh_objectives()
+		_check_outcome()
+	if team == local_team and is_instance_valid(sound):
+		sound.play("ready", -5.0)
+
+func _on_unit_ready(team: int, kind: String) -> void:
+	if team != local_team:
+		return
+	if mission_sabotage_mode and not pvp_mode and kind == "scout" and mission_scouts_target > 0:
+		mission_scouts_trained += 1
+		if mission_scouts_trained >= mission_scouts_target and not bool(objectives_done.get("scouts", false)):
+			objectives_done["scouts"] = true
+			economy.deliver(local_team, 100, grid.cell_center(DistrictGrid.SPAWN_CELLS[local_team]))
+			panel.show_message("Задача выполнена: %d самокатчиков готовы (+100 кр.)!" % mission_scouts_target)
+			if is_instance_valid(hud):
+				hud.add_feed("Отряд самокатчиков собран (%d/%d) · +100 кр." % [mission_scouts_target, mission_scouts_target], Color("#88f5c8"), "kill")
+		_refresh_objectives()
+		_check_outcome()
+	if kind in ["eva_mech", "mammoth_zhek"]:
+		if is_instance_valid(sound): sound.play("uber_deploy", -2.5)
+		var utitle: String = str(combat.DATA[kind].title)
+		panel.show_message("На поле боя вышел убер-юнит: %s!" % utitle)
+		if is_instance_valid(hud):
+			hud.add_feed("УБЕР-ЮНИТ НА ПОЛЕ: %s!" % utitle, Color("#ffd95e"), "uber")
+			hud.show_toast("УБЕР-ЮНИТ: %s готов к бою!" % utitle, Color("#ffd95e"))
+	elif is_instance_valid(sound):
+		sound.play("ready", -6.0, 1.08)
+
+func _bark(attack: bool) -> void:
+	if selected.is_empty(): return
+	var now := Time.get_ticks_msec()
+	if now - _last_bark_ms < 1500: return
+	var u: Dictionary = combat.units.get(selected[0], {})
+	if u.is_empty(): return
+	_last_bark_ms = now
+	var kind_key := str(u.get("kind", ""))
+	var by_kind: Dictionary = UNIT_BARKS.get(kind_key, {})
+	var pool: Array = by_kind.get("atk" if attack else "move", [])
+	if pool.is_empty():
+		pool = (ZOOMER_ATK if attack else ZOOMER_MOVE) if int(u.faction) == 0 else (MILLEN_ATK if attack else MILLEN_MOVE)
+	var phrase: String = str(pool[int(now / 7 + int(u.id)) % pool.size()])
+	var col := Color("#6ec8ff") if int(u.faction) == 0 else Color("#ffd28a")
+	tactics.add_popup(Vector3(u.pos) + Vector3.UP * 0.4, phrase, col)
+
+func _on_attacked(team: int, pos: Vector3) -> void:
+	if team != local_team:
+		return
+	last_event_pos = pos
+	tactics.add_edge_alert(pos, Color("#ff5a45"), "!")
+	if commander.elapsed - last_attack_ping >= 2.0:
+		last_attack_ping = commander.elapsed
+		panel.add_ping(pos, Color("#ff6f52"))
+	if commander.elapsed - last_attack_alert >= 9.0:
+		last_attack_alert = commander.elapsed
+		var alert_idx := int(commander.elapsed) % ATTACK_ALERTS.size()
+		panel.show_message(ATTACK_ALERTS[alert_idx])
+		if is_instance_valid(hud):
+			hud.add_feed(ATTACK_ALERTS[alert_idx], Color("#ff7c68"), "alert")
+		if is_instance_valid(campaign_director):
+			campaign_director.on_base_attacked()
+		if is_instance_valid(sound):
+			sound.play("alert", -6.0)
+
+func _order_minimap(point: Vector3) -> void:
+	if selected.is_empty():
+		return
+	var cell := grid.world_to_cell(point)
+	var exploring := grid.is_inside(cell) and not fog.cell_visible(cell)
+	if not grid.is_walkable(cell):
+		cell = _scouting_approach(cell)
+	if _cmd_move(selected, cell):
+		var dest := grid.cell_center(cell)
+		troops.order_marker(dest, false)
+		panel.add_ping(dest, Color("#7ef2cc"))
+		if is_instance_valid(sound):
+			sound.play("order", -6.0)
+		_bark(false)
+		status.text = "Отряд направлен по карте · [%d, %d]" % [cell.x, cell.y]
+
+func _sync_group_badges() -> void:
+	var badges: Dictionary = {}
+	for n in range(1, 6):
+		var ids: Array = groups.get(n, [])
+		for i in range(ids.size() - 1, -1, -1):
+			var uid: int = int(ids[i])
+			if not combat.units.has(uid) or combat.units[uid].team != local_team:
+				ids.remove_at(i)
+			else:
+				badges[uid] = n
+		groups[n] = ids
+	tactics.unit_groups = badges
+
+func _handle_group_key(num: int, assign: bool) -> void:
+	if assign:
+		if selected.is_empty():
+			return
+		groups[num] = selected.duplicate()
+		_sync_group_badges()
+		if is_instance_valid(sound): sound.play("click", -6.0)
+		panel.show_message("Группа %d сохранена (%d)" % [num, selected.size()])
+		return
+	_sync_group_badges()
+	var ids: Array = groups.get(num, [])
+	if ids.is_empty():
+		return
+	selected.clear()
+	for uid in ids:
+		selected.append(int(uid))
+	_selection_changed()
+	if is_instance_valid(sound): sound.play("click", -8.0)
+	var now := Time.get_ticks_msec()
+	if _last_group_key == num and now - _last_group_ms < 450:
+		var center := Vector3.ZERO
+		for uid in selected:
+			center += Vector3(combat.units[uid].pos)
+		rig.glide_to(center / float(selected.size()))
+	_last_group_key = num
+	_last_group_ms = now
+
+func _train(kind: String) -> void:
+	if _cmd_train(kind):
+		if is_instance_valid(sound): sound.play("click", -6.0)
+		panel.show_message("Заказ принят · %s" % combat.DATA[kind].title)
+	else:
+		panel.show_message(combat.train_reason(kind, local_team))
+	refresh_panel()
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		pointer = event.position
+		if is_instance_valid(tactics):
+			tactics.pointer_pos = pointer
+	if left_held and event is InputEventMouseMotion:
+		tactics.boxing = down_at.distance_to(pointer) >= DRAG_DISTANCE
+		tactics.box = Rect2(down_at,pointer-down_at).abs()
+	if left_held and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		if not event.canceled:
+			if down_at.distance_to(pointer) >= DRAG_DISTANCE:
+				_select_box(Rect2(down_at,pointer-down_at).abs(),additive)
+			else:
+				_queue_ray("inspect",pointer,additive)
+		_end_gesture()
+		get_viewport().set_input_as_handled()
+		return
+	if not tool.is_empty() and (event.is_action_pressed("route_clear") or event.is_action_pressed("ui_cancel")):
+		cancel_tool()
+		get_viewport().set_input_as_handled()
+
+func _end_gesture() -> void:
+	left_held = false
+	tactics.boxing = false
+
+func choose_tool(kind: String) -> void:
+	if not BaseEconomy.DATA.has(kind):
+		return
+	if economy.player_no_base or not economy.is_building_allowed(kind):
+		return
+	if tool == kind:
+		cancel_tool()
+		return
+	reset_route()
+	_end_gesture()
+	selected.clear()
+	pick_type = ""
+	pick_id = -1
+	tool = kind
+	base.begin_preview(kind)
+	_set_status("%s · ЛКМ на карте для размещения, ПКМ — отмена" % BaseEconomy.DATA[kind].title, Color("#88f5c8"), true)
+	update_preview()
+	refresh_panel()
+
+func cancel_tool() -> void:
+	tool = ""
+	preview.clear()
+	base.end_preview()
+	queries.clear()
+	if is_instance_valid(hud):
+		hud.clear_sticky_toast()
+	status.text = "ЛКМ или рамка — выбор. ПКМ по земле — движение, по врагу — атака."
+	refresh_panel()
+
+func _order_harvester() -> void:
+	_cmd_harvester()
+	refresh_panel()
+
+func refresh_panel() -> void:
+	if grid.is_underground:
+		var m_names := {"metro_komsomolskaya": "КОМСОМОЛЬСКАЯ", "metro_mayakovskaya": "МАЯКОВСКАЯ", "metro_d6": "МЕТРО-2 · БУНКЕР Д-6", "metro_gost74": "МЕТРО-2 · АРХИВ ГОСТ-74"}
+		$SurveyUI/Header/Area.text = "МЕТРО   /   " + str(m_names.get(map_id, "ПОДЗЕМКА"))
+	elif map_id in grid.BIOME_MAPS:
+		$SurveyUI/Header/Area.text = _campaign_title if not _campaign_title.is_empty() else map_id.to_upper()
+	elif map_id == "patriki":
+		var map_pos := (rig.focus + Vector2.ONE * grid.HALF_WORLD) / grid.STEP
+		var quarter := "ПАТРИАРШИЕ ПРУДЫ"
+		if map_pos.x >= 26.0 and map_pos.x <= 31.0 and map_pos.y >= 14.0 and map_pos.y <= 18.5:
+			quarter = "ПАВИЛЬОН 5G"
+		elif map_pos.x >= 17.5 and map_pos.x <= 30.5 and map_pos.y >= 18.5 and map_pos.y <= 29.5:
+			quarter = "ПАТРИАРШИЙ ПРУД"
+		elif map_pos.x >= 13.5 and map_pos.x <= 18.5 and map_pos.y >= 27.5 and map_pos.y <= 32.0:
+			quarter = "СКВЕР КРЫЛОВА"
+		elif map_pos.y < 14.5:
+			quarter = "МАЛАЯ БРОННАЯ"
+		elif map_pos.y > 32.5:
+			quarter = "БОЛЬШАЯ БРОННАЯ"
+		elif map_pos.x < 14.5:
+			quarter = "СПИРИДОНОВКА"
+		$SurveyUI/Header/Area.text = "ПАТРИКИ   /   " + quarter
+	else:
+		var map_pos := (rig.focus + Vector2.ONE*grid.HALF_WORLD)/grid.STEP
+		var quarter := "ТВЕРСКОЙ"
+		if absf(map_pos.y-grid.plan.river_z(map_pos.x)) < 2.2:
+			quarter = "МОСКВА-РЕКА"
+		elif map_pos.y > grid.plan.river_z(map_pos.x):
+			quarter = "ЗАМОСКВОРЕЧЬЕ" if map_pos.x >= 20.0 else "ФАБРИЧНАЯ НАБЕРЕЖНАЯ"
+		elif grid.plan.SQUARE.grow(2.0).has_point(map_pos):
+			quarter = "КРАСНАЯ ПЛОЩАДЬ"
+		elif map_pos.x >= 29 and map_pos.y >= 18:
+			quarter = "ЗАРЯДЬЕ"
+		elif grid.plan.PLOTS.kremlin.has_point(Vector2i(map_pos)):
+			quarter = "КРЕМЛЬ"
+		elif map_pos.x < 14:
+			quarter = "АРБАТ"
+		$SurveyUI/Header/Area.text = "МОСКВА   /   " + quarter
+	if is_instance_valid(day_night):
+		panel.set_clock(day_night.formatted_time(), DayNight.current_night, day_night.phase_name())
+	if is_instance_valid(sound) and is_instance_valid(weather_rain):
+		sound.set_environment(weather_rain.rain_amount, DayNight.current_night)
+	if is_instance_valid(day_night) and is_instance_valid(weather_rain):
+		day_night.set_weather_rain(weather_rain.rain_amount)
+	_refresh_objectives()
+	panel.set_selection(selected)
+	tactics.selected = selected
+	tactics.pick_type = pick_type
+	tactics.pick_id = pick_id
+	tactics.command_mode = command_mode
+	tactics.pointer_pos = pointer
+	if is_instance_valid(sound):
+		sound.camera_focus = rig.focus
+	panel.refresh(tool, pick_id, pick_type, preview)
+	if is_instance_valid(hud):
+		hud.sync_state(selected, groups, command_mode, last_event_pos != Vector3.ZERO)
+	ui_time = 0.12
+
+func preview_anchor(cell: Vector2i, kind: String) -> Vector2i:
+	var size: Vector2i = BaseEconomy.DATA[kind].size
+	return cell - Vector2i(floori((size.x - 1) * 0.5), floori((size.y - 1) * 0.5))
+
+func update_preview() -> void:
+	if command_mode == "ability":
+		var covered_ab := get_viewport().gui_get_hovered_control() != null
+		var ab_pos := rig.ground_at(pointer)
+		var rad := 11.5 if economy.faction == 0 else 8.5
+		var col := Color("#4affdf") if economy.faction == 0 else Color("#ff8a52")
+		base.show_ability_ring(ab_pos, rad, col, not covered_ab)
+		return
+	base.show_ability_ring(Vector3.ZERO, 1.0, Color.WHITE, false)
+	if tool.is_empty():
+		return
+	var covered := get_viewport().gui_get_hovered_control() != null
+	var cell := grid.world_to_cell(rig.ground_at(pointer))
+	if covered or not grid.is_inside(cell):
+		preview = {}
+		base.show_preview(NO_CELL,false,false)
+		return
+	var anchor := preview_anchor(cell,tool)
+	preview = _assess_site(anchor)
+	base.show_preview(anchor,preview.ok,true)
+
+func _assess_site(anchor: Vector2i) -> Dictionary:
+	var size: Vector2i = BaseEconomy.DATA[tool].size
+	if not fog.rect_visible(Rect2i(anchor,size)):
+		return {"ok":false,"reason":"Для стройки нужен обзор всей площадки"}
+	return economy.assess(tool,anchor,local_team)
+
+func marker_material(color: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = color
+	return mat
+
+func make_pin(title: String, color: Color) -> MeshInstance3D:
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.42
+	disc.bottom_radius = 0.42
+	disc.height = 0.10
+	disc.radial_segments = 8
+	disc.material = marker_material(color)
+	var pin := MeshInstance3D.new()
+	pin.name = title
+	pin.mesh = disc
+	pin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pin.hide()
+	route.add_child(pin)
+	return pin
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode >= KEY_1 and event.keycode <= KEY_5:
+			_handle_group_key(event.keycode - KEY_0, event.ctrl_pressed)
+			get_viewport().set_input_as_handled()
+			return
+		if pvp_mode and (event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER):
+			_focus_chat()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_X and not selected.is_empty():
+			_cmd_stop(selected)
+			if is_instance_valid(sound): sound.play("click", -7.0)
+			_set_status("Отряд остановлен")
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_TAB:
+			panel.set_tab("troops" if panel.tab == "build" else "build")
+			if is_instance_valid(sound): sound.play("click", -8.0)
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_T:
+			_cycle_time()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_A and not selected.is_empty():
+			command_mode = "attack_move"
+			_set_status("Атака-движение · ЛКМ или ПКМ по точке на карте (Esc — отмена)", Color("#ff9852"), true)
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_H and not selected.is_empty():
+			_cmd_hold(selected)
+			if is_instance_valid(sound): sound.play("click", -7.0)
+			_set_status("Отряд удерживает позицию (огонь без погони)", Color("#ffcf72"))
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_Q:
+			_begin_ability()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_SPACE:
+			_jump_to_event()
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_F1 or event.keycode == KEY_F2 or event.keycode == KEY_F3:
+			_handle_army_hotkey(event.keycode)
+			get_viewport().set_input_as_handled()
+			return
+	if event.is_action_pressed("base_home"):
+		go_home()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("combat_contact"):
+		go_to_contact()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel"):
+		if match_paused:
+			_set_paused(false)
+		elif not command_mode.is_empty():
+			command_mode = ""
+			if is_instance_valid(hud): hud.clear_sticky_toast()
+			_set_status("Режим отменён", Color("#a8b8b4"))
+		elif not selected.is_empty() or not pick_type.is_empty():
+			_end_gesture()
+			_clear_selection()
+			reset_route()
+			refresh_panel()
+		else:
+			_set_paused(true)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.is_action_pressed("route_clear"):
+		if not command_mode.is_empty():
+			if command_mode == "attack_move":
+				_queue_ray("order", event.position)
+			else:
+				command_mode = ""
+				if is_instance_valid(hud): hud.clear_sticky_toast()
+				_set_status("Применение способности отменено", Color("#a8b8b4"))
+			get_viewport().set_input_as_handled()
+			return
+		var harv_picked := pick_type == "harvester" and economy.harvesters.has(pick_id) and int(economy.harvesters[pick_id].get("team", 0)) == local_team
+		var fac_picked: bool = pick_type == "building" and economy.buildings.has(pick_id) and int(economy.buildings[pick_id].get("team", 0)) == local_team and str(economy.buildings[pick_id].kind) in ["barracks", "factory"]
+		if selected.is_empty() and not harv_picked and not fac_picked:
+			_clear_selection()
+			reset_route()
+			refresh_panel()
+		else:
+			_queue_ray("order",event.position,event.shift_pressed)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton and event.is_action_pressed("route_point"):
+		if not command_mode.is_empty():
+			_queue_ray("order", event.position)
+		elif not tool.is_empty():
+			_queue_ray("place",event.position)
+		else:
+			left_held = true
+			down_at = event.position
+			additive = event.shift_pressed
+		get_viewport().set_input_as_handled()
+
+func _queue_ray(action: String, pixel: Vector2, extend: bool = false) -> void:
+	var ray_from := rig.camera.project_ray_origin(pixel)
+	var ray_to := ray_from + rig.camera.project_ray_normal(pixel) * rig.camera.far
+	var mask := 1 if action == "place" else 1 | 4 | 8
+	queries.append({"ray":PhysicsRayQueryParameters3D.create(ray_from,ray_to,mask),
+		"action":action,"tool":tool,"extend":extend,"pixel":pixel})
+
+func _clear_selection() -> void:
+	selected.clear()
+	pick_type = ""
+	pick_id = -1
+
+func _select_box(rect: Rect2, extend: bool) -> void:
+	reset_route()
+	if not extend:
+		selected.clear()
+	for u: Dictionary in combat.units.values():
+		var center: Vector3 = u.pos + Vector3.UP*0.65
+		if u.team != local_team or rig.camera.is_position_behind(center):
+			continue
+		var screen := rig.camera.unproject_position(center)
+		if rect.has_point(screen) and not panel.get_global_rect().has_point(screen) and not selected.has(u.id):
+			selected.append(u.id)
+	_selection_changed()
+
+func _selection_changed() -> void:
+	pick_type = "unit" if not selected.is_empty() else ""
+	pick_id = selected[0] if not selected.is_empty() else -1
+	status.text = "Отряд: %d · ПКМ по земле — движение, по противнику — фокус" % selected.size() if pick_id >= 0 else "Отряд не выбран"
+	refresh_panel()
+
+func _physics_process(delta: float) -> void:
+	if is_instance_valid(sound):
+		sound.camera_focus = rig.focus
+	if god_rays_mat != null and is_instance_valid(rig):
+		god_rays_mat.set_shader_parameter("cam_offset", rig.focus)
+	if pvp_mode or not match_paused:
+		advance_match(delta * (1.0 if pvp_mode else game_speed))
+	if match_over:
+		return
+	if not queries.is_empty() and (pvp_mode or not match_paused):
+		_handle_clicks()
+	base.show_pick(pick_type, pick_id)
+	if economy.notice_seq != last_notice:
+		panel.show_message(economy.notice)
+		last_notice = economy.notice_seq
+	update_preview()
+	ui_time -= delta
+	if ui_time <= 0.0:
+		refresh_panel()
+
+func advance_match(delta: float) -> void:
+	if match_over:
+		return
+	if match_ending:
+		match_end_delay -= delta
+		fog.tick_reveals(delta)
+		base.sync()
+		troops.sync(selected)
+		if is_instance_valid(ambient_life):
+			ambient_life.advance(delta)
+		if match_end_delay <= 0.0:
+			_finish_match(match_end_won)
+		return
+	if pvp_mode:
+		_advance_pvp(delta)
+		return
+	economy.advance(delta)
+	commander.advance(delta)
+	combat.advance(delta)
+	if is_instance_valid(map_events):
+		map_events.advance(delta)
+	if is_instance_valid(campaign_director):
+		campaign_director.advance(delta)
+	if mission_timer_left > 0.0:
+		mission_timer_left = maxf(0.0, mission_timer_left - delta)
+		_update_mission_timer_ui()
+		if mission_timer_left <= 0.001:
+			_trigger_match_end(mission_timer_mode == "defense")
+			return
+	fog.tick_reveals(delta)
+	sight_time -= delta
+	if sight_time <= 0.0:
+		fog.refresh()
+		_report_contact()
+		sight_time = 0.12
+	for i in range(selected.size()-1,-1,-1):
+		if not combat.units.has(selected[i]) or combat.units[selected[i]].team != local_team:
+			selected.remove_at(i)
+	if pick_type != "" and not fog.entity_visible(pick_type,pick_id):
+		pick_id = selected[0] if not selected.is_empty() else -1
+		pick_type = "unit" if pick_id >= 0 else ""
+	base.sync()
+	troops.sync(selected)
+	if f7_boss_phase == 1 and combat.units.has(f7_boss_id):
+		var bu: Dictionary = combat.units[f7_boss_id]
+		fog.add_reveal(Vector3(bu.pos), 9, 0.5)
+		_update_boss_hud(float(bu.hp), float(bu.max_hp))
+	if is_instance_valid(ambient_life):
+		ambient_life.advance(delta)
+	_check_outcome()
+
+func _report_contact() -> void:
+	if pvp_mode:
+		return
+	for id: int in reported_attackers.keys():
+		if not combat.units.has(id):
+			reported_attackers.erase(id)
+	for unit: Dictionary in combat.units.values():
+		if unit.team == 0 or unit.order != "assault" or reported_attackers.has(unit.id):
+			continue
+		if fog.entity_visible("unit",unit.id):
+			reported_attackers[unit.id] = true
+			panel.add_ping(unit.pos, Color("#ff8a65"))
+			if commander.elapsed-last_contact_alert >= 14.0:
+				var msg := "С той стороны МКАДа идут на разборки!" if int(commander.elapsed) % 2 == 0 else "Гости из-за реки без приглашения!"
+				panel.show_message(msg)
+				if is_instance_valid(sound): sound.play("alert", -7.0)
+				last_contact_alert = commander.elapsed
+
+func _all_primary_objectives_done() -> bool:
+	if mission_sabotage_mode:
+		objectives_done["jammers"] = _jammers_destroyed() >= mission_jammers_total
+	var has_primary := false
+	for k: String in objectives_rows:
+		var row: Dictionary = objectives_rows[k]
+		if not bool(row.get("primary", false)):
+			continue
+		has_primary = true
+		if not bool(objectives_done.get(k, false)):
+			return false
+	return has_primary
+
+func _check_outcome() -> void:
+	var player := false
+	var opponent := false
+	for b: Dictionary in economy.buildings.values():
+		if b.team == local_team:
+			player = true
+		else:
+			opponent = true
+		if player and opponent:
+			break
+	if economy.player_no_base and not player:
+		for u: Dictionary in combat.units.values():
+			if int(u.team) == local_team:
+				player = true
+				break
+	if mission_sabotage_mode and not pvp_mode:
+		if not player:
+			_trigger_match_end(false)
+			return
+		if _all_primary_objectives_done():
+			_trigger_match_end(true)
+		return
+	if campaign_mission_id == "f7" and not pvp_mode:
+		if not player:
+			_trigger_match_end(false)
+			return
+		if f7_boss_phase == 0:
+			if opponent:
+				return
+			_start_f7_boss_phase()
+			return
+		if f7_boss_phase == 1:
+			if combat.units.has(f7_boss_id):
+				return
+			f7_boss_phase = 2
+			objectives_done["boss"] = true
+			if is_instance_valid(boss_hud_panel):
+				boss_hud_panel.hide()
+			if is_instance_valid(audio_arena):
+				audio_arena.set_boss_phase(false)
+			_refresh_objectives()
+			if is_instance_valid(campaign_radio):
+				campaign_radio.enqueue("max" if local_team == 0 else "igor", "Роскомнадзор-тян повержена! Протокол блокировки рассыпался — город свободен!", 5.5, "normal")
+			_trigger_match_end(true)
+			return
+	if player and opponent:
+		return
+	if pvp_mode:
+		_ev("end", [local_team if player else 1 - local_team])
+		_finish_match(player)
+		return
+	_trigger_match_end(player)
+
+func build_mission_summary(won: bool) -> Dictionary:
+	var cm: Dictionary = {} if campaign_mission_id.is_empty() else CampaignData.get_mission(campaign_mission_id)
+	var elapsed_s: float = float(commander.elapsed) if is_instance_valid(commander) else 0.0
+	var kills: int = int(combat.match_stats.get("kills_%d" % local_team, 0))
+	var losses: int = int(combat.match_stats.get("losses_%d" % local_team, 0))
+	var jam_done: int = _jammers_destroyed()
+	var twr_done: int = _towers_owned_by_local()
+	var par_s: float = float(cm.get("star_par_seconds", 420.0))
+	var max_l: int = int(cm.get("star_max_losses", 6))
+	var sec_total := 0
+	var sec_count := 0
+	for k: String in objectives_rows:
+		var row: Dictionary = objectives_rows[k]
+		if bool(row.get("primary", false)):
+			continue
+		sec_total += 1
+		if bool(objectives_done.get(k, false)):
+			sec_count += 1
+	var sec_done: bool = (sec_total > 0 and sec_count >= sec_total) if mission_sabotage_mode else (sec_count > 0)
+	var mastery_done: bool = won and elapsed_s <= par_s and losses <= max_l
+	var stars := 0
+	if won:
+		stars = 1 + (1 if sec_done else 0) + (1 if mastery_done else 0)
+	var par_min: int = floori(par_s / 60.0)
+	var par_sec: int = roundi(par_s) % 60
+	var sec_label := ("Все доп. задания выполнены (%d/%d)" % [sec_count, sec_total]) if mission_sabotage_mode else ("Доп. задача района (%d/%d)" % [sec_count, sec_total])
+	var criteria: Array[Dictionary] = [
+		{"label": "Основные цели миссии выполнены", "done": won},
+		{"label": sec_label, "done": won and sec_done},
+		{"label": "Уложиться в %d:%02d и потери не более %d" % [par_min, par_sec, max_l], "done": mastery_done}
+	]
+	var next_id: String = CampaignData.next_mission_id(campaign_mission_id) if won and not campaign_mission_id.is_empty() else ""
+	return {
+		"mission_id": campaign_mission_id,
+		"code": str(cm.get("code", "")),
+		"title": str(cm.get("title", "Миссия")),
+		"location": str(cm.get("location", "")),
+		"won": won,
+		"faction": economy.faction_for(local_team),
+		"elapsed_s": elapsed_s,
+		"kills": kills,
+		"losses": losses,
+		"delivered": int(economy.unloaded_total),
+		"ruins": int(session_ruins),
+		"crates": int(session_crates),
+		"sabotage": mission_sabotage_mode,
+		"jammers_destroyed": jam_done,
+		"jammers_total": mission_jammers_total,
+		"towers_captured": twr_done,
+		"towers_total": mission_towers_total,
+		"par_seconds": par_s,
+		"max_losses": max_l,
+		"stars": stars,
+		"star_criteria": criteria,
+		"next_id": next_id
+	}
+
+func _setup_fxaa_layer() -> void:
+	var fxaa_layer := CanvasLayer.new()
+	fxaa_layer.name = "FXAALayer"
+	fxaa_layer.layer = 0
+	var rect := ColorRect.new()
+	rect.name = "FXAARect"
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fxaa_mat = ShaderMaterial.new()
+	fxaa_mat.shader = FxaaShader
+	rect.material = fxaa_mat
+	fxaa_layer.add_child(rect)
+	var rays_rect := ColorRect.new()
+	rays_rect.name = "GodRaysRect"
+	rays_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rays_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	god_rays_mat = ShaderMaterial.new()
+	god_rays_mat.shader = GodRaysShader
+	rays_rect.material = god_rays_mat
+	fxaa_layer.add_child(rays_rect)
+	add_child(fxaa_layer)
+
+
+func _show_match_end_banner(won: bool) -> void:
+	if not is_instance_valid($SurveyUI) or is_instance_valid(match_end_banner):
+		return
+	var banner := Panel.new()
+	banner.name = "MatchEndBanner"
+	banner.anchor_left = 0.5
+	banner.anchor_right = 0.5
+	banner.anchor_top = 0.22
+	banner.anchor_bottom = 0.22
+	banner.offset_left = -280.0
+	banner.offset_right = 280.0
+	banner.offset_top = 0.0
+	banner.offset_bottom = 142.0
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner.pivot_offset = Vector2(280.0, 71.0)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.045, 0.068, 0.095, 0.94)
+	st.set_corner_radius_all(6)
+	st.set_border_width_all(1)
+	st.border_width_top = 3
+	st.border_width_bottom = 3
+	st.border_color = Color("#ffd84d") if won else Color("#ff5252")
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.70)
+	st.shadow_size = 16
+	banner.add_theme_stylebox_override("panel", st)
+
+	var kicker := Label.new()
+	kicker.position = Vector2(18, 14)
+	kicker.size = Vector2(524, 18)
+	kicker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	kicker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	kicker.text = "ОПЕРАЦИЯ ЗАВЕРШЕНА · ОСНОВНЫЕ ЗАДАЧИ ВЫПОЛНЕНЫ" if won else "СИГНАЛ ПОТЕРЯН · ОПЕРАЦИЯ ПРОВАЛЕНА"
+	kicker.add_theme_font_size_override("font_size", 11)
+	kicker.add_theme_color_override("font_color", Color("#ffd84d") if won else Color("#ff8a7a"))
+	banner.add_child(kicker)
+
+	var title := Label.new()
+	title.position = Vector2(18, 36)
+	title.size = Vector2(524, 48)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.text = "ПОБЕДА!" if won else "ПОРАЖЕНИЕ"
+	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_constant_override("outline_size", 3)
+	title.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.92))
+	title.add_theme_color_override("font_color", Color("#fff4c2") if won else Color("#ff7366"))
+	banner.add_child(title)
+
+	var sub := Label.new()
+	sub.position = Vector2(18, 92)
+	sub.size = Vector2(524, 34)
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var summary := build_mission_summary(won)
+	var m_code := str(summary.get("code", ""))
+	var m_title := str(summary.get("title", ""))
+	if not m_code.is_empty():
+		var stars := int(summary.get("stars", 0))
+		sub.text = ("%s · %s  ·  Рейтинг: %d/3" % [m_code, m_title, stars]) if won else ("%s · %s  ·  Перегруппировка..." % [m_code, m_title])
+	else:
+		sub.text = "Сопротивление района подавлено · Формируем сводку..." if won else "Силы потеряны · Формируем сводку..."
+	sub.add_theme_font_size_override("font_size", 13)
+	sub.add_theme_color_override("font_color", Color("#d8efe4") if won else Color("#f0c6c2"))
+	banner.add_child(sub)
+
+	banner.modulate.a = 0.0
+	banner.scale = Vector2(0.86, 0.86)
+	$SurveyUI.add_child(banner)
+	match_end_banner = banner
+	var tw := banner.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(banner, "modulate:a", 1.0, 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(banner, "scale", Vector2.ONE, 0.36).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _trigger_match_end(won: bool) -> void:
+	if match_over or match_ending:
+		return
+	match_ending = true
+	match_end_won = won
+	match_end_delay = MATCH_END_DELAY_S
+	if won and objectives_rows.has("primary_goal"):
+		objectives_done["primary_goal"] = true
+		_refresh_objectives()
+	_show_match_end_banner(won)
+	if is_instance_valid(sound):
+		sound.play("victory" if won else "defeat", -2.5 if won else -3.5, 1.0, 0.5)
+	if is_instance_valid(hud):
+		hud.add_feed("ПОБЕДА! Основные задачи выполнены!" if won else "ПОРАЖЕНИЕ · Операция провалена", Color("#ffd84d") if won else Color("#ff6e5e"), "uber" if won else "alert")
+	if is_instance_valid(panel):
+		panel.show_message("ПОБЕДА! Миссия выполнена!" if won else "Поражение. Формируем сводку...")
+	if is_instance_valid(status):
+		status.text = "Победа! Завершаем операцию..." if won else "Поражение. Формируем сводку..."
+
+func _build_boss_hud() -> void:
+	if is_instance_valid(boss_hud_panel):
+		return
+	boss_hud_panel = Panel.new()
+	boss_hud_panel.name = "BossHudPanel"
+	boss_hud_panel.anchor_left = 0.5
+	boss_hud_panel.anchor_right = 0.5
+	boss_hud_panel.offset_left = -230.0
+	boss_hud_panel.offset_right = 230.0
+	boss_hud_panel.offset_top = 14.0
+	boss_hud_panel.offset_bottom = 72.0
+	boss_hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_hud_style = StyleBoxFlat.new()
+	boss_hud_style.bg_color = Color(0.055, 0.068, 0.11, 0.92)
+	boss_hud_style.set_corner_radius_all(5)
+	boss_hud_style.set_border_width_all(2)
+	boss_hud_style.border_color = Color("#ff3558")
+	boss_hud_style.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	boss_hud_style.shadow_size = 6
+	boss_hud_panel.add_theme_stylebox_override("panel", boss_hud_style)
+
+	var title := Label.new()
+	title.position = Vector2(12, 6)
+	title.size = Vector2(436, 18)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.text = "РОСКОМНАДЗОР-ТЯН · ФИНАЛЬНЫЙ БОСС"
+	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_color_override("font_color", Color("#ff8ca6"))
+	boss_hud_panel.add_child(title)
+
+	var track := ColorRect.new()
+	track.position = Vector2(12, 28)
+	track.size = Vector2(436, 18)
+	track.color = Color("#131a26")
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_hud_panel.add_child(track)
+
+	boss_hp_fill = ColorRect.new()
+	boss_hp_fill.position = Vector2(12, 28)
+	boss_hp_fill.size = Vector2(436, 18)
+	boss_hp_fill.color = Color("#ff3558")
+	boss_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_hud_panel.add_child(boss_hp_fill)
+
+	boss_hp_label = Label.new()
+	boss_hp_label.position = Vector2(12, 28)
+	boss_hp_label.size = Vector2(436, 18)
+	boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	boss_hp_label.text = "4200 / 4200"
+	boss_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_hp_label.add_theme_font_size_override("font_size", 11)
+	boss_hp_label.add_theme_color_override("font_color", Color("#ffffff"))
+	boss_hud_panel.add_child(boss_hp_label)
+
+	boss_hud_panel.hide()
+	$SurveyUI.add_child(boss_hud_panel)
+
+func _update_boss_hud(hp: float, max_hp: float) -> void:
+	var ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
+	if is_instance_valid(boss_hp_fill):
+		boss_hp_fill.size.x = 436.0 * ratio
+		var pulse: float = audio_arena.current_energy.x if is_instance_valid(audio_arena) else 0.0
+		boss_hp_fill.color = Color("#ff3558").lerp(Color("#34f5d8"), clampf(pulse * 0.45, 0.0, 0.55))
+	if is_instance_valid(boss_hp_label):
+		boss_hp_label.text = "%d / %d" % [maxi(0, roundi(hp)), roundi(max_hp)]
+	if boss_hud_style != null and is_instance_valid(audio_arena):
+		var e: Vector4 = audio_arena.current_energy
+		boss_hud_style.border_color = Color("#ff3558").lerp(Color("#34f5d8"), clampf(e.w * 0.65 + e.z * 0.35, 0.0, 1.0))
+
+func _add_boss_objective_row() -> void:
+	if objectives_rows.has("boss"):
+		return
+	var box := $SurveyUI.get_node_or_null("ObjectivesPanel") as Panel
+	if not is_instance_valid(box):
+		return
+	if objectives_rows.has("primary_goal"):
+		objectives_done["primary_goal"] = true
+	var idx := objectives_rows.size()
+	box.size.y = maxf(box.size.y, 40.0 + float(idx + 1) * 21.0)
+	objectives_bottom_y = 24.0 + box.size.y + 8.0
+	var y := 30.0 + float(idx) * 21.0
+	objectives_done["boss"] = false
+	var chk := Control.new()
+	chk.position = Vector2(12.0, y + 2.0)
+	chk.size = Vector2(14, 14)
+	chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chk.draw.connect(_draw_objective_check.bind(chk, "boss"))
+	box.add_child(chk)
+	var lbl := Label.new()
+	lbl.position = Vector2(32.0, y)
+	lbl.size = Vector2(308.0, 18.0)
+	lbl.clip_text = true
+	lbl.text = "Осн.: Одолеть гигантскую Роскомнадзор-тян"
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", Color("#ffe68a"))
+	box.add_child(lbl)
+	objectives_rows["boss"] = {"check": chk, "label": lbl, "primary": true}
+	if is_instance_valid(hud):
+		hud.set_feed_top(objectives_bottom_y)
+	_refresh_objectives()
+
+func _start_f7_boss_phase() -> void:
+	if f7_boss_phase != 0:
+		return
+	var origin_p := _last_enemy_bldg_pos
+	if origin_p == Vector3.ZERO and (grid.landmark_plots as Dictionary).has("ai_citadel"):
+		var plot: Rect2i = grid.landmark_plots["ai_citadel"]
+		origin_p = (grid.cell_center(plot.position) + grid.cell_center(plot.end - Vector2i.ONE)) * 0.5
+	if origin_p == Vector3.ZERO:
+		origin_p = grid.cell_center(Vector2i(32, 24))
+	var spawn_cell: Vector2i = combat._nearest_free_cell(grid.world_to_cell(origin_p))
+	var boss_u: Dictionary = combat._spawn("rkn_boss", 1 - local_team, spawn_cell)
+	if boss_u.is_empty():
+		_trigger_match_end(true)
+		return
+	f7_boss_phase = 1
+	f7_boss_id = int(boss_u.id)
+	boss_u.order = "assault"
+	var boss_pos := Vector3(boss_u.pos)
+	fog.add_reveal(boss_pos, 12, 8.0)
+	fog.refresh()
+	rig.glide_to(boss_pos)
+	rig.shake(1.0)
+	troops.sync(selected)
+	troops.effects.burst(boss_pos, true)
+	troops.effects.spawn_emp_sparks(boss_pos + Vector3.UP * 2.0)
+	if is_instance_valid(sound):
+		sound.play("uber_deploy", 0.0, 0.72)
+		sound.play("thunder", -4.0, 0.85)
+	_update_boss_hud(float(boss_u.hp), float(boss_u.max_hp))
+	if is_instance_valid(boss_hud_panel):
+		boss_hud_panel.show()
+	_add_boss_objective_row()
+	if is_instance_valid(hud):
+		hud.add_feed("ФАЗА 2: Появилась гигантская Роскомнадзор-тян!", Color("#ff6884"), "uber")
+		hud.show_toast("ФИНАЛЬНЫЙ БОСС: Роскомнадзор-тян!", Color("#ff6884"))
+	panel.show_message("База уничтожена — на арену выходит гигантская Роскомнадзор-тян!")
+	if is_instance_valid(campaign_radio):
+		campaign_radio.enqueue("mosadmin", "Думали, снос робо-парковок вас спасёт? Активирую протокол: ГИГА-БЛОКИРОВКА! Приятного капремонта!", 6.8, "mosadmin")
+	if is_instance_valid(audio_arena):
+		audio_arena.set_boss_phase(true)
+	boss_phase_started.emit()
+
+func _finish_match(won: bool) -> void:
+	if match_over:
+		return
+	match_over = true
+	queries.clear()
+	_end_gesture()
+	# Wind and weapon tails must die with the match: processing is disabled on the
+	# next line, so no later fade can stop them.
+	if is_instance_valid(sound): sound.silence()
+	if is_instance_valid(match_end_banner):
+		match_end_banner.hide()
+	$SurveyUI.hide()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	match_ended.emit(won)
+
+func _handle_clicks() -> void:
+	var clicks := queries.duplicate()
+	queries.clear()
+	var space := get_world_3d().direct_space_state
+	for click: Dictionary in clicks:
+		if click.tool != tool:
+			continue
+		var hit := space.intersect_ray(click.ray)
+		if click.action in ["inspect", "order"] and not hit.is_empty() and hit.collider.get_meta("pick_type","") == "building":
+			# Building pick boxes include air above low roofs and loading aprons.
+			# Give a directly sighted mobile unit priority when clicking on or beside it.
+			var ray: PhysicsRayQueryParameters3D = click.ray
+			ray.collision_mask = 4
+			var mobile_hit := space.intersect_ray(ray)
+			if not mobile_hit.is_empty():
+				var mobile: CollisionObject3D = mobile_hit.collider
+				var aim := rig.camera.unproject_position(mobile.global_position + Vector3.UP*0.65)
+				var px_tol := 24.0 if click.action == "order" else 10.0
+				if aim.distance_to(click.pixel) <= px_tol:
+					hit = mobile_hit
+		if hit.is_empty():
+			status.text = "За границей района · выберите клетку на карте"
+		elif click.action == "place":
+			_place(grid.world_to_cell(hit.position))
+		elif click.action == "order":
+			_issue_order(hit, click.ray, click.extend, click.pixel)
+		else:
+			_inspect(hit,click.extend)
+	refresh_panel()
+
+func _record(kind: String, id: int) -> Dictionary:
+	match kind:
+		"unit": return combat.units.get(id,{})
+		"building": return economy.buildings.get(id,{})
+		"harvester": return economy.harvesters.get(id,{})
+	return {}
+
+func _inspect(hit: Dictionary, extend: bool) -> void:
+	var collider: CollisionObject3D = hit.collider
+	if not collider.has_meta("pick_type"):
+		if is_instance_valid(ambient_life) and not extend and ambient_life.try_click(hit.position):
+			return
+		if not extend:
+			_clear_selection()
+			choose_cell(grid.world_to_cell(hit.position))
+		return
+	var kind: String = collider.get_meta("pick_type")
+	var id: int = collider.get_meta("pick_id")
+	var actor := _record(kind,id)
+	if actor.is_empty() or not fog.entity_visible(kind,id):
+		return
+	reset_route()
+	if kind == "unit" and actor.team == local_team:
+		var now := Time.get_ticks_msec()
+		var double_click := _last_unit_click_id == id and (now - _last_unit_click_ms) < 400
+		_last_unit_click_id = id
+		_last_unit_click_ms = now
+		if double_click:
+			if not extend:
+				selected.clear()
+			var rect := get_viewport().get_visible_rect()
+			for u: Dictionary in combat.units.values():
+				if u.team == local_team and u.kind == actor.kind:
+					var center: Vector3 = Vector3(u.pos) + Vector3.UP * 0.65
+					if not rig.camera.is_position_behind(center):
+						var scr := rig.camera.unproject_position(center)
+						if rect.has_point(scr) and not panel.get_global_rect().has_point(scr) and not selected.has(u.id):
+							selected.append(u.id)
+		else:
+			if not extend:
+				selected.clear()
+			if extend and selected.has(id):
+				selected.erase(id)
+			elif not selected.has(id):
+				selected.append(id)
+			if not extend:
+				if _poke_unit_id == id and (now - _poke_ms) < 3500:
+					_poke_count += 1
+				else:
+					_poke_unit_id = id
+					_poke_count = 1
+				_poke_ms = now
+				if _poke_count >= 3:
+					var apool := ZOOMER_ANNOYED if int(actor.get("faction", 0)) == 0 else MILLEN_ANNOYED
+					var aphrase: String = apool[(_poke_count - 3) % apool.size()]
+					var acol := Color("#6ec8ff") if int(actor.get("faction", 0)) == 0 else Color("#ffd28a")
+					tactics.add_popup(Vector3(actor.pos) + Vector3.UP * 0.6, aphrase, acol)
+					troops.emote_unit(id, "angry")
+		if is_instance_valid(sound): sound.play("click", -8.0)
+		_selection_changed()
+	else:
+		_clear_selection()
+		pick_type = kind
+		pick_id = id
+		if kind == "harvester" and actor.get("team", 0) == local_team:
+			var now_h := Time.get_ticks_msec()
+			if now_h - _last_bark_ms >= 1500:
+				_last_bark_ms = now_h
+				var hphrase: String = str(HARVESTER_QUIPS[int(id + now_h / 100) % HARVESTER_QUIPS.size()])
+				tactics.add_popup(Vector3(actor.pos) + Vector3.UP * 0.5, hphrase, Color("#ffe38a"))
+			status.text = "Харвестер выбран · ПКМ по старому дому — реновация (+лом)"
+		else:
+			status.text = "Объект противника · характеристики справа" if actor.get("team",0) == 1 else "Объект базы · состояние показано справа"
+
+func _build_mission_timer_panel() -> void:
+	var box := Panel.new()
+	box.name = "MissionTimerPanel"
+	box.size = Vector2(340, 42)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.06, 0.09, 0.11, 0.92)
+	var is_def := mission_timer_mode == "defense"
+	st.set_corner_radius_all(4)
+	st.set_border_width_all(1)
+	st.border_width_left = 3
+	st.border_width_right = 3
+	st.border_color = Color("#4ef2e0") if is_def else Color("#ffbe5c")
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.38)
+	st.shadow_size = 4
+	box.add_theme_stylebox_override("panel", st)
+	$SurveyUI.add_child(box)
+	mission_timer_box = box
+	var lbl := Label.new()
+	lbl.position = Vector2(10, 6)
+	lbl.size = Vector2(320, 30)
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 16)
+	lbl.add_theme_color_override("font_color", Color("#b8fff4") if is_def else Color("#ffe49e"))
+	box.add_child(lbl)
+	mission_timer_label = lbl
+	_update_mission_timer_ui()
+
+func _update_mission_timer_ui() -> void:
+	if is_instance_valid(mission_timer_box):
+		var vw := get_viewport().get_visible_rect().size.x
+		mission_timer_box.position = Vector2(maxf(320.0, vw * 0.5 - 170.0), 14.0)
+	if is_instance_valid(mission_timer_label):
+		var total_s := ceili(maxf(0.0, mission_timer_left))
+		var mm := total_s / 60
+		var ss := total_s % 60
+		if mission_timer_mode == "defense":
+			mission_timer_label.text = "ОБОРОНА ПОЗИЦИЙ · %02d:%02d" % [mm, ss]
+		else:
+			mission_timer_label.text = "ДЕДЛАЙН МИССИИ · %02d:%02d" % [mm, ss]
+			if total_s <= 60:
+				mission_timer_label.add_theme_color_override("font_color", Color("#ff7966"))
+
+func _primary_hud_text() -> String:
+	if campaign_mission_id.is_empty():
+		return "Осн.: Удержать базу от волн" if survival_mode else "Осн.: Уничтожить базу противника"
+	var cm := CampaignData.get_mission(campaign_mission_id)
+	match str(cm.get("mission_type", "skirmish")):
+		"commando":
+			return "Осн.: Прорваться и уничтожить штаб"
+		"timed":
+			return "Осн.: Уничтожить базу до конца таймера"
+		"defense":
+			return "Осн.: Удержать позиции до конца таймера"
+		"finale":
+			return "Осн.: Уничтожить цитадель у Кремля"
+		_:
+			return "Осн.: Уничтожить базу противника"
+
+func _build_objectives_panel() -> void:
+	var base_rows: Array = _campaign_objectives if not _campaign_objectives.is_empty() else [["metro", "Захватить метро (+150)"], ["factory", "Построить завод (+150)"], ["ruin", "Снести дом харвестером (+120)"]]
+	var has_explicit_primary := false
+	for br_v: Variant in base_rows:
+		var br := br_v as Array
+		if br.size() >= 3 and bool(br[2]):
+			has_explicit_primary = true
+			break
+	var rows: Array = []
+	if not has_explicit_primary:
+		rows.append(["primary_goal", _primary_hud_text(), true])
+	for br_v: Variant in base_rows:
+		var br := br_v as Array
+		var txt: String = str(br[1]) if br.size() >= 2 else ""
+		var is_p: bool = (br.size() >= 3 and bool(br[2])) or txt.begins_with("Осн.")
+		if not is_p and not txt.begins_with("Доп."):
+			txt = "Доп.: " + txt
+		rows.append([str(br[0]), txt, is_p])
+	var box := Panel.new()
+	box.name = "ObjectivesPanel"
+	box.position = Vector2(24, 24)
+	box.size = Vector2(348, maxi(84, 38 + rows.size() * 21))
+	objectives_bottom_y = 24.0 + box.size.y + 8.0
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.066, 0.095, 0.106, 0.90)
+	st.set_corner_radius_all(4)
+	st.set_border_width_all(1)
+	st.border_width_left = 3
+	st.border_color = Color("#f5cf47")
+	st.shadow_color = Color(0.0, 0.0, 0.0, 0.35)
+	st.shadow_size = 4
+	box.add_theme_stylebox_override("panel", st)
+	$SurveyUI.add_child(box)
+	objectives_label = Label.new()
+	objectives_label.position = Vector2(12, 8)
+	objectives_label.size = Vector2(226, 18)
+	objectives_label.clip_text = true
+	objectives_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	objectives_label.add_theme_font_size_override("font_size", 12)
+	objectives_label.add_theme_color_override("font_color", Color("#f6eed9"))
+	box.add_child(objectives_label)
+	var opt_hint := Label.new()
+	opt_hint.name = "OptionalHint"
+	opt_hint.position = Vector2(238, 9)
+	opt_hint.size = Vector2(102, 16)
+	opt_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	opt_hint.text = "Доп. = рейтинг"
+	opt_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	opt_hint.add_theme_font_size_override("font_size", 10)
+	opt_hint.add_theme_color_override("font_color", Color("#89c9a6"))
+	box.add_child(opt_hint)
+	objectives_rows.clear()
+	for idx in rows.size():
+		var r_arr: Array = rows[idx]
+		var key: String = str(r_arr[0])
+		if not objectives_done.has(key):
+			objectives_done[key] = false
+		var title: String = str(r_arr[1])
+		var is_primary: bool = bool(r_arr[2])
+		var y: float = 30.0 + float(idx) * 21.0
+		var chk := Control.new()
+		chk.position = Vector2(12.0, y + 2.0)
+		chk.size = Vector2(14, 14)
+		chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chk.draw.connect(_draw_objective_check.bind(chk, key))
+		box.add_child(chk)
+		var lbl := Label.new()
+		lbl.position = Vector2(32.0, y)
+		lbl.size = Vector2(308.0, 18.0)
+		lbl.clip_text = true
+		lbl.text = title
+		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lbl.add_theme_font_size_override("font_size", 11 if title.length() > 38 else 12)
+		lbl.add_theme_color_override("font_color", Color("#ffe68a") if is_primary else Color("#aef5c8"))
+		box.add_child(lbl)
+		objectives_rows[key] = {"check": chk, "label": lbl, "primary": is_primary}
+	_refresh_objectives()
+
+func _draw_objective_check(ctrl: Control, key: String) -> void:
+	var done: bool = bool(objectives_done.get(key, false))
+	var is_primary: bool = bool((objectives_rows.get(key, {}) as Dictionary).get("primary", false))
+	var r := Rect2(1.0, 1.0, 12.0, 12.0)
+	if is_primary:
+		if done:
+			ctrl.draw_rect(r, Color(0.32, 0.25, 0.04, 0.95), true)
+			ctrl.draw_rect(r, Color("#ffd84d"), false, 1.4)
+			ctrl.draw_polyline(PackedVector2Array([Vector2(3.2, 7.2), Vector2(5.9, 10.1), Vector2(10.8, 4.0)]), Color("#fff4b8"), 2.0, true)
+		else:
+			ctrl.draw_rect(r, Color(0.20, 0.16, 0.03, 0.88), true)
+			ctrl.draw_rect(r, Color("#f5cf47"), false, 1.4)
+			ctrl.draw_circle(Vector2(7.0, 7.0), 1.8, Color("#ffe68a"))
+	else:
+		if done:
+			ctrl.draw_rect(r, Color(0.09, 0.31, 0.19, 0.95), true)
+			ctrl.draw_rect(r, Color("#5cf09a"), false, 1.4)
+			ctrl.draw_polyline(PackedVector2Array([Vector2(3.2, 7.2), Vector2(5.9, 10.1), Vector2(10.8, 4.0)]), Color("#c4ffdc"), 2.0, true)
+		else:
+			ctrl.draw_rect(r, Color(0.04, 0.17, 0.10, 0.88), true)
+			ctrl.draw_rect(r, Color("#4ae08a"), false, 1.3)
+
+func _refresh_objectives() -> void:
+	if not is_instance_valid(objectives_label): return
+	if not _campaign_title.is_empty():
+		objectives_label.text = _campaign_title
+	else:
+		objectives_label.text = ("ВЫЖИВАНИЕ · ВОЛНА #%d" % commander.waves_sent) if survival_mode else "ЗАДАЧИ РАЙОНА"
+	for key: String in objectives_rows:
+		var row: Dictionary = objectives_rows[key]
+		var done: bool = bool(objectives_done.get(key, false))
+		var is_primary: bool = bool(row.get("primary", false))
+		(row.check as Control).queue_redraw()
+		var lbl := row.label as Label
+		if key == "jammers" and mission_sabotage_mode:
+			lbl.text = "Осн.: Уничтожить глушилки (%d/%d)" % [_jammers_destroyed(), mission_jammers_total]
+		elif key == "scouts" and mission_scouts_target > 0:
+			var spref := "Осн.: " if is_primary else "Доп.: "
+			lbl.text = "%sНанять самокатчиков (%d/%d)" % [spref, mini(mission_scouts_trained, mission_scouts_target), mission_scouts_target]
+		elif key == "towers_5g" and mission_sabotage_mode:
+			lbl.text = "Доп.: Захватить вышки 5G (%d/%d)" % [_towers_owned_by_local(), mission_towers_total]
+		if is_primary:
+			lbl.add_theme_color_override("font_color", Color("#d4ba58") if done else Color("#ffe68a"))
+		else:
+			lbl.add_theme_color_override("font_color", Color("#6fc492") if done else Color("#aef5c8"))
+
+func _on_buy_upgrade(key: String) -> void:
+	if _cmd_upgrade(key):
+		if is_instance_valid(sound): sound.play("ready", -5.0)
+		refresh_panel()
+
+func _handle_army_hotkey(key: int) -> void:
+	if key == KEY_F3:
+		for h: Dictionary in economy.harvesters.values():
+			if int(h.team) == local_team:
+				_clear_selection()
+				pick_type = "harvester"
+				pick_id = int(h.id)
+				rig.focus_on(Vector3(h.pos))
+				if is_instance_valid(sound): sound.play("click", -8.0)
+				refresh_panel()
+				return
+		_set_status("Нет активных харвестеров", Color("#a8b8b4"))
+		return
+	var rect := get_viewport().get_visible_rect()
+	selected.clear()
+	for u: Dictionary in combat.units.values():
+		if int(u.team) != local_team: continue
+		if key == KEY_F1:
+			var center := Vector3(u.pos) + Vector3.UP * 0.65
+			if rig.camera.is_position_behind(center): continue
+			var scr := rig.camera.unproject_position(center)
+			if not rect.has_point(scr) or panel.get_global_rect().has_point(scr): continue
+		selected.append(int(u.id))
+	if not selected.is_empty() and is_instance_valid(sound):
+		sound.play("click", -8.0)
+	_selection_changed()
+
+func _on_map_event(title: String, pos: Vector3, col: Color) -> void:
+	last_event_pos = pos
+	panel.show_message(title)
+	if pos != Vector3.ZERO:
+		panel.add_ping(pos, col)
+		tactics.add_popup(pos, title.split("·")[0].strip_edges(), col)
+	if is_instance_valid(sound): sound.play("alert", -5.0)
+
+func _on_convoy_captured(team: int, pos: Vector3) -> void:
+	last_event_pos = pos
+	panel.add_ping(pos, Color("#ffd95e"))
+	tactics.add_popup(pos, "КОНВОЙ +300!" if team == 0 else "ВРАГ ПЕРЕХВАТИЛ КОНВОЙ", Color("#ffd95e") if team == 0 else Color("#ff8a65"))
+	panel.show_message("Вы перехватили конвой с литием (+300 кр.)!" if team == 0 else "Противник перехватил конвой с литием!")
+	if is_instance_valid(sound): sound.play("cash" if team == 0 else "alert", -8.0 if team == 0 else -5.0, 1.0, 0.45)
+
+func _on_bridge_changed(_idx: int, broken: bool, center: Vector3) -> void:
+	last_event_pos = center
+	panel.add_ping(center, Color("#ff6842") if broken else Color("#89e7c2"))
+	if broken:
+		if is_instance_valid(troops) and is_instance_valid(troops.effects):
+			troops.effects.burst(center + Vector3.UP * 0.4, true)
+			troops.effects.spawn_building_collapse(center, Vector2(5.0, 6.2), Color("#4a4743"))
+		if is_instance_valid(rig): rig.shake(1.1, center)
+		if is_instance_valid(sound): sound.play_burst(true)
+		tactics.add_popup(center, "МОСТ ОБРУШЕН!", Color("#ff6842"))
+		panel.show_message("Мост закрыли на «ремонт до вторника» · 45 с (инженер ускорит 5×)")
+	else:
+		tactics.add_popup(center, "МОСТ ОТКРЫТ", Color("#89e7c2"))
+		panel.show_message("Мост открыт! Пробки 9 баллов рассосались!")
+
+func _on_mine_detonated(pos: Vector3, _team: int) -> void:
+	if is_instance_valid(rig): rig.shake(0.75, pos)
+	var idx := absi(int(round(pos.x + pos.z))) % MINE_QUIPS.size()
+	tactics.add_popup(pos, MINE_QUIPS[idx], Color("#ff9852"))
+
+func _on_crate_picked(_cid: int, team: int, reward_text: String, pos: Vector3) -> void:
+	if team == local_team:
+		session_crates += 1
+		StatsStore.add_counter("crates_picked", 1)
+		last_event_pos = pos
+		tactics.add_popup(pos, reward_text, Color("#ffd95e"))
+		if is_instance_valid(sound): sound.play("cash", -8.0, 1.0, 0.45)
+
+func _on_ruin_cleared(ruin_idx: int, rect: Rect2i, center: Vector3, team: int) -> void:
+	DistrictArt.hide_ruin($Scenery, ruin_idx)
+	if has_node("Scenery/VegetationPlots"):
+		$Scenery/VegetationPlots.clear_footprint(rect)
+	if is_instance_valid(troops) and is_instance_valid(troops.effects):
+		troops.effects.burst(center + Vector3.UP * 0.5, true)
+		troops.effects.spawn_building_collapse(center, Vector2(rect.size) * float(grid.STEP))
+	if is_instance_valid(rig):
+		rig.shake(0.85, center)
+	if is_instance_valid(sound):
+		sound.play_burst(true)
+	if team == local_team:
+		session_ruins += 1
+		StatsStore.add_counter("ruins_cleared", 1)
+		if not pvp_mode and not objectives_done.ruin:
+			objectives_done.ruin = true
+			economy.deliver(0, 120, center)
+			panel.show_message("Задача выполнена: Реновация квартала (+120 кр.)!")
+			if is_instance_valid(campaign_director):
+				campaign_director.on_ruin_cleared()
+	refresh_panel()
+
+func _ruin_from_click(hit_pos: Vector3, ray: PhysicsRayQueryParameters3D) -> int:
+	if ray != null:
+		var dir := ray.to - ray.from
+		if absf(dir.y) > 0.0001:
+			var t := (1.4 - ray.from.y) / dir.y
+			if t > 0.0:
+				var mid_cell := grid.world_to_cell(ray.from + dir * t)
+				var mid_idx: int = grid.ruin_at(mid_cell)
+				if mid_idx >= 0:
+					return mid_idx
+	return grid.ruin_at(grid.world_to_cell(hit_pos))
+
+func _set_paused(p: bool) -> void:
+	match_paused = p
+	if is_instance_valid(pause_menu):
+		pause_menu.visible = p
+	if is_instance_valid(day_night):
+		day_night.paused = p
+
+func _begin_ability() -> void:
+	if not combat.ability_unlocked:
+		panel.show_message("Суперспособность откроется в 6-й миссии")
+		return
+	if not combat.can_use_ability(local_team):
+		panel.show_message("Способность перезаряжается (%d с)" % ceili(float(combat.ability_cd[local_team])))
+		return
+	cancel_tool()
+	command_mode = "ability"
+	var ab_col := Color("#4affdf") if economy.faction == 0 else Color("#ff9852")
+	_set_status("%s · нажмите ЛКМ по цели на карте (ПКМ/Esc — отмена)" % combat.ability_title(local_team), ab_col, true)
+
+func _on_sell_building(bid: int) -> void:
+	if _cmd_sell(bid) > 0:
+		if is_instance_valid(sound): sound.play("cash", -9.0, 1.0, 0.45)
+		_clear_selection()
+		base.sync()
+		refresh_panel()
+
+func _jump_to_event() -> void:
+	if last_event_pos != Vector3.ZERO:
+		rig.glide_to(last_event_pos)
+		if is_instance_valid(sound): sound.play("click", -8.0)
+
+func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
+	last_event_pos = pos
+	var mine: bool = owner == local_team
+	var is_5g: bool = is_instance_valid(grid) and str(grid.map_id) == "patriki"
+	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
+	tactics.add_popup(pos + Vector3.UP * 1.5, ("ВЫШКА 5G +5/с" if is_5g else "МЕТРО +5/с") if mine else ("ВЫШКА 5G ПОТЕРЯНА" if is_5g else "МЕТРО ПОТЕРЯНО"), Color("#89e7c2") if mine else Color("#ff8a65"))
+	if is_instance_valid(sound): sound.play("ready" if mine else "alert", -6.0)
+	if grid.is_underground:
+		grid.unlock_doors_for_terminal(idx)
+	if mine and economy.player_no_base and not pvp_mode:
+		for u: Dictionary in combat.units.values():
+			if int(u.team) == local_team and float(u.hp) > 0.0:
+				u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.35)
+		var mc: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
+		var r_cands := ["neuro", "streamer", "scout"] if economy.faction_for(local_team) == 0 else ["craft", "barista", "survivor"]
+		var r_pick := "streamer" if economy.faction_for(local_team) == 0 else "barista"
+		for rc: String in r_cands:
+			if combat.is_unit_allowed(rc):
+				r_pick = rc
+				break
+		for r_off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
+			combat._spawn(r_pick, local_team, combat._nearest_free_cell(mc + r_off))
+		tactics.add_popup(pos + Vector3.UP * 2.4, "+2 ПОДКРЕПЛЕНИЕ И АПТЕЧКА", Color("#4ef2e0"))
+		panel.show_message("Терминал взят! Подкрепление (+2) и +35% лечения отряду!")
+	if mission_sabotage_mode and not pvp_mode:
+		if mine:
+			var twr_owned := _towers_owned_by_local()
+			if twr_owned >= mission_towers_total and not bool(objectives_done.get("towers_5g", false)):
+				objectives_done["towers_5g"] = true
+				economy.deliver(0, 150, pos)
+				panel.show_message("Доп. задание выполнено: обе вышки 5G захвачены (+150 кр.)!")
+				if is_instance_valid(campaign_director):
+					campaign_director.on_metro_captured()
+		_refresh_objectives()
+		return
+	if mine and not pvp_mode and not objectives_done.metro:
+		objectives_done.metro = true
+		economy.deliver(0, 150, pos)
+		panel.show_message("Задача выполнена: Станция метро захвачена (+150 кр.)!")
+		if is_instance_valid(campaign_director):
+			campaign_director.on_metro_captured()
+
+
+func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
+	MetroMap.animate_door_open($Scenery, idx)
+	last_event_pos = center
+	panel.add_ping(center, Color("#6ef0ba"))
+	tactics.add_popup(center + Vector3.UP * 2.0, "ГЕРМОДВЕРЬ ОТКРЫТА!", Color("#6ef0ba"))
+	panel.show_message("%s открыта! Проход по тоннелю свободен." % title)
+	if is_instance_valid(rig): rig.shake(0.75, center)
+	if is_instance_valid(sound): sound.play("build", -4.0)
+	if is_instance_valid(campaign_director):
+		campaign_director.on_door_opened()
+
+func _on_unit_promoted(unit_id: int, rank: int, pos: Vector3) -> void:
+	var u: Dictionary = combat.units.get(unit_id, {})
+	var u_fac: int = int(u.get("faction", economy.faction))
+	var titles: PackedStringArray = PackedStringArray(["", "МИКРО-БЛОГЕР I", "ТОП-СТРИМЕР II", "ЛЕГЕНДА ТИКТОКА III"]) if u_fac == 0 else PackedStringArray(["", "МИДЛ I", "СЕНЬОР II", "ТИМЛИД С ИПОТЕКОЙ III"])
+	tactics.add_popup(pos, titles[clampi(rank, 0, 3)], Color("#ffd95e"))
+	if is_instance_valid(hud) and not u.is_empty() and int(u.team) == local_team:
+		hud.add_feed("%s — %s" % [str(combat.DATA[u.kind].title), titles[clampi(rank, 0, 3)]], Color("#ffd95e"), "rank")
+	troops.emote_unit(unit_id, "promote")
+	if is_instance_valid(troops) and is_instance_valid(troops.effects):
+		troops.effects.spawn_promotion(pos)
+	if is_instance_valid(sound): sound.play("promotion", -4.5)
+
+func _on_vehicle_wrecked(pos: Vector3, _yaw: float, heavy: bool) -> void:
+	if not heavy:
+		return
+	if fog != null and not fog.world_visible(pos):
+		return
+	var toss_quips := ["БАШНЯ НА ОРБИТУ!", "КАСКО НЕ ПОКРОЕТ!", "УЛЕТЕЛ В РЕНОВАЦИЮ!"]
+	var idx := absi(int(round(pos.x + pos.z))) % toss_quips.size()
+	tactics.add_popup(pos + Vector3.UP * 1.1, toss_quips[idx], Color("#ffd95e"))
+
+func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amount: float, team: int, _is_infantry: bool, killed: bool, _hit_dir: Vector3) -> void:
+	if target_type == "building" and team != local_team:
+		_last_enemy_bldg_pos = pos
+	if target_type == "building" and is_instance_valid(base):
+		base.trigger_building_hit(target_id, clampf(amount / 45.0, 0.4, 1.0))
+	elif target_type == "harvester" and is_instance_valid(base):
+		base.trigger_harvester_hit(target_id, clampf(amount / 40.0, 0.4, 1.0))
+	if fog == null or fog.world_visible(pos):
+		tactics.add_damage_popup(pos, amount, amount >= 45.0 or killed, team == local_team)
+	if team == local_team and (target_type == "building" or amount >= 22.0 or killed):
+		tactics.flash_vignette(0.72 if target_type == "building" else 0.42)
+	if killed:
+		if team != local_team and (fog == null or fog.world_visible(pos)):
+			var now_ms := Time.get_ticks_msec()
+			if now_ms - _streak_last_ms <= 3500:
+				_streak_kills += 1
+			else:
+				_streak_kills = 1
+			_streak_last_ms = now_ms
+			if _streak_kills == 2:
+				tactics.add_popup(pos + Vector3.UP * 1.8, "ДВОЙНОЙ ФРАГ!", Color("#ffd85e"))
+			elif _streak_kills == 3:
+				tactics.add_popup(pos + Vector3.UP * 1.9, "МЯСОРУБКА ×3!", Color("#ff9852"))
+				if is_instance_valid(sound): sound.play("streak", -5.0, 1.0, 0.25)
+			elif _streak_kills >= 4:
+				tactics.add_popup(pos + Vector3.UP * 2.0, "ТОТАЛЬНАЯ РЕНОВАЦИЯ ×%d!" % _streak_kills, Color("#ff6842"))
+				if is_instance_valid(sound): sound.play("streak", -4.5, 1.0 + minf(0.25, float(_streak_kills - 3) * 0.06), 0.25)
+				if is_instance_valid(hud):
+					hud.add_feed("Серия фрагов ×%d!" % _streak_kills, Color("#ffd85e"), "streak")
+		if is_instance_valid(hud):
+			if target_type != "unit":
+				var kind_title := "Харвестер" if target_type == "harvester" else "Постройка"
+				if target_type == "building" and economy.buildings.has(target_id):
+					kind_title = str(BaseEconomy.DATA[economy.buildings[target_id].kind].title)
+				hud.add_feed("%s (%s) уничтожено" % [kind_title, "ваше" if team == local_team else "враг"], Color("#ff8765") if team == local_team else Color("#7ef2cc"), "kill")
+			elif combat.units.has(target_id):
+				var ku: Dictionary = combat.units[target_id]
+				var kd: Dictionary = combat.DATA[ku.kind]
+				if bool(kd.get("uber", false)) or str(kd.facility) == "factory":
+					hud.add_feed("%s (%s) уничтожен" % [str(kd.title), "ваш" if team == local_team else "враг"], Color("#ff8765") if team == local_team else Color("#7ef2cc"), "kill")
+
+func _on_combat_exploded(pos: Vector3, heavy: bool) -> void:
+	if not has_node("Scenery"):
+		return
+	if has_node("Scenery/VegetationPlots"):
+		var cleared: int = $Scenery/VegetationPlots.blast_radius(pos, 5.2 if heavy else 2.6)
+		if cleared > 0:
+			if is_instance_valid(troops) and is_instance_valid(troops.effects):
+				troops.effects.spawn_foliage_blast(pos, mini(cleared, 3))
+			if is_instance_valid(sound):
+				sound.play("wood_shatter", -5.5, 1.0, 0.18)
+	var props := HumorProps.blast_props_near($Scenery, pos, 7.5 if heavy else 4.2, 85.0 if heavy else 42.0)
+	if is_instance_valid(ambient_life):
+		ambient_life.on_explosion(pos, heavy)
+	for p: Dictionary in props:
+		var pp: Vector3 = p.pos
+		if is_instance_valid(troops) and is_instance_valid(troops.effects):
+			troops.effects.burst(pp + Vector3.UP * 0.4, bool(p.heavy))
+		if is_instance_valid(sound):
+			sound.play("ruin_collapse", -4.5, 1.15, 0.20)
+		if fog == null or fog.world_visible(pp):
+			tactics.add_popup(pp + Vector3.UP * 1.4, "%s СНЕСЕНО!" % str(p.title), Color("#ffaa55"))
+		if is_instance_valid(hud):
+			hud.add_feed("%s снесено взрывом!" % str(p.title), Color("#ffaa55"), "blast")
+
+func _on_hud_command(cmd: String) -> void:
+	match cmd:
+		"attack_move":
+			if not selected.is_empty():
+				command_mode = "attack_move"
+				_set_status("Атака-движение · ЛКМ или ПКМ по точке на карте (Esc — отмена)", Color("#ff9852"), true)
+				refresh_panel()
+		"hold":
+			if not selected.is_empty():
+				_cmd_hold(selected)
+				if is_instance_valid(sound): sound.play("click", -7.0)
+				_set_status("Отряд удерживает позицию", Color("#ffcf72"))
+		"stop":
+			if not selected.is_empty():
+				_cmd_stop(selected)
+				if is_instance_valid(sound): sound.play("click", -7.0)
+				_set_status("Отряд остановлен")
+		"select_screen":
+			_handle_army_hotkey(KEY_F1)
+		"select_all":
+			_handle_army_hotkey(KEY_F2)
+		"select_harv":
+			_handle_army_hotkey(KEY_F3)
+		"jump_event":
+			_jump_to_event()
+
+func _on_hud_group(num: int, focus_cam: bool) -> void:
+	_handle_group_key(num, false)
+	if focus_cam and not selected.is_empty():
+		var center := Vector3.ZERO
+		for uid in selected:
+			center += Vector3(combat.units[uid].pos)
+		rig.glide_to(center / float(selected.size()))
+
+func _on_hud_unit(uid: int, filter_kind: bool) -> void:
+	var u: Dictionary = combat.units.get(uid, {})
+	if u.is_empty() or int(u.team) != local_team:
+		return
+	if filter_kind:
+		selected.clear()
+		for other: Dictionary in combat.units.values():
+			if int(other.team) == local_team and str(other.kind) == str(u.kind):
+				selected.append(int(other.id))
+	else:
+		if selected.size() == 1 and int(selected[0]) == uid:
+			rig.glide_to(Vector3(u.pos))
+		else:
+			selected.assign([uid])
+			rig.glide_to(Vector3(u.pos))
+	if is_instance_valid(sound): sound.play("click", -8.0)
+	_selection_changed()
+
+func _on_environment_damaged(ruin_idx: int, rect: Rect2i, center: Vector3, destroyed: bool) -> void:
+	if destroyed:
+		DistrictArt.hide_ruin($Scenery, ruin_idx)
+		if has_node("Scenery/VegetationPlots"):
+			$Scenery/VegetationPlots.clear_footprint(rect)
+		if is_instance_valid(troops) and is_instance_valid(troops.effects):
+			troops.effects.burst(center + Vector3.UP * 0.5, true)
+			troops.effects.spawn_building_collapse(center, Vector2(rect.size) * float(grid.STEP))
+		if is_instance_valid(rig):
+			rig.shake(0.85, center)
+		if is_instance_valid(sound):
+			sound.play("ruin_collapse", -2.5, 1.0, 0.25)
+			sound.notify_combat(0.5)
+		if fog == null or fog.world_visible(center):
+			tactics.add_popup(center + Vector3.UP * 1.5, "ЗДАНИЕ ОБРУШЕНО!", Color("#ff9852"))
+		if is_instance_valid(hud):
+			hud.add_feed("Квартал обрушен артогнём!", Color("#ff9852"), "collapse")
+		refresh_panel()
+	else:
+		if is_instance_valid(troops) and is_instance_valid(troops.effects) and (fog == null or fog.world_visible(center)):
+			troops.effects.spawn_rubble_chip(center)
+			if is_instance_valid(sound):
+				sound.play("hit_armor", -7.5 + sound.atten_for(center), 0.68, 0.14)
+
+func _on_ability_triggered(kind: String, pos: Vector3, team: int) -> void:
+	last_event_pos = pos
+	panel.add_ping(pos, Color("#4affdf") if kind == "emp" else Color("#ff9852"))
+	if kind == "emp":
+		if team == local_team:
+			fog.add_reveal(pos, 6, 10.0)
+			panel.show_message("EMP-дроны отключили врагу Wi-Fi и технику!")
+		else:
+			panel.show_message("Враг применил EMP-дроны! Техника и турели под угрозой!")
+			if is_instance_valid(hud):
+				hud.add_feed("Враг применил EMP-дроны!", Color("#ff7c68"), "alert")
+		if is_instance_valid(troops) and is_instance_valid(troops.effects):
+			troops.effects.spawn_emp_dome(pos, 11.5)
+		if is_instance_valid(rig): rig.shake(0.85, pos)
+		tactics.add_popup(pos, "ВАЙ-ФАЙ ЛЁГ! (EMP)", Color("#4affdf"))
+		if is_instance_valid(sound): sound.play("emp", -3.5)
+	else:
+		if team == local_team:
+			panel.show_message("Артудар ЖКХ: плановое отключение вражеской базы!")
+		else:
+			panel.show_message("ТРЕВОГА: Вражеский артудар ЖКХ по позициям!")
+			if is_instance_valid(hud):
+				hud.add_feed("ТРЕВОГА: Вражеский артудар ЖКХ!", Color("#ff7c68"), "alert")
+		if is_instance_valid(troops) and is_instance_valid(troops.effects):
+			troops.effects.spawn_artillery_beacon(pos)
+		tactics.add_popup(pos, "ПЛАТЁЖКА ЖКХ!", Color("#ff9852"))
+		if is_instance_valid(rig): rig.shake(0.95, pos)
+		if is_instance_valid(sound): sound.play("alert", -4.0)
+
+func _actor_title(kind: String, actor: Dictionary) -> String:
+	var k: String = str(actor.get("kind", ""))
+	if kind == "unit" and combat.DATA.has(k):
+		return str(combat.DATA[k].title)
+	if kind == "building" and BaseEconomy.DATA.has(k):
+		return BaseEconomy.building_title(k, int(actor.get("faction", 0)))
+	if kind == "harvester":
+		return "Харвестер"
+	return "Цель"
+
+func _find_enemy_near(world_pos: Vector3, max_unit_r: float = 2.2, screen_pos: Vector2 = Vector2(-1.0, -1.0)) -> Dictionary:
+	var best_score := INF
+	var best := {}
+	var has_screen := screen_pos.x >= 0.0 and is_instance_valid(rig) and is_instance_valid(rig.camera)
+	for u: Dictionary in combat.units.values():
+		var uid: int = int(u.id)
+		if int(u.team) == local_team or not fog.entity_visible("unit", uid):
+			continue
+		var up: Vector3 = Vector3(u.pos)
+		var d: float = Vector2(up.x - world_pos.x, up.z - world_pos.z).length()
+		var scr_d := INF
+		if has_screen and not rig.camera.is_position_behind(up + Vector3.UP * 0.75):
+			scr_d = rig.camera.unproject_position(up + Vector3.UP * 0.75).distance_to(screen_pos)
+		if d <= max_unit_r or scr_d <= 34.0:
+			var sc: float = minf(d, scr_d * 0.055)
+			if sc < best_score:
+				best_score = sc
+				best = {"kind": "unit", "id": uid, "actor": u, "pos": up}
+	for h: Dictionary in economy.harvesters.values():
+		var hid: int = int(h.id)
+		if int(h.team) == local_team or not fog.entity_visible("harvester", hid):
+			continue
+		var hp: Vector3 = Vector3(h.pos)
+		var d: float = Vector2(hp.x - world_pos.x, hp.z - world_pos.z).length()
+		var scr_d := INF
+		if has_screen and not rig.camera.is_position_behind(hp + Vector3.UP * 0.85):
+			scr_d = rig.camera.unproject_position(hp + Vector3.UP * 0.85).distance_to(screen_pos)
+		if d <= max_unit_r + 0.35 or scr_d <= 36.0:
+			var sc: float = minf(d, scr_d * 0.055) + 0.10
+			if sc < best_score:
+				best_score = sc
+				best = {"kind": "harvester", "id": hid, "actor": h, "pos": hp}
+	for b: Dictionary in economy.buildings.values():
+		var bid: int = int(b.id)
+		if int(b.team) == local_team or not fog.entity_visible("building", bid):
+			continue
+		var bp: Vector3 = combat._motion.target_position(b)
+		var sep: float = combat._motion.separation(world_pos, b)
+		var scr_d := INF
+		if has_screen and not rig.camera.is_position_behind(bp + Vector3.UP * 1.1):
+			scr_d = rig.camera.unproject_position(bp + Vector3.UP * 1.1).distance_to(screen_pos)
+		if sep <= 1.05 or scr_d <= 42.0:
+			var sc: float = minf(sep, scr_d * 0.055) + 0.35
+			if sc < best_score:
+				best_score = sc
+				best = {"kind": "building", "id": bid, "actor": b, "pos": bp}
+	return best
+
+func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queue_wp: bool = false, screen_pos: Vector2 = Vector2(-1.0, -1.0)) -> void:
+	if command_mode == "ability":
+		command_mode = ""
+		if is_instance_valid(hud): hud.clear_sticky_toast()
+		if _cmd_ability(hit.position):
+			troops.order_marker(hit.position, true)
+			_set_status("%s применена!" % combat.ability_title(local_team), Color("#4affdf"))
+			refresh_panel()
+		return
+	if selected.is_empty():
+		if pick_type == "building" and economy.buildings.has(pick_id) and int(economy.buildings[pick_id].get("team", 0)) == local_team:
+			var rcell := grid.world_to_cell(hit.position)
+			if _cmd_rally(pick_id, rcell):
+				troops.order_marker(grid.cell_center(rcell), false)
+				if is_instance_valid(sound): sound.play("order", -7.0)
+				_set_status("Точка сбора установлена · [%d, %d]" % [rcell.x, rcell.y], Color("#66b8ff"))
+			else:
+				_set_status("Выберите проходимую клетку для точки сбора", Color("#ff8765"))
+			return
+		if pick_type == "harvester" and economy.harvesters.has(pick_id) and int(economy.harvesters[pick_id].get("team", 0)) == local_team:
+			var ruin_idx := _ruin_from_click(hit.position, ray)
+			if ruin_idx >= 0:
+				if _cmd_h_demo(pick_id, ruin_idx):
+					troops.order_marker(grid.ruin_center(ruin_idx), true)
+					if is_instance_valid(sound): sound.play("order", -6.0)
+					_set_status("Реновация пошла! Жильцов расселим в Новую Москву", Color("#ffd95e"))
+				else:
+					_set_status("К этой постройке нет проезда для харвестера", Color("#ff8765"))
+				return
+			var target_cell := grid.world_to_cell(hit.position)
+			if grid.kind_at(target_cell) == grid.Tile.LITHIUM and _cmd_h_mine(pick_id, target_cell):
+				troops.order_marker(grid.cell_center(target_cell), false)
+				if is_instance_valid(sound): sound.play("order", -6.0)
+				_set_status("Харвестер направлен на добычу лития", Color("#88f5c8"))
+			else:
+				_set_status("ПКМ по старому дому — снести под застройку, по литию — добывать", Color("#a8b8b4"))
+		return
+	var collider: CollisionObject3D = hit.collider
+	var target_kind := ""
+	var target_id := -1
+	var actor := {}
+	if collider.has_meta("pick_type"):
+		target_kind = str(collider.get_meta("pick_type"))
+		target_id = int(collider.get_meta("pick_id"))
+		actor = _record(target_kind, target_id)
+		# Prefer an enemy overlapping a friendly building apron or right under the cursor
+		if not actor.is_empty() and int(actor.get("team", 0)) == local_team:
+			var over_enemy := _find_enemy_near(hit.position, 2.2, screen_pos)
+			if not over_enemy.is_empty():
+				target_kind = str(over_enemy.kind)
+				target_id = int(over_enemy.id)
+				actor = over_enemy.actor
+	else:
+		var snap_r := 1.85 if command_mode == "attack_move" else 2.2
+		var near_enemy := _find_enemy_near(hit.position, snap_r, screen_pos)
+		if not near_enemy.is_empty():
+			target_kind = str(near_enemy.kind)
+			target_id = int(near_enemy.id)
+			actor = near_enemy.actor
+	if not target_kind.is_empty() and not actor.is_empty() and fog.entity_visible(target_kind, target_id):
+		var enemy: bool = int(actor.get("team", 0)) != local_team
+		var mark_pos: Vector3 = combat._motion.target_position(actor)
+		if _cmd_target(selected, target_kind, target_id):
+			command_mode = ""
+			if is_instance_valid(hud): hud.clear_sticky_toast()
+			troops.order_marker(mark_pos, enemy)
+			if is_instance_valid(sound): sound.play("attack_order" if enemy else "order", -5.0 if enemy else -6.0)
+			_bark(enemy)
+			if enemy:
+				_set_status("Атака цели: %s" % _actor_title(target_kind, actor), Color("#ff795e"))
+			else:
+				_set_status("Сеньор-инженер пошёл фиксить баги", Color("#6ef0ba"))
+			return
+		elif enemy:
+			status.text = "Для атаки этого бойца выберите вооружённый отряд"
+			return
+		# Clicked on a friendly unit/building with combat units selected: treat click as a ground move order.
+	var cell := grid.world_to_cell(hit.position)
+	var exploring := grid.is_inside(cell) and not fog.cell_visible(cell)
+	if exploring and not grid.is_walkable(cell):
+		cell = _scouting_approach(cell)
+	var is_amove := command_mode == "attack_move"
+	command_mode = ""
+	if is_instance_valid(hud): hud.clear_sticky_toast()
+	var moved: bool = _cmd_amove(selected, cell, queue_wp) if is_amove else _cmd_move(selected, cell, queue_wp)
+	if moved:
+		troops.order_marker(grid.cell_center(cell), is_amove)
+		if is_instance_valid(sound): sound.play("attack_order" if is_amove else "order", -7.0)
+		_bark(is_amove)
+		status.text = "Добавлена точка маршрута [%d, %d]" % [cell.x, cell.y] if queue_wp else ("Атака-движение · [%d, %d]" % [cell.x, cell.y] if is_amove else ("Отряд ушёл ловить сеть в туман" if exploring else "Отряд движется · клетка [%d, %d]" % [cell.x,cell.y]))
+	else:
+		_set_status("Выберите другую точку для разведки" if exploring else "До этой клетки нет прохода", Color("#ff8765"))
+
+func _scouting_approach(goal: Vector2i) -> Vector2i:
+	# A click in the shroud may land on a rooftop. Approach its perimeter.
+	for radius in range(1,5):
+		for z in range(-radius,radius+1):
+			for x in range(-radius,radius+1):
+				var cell := goal + Vector2i(x,z)
+				if maxi(absi(x),absi(z)) == radius and grid.is_walkable(cell):
+					return cell
+	return NO_CELL
+
+func _place(cell: Vector2i) -> void:
+	var anchor := preview_anchor(cell,tool)
+	var check := _assess_site(anchor)
+	if not check.ok:
+		_set_status(check.reason, Color("#ff8765"), true)
+		return
+	var kind := tool
+	if not _cmd_place(kind,anchor):
+		_set_status(economy.notice, Color("#ff8765"), true)
+		return
+	if is_instance_valid(sound): sound.play("build", -5.0)
+	base.sync()
+	if kind in ["slab", "wall", "mine"]:
+		_set_status("%s размещена · можно продолжать установку или ПКМ для отмены" % BaseEconomy.DATA[kind].title, Color("#88f5c8"), true)
+	else:
+		cancel_tool()
+		for b: Dictionary in economy.buildings.values():
+			if b.rect.position == anchor and b.kind == kind:
+				pick_id = b.id
+				pick_type = "building"
+				break
+		_set_status("Начато строительство · %s" % BaseEconomy.DATA[kind].title, Color("#88f5c8"))
+
+func reset_route() -> void:
+	queries.clear()
+	start_cell = NO_CELL
+	finished = false
+	trace.multimesh.instance_count = 0
+	origin_marker.hide()
+	end_marker.hide()
+	status.text = FIRST_PROMPT
+
+func choose_cell(cell: Vector2i) -> void:
+	if not fog.cell_visible(cell):
+		status.text = "Для осмотра местности нужен обзор"
+		return
+	if not grid.is_inside(cell) or not grid.is_walkable(cell):
+		var names := {
+			"kremlin": "Московский Кремль · парковка строго по пропускам",
+			"basil": "Собор Василия Блаженного · здесь ловит 5G и туристы",
+			"gum": "ГУМ · мороженое за 150 кр., лития не завезли",
+			"mausoleum": "Мавзолей · до 13:00, перерыв на вечность",
+			"vysotka": "Сталинская высотка · однушка от 90 млн кр.",
+			"pavilion": "Павильон у Патриарших · 5G-вышка под глушилкой ТСЖ",
+			"krylov": "Памятник Крылову · басня о зумерах и ипотеке",
+			"cafe_row": "Малая Бронная · лавандовый раф по цене аренды",
+			"mid_tower": "Высотка МИДа · в коридорах застрял 1998-й год",
+			"arbat_stage": "Сцена Старого Арбата · штраф за децибелы после 23:00",
+			"city_fed": "Башня «Федерация» · майнинг-ферма на 92-м этаже",
+			"city_evo": "Башня «Эволюция» · закручена по спирали выгорания",
+			"city_datacenter": "Дата-центр Сити · кулеры гудят громче ипотеки",
+			"zil_tower40": "Долгострой «ЗИЛ-40» · сдача объекта перенесена в вечность",
+			"zil_crane": "Башенный кран ЗИЛа · поднимает цены на стройматериалы",
+			"zil_hall": "Цех ЗИЛа · внутри чинят каршеринги синей изолентой",
+			"mkad_ikea": "Гипермаркет у МКАДа · выход только через отдел штор",
+			"mkad_warehouse": "Склад-терминал МКАДа · всё на палетах и накладных",
+			"vdnh_arch": "Арка ВДНХ · вход по QR-коду с прошлого года",
+			"vdnh_fountain": "Фонтан «Дружба тарифов» · бьёт прямо по кошельку",
+			"vdnh_rocket": "Ракета «Восток» · готовится к эвакуации от ЖКХ",
+			"ostankino_tower": "Останкинская башня · раздаёт Wi-Fi и панические атаки",
+			"ostankino_studio": "Телецентр Останкино · прямой эфир переносится",
+			"msu_main": "Главное здание МГУ · шпиль достаёт до пробок на Садовом",
+			"msu_overlook": "Смотровая Воробьёвых гор · вид на горящую Москву",
+			"kremlin_spasskaya": "Спасская башня · куранты отсчитывают дедлайн",
+			"kremlin_basil": "Собор на площади · туристов больше, чем юнитов",
+			"ai_citadel": "Цитадель Роскомнадзор-тян · сервер блокировок и капремонта"
+		}
+		var info_msg := "Проезд закрыт · выберите соседнюю улицу"
+		if grid.kind_at(cell) == grid.Tile.WATER:
+			if map_id == "patriki":
+				info_msg = "Патриарший пруд · лебеди на месте, самокатам вход воспрещён"
+			elif map_id == "ostankino":
+				info_msg = "Останкинский пруд · вброд не пройти, ищите мост"
+			else:
+				info_msg = "Москва-река · вброд только после корпоратива, ищите мост"
+		else:
+			for id: String in grid.landmark_plots:
+				if grid.landmark_plots[id].has_point(cell):
+					info_msg = str(names.get(id, "Ориентир района · проезд закрыт"))
+					break
+		_set_status(info_msg, Color("#ffd95e"))
+		return
+	if start_cell == NO_CELL or finished:
+		start_cell = cell
+		finished = false
+		end_marker.hide()
+		trace.multimesh.instance_count = 0
+		origin_marker.position = grid.cell_center(cell) + Vector3.UP * 0.17
+		origin_marker.show()
+		status.text = "Старт [%d, %d] · теперь укажите конечную клетку" % [cell.x, cell.y]
+		return
+	if cell == start_cell:
+		status.text = "Начало и конец совпадают · выберите другую клетку"
+		return
+	var path := grid.find_path(grid.cell_center(start_cell), grid.cell_center(cell))
+	for point in path:
+		if not fog.cell_visible(grid.world_to_cell(point)):
+			status.text = "Часть маршрута за пределами обзора"
+			return
+	if path.size() < 2:
+		status.text = "Между этими клетками нет прохода · выберите другую цель"
+		return
+	var distance := draw_route(path)
+	end_marker.position = path[-1] + Vector3.UP * 0.17
+	end_marker.show()
+	finished = true
+	status.text = "Маршрут %.1f м  ·  %d клеток  ·  ЛКМ — начать новый" % [distance, path.size()]
+
+func draw_route(path: PackedVector3Array) -> float:
+	var total := 0.0
+	trace.multimesh.instance_count = path.size() - 1
+	for i in range(path.size() - 1):
+		var delta := path[i + 1] - path[i]
+		var length := delta.length()
+		total += length
+		var basis := Basis(Vector3.UP, atan2(delta.x, delta.z))
+		basis *= Basis.from_scale(Vector3(0.15, 0.05, length + 0.04))
+		var mid := (path[i + 1] + path[i]) * 0.5 + Vector3.UP * 0.15
+		trace.multimesh.set_instance_transform(i, Transform3D(basis, mid))
+	return total
+
+
+# ================================================================ PvP
+func _is_guest() -> bool:
+	return pvp_mode and not pvp_is_host
+
+
+func _send_cmd(d: Dictionary) -> void:
+	if is_instance_valid(pvp_client):
+		pvp_client.send_cmd({"d": Codec.enc(d)})
+
+
+func _ev(name_: String, args: Array) -> void:
+	if is_instance_valid(pvp_client):
+		pvp_client.send_ev({"d": Codec.enc({"s": name_, "a": args})})
+
+
+func _cmd_move(ids: Array, cell: Vector2i, queue_wp: bool = false) -> bool:
+	if _is_guest():
+		if ids.is_empty() or not grid.is_walkable(cell):
+			return false
+		_send_cmd({"a": "move", "ids": ids.duplicate(), "cell": cell, "q": queue_wp})
+		return true
+	return combat.command_move(ids, cell, queue_wp, local_team)
+
+
+func _cmd_amove(ids: Array, cell: Vector2i, queue_wp: bool = false) -> bool:
+	if _is_guest():
+		if ids.is_empty() or not grid.is_walkable(cell):
+			return false
+		_send_cmd({"a": "amove", "ids": ids.duplicate(), "cell": cell, "q": queue_wp})
+		return true
+	return combat.command_attack_move(ids, cell, queue_wp, local_team)
+
+
+func _cmd_target(ids: Array, kind: String, id: int) -> bool:
+	if _is_guest():
+		if ids.is_empty() or _record(kind, id).is_empty():
+			return false
+		_send_cmd({"a": "target", "ids": ids.duplicate(), "k": kind, "id": id})
+		return true
+	return combat.command_target(ids, kind, id, local_team)
+
+
+func _cmd_stop(ids: Array) -> void:
+	if _is_guest():
+		_send_cmd({"a": "stop", "ids": ids.duplicate()})
+	else:
+		combat.command_stop(ids, local_team)
+
+
+func _cmd_hold(ids: Array) -> void:
+	if _is_guest():
+		_send_cmd({"a": "hold", "ids": ids.duplicate()})
+	else:
+		combat.command_hold(ids, local_team)
+
+
+func _cmd_rally(bid: int, cell: Vector2i) -> bool:
+	if _is_guest():
+		var b: Dictionary = economy.buildings.get(bid, {})
+		if b.is_empty() or int(b.team) != local_team or not grid.is_walkable(cell):
+			return false
+		_send_cmd({"a": "rally", "b": bid, "cell": cell})
+		return true
+	return combat.set_rally(bid, cell, local_team)
+
+
+func _cmd_ability(pos: Vector3) -> bool:
+	if _is_guest():
+		if not combat.can_use_ability(local_team):
+			return false
+		combat.ability_cd[local_team] = combat.ability_cooldown_max(local_team)
+		_send_cmd({"a": "ability", "pos": pos})
+		return true
+	return combat.use_ability(pos, local_team)
+
+
+func _cmd_train(kind: String) -> bool:
+	if _is_guest():
+		if not combat.train_reason(kind, local_team).is_empty():
+			return false
+		_send_cmd({"a": "train", "k": kind})
+		return true
+	return combat.train(kind, local_team)
+
+
+func _cmd_harvester() -> bool:
+	if _is_guest():
+		_send_cmd({"a": "harv"})
+		return true
+	return economy.order_harvester(local_team)
+
+
+func _cmd_upgrade(key: String) -> bool:
+	if _is_guest():
+		if int(economy.balances[local_team]) < int(economy.UPGRADES[key].cost) or economy.upgrades[local_team].has(key):
+			return false
+		_send_cmd({"a": "upgrade", "k": key})
+		return true
+	return economy.buy_upgrade(key, local_team)
+
+
+func _cmd_place(kind: String, anchor: Vector2i) -> bool:
+	if _is_guest():
+		if not bool(economy.assess(kind, anchor, local_team).ok):
+			return false
+		_send_cmd({"a": "place", "k": kind, "at": anchor})
+		return true
+	return economy.place(kind, anchor, local_team)
+
+
+func _do_repair(bid: int) -> void:
+	if _is_guest():
+		_send_cmd({"a": "repair", "id": bid})
+	else:
+		economy.toggle_repair(bid, local_team)
+	refresh_panel()
+
+
+func _cmd_sell(bid: int) -> int:
+	if _is_guest():
+		_send_cmd({"a": "sell", "id": bid})
+		return 1
+	return economy.sell_building(bid, local_team)
+
+
+func _cmd_h_mine(hid: int, cell: Vector2i) -> bool:
+	if _is_guest():
+		_send_cmd({"a": "hmine", "id": hid, "cell": cell})
+		return true
+	return economy.command_harvester_mine(hid, cell)
+
+
+func _cmd_h_demo(hid: int, idx: int) -> bool:
+	if _is_guest():
+		_send_cmd({"a": "hdemo", "id": hid, "idx": idx})
+		return true
+	return economy.command_harvester_demolish(hid, idx)
+
+
+func _setup_pvp() -> void:
+	status.text = "PvP 1×1 · соперник: %s" % pvp_opponent_name
+	if not is_instance_valid(pvp_client):
+		return
+	pvp_client.cmd_received.connect(_on_pvp_cmd)
+	pvp_client.snap_received.connect(_on_pvp_snap)
+	pvp_client.ev_received.connect(_on_pvp_ev)
+	pvp_client.chat_received.connect(_on_pvp_chat)
+	pvp_client.peer_left.connect(_on_pvp_peer_left)
+	pvp_client.disconnected.connect(_on_pvp_disconnected)
+	if not pvp_is_host:
+		base.interpolate_remote = true
+		troops.interpolate_remote = true
+		_send_cmd({"a": "ready"})
+		return
+	combat.fired.connect(func(o: Vector3, t: Vector3, w: String, f: int) -> void: _ev("fired", [o, t, w, f]))
+	combat.exploded.connect(func(p: Vector3, h: bool) -> void: _ev("exploded", [p, h]))
+	combat.unit_ready.connect(func(tm: int, k: String) -> void: if tm != local_team: _ev("unit_ready", [tm, k]))
+	combat.unit_promoted.connect(func(uid: int, rk: int, p: Vector3) -> void: _ev("promoted", [uid, rk, p]))
+	combat.ability_triggered.connect(func(k: String, p: Vector3, tm: int) -> void: _ev("ability", [k, p, tm]))
+	combat.vehicle_wrecked.connect(func(p: Vector3, y: float, h: bool) -> void: _ev("wreck", [p, y, h]))
+	combat.building_collapsed.connect(func(c: Vector3, e: Vector2) -> void: _ev("collapse", [c, e]))
+	combat.infantry_blasted.connect(func(p: Vector3, d: Vector3, f: int) -> void: _ev("blasted", [p, d, f]))
+	combat.artillery_incoming.connect(func(p: Vector3) -> void: _ev("shell", [p]))
+	combat.attacked.connect(func(tm: int, p: Vector3) -> void:
+		var now_ms: int = Time.get_ticks_msec()
+		if tm != local_team and now_ms - _last_attack_ev_ms > 1200:
+			_last_attack_ev_ms = now_ms
+			_ev("attacked", [tm, p]))
+	combat.attacker_spotted.connect(func(p: Vector3, tm: int) -> void: if tm != local_team: _ev("spotted", [p, tm]))
+	economy.ruin_cleared.connect(func(i: int, r: Rect2i, c: Vector3, tm: int) -> void: _ev("ruin", [i, r, c, tm]))
+	economy.metro_captured.connect(func(i: int, o: int, p: Vector3) -> void: _ev("metro", [i, o, p]))
+	economy.crate_picked.connect(func(cid: int, tm: int, txt: String, p: Vector3) -> void: _ev("crate", [cid, tm, txt, p]))
+	economy.credits_delivered.connect(func(tm: int, amt: int, p: Vector3) -> void: if tm != local_team: _ev("credits", [tm, amt, p]))
+	economy.building_finished.connect(func(tm: int, k: String) -> void: if tm != local_team: _ev("built", [tm, k]))
+	economy.mine_detonated.connect(func(p: Vector3, tm: int) -> void: _ev("mine", [p, tm]))
+	economy.team_notice.connect(func(tm: int, txt: String) -> void: if tm != local_team: _ev("notice", [txt]))
+
+
+func _advance_pvp(delta: float) -> void:
+	_pvp_elapsed += delta
+	commander.elapsed += delta
+	if pvp_is_host:
+		if not _peer_ready:
+			_wait_peer += delta
+			status.text = "PvP · ждём загрузку соперника…"
+			if _wait_peer > 25.0:
+				_peer_ready = true
+			base.sync()
+			troops.sync(selected)
+			return
+		economy.advance(delta)
+		combat.advance(delta)
+	else:
+		economy.guest_extrapolate(delta)
+		combat.guest_extrapolate(delta)
+		if not _got_snap:
+			_ready_cd -= delta
+			if _ready_cd <= 0.0:
+				_ready_cd = 0.5
+				_send_cmd({"a": "ready"})
+	fog.tick_reveals(delta)
+	sight_time -= delta
+	if sight_time <= 0.0:
+		fog.refresh()
+		sight_time = 0.12
+	for i in range(selected.size() - 1, -1, -1):
+		if not combat.units.has(selected[i]) or combat.units[selected[i]].team != local_team:
+			selected.remove_at(i)
+	if pick_type != "" and not fog.entity_visible(pick_type, pick_id):
+		pick_id = selected[0] if not selected.is_empty() else -1
+		pick_type = "unit" if pick_id >= 0 else ""
+	base.sync()
+	troops.sync(selected)
+	if is_instance_valid(ambient_life):
+		ambient_life.advance(delta)
+	if pvp_is_host:
+		_check_outcome()
+		_snap_accum += delta
+		if _snap_accum >= 0.125 and not match_over:
+			_snap_accum = 0.0
+			_send_snapshot()
+
+
+func _send_snapshot() -> void:
+	_snap_n += 1
+	var slow: bool = _snap_n % 4 == 1
+	var br: Array = []
+	for st: Dictionary in grid.bridge_state:
+		br.append([float(st.hp), bool(st.broken), float(st.rebuild_cd)])
+	var snap: Dictionary = {"eco": economy.export_snapshot(slow), "cmb": combat.export_snapshot(), "br": br,
+		"rn": grid.demolished_ruins.keys(), "dt": 0.125}
+	pvp_client.send_snap({"d": Codec.enc(snap)})
+
+
+func _on_pvp_snap(msg: Dictionary) -> void:
+	if pvp_is_host or match_over:
+		return
+	var s: Dictionary = Codec.dec(msg.get("d", {}))
+	if not s.has("eco"):
+		return
+	_got_snap = true
+	var dt: float = float(s.dt)
+	economy.apply_snapshot(s.eco, dt)
+	combat.apply_snapshot(s.cmb, dt)
+	var br: Array = s.br
+	for i in mini(br.size(), grid.bridge_state.size()):
+		var st: Dictionary = grid.bridge_state[i]
+		var want_broken: bool = bool(br[i][1])
+		if want_broken and not bool(st.broken):
+			st.hp = 1.0
+			grid.damage_bridge(i, 1.0)
+		elif not want_broken and bool(st.broken):
+			grid.repair_bridge(i)
+		st.hp = float(br[i][0])
+		st.rebuild_cd = float(br[i][2])
+	for idx_v: Variant in (s.rn as Array):
+		var idx: int = int(idx_v)
+		if not grid.demolished_ruins.has(idx):
+			grid.demolish_ruin(idx)
+			DistrictArt.hide_ruin($Scenery, idx)
+
+
+func _on_pvp_cmd(msg: Dictionary) -> void:
+	if not pvp_is_host or match_over:
+		return
+	var c: Dictionary = Codec.dec(msg.get("d", {}))
+	var tm := 1
+	var ids: Array = []
+	for raw_id: Variant in (c.get("ids", []) as Array):
+		ids.append(int(raw_id))
+	match str(c.get("a", "")):
+		"ready":
+			_peer_ready = true
+		"move":
+			combat.command_move(ids, c.cell, bool(c.q), tm)
+		"amove":
+			combat.command_attack_move(ids, c.cell, bool(c.q), tm)
+		"target":
+			combat.command_target(ids, str(c.k), int(c.id), tm)
+		"stop":
+			combat.command_stop(ids, tm)
+		"hold":
+			combat.command_hold(ids, tm)
+		"rally":
+			combat.set_rally(int(c.b), c.cell, tm)
+		"ability":
+			combat.use_ability(c.pos, tm)
+		"train":
+			combat.train(str(c.k), tm)
+		"harv":
+			economy.order_harvester(tm)
+		"upgrade":
+			economy.buy_upgrade(str(c.k), tm)
+		"place":
+			economy.place(str(c.k), c.at, tm)
+			base.sync()
+		"repair":
+			economy.toggle_repair(int(c.id), tm)
+		"sell":
+			economy.sell_building(int(c.id), tm)
+			base.sync()
+		"hmine":
+			var h1: Dictionary = economy.harvesters.get(int(c.id), {})
+			if not h1.is_empty() and int(h1.team) == tm:
+				economy.command_harvester_mine(int(c.id), c.cell)
+		"hdemo":
+			var h2: Dictionary = economy.harvesters.get(int(c.id), {})
+			if not h2.is_empty() and int(h2.team) == tm:
+				economy.command_harvester_demolish(int(c.id), int(c.idx))
+
+
+func _on_pvp_ev(msg: Dictionary) -> void:
+	if pvp_is_host:
+		return
+	var ev: Dictionary = Codec.dec(msg.get("d", {}))
+	var a: Array = ev.get("a", [])
+	match str(ev.get("s", "")):
+		"fired":
+			combat.fired.emit(a[0], a[1], str(a[2]), int(a[3]))
+		"exploded":
+			combat.exploded.emit(a[0], bool(a[1]))
+		"unit_ready":
+			combat.unit_ready.emit(int(a[0]), str(a[1]))
+		"promoted":
+			combat.unit_promoted.emit(int(a[0]), int(a[1]), a[2])
+		"ability":
+			combat.ability_triggered.emit(str(a[0]), a[1], int(a[2]))
+		"wreck":
+			combat.vehicle_wrecked.emit(a[0], float(a[1]), bool(a[2]))
+		"collapse":
+			combat.building_collapsed.emit(a[0], a[1])
+		"blasted":
+			combat.infantry_blasted.emit(a[0], a[1], int(a[2]))
+		"shell":
+			combat.artillery_incoming.emit(a[0])
+		"attacked":
+			combat.attacked.emit(int(a[0]), a[1])
+		"spotted":
+			combat.attacker_spotted.emit(a[0], int(a[1]))
+		"ruin":
+			economy.ruin_cleared.emit(int(a[0]), a[1], a[2], int(a[3]))
+		"metro":
+			economy.metro_captured.emit(int(a[0]), int(a[1]), a[2])
+		"crate":
+			economy.crate_picked.emit(int(a[0]), int(a[1]), str(a[2]), a[3])
+		"credits":
+			economy.credits_delivered.emit(int(a[0]), int(a[1]), a[2])
+		"built":
+			economy.building_finished.emit(int(a[0]), str(a[1]))
+		"mine":
+			economy.mine_detonated.emit(a[0], int(a[1]))
+		"notice":
+			economy._notify(str(a[0]))
+		"end":
+			if not match_over:
+				_finish_match(int(a[0]) == local_team)
+
+
+func _on_pvp_peer_left() -> void:
+	if match_over:
+		return
+	panel.show_message("Соперник вышел из матча — техническая победа!")
+	_finish_match(true)
+
+
+func _on_pvp_disconnected(reason: String) -> void:
+	if match_over:
+		return
+	panel.show_message(reason)
+	_finish_match(false)
+
+
+func _build_pvp_chat() -> void:
+	var box := Panel.new()
+	box.name = "PvpChatPanel"
+	box.position = Vector2(24, 24)
+	box.size = Vector2(300, 214)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.066, 0.095, 0.106, 0.88)
+	st.border_width_left = 3
+	st.border_color = Color("#98d5bd")
+	box.add_theme_stylebox_override("panel", st)
+	$SurveyUI.add_child(box)
+	var head := Label.new()
+	head.position = Vector2(12, 7)
+	head.size = Vector2(276, 18)
+	head.text = "PvP 1×1 · против: %s" % pvp_opponent_name
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head.add_theme_font_size_override("font_size", 12)
+	head.add_theme_color_override("font_color", Color("#98d5bd"))
+	box.add_child(head)
+	_chat_box = Label.new()
+	_chat_box.position = Vector2(12, 28)
+	_chat_box.size = Vector2(276, 104)
+	_chat_box.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_chat_box.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_chat_box.clip_text = true
+	_chat_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_chat_box.add_theme_font_size_override("font_size", 11)
+	_chat_box.add_theme_color_override("font_color", Color("#e8e4d3"))
+	_chat_box.text = "Enter — написать · кнопки ниже — быстрые фразы"
+	box.add_child(_chat_box)
+	_chat_input = LineEdit.new()
+	_chat_input.position = Vector2(12, 136)
+	_chat_input.size = Vector2(276, 24)
+	_chat_input.placeholder_text = "Enter — чат"
+	_chat_input.max_length = 120
+	_chat_input.add_theme_font_size_override("font_size", 12)
+	_chat_input.text_submitted.connect(func(txt: String) -> void:
+		_send_chat(txt)
+		_chat_input.clear()
+		_chat_input.release_focus())
+	_chat_input.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventKey and e.pressed and e.keycode == KEY_ESCAPE:
+			_chat_input.release_focus()
+			_chat_input.accept_event())
+	box.add_child(_chat_input)
+	for i in PVP_TAUNTS.size():
+		var b := Button.new()
+		b.text = PVP_TAUNTS[i]
+		b.position = Vector2(12 + (i % 2) * 140, 166 + (i / 2) * 22)
+		b.size = Vector2(136, 20)
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 10)
+		var phrase: String = PVP_TAUNTS[i]
+		b.pressed.connect(func() -> void: _send_chat(phrase))
+		box.add_child(b)
+
+
+func _send_chat(txt: String) -> void:
+	var t: String = txt.strip_edges()
+	if t.is_empty() or not is_instance_valid(pvp_client):
+		return
+	pvp_client.send_chat(t)
+
+
+func _on_pvp_chat(from_team: int, text: String) -> void:
+	var who: String = "Вы" if from_team == local_team else pvp_opponent_name
+	_chat_log.append({"w": who, "x": text})
+	while _chat_log.size() > 7:
+		_chat_log.pop_front()
+	if is_instance_valid(_chat_box):
+		var lines := PackedStringArray()
+		for e: Dictionary in _chat_log:
+			lines.append("%s: %s" % [e.w, e.x])
+		_chat_box.text = "\n".join(lines)
+	if from_team != local_team:
+		panel.show_message("%s: %s" % [pvp_opponent_name, text])
+		if is_instance_valid(sound):
+			sound.play("click", -6.0)
+
+
+func _focus_chat() -> void:
+	if is_instance_valid(_chat_input):
+		_chat_input.grab_focus()

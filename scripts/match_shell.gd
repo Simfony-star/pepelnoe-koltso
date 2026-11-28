@@ -1,0 +1,503 @@
+extends Node
+
+const District := preload("res://scenes/district.tscn")
+const Match := preload("res://scripts/main.gd")
+const Menu := preload("res://scripts/match_menu.gd")
+const StatsStore := preload("res://scripts/stats_store.gd")
+const PvpClient := preload("res://scripts/pvp_client.gd")
+const CampaignData := preload("res://scripts/campaign_data.gd")
+const CampaignStore := preload("res://scripts/campaign_store.gd")
+const CampaignMap := preload("res://scripts/campaign_map.gd")
+const CampaignBriefing := preload("res://scripts/campaign_briefing.gd")
+const SYNDICATE_STEALTH: Array[String] = [
+	"res://assets/music/syndicate_stealth_1.mp3",
+	"res://assets/music/syndicate_stealth_2.mp3",
+]
+const SYNDICATE_MAIN: Array[String] = [
+	"res://assets/music/syndicate_main_1.mp3",
+	"res://assets/music/syndicate_main_2.mp3",
+]
+const SYNDICATE_COMBAT: Array[String] = [
+	"res://assets/music/syndicate_combat_1.mp3",
+	"res://assets/music/syndicate_combat_2.mp3",
+]
+const F7_BOSS_TRACK := "res://assets/music/f7_boss_theme.mp3"
+
+@onready var battlefield: Node = $Battlefield
+@onready var menu: Menu = $FrontEnd/MatchMenu
+var campaign_map: Control
+var campaign_briefing: Control
+var campaign_mission_id := ""
+var game: Match
+var music_player: AudioStreamPlayer
+var music_tween: Tween
+var campaign_music_player: AudioStreamPlayer
+var campaign_music_tween: Tween
+var battle_music_player: AudioStreamPlayer
+var battle_music_tween: Tween
+var _battle_playlist: Array[String] = []
+var _battle_track_idx := 0
+var _audio_unlocked := false
+var music_muted := false
+var music_volume := 0.72
+var battle_muted := false
+var music_context := "menu"
+var _radio_duck := false
+var _pending_campaign_result: Dictionary = {}
+var in_menu := true
+var loading := false
+var faction := 0
+var difficulty := 1
+var survival_mode := false
+var pvp_client: Node
+var pvp_active := false
+var pvp_info: Dictionary = {}
+
+func _ready() -> void:
+	menu.campaign_requested.connect(_open_campaign_map)
+	menu.start_requested.connect(func(side: int, level: int, survival: bool) -> void:
+		campaign_mission_id = ""
+		start_match(side, level, survival))
+	menu.restart_requested.connect(_restart)
+	menu.menu_requested.connect(open_menu)
+	menu.campaign_next_requested.connect(func(next_id: String) -> void:
+		menu.hide()
+		music_context = "briefing"
+		_apply_music(true)
+		campaign_briefing.set_muted(music_muted)
+		campaign_briefing.start_sequence(next_id, "briefing", true))
+	menu.campaign_map_requested.connect(_open_campaign_map)
+	menu.music_toggled.connect(_toggle_music)
+	_setup_campaign_ui()
+	pvp_client = PvpClient.new()
+	pvp_client.name = "PvpClient"
+	add_child(pvp_client)
+	menu.pvp_quick_requested.connect(func(f: int) -> void: pvp_client.request_quick(f, _pvp_name()))
+	menu.pvp_create_requested.connect(func(f: int) -> void: pvp_client.request_create(f, _pvp_name()))
+	menu.pvp_join_requested.connect(func(code: String, f: int) -> void: pvp_client.request_join(code, f, _pvp_name()))
+	menu.pvp_cancel_requested.connect(func() -> void: pvp_client.leave_room())
+	pvp_client.waiting.connect(func(mode: String, code: String) -> void: menu.set_pvp_waiting(mode, code))
+	pvp_client.room_error.connect(func(msg: String) -> void: menu.set_pvp_error(msg))
+	pvp_client.disconnected.connect(func(reason: String) -> void:
+		if in_menu and not loading:
+			menu.set_pvp_error(reason))
+	pvp_client.matched.connect(start_pvp_match)
+	_setup_music()
+
+# Menu & campaign music are ordinary Godot players on every platform. The web build ships
+# both .mp3 tracks inside the .pck, so no page-level JavaScript is involved.
+func _input(event: InputEvent) -> void:
+	if _audio_unlocked:
+		return
+	if event is InputEventMouseButton or event is InputEventKey or event is InputEventScreenTouch:
+		if event.is_pressed():
+			_audio_unlocked = true
+			if music_context == "menu" and not music_muted and music_volume > 0.01 and is_instance_valid(music_player):
+				if not music_player.playing:
+					_apply_music(false)
+				elif OS.has_feature("web") and music_player.get_playback_position() < 0.05:
+					music_player.stop()
+					_apply_music(false)
+
+func _setup_music() -> void:
+	var stream: AudioStream = load("res://assets/menu_theme.mp3")
+	if stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = true
+		music_player = AudioStreamPlayer.new()
+		music_player.name = "MenuMusic"
+		music_player.bus = &"Master"
+		music_player.stream = stream
+		add_child(music_player)
+	var cstream: AudioStream = load("res://assets/campaign_theme.mp3")
+	if cstream is AudioStreamMP3:
+		(cstream as AudioStreamMP3).loop = true
+		campaign_music_player = AudioStreamPlayer.new()
+		campaign_music_player.name = "CampaignMusic"
+		campaign_music_player.bus = &"Master"
+		campaign_music_player.stream = cstream
+		add_child(campaign_music_player)
+	battle_music_player = AudioStreamPlayer.new()
+	battle_music_player.name = "BattleMusic"
+	battle_music_player.bus = &"Master"
+	add_child(battle_music_player)
+	battle_music_player.finished.connect(_on_battle_track_finished)
+	music_context = "menu"
+	_apply_music(false)
+
+func _toggle_music() -> void:
+	music_muted = not music_muted
+	menu.set_music_muted(music_muted)
+	if is_instance_valid(campaign_briefing):
+		campaign_briefing.set_muted(music_muted)
+	_apply_music(false)
+
+func _setup_campaign_ui() -> void:
+	var fe := $FrontEnd
+	campaign_map = CampaignMap.new()
+	campaign_map.name = "CampaignMap"
+	campaign_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	campaign_map.hide()
+	fe.add_child(campaign_map)
+	campaign_map.back_requested.connect(func() -> void:
+		campaign_map.hide()
+		music_context = "menu"
+		_apply_music(true)
+		menu.show_start())
+	campaign_map.briefing_requested.connect(func(mid: String, launch_after: bool) -> void:
+		campaign_map.hide()
+		music_context = "briefing"
+		_apply_music(true)
+		campaign_briefing.set_muted(music_muted)
+		campaign_briefing.start_sequence(mid, "briefing", launch_after))
+	campaign_map.quick_start_requested.connect(start_campaign_mission)
+
+	campaign_briefing = CampaignBriefing.new()
+	campaign_briefing.name = "CampaignBriefing"
+	campaign_briefing.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	campaign_briefing.hide()
+	fe.add_child(campaign_briefing)
+	campaign_briefing.finished.connect(func(launch_battle: bool, mid: String) -> void:
+		if launch_battle:
+			start_campaign_mission(mid)
+		elif not _pending_campaign_result.is_empty():
+			var res: Dictionary = _pending_campaign_result.duplicate()
+			_pending_campaign_result.clear()
+			campaign_briefing.hide()
+			music_context = "campaign_map"
+			_apply_music(true)
+			menu.show_campaign_result(res)
+		else:
+			_open_campaign_map())
+	campaign_briefing.cancelled.connect(func() -> void:
+		if not _pending_campaign_result.is_empty():
+			var res: Dictionary = _pending_campaign_result.duplicate()
+			_pending_campaign_result.clear()
+			campaign_briefing.hide()
+			music_context = "campaign_map"
+			_apply_music(true)
+			menu.show_campaign_result(res)
+		else:
+			_open_campaign_map())
+
+func _open_campaign_map() -> void:
+	menu.hide()
+	if is_instance_valid(campaign_briefing):
+		campaign_briefing.hide()
+	battle_muted = false
+	_radio_duck = false
+	music_context = "campaign_map"
+	_apply_music(true)
+	if is_instance_valid(campaign_map):
+		campaign_map.refresh()
+		campaign_map.show()
+
+func start_campaign_mission(mid: String) -> void:
+	var m := CampaignData.get_mission(mid)
+	if m.is_empty():
+		return
+	campaign_mission_id = mid
+	var side := int(CampaignStore.load_progress().get("last_faction", 0)) if int(m.faction) == 2 else int(m.faction)
+	CampaignStore.set_last(side, mid)
+	if is_instance_valid(campaign_map):
+		campaign_map.hide()
+	if is_instance_valid(campaign_briefing):
+		campaign_briefing.hide()
+	var m_diff := int(m.get("difficulty", 1))
+	start_match(side, m_diff, false)
+
+func _build_battle_playlist(side: int, mid: String, survival: bool) -> Array[String]:
+	if side != 0:
+		return []
+	if mid in ["z1", "z2", "z6"]:
+		return [SYNDICATE_STEALTH[0], SYNDICATE_STEALTH[1], SYNDICATE_MAIN[0], SYNDICATE_MAIN[1]]
+	if survival or mid in ["z4", "z5", "f7"]:
+		return [SYNDICATE_COMBAT[0], SYNDICATE_COMBAT[1], SYNDICATE_MAIN[0], SYNDICATE_MAIN[1]]
+	return [SYNDICATE_MAIN[0], SYNDICATE_MAIN[1], SYNDICATE_COMBAT[0], SYNDICATE_STEALTH[0], SYNDICATE_COMBAT[1], SYNDICATE_STEALTH[1]]
+
+func _load_battle_track(idx: int) -> bool:
+	if not is_instance_valid(battle_music_player) or idx < 0 or idx >= _battle_playlist.size():
+		return false
+	var stream: AudioStream = load(_battle_playlist[idx])
+	if not (stream is AudioStreamMP3):
+		return false
+	(stream as AudioStreamMP3).loop = false
+	battle_music_player.stream = stream
+	return true
+
+func _on_battle_track_finished() -> void:
+	if music_context != "battle" or _battle_playlist.is_empty():
+		return
+	if music_muted or battle_muted or music_volume <= 0.01:
+		return
+	_battle_track_idx = (_battle_track_idx + 1) % _battle_playlist.size()
+	if _load_battle_track(_battle_track_idx):
+		_apply_music(true)
+
+func _on_boss_phase_started() -> void:
+	if not is_instance_valid(game):
+		return
+	if ResourceLoader.exists(F7_BOSS_TRACK):
+		_battle_playlist = [F7_BOSS_TRACK]
+		if is_instance_valid(battle_music_player):
+			battle_music_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	else:
+		_battle_playlist = [SYNDICATE_COMBAT[0], SYNDICATE_COMBAT[1], SYNDICATE_MAIN[0]]
+	_battle_track_idx = 0
+	if is_instance_valid(game.sound):
+		game.sound.has_battle_music = true
+		game.sound._apply_volumes()
+	if _load_battle_track(0):
+		if ResourceLoader.exists(F7_BOSS_TRACK) and battle_music_player.stream is AudioStreamMP3:
+			(battle_music_player.stream as AudioStreamMP3).loop = true
+		music_context = "battle"
+		battle_music_player.stop()
+		_apply_music(true)
+
+func _apply_music(smooth: bool = true) -> void:
+	var audible := (not music_muted) and music_volume > 0.01
+	var base_db := -8.0 + linear_to_db(clampf(music_volume / 0.72, 0.01, 1.5))
+	var menu_active := audible and (music_context == "menu")
+	var camp_active := audible and (music_context == "campaign_map" or music_context == "briefing")
+	var camp_db := base_db - (3.0 if music_context == "briefing" else 0.0)
+	var battle_audible := audible and (not battle_muted)
+	var battle_active := battle_audible and (music_context == "battle") and is_instance_valid(battle_music_player) and battle_music_player.stream != null
+	var boss_boost := 2.0 if (_battle_playlist.size() == 1 and _battle_playlist[0] == F7_BOSS_TRACK) else 0.0
+	var battle_db := base_db - 2.5 + boss_boost - (7.5 if _radio_duck else 0.0)
+	_apply_track(music_player, menu_active, base_db, smooth, "menu")
+	_apply_track(campaign_music_player, camp_active, camp_db, smooth, "campaign")
+	_apply_track(battle_music_player, battle_active, battle_db, smooth, "battle")
+
+func _apply_track(player: AudioStreamPlayer, active: bool, target_db: float, smooth: bool, slot: String) -> void:
+	if not is_instance_valid(player):
+		return
+	var tw: Tween = campaign_music_tween if slot == "campaign" else (battle_music_tween if slot == "battle" else music_tween)
+	if tw != null and tw.is_valid():
+		tw.kill()
+	if not active:
+		if not player.playing:
+			return
+		if smooth:
+			tw = create_tween()
+			tw.tween_property(player, "volume_db", -45.0, 0.45)
+			tw.tween_callback(player.stop)
+		else:
+			player.stop()
+		if slot == "campaign":
+			campaign_music_tween = tw
+		elif slot == "battle":
+			battle_music_tween = tw
+		else:
+			music_tween = tw
+		return
+	if not player.playing:
+		player.volume_db = -34.0 if smooth else target_db
+		player.play()
+	if smooth:
+		tw = create_tween()
+		tw.tween_property(player, "volume_db", target_db, 0.45)
+	else:
+		player.volume_db = target_db
+	if slot == "campaign":
+		campaign_music_tween = tw
+	elif slot == "battle":
+		battle_music_tween = tw
+	else:
+		music_tween = tw
+
+func _pvp_name() -> String:
+	return "Игрок %d" % (randi() % 900 + 100)
+
+func start_pvp_match(info: Dictionary) -> void:
+	if loading or not in_menu:
+		return
+	pvp_info = info
+	pvp_active = true
+	var team: int = int(info.get("team", 0))
+	var my_f: int = int(info.f0) if team == 0 else int(info.f1)
+	start_match(my_f, 1, false)
+
+func start_match(side: int, level: int = 1, survival: bool = false) -> void:
+	if not pvp_active:
+		pvp_client.leave_room()
+	if loading or (is_instance_valid(game) and not game.match_over):
+		return
+	loading = true
+	in_menu = false
+	faction = clampi(side, 0, 1)
+	difficulty = clampi(level, 0, 2)
+	survival_mode = survival
+	battle_muted = false
+	_radio_duck = false
+	music_context = "silent"
+	_apply_music(true)
+	var mission_lbl := ""
+	if not pvp_active and not campaign_mission_id.is_empty():
+		var cm := CampaignData.get_mission(campaign_mission_id)
+		if not cm.is_empty():
+			mission_lbl = "%s · %s" % [str(cm.get("code", "")), str(cm.get("title", ""))]
+	menu.show_loading(faction, difficulty, mission_lbl)
+	# Give the browser/WebGL compositor two frames to paint the loading card before heavy scene setup.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_clear_match()
+	menu.set_loading_progress(0.45, "Перекладываем плитку в центре Москвы…")
+	await get_tree().process_frame
+	game = District.instantiate() as Match
+	game.faction = faction
+	game.difficulty = difficulty
+	game.survival_mode = survival_mode
+	game.campaign_mission_id = "" if pvp_active else campaign_mission_id
+	game.initial_music_muted = music_muted
+	game.initial_music_volume = music_volume
+	game.music_volume_changed.connect(func(v: float):
+		music_volume = clampf(v, 0.0, 1.0)
+		_apply_music(false))
+	game.audio_mute_changed.connect(func(m: bool):
+		battle_muted = m
+		_apply_music(false))
+	game.radio_duck_changed.connect(func(d: bool):
+		_radio_duck = d
+		_apply_music(true))
+	if pvp_active:
+		var t: int = int(pvp_info.get("team", 0))
+		var opp_f: int = int(pvp_info.f1) if t == 0 else int(pvp_info.f0)
+		game.pvp_mode = true
+		game.pvp_is_host = t == 0
+		game.local_team = t
+		game.enemy_faction = opp_f
+		game.pvp_client = pvp_client
+		game.pvp_opponent_name = str(pvp_info.n1) if t == 0 else str(pvp_info.n0)
+	game.match_ended.connect(_on_match_ended)
+	game.boss_phase_started.connect(_on_boss_phase_started)
+	game.restart_requested.connect(_restart)
+	game.menu_requested.connect(open_menu)
+	_battle_playlist = _build_battle_playlist(faction, "" if pvp_active else campaign_mission_id, survival_mode)
+	_battle_track_idx = 0
+	menu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
+	await get_tree().process_frame
+	battlefield.add_child(game)
+	if is_instance_valid(game.sound):
+		game.sound.has_battle_music = not _battle_playlist.is_empty()
+		game.sound._apply_volumes()
+	menu.set_loading_progress(0.92, "Прогреваем шейдеры и отключаем врагу воду…")
+	# Frame the whole map for 1 frame behind the loading screen with ALL units/buildings
+	# temporarily visible + FX shader variants active so landmarks, river, enemy GLBs,
+	# FX alpha/emission shaders, and dynamic OmniLight3D compile up front with zero in-combat hitch.
+	game.rig.camera.size = 96.0
+	game.rig.focus_on(Vector3.ZERO)
+	for view: Dictionary in game.troops.views.values():
+		view.body.visible = true
+	for view: Dictionary in game.base.structures.values():
+		view.body.visible = true
+	for view: Dictionary in game.base.vehicles.values():
+		view.body.visible = true
+	game.troops.effects.prewarm_shaders(Vector3.ZERO)
+	await get_tree().process_frame
+	game.troops.effects.clear()
+	game.base.sync()
+	game.troops.sync(game.selected)
+	game.rig.camera.size = 32.0
+	game.go_home()
+	menu.set_loading_progress(1.0, "Вход в район…")
+	await get_tree().process_frame
+	menu.hide()
+	loading = false
+	if not _battle_playlist.is_empty() and _load_battle_track(0):
+		music_context = "battle"
+		_apply_music(true)
+
+func _restart() -> void:
+	if pvp_active:
+		open_menu()
+		return
+	start_match(faction, difficulty, survival_mode)
+
+func open_menu() -> void:
+	if loading:
+		return
+	pvp_active = false
+	campaign_mission_id = ""
+	_pending_campaign_result.clear()
+	pvp_client.leave_room()
+	menu.reset_pvp()
+	if is_instance_valid(campaign_map):
+		campaign_map.hide()
+	if is_instance_valid(campaign_briefing):
+		campaign_briefing.hide()
+	in_menu = true
+	battle_muted = false
+	_radio_duck = false
+	music_context = "menu"
+	_clear_match()
+	menu.show_start()
+	_apply_music(true)
+
+func _clear_match() -> void:
+	if is_instance_valid(battle_music_player):
+		battle_music_player.stop()
+		battle_music_player.stream = null
+		battle_music_player.playback_type = AudioServer.PLAYBACK_TYPE_DEFAULT
+	_battle_playlist.clear()
+	if not is_instance_valid(game):
+		return
+	battlefield.remove_child(game)
+	game.queue_free()
+	game = null
+
+func _on_match_ended(won: bool) -> void:
+	in_menu = true
+	if pvp_active:
+		pvp_client.leave_room()
+	if not pvp_active and not campaign_mission_id.is_empty():
+		var mid := campaign_mission_id
+		var elapsed_s := game.commander.elapsed if is_instance_valid(game) and is_instance_valid(game.commander) else 0.0
+		var summary: Dictionary = game.build_mission_summary(won) if is_instance_valid(game) else {}
+		if won:
+			summary["best_stars_prev"] = CampaignStore.get_stars(mid)
+			CampaignStore.mark_completed(mid, elapsed_s, int(summary.get("stars", 1)))
+		else:
+			summary["best_stars_prev"] = CampaignStore.get_stars(mid)
+		_pending_campaign_result = summary
+		StatsStore.record_match(won, faction, elapsed_s, false, 0)
+		_clear_match()
+		battle_muted = false
+		_radio_duck = false
+		music_context = "briefing"
+		_apply_music(true)
+		campaign_briefing.set_muted(music_muted)
+		campaign_briefing.start_sequence(mid, "epilogue_win" if won else "epilogue_lose", false)
+		return
+	StatsStore.record_match(won, faction, game.commander.elapsed, survival_mode, game.commander.waves_sent)
+	var extra := {
+		"kills": int(game.combat.match_stats.get("kills_%d" % game.local_team, 0)),
+		"losses": int(game.combat.match_stats.get("losses_%d" % game.local_team, 0)),
+		"ruins": int(game.session_ruins),
+		"crates": int(game.session_crates)
+	}
+	menu.show_result(won,faction,game.commander.elapsed,game.economy.unloaded_total,game.commander.waves_sent,extra)
+	battle_muted = false
+	_radio_duck = false
+	music_context = "menu"
+	_apply_music(true)
+
+func _exit_tree() -> void:
+	# A stream still playing when the tree is torn down is reported as a leaked
+	# ObjectDB instance at exit; stop it and drop the reference here.
+	if music_tween != null and music_tween.is_valid():
+		music_tween.kill()
+	if campaign_music_tween != null and campaign_music_tween.is_valid():
+		campaign_music_tween.kill()
+	if battle_music_tween != null and battle_music_tween.is_valid():
+		battle_music_tween.kill()
+	if is_instance_valid(music_player):
+		music_player.stop()
+		music_player.stream = null
+	music_player = null
+	if is_instance_valid(campaign_music_player):
+		campaign_music_player.stop()
+		campaign_music_player.stream = null
+	campaign_music_player = null
+	if is_instance_valid(battle_music_player):
+		battle_music_player.stop()
+		battle_music_player.stream = null
+	battle_music_player = null

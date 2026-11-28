@@ -1,0 +1,27 @@
+# Unrelated / oversized local bundles & Godot runtime binaries
+cvx_ru/
+CVX_RU_patch_preview.zip
+Godot_v*.exe
+export/
+*.pck
+*.tmp
+*.log
+
+# Godot editor cache & agent coordination scratch
+.godot/
+.agent-teams/
+__pycache__/
+tools/__pycache__/
+art_src/__pycache__/
+
+# Large generated screenshots, Blender backups, diffs, and QA dumps
+art_src/shots/
+art_src/blend/
+art_src/deploy/
+art_src/verify/
+art_src/look/
+art_src/campaign/
+art_src/backup_*/
+art_src/review_diff*/
+art_src/root_cleanup_*/
+art_src/*.json

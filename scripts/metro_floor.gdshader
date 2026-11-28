@@ -1,0 +1,57 @@
+shader_type spatial;
+render_mode specular_schlick_ggx;
+
+uniform int theme_id = 0; // 0 = Komsomolskaya (warm marble), 1 = Mayakovskaya (cool steel & slate)
+uniform float wetness = 0.25;
+
+varying vec3 world_pos;
+
+float hash21(vec2 p) {
+	p = fract(p * vec2(127.1, 311.7));
+	p += dot(p, p + 34.23);
+	return fract(p.x * p.y);
+}
+
+float noise2(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(
+		mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+		mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+		f.y
+	);
+}
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 uv = world_pos.xz;
+	vec2 tile_uv = fract(uv * 0.5);
+	vec2 tile_id = floor(uv * 0.5);
+	float checker = mod(tile_id.x + tile_id.y, 2.0);
+	float seam = smoothstep(0.03, 0.0, min(min(tile_uv.x, 1.0 - tile_uv.x), min(tile_uv.y, 1.0 - tile_uv.y)));
+
+	float vein = noise2(uv * 0.65 + vec2(noise2(uv * 1.4) * 1.6));
+	float grit = noise2(uv * 4.5) * 0.06;
+
+	vec3 col_a = theme_id == 0 ? vec3(0.42, 0.36, 0.29) : vec3(0.24, 0.27, 0.31);
+	vec3 col_b = theme_id == 0 ? vec3(0.32, 0.27, 0.22) : vec3(0.18, 0.20, 0.24);
+	vec3 col = mix(col_a, col_b, checker * 0.72) + vec3(vein * 0.055 - grit);
+
+	// Subtle yellow platform safety stripe near X = -10 and X = +12
+	float edge_line = smoothstep(0.16, 0.04, abs(abs(world_pos.x) - 13.8));
+	if (abs(world_pos.z) < 16.0) {
+		col = mix(col, vec3(0.78, 0.62, 0.16), edge_line * 0.45);
+	}
+
+	col = mix(col, vec3(0.08, 0.09, 0.10), seam * 0.65);
+
+	float puddle = smoothstep(0.58, 0.78, noise2(uv * 0.28 + vec2(3.1, 7.4))) * wetness;
+	ALBEDO = col * (1.0 - puddle * 0.22);
+	ROUGHNESS = clamp(mix(0.46, 0.14, puddle), 0.1, 0.85);
+	SPECULAR = mix(0.48, 0.85, puddle);
+	METALLIC = theme_id == 1 ? 0.12 : 0.04;
+}

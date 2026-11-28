@@ -1,0 +1,55 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, fog_disabled, shadows_disabled;
+
+uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
+uniform sampler2D coverage_mask : repeat_disable, filter_linear;
+uniform sampler2D survey_atlas : source_color, repeat_disable, filter_linear_mipmap;
+uniform float field_span = 96.0;
+uniform bool gl_depth = true;
+uniform vec4 remembered_ink : source_color = vec4(0.088, 0.123, 0.137, 1.0);
+
+varying vec2 paper_xz;
+
+void vertex() {
+	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
+	// Intersect the orthographic camera ray with the ground once per corner.
+	// The ink pattern must stay identical when hidden scenery changes height.
+	vec4 view_point = INV_PROJECTION_MATRIX * vec4(VERTEX.xy, 0.0, 1.0);
+	vec3 point = (INV_VIEW_MATRIX * vec4(view_point.xyz / view_point.w, 1.0)).xyz;
+	vec3 ray = INV_VIEW_MATRIX[2].xyz;
+	paper_xz = point.xz - ray.xz * (point.y / max(ray.y, 0.001));
+}
+
+float grain(vec2 p) {
+	vec2 i=floor(p);
+	vec2 f=fract(p);
+	f=f*f*(3.0-2.0*f);
+	vec4 seeds=vec4(0.0,1.0,37.0,38.0)+dot(i,vec2(1.0,37.0));
+	vec4 v=fract(sin(seeds*34.77)*6851.17);
+	return mix(mix(v.x,v.y,f.x),mix(v.z,v.w,f.x),f.y);
+}
+
+void fragment() {
+	float depth=textureLod(scene_depth,SCREEN_UV,0.0).r;
+	float ndc_z=gl_depth ? depth*2.0-1.0 : depth;
+	vec4 view=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.0-1.0,ndc_z,1.0);
+	vec3 world=(INV_VIEW_MATRIX*vec4(view.xyz/view.w,1.0)).xyz;
+	vec2 uv=world.xz/field_span+vec2(0.5);
+	vec2 state=textureLod(coverage_mask,uv,0.0).rg;
+	// Contact with the outermost map cell fades into the unsurveyed city.
+	vec2 margin=min(uv,vec2(1.0)-uv)*field_span;
+	float inside=smoothstep(-2.1,0.1,min(margin.x,margin.y));
+	state*=inside;
+	float visible=smoothstep(0.05,0.87,state.r);
+	float mapped=smoothstep(0.11,0.90,state.g);
+	float paper=0.93+0.12*grain(paper_xz*0.095)+0.040*grain(paper_xz*0.45);
+	vec2 chart_uv=paper_xz/field_span+vec2(0.5);
+	vec2 edge=min(chart_uv,vec2(1.0)-chart_uv)*field_span;
+	float printed=smoothstep(-0.2,0.2,min(edge.x,edge.y));
+	vec2 rule=abs(fract(paper_xz/8.0+0.5)-0.5);
+	float grid_line=1.0-smoothstep(0.0,0.012,min(rule.x,rule.y));
+	vec3 sheet=mix(vec3(0.105,0.12,0.155),texture(survey_atlas,chart_uv).rgb,printed);
+	vec3 cover=mix(sheet*paper+vec3(0.016)*grid_line,remembered_ink.rgb,mapped);
+	ALBEDO=cover;
+	ALPHA=mix(1.0,0.61,mapped)*(1.0-visible);
+}

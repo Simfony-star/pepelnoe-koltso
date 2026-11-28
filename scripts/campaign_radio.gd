@@ -1,0 +1,310 @@
+extends Control
+
+# Mid-battle animated radio comm banner mounted top-center in SurveyUI.
+
+signal speaking_changed(active: bool)
+
+const CampaignData := preload("res://scripts/campaign_data.gd")
+const RadioSfx := preload("res://scripts/radio_sfx.gd")
+
+const INK := Color("#0b1316")
+const PAPER := Color("#f6eed9")
+const MUTED := Color("#b7c7c2")
+
+var card: Panel
+var border_stripe: ColorRect
+var portrait_bg: ColorRect
+var portrait_rect: TextureRect
+var scanline_overlay: Control
+var eq_ctrl: Control
+var speaker_lbl: Label
+var role_lbl: Label
+var body_lbl: Label
+var close_btn: Button
+var sfx: RadioSfx
+
+var _queue: Array[Dictionary] = []
+var _active := false
+var _current: Dictionary = {}
+var _full_text := ""
+var _shown_chars := 0.0
+var _hold_timer := 0.0
+var _anim_t := 0.0
+var _slide := 0.0
+var top_offset: float = 16.0
+var _portrait_cache: Dictionary = {}
+var _fonts := {}
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_build_fonts()
+	sfx = RadioSfx.new()
+	sfx.name = "BattleRadioSfx"
+	add_child(sfx)
+	_build_ui()
+	card.hide()
+
+
+func _build_fonts() -> void:
+	for family in ["headline", "body", "mono"]:
+		var f := SystemFont.new()
+		match family:
+			"headline":
+				f.font_names = PackedStringArray(["Bahnschrift", "Arial", "DejaVu Sans"])
+				f.font_weight = 700
+			"body":
+				f.font_names = PackedStringArray(["Segoe UI", "Helvetica Neue", "DejaVu Sans"])
+			"mono":
+				f.font_names = PackedStringArray(["Consolas", "Menlo", "DejaVu Sans Mono"])
+		_fonts[family] = f
+
+
+func _build_ui() -> void:
+	card = Panel.new()
+	card.name = "RadioCard"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.size = Vector2(536, 124)
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.055, 0.088, 0.102, 0.94)
+	st.border_width_left = 4
+	st.border_width_top = 1
+	st.border_width_right = 1
+	st.border_width_bottom = 1
+	st.border_color = Color("#5cb8ff")
+	st.set_corner_radius_all(3)
+	card.add_theme_stylebox_override("panel", st)
+	add_child(card)
+
+	border_stripe = ColorRect.new()
+	border_stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	border_stripe.position = Vector2(0, 0)
+	border_stripe.size = Vector2(4, 124)
+	border_stripe.color = Color("#5cb8ff")
+	card.add_child(border_stripe)
+
+	portrait_bg = ColorRect.new()
+	portrait_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_bg.position = Vector2(12, 20)
+	portrait_bg.size = Vector2(84, 84)
+	portrait_bg.color = Color("#132024")
+	card.add_child(portrait_bg)
+
+	portrait_rect = TextureRect.new()
+	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_rect.position = Vector2(2, 2)
+	portrait_rect.size = Vector2(80, 80)
+	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	portrait_bg.add_child(portrait_rect)
+
+	scanline_overlay = Control.new()
+	scanline_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	scanline_overlay.position = Vector2(2, 2)
+	scanline_overlay.size = Vector2(80, 80)
+	scanline_overlay.draw.connect(_draw_scanlines)
+	portrait_bg.add_child(scanline_overlay)
+
+	speaker_lbl = _make_label(Vector2(108, 10), Vector2(310, 22), 16, PAPER, "headline")
+	role_lbl = _make_label(Vector2(108, 30), Vector2(310, 16), 11, MUTED, "mono")
+	body_lbl = _make_label(Vector2(108, 46), Vector2(414, 72), 13, PAPER, "body")
+	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	body_lbl.clip_text = true
+
+	eq_ctrl = Control.new()
+	eq_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	eq_ctrl.position = Vector2(464, 12)
+	eq_ctrl.size = Vector2(34, 18)
+	eq_ctrl.draw.connect(_draw_eq)
+	card.add_child(eq_ctrl)
+
+	close_btn = Button.new()
+	close_btn.name = "CloseRadio"
+	close_btn.text = "×"
+	close_btn.focus_mode = Control.FOCUS_NONE
+	close_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	close_btn.position = Vector2(506, 8)
+	close_btn.size = Vector2(22, 22)
+	close_btn.add_theme_font_override("font", _fonts["headline"])
+	close_btn.add_theme_font_size_override("font_size", 15)
+	close_btn.add_theme_color_override("font_color", MUTED)
+	var b_st := StyleBoxFlat.new()
+	b_st.bg_color = Color(0.12, 0.18, 0.21, 0.85)
+	b_st.set_corner_radius_all(2)
+	close_btn.add_theme_stylebox_override("normal", b_st)
+	close_btn.pressed.connect(dismiss)
+	card.add_child(close_btn)
+
+
+func _make_label(pos: Vector2, sz: Vector2, pts: int, col: Color, face: String) -> Label:
+	var l := Label.new()
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.position = pos
+	l.size = sz
+	l.add_theme_font_override("font", _fonts[face])
+	l.add_theme_font_size_override("font_size", pts)
+	l.add_theme_color_override("font_color", col)
+	card.add_child(l)
+	return l
+
+
+func set_muted(is_muted: bool) -> void:
+	if is_instance_valid(sfx):
+		sfx.set_muted(is_muted)
+
+
+func enqueue(speaker_id: String, text: String, duration: float = 5.4, mood: String = "normal") -> void:
+	if text.strip_edges().is_empty():
+		return
+	_queue.append({"speaker": speaker_id, "text": text, "duration": duration, "mood": mood})
+	if not _active:
+		_pop_next()
+
+
+func enqueue_batch(lines: Array) -> void:
+	for item: Variant in lines:
+		if item is Dictionary:
+			var d: Dictionary = item
+			enqueue(str(d.get("speaker", "max")), str(d.get("text", "")), float(d.get("duration", 5.4)), str(d.get("mood", "normal")))
+
+
+func dismiss() -> void:
+	if not _active:
+		return
+	_active = false
+	card.hide()
+	if is_instance_valid(sfx):
+		sfx.play_close()
+	if not _queue.is_empty():
+		_pop_next()
+	else:
+		speaking_changed.emit(false)
+
+
+func _pop_next() -> void:
+	if _queue.is_empty():
+		_active = false
+		card.hide()
+		speaking_changed.emit(false)
+		return
+	var was_active := _active
+	_current = _queue.pop_front()
+	var ch := CampaignData.get_character(str(_current.get("speaker", "max")))
+	var accent: Color = ch.get("color", Color("#5cb8ff"))
+	var mood := str(_current.get("mood", "normal"))
+	if mood == "alarm":
+		accent = Color("#ff6f52")
+	elif mood == "mosadmin":
+		accent = Color("#a8f26b")
+
+	var st := card.get_theme_stylebox("panel") as StyleBoxFlat
+	if st != null:
+		st.border_color = accent
+	border_stripe.color = accent
+	portrait_bg.color = accent.darkened(0.65)
+	speaker_lbl.text = str(ch.get("name", "Штаб"))
+	speaker_lbl.add_theme_color_override("font_color", accent)
+	role_lbl.text = str(ch.get("role", "ЭФИР")).to_upper()
+
+	var p_path := str(ch.get("portrait", ""))
+	portrait_rect.texture = _get_portrait(p_path)
+
+	_full_text = str(_current.get("text", ""))
+	_shown_chars = 0.0
+	body_lbl.text = ""
+	_hold_timer = float(_current.get("duration", 5.4))
+	_slide = 0.0
+	_active = true
+	card.show()
+	_layout_card()
+	if not was_active:
+		speaking_changed.emit(true)
+	if is_instance_valid(sfx):
+		sfx.play_open()
+
+
+func _get_portrait(path: String) -> Texture2D:
+	if path.is_empty():
+		return null
+	if _portrait_cache.has(path):
+		return _portrait_cache[path]
+	var tex := load(path) as Texture2D
+	_portrait_cache[path] = tex
+	return tex
+
+
+func _layout_card() -> void:
+	if not is_instance_valid(card):
+		return
+	var vw := size.x if size.x > 10.0 else 1280.0
+	var cx := clampf((vw - card.size.x) * 0.5 - 24.0, 312.0, maxf(312.0, vw - card.size.x - 360.0))
+	var target_y := top_offset
+	var y := lerpf(-134.0, target_y, 1.0 - pow(1.0 - _slide, 3.0))
+	card.position = Vector2(cx, y)
+
+
+func _process(delta: float) -> void:
+	_anim_t += delta
+	if not _active:
+		return
+	_slide = minf(1.0, _slide + delta * 6.5)
+	_layout_card()
+	var total := _full_text.length()
+	if int(_shown_chars) < total:
+		var prev := int(_shown_chars)
+		_shown_chars = minf(float(total), _shown_chars + delta * 54.0)
+		var cur := int(_shown_chars)
+		if cur != prev:
+			body_lbl.text = _full_text.substr(0, cur)
+			if cur % 3 == 0 and is_instance_valid(sfx):
+				var ch := CampaignData.get_character(str(_current.get("speaker", "max")))
+				sfx.play_tick(float(ch.get("pitch", 1.0)))
+		portrait_rect.position = Vector2(2.0, 2.0 + sin(_anim_t * 20.0) * 1.8)
+	else:
+		portrait_rect.position = Vector2(2.0, 2.0)
+		_hold_timer -= delta
+		if _hold_timer <= 0.0:
+			_active = false
+			card.hide()
+			if is_instance_valid(sfx):
+				sfx.play_close()
+			if not _queue.is_empty():
+				_pop_next()
+			else:
+				speaking_changed.emit(false)
+	if is_instance_valid(eq_ctrl):
+		eq_ctrl.queue_redraw()
+	if is_instance_valid(scanline_overlay):
+		scanline_overlay.queue_redraw()
+
+
+func _draw_scanlines() -> void:
+	if not is_instance_valid(scanline_overlay):
+		return
+	var w := scanline_overlay.size.x
+	var h := scanline_overlay.size.y
+	var y := fmod(_anim_t * 28.0, 8.0)
+	while y < h:
+		scanline_overlay.draw_line(Vector2(0, y), Vector2(w, y), Color(0.0, 0.0, 0.0, 0.14), 1.0)
+		y += 4.0
+
+
+func _draw_eq() -> void:
+	if not is_instance_valid(eq_ctrl):
+		return
+	var accent := border_stripe.color
+	var typing := int(_shown_chars) < _full_text.length()
+	for i in 6:
+		var phase := _anim_t * (14.0 if typing else 4.5) + float(i) * 1.15
+		var amp := (0.35 + 0.65 * absf(sin(phase))) if typing else (0.18 + 0.16 * absf(sin(phase)))
+		var bh := maxf(2.0, amp * 15.0)
+		var bx := float(i) * 5.2
+		eq_ctrl.draw_rect(Rect2(bx, 16.0 - bh, 3.2, bh), accent)
+
+
+func _exit_tree() -> void:
+	if _active:
+		_active = false
+		speaking_changed.emit(false)

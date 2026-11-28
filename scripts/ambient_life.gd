@@ -1,0 +1,1247 @@
+extends Node3D
+
+# Lightweight interactive ambient life for Moscow maps:
+#  - Peaceful yellow-striped delivery rovers, civilians (babushka/hipster/janitor),
+#    underground metro workers & rats, and pecking pigeon flocks.
+#  - Zero selection rings, zero HP bars, zero pathing collision.
+#  - Reacts to nearby units, explosions, heavy vehicle trample, and LMB Easter-egg clicks.
+
+const HEAVY_VEHICLES := ["buggy", "neuro", "apc", "craft", "carrier", "howitzer", "eva_mech", "mammoth_zhek"]
+const ROVER_CALM_LINES := [
+	"Заказ #4821: остывающий раф",
+	"Маршрут: Патрики — Сити",
+	"Поставьте 5 звёзд, пожалуйста",
+	"Еду по зебре… почти"
+]
+const ROVER_FLEE_LINES := [
+	"Я на доставке, не стреляйте!",
+	"Заказ остывает, расступитесь!",
+	"Перестраиваю маршрут!",
+	"Не давите, там суши!"
+]
+const POLICE_LINE := "Я сейчас вызову полицию!"
+const SWAN_CALM_LINES := [
+	"Га-га! Хлеб без глютена есть?",
+	"Тише, мы на Патриках!",
+	"Пруд наш, идите на Чистые!",
+	"Осторожно, Аннушка уже рядом!"
+]
+const SWAN_STARTLE_LINES := [
+	"Кря-га!! Волну не поднимайте!",
+	"Птичий патруль отходит к причалу!"
+]
+
+const CIV_CALM_LINES := {
+	"babushka": ["Опять плитку перекладывают…", "Всё по ГОСТу должно быть!", "Куда ЖКХ смотрит?", "Шумят с самого утра!"],
+	"hipster": ["Где здесь ближайший коворкинг?", "Сеть опять просела…", "Овсяное молоко закончилось!", "Сниму в сторис для блога"],
+	"janitor": ["Свежую плитку берегите!", "Весной всё равно переложим!", "Метро рядом, а урн нет…", "Кто бросил бычок?!"],
+	"metro_worker": ["Интервал держим по графику!", "Кабель на третьем пути…", "Осторожно, контактный рельс!", "По тоннелю не бегать!"]
+}
+
+const CIV_FLEE_LINES := {
+	"babushka": ["Тишина после 23:00!!", "Хулиганы!! На танках по двору!", "Внуки, куда вы смотрите?!"],
+	"hipster": ["Мой лавандовый раф!!", "Вы мне Wi-Fi глушите!!", "Это вообще не по вайбу!"],
+	"janitor": ["Не по свежей плитке!!", "Акт не подписан, стой!!", "Я только подмёл, ироды!!"],
+	"metro_worker": ["На пути не выходить!!", "Срочно перекрыть гермодверь!", "Машинист, тормози!!"]
+}
+
+static var _mats: Dictionary = {}
+static var _meshes: Dictionary = {}
+static var _model_cache: Dictionary = {}
+static var _swan_scene: PackedScene
+static var _wake_mesh: TorusMesh
+
+var grid: Node
+var combat: Node
+var fog: Node
+var tactics: Control
+var effects: Node3D
+var sound: Node
+var hud: Control
+
+var agents: Array[Dictionary] = []
+var _spawn_pool: Array[Vector2i] = []
+var _rng := RandomNumberGenerator.new()
+var _popup_cd := 1.5
+var _order_seq := 4820
+var _pond_cells: Array[Vector2i] = []
+var _pond_surface_y := -0.78
+
+
+static func clear_cache() -> void:
+	_mats.clear()
+	_meshes.clear()
+	_model_cache.clear()
+	_swan_scene = null
+	_wake_mesh = null
+
+
+static func _load_glb(path: String) -> Node3D:
+	if not _model_cache.has(path) and ResourceLoader.exists(path):
+		_model_cache[path] = load(path)
+	var sc := _model_cache.get(path) as PackedScene
+	if sc == null:
+		return null
+	var inst := sc.instantiate() as Node3D
+	if inst == null:
+		return null
+	var q: Array[Node] = [inst]
+	while not q.is_empty():
+		var cur: Node = q.pop_back()
+		for ch in cur.get_children():
+			q.append(ch)
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			var nm := mi.name.to_lower()
+			var is_fx := nm.contains("hazard") or nm.contains("flag")
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if is_fx else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	return inst
+
+
+static func _mat(col: Color, lit: bool = false, energy: float = 1.6) -> StandardMaterial3D:
+	var key := col.to_html(false) + ("/e%.1f" % energy if lit else "/m")
+	if _mats.has(key):
+		return _mats[key] as StandardMaterial3D
+	var m := StandardMaterial3D.new()
+	m.albedo_color = col
+	m.roughness = 0.32 if lit else 0.78
+	if lit:
+		m.emission_enabled = true
+		m.emission = col
+		m.emission_energy_multiplier = energy
+	_mats[key] = m
+	return m
+
+
+static func _part(parent: Node3D, pos: Vector3, sz: Vector3, col: Color, lit: bool = false, shape: String = "box", rot: Vector3 = Vector3.ZERO) -> MeshInstance3D:
+	var key := "%s/%s/%.1f" % [shape, col.to_html(false), energy_key(lit)]
+	var mesh: Mesh = _meshes.get(key) as Mesh
+	if mesh == null:
+		if shape == "cyl":
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.5
+			cm.bottom_radius = 0.5
+			cm.height = 1.0
+			cm.radial_segments = 10
+			cm.rings = 0
+			cm.material = _mat(col, lit, 1.8)
+			mesh = cm
+		else:
+			var bm := BoxMesh.new()
+			bm.size = Vector3.ONE
+			bm.material = _mat(col, lit, 1.8)
+			mesh = bm
+		_meshes[key] = mesh
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = Transform3D(Basis.from_euler(rot) * Basis.from_scale(sz), pos)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+static func energy_key(lit: bool) -> float:
+	return 1.8 if lit else 0.0
+
+
+func setup(grid_node: Node, combat_node: Node, fog_node: Node, tactics_node: Control, effects_node: Node3D, sound_node: Node, hud_node: Control, is_rkn_robots: bool) -> void:
+	for ch in get_children():
+		remove_child(ch)
+		ch.queue_free()
+	agents.clear()
+	_spawn_pool.clear()
+
+	grid = grid_node
+	combat = combat_node
+	fog = fog_node
+	tactics = tactics_node
+	effects = effects_node
+	sound = sound_node
+	hud = hud_node
+	_rng.seed = int(hash(str(grid.map_id))) ^ 918273
+	_popup_cd = 1.6
+
+	var preferred: Array[Vector2i] = []
+	var fallback: Array[Vector2i] = []
+	var s0 := Vector2(grid.SPAWN_CELLS[0])
+	var s1 := Vector2(grid.SPAWN_CELLS[1])
+	for cy in range(2, grid.CELLS - 2):
+		for cx in range(2, grid.CELLS - 2):
+			var c := Vector2i(cx, cy)
+			if not _is_safe_ground(c, true):
+				continue
+			if Vector2(c).distance_to(s0) < 8.5 or Vector2(c).distance_to(s1) < 8.5:
+				continue
+			var tile: int = int(grid.kind_at(c))
+			var near_road: bool = tile == int(grid.Tile.ROAD)
+			if not near_road:
+				for n: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var nc: Vector2i = c + n
+					if grid.is_inside(nc) and int(grid.kind_at(nc)) == int(grid.Tile.ROAD):
+						near_road = true
+						break
+			if near_road:
+				preferred.append(c)
+			else:
+				fallback.append(c)
+	_spawn_pool = preferred if preferred.size() >= 10 else (preferred + fallback)
+	if _spawn_pool.is_empty():
+		return
+
+	var plan_kinds: Array[String] = []
+	if bool(grid.is_underground):
+		plan_kinds = ["metro_worker", "metro_worker", "rat", "rat"]
+	elif is_rkn_robots:
+		plan_kinds = ["babushka", "hipster", "janitor", "babushka", "pigeons"]
+	else:
+		plan_kinds = ["peace_rover", "peace_rover", "babushka", "hipster", "janitor", "pigeons", "pigeons"]
+
+	for kind: String in plan_kinds:
+		_spawn_agent(kind)
+
+	_pond_cells.clear()
+	if not bool(grid.is_underground):
+		var p_rect: Rect2i = grid.park_rect if grid.get("park_rect") != null else Rect2i()
+		var all_water: Array[Vector2i] = []
+		var inner_water: Array[Vector2i] = []
+		for cy in range(2, grid.CELLS - 2):
+			for cx in range(2, grid.CELLS - 2):
+				var wc := Vector2i(cx, cy)
+				if int(grid.kind_at(wc)) != int(grid.Tile.WATER):
+					continue
+				if p_rect.has_area() and not p_rect.has_point(wc):
+					continue
+				all_water.append(wc)
+				var interior := true
+				for dy in range(-1, 2):
+					for dx in range(-1, 2):
+						var nwc := wc + Vector2i(dx, dy)
+						if not grid.is_inside(nwc) or int(grid.kind_at(nwc)) != int(grid.Tile.WATER):
+							interior = false
+							break
+					if not interior:
+						break
+				if interior:
+					inner_water.append(wc)
+		if inner_water.size() >= 10:
+			_pond_cells.assign(inner_water)
+		elif all_water.size() >= 18:
+			_pond_cells.assign(all_water)
+		_pond_surface_y = -0.80 if str(grid.map_id) == "patriki" else -0.72
+		if _pond_cells.size() >= 8:
+			for sw_i in 6:
+				_spawn_pond_swan(sw_i >= 4)
+
+
+func _pick_free_cell() -> Vector2i:
+	if _spawn_pool.is_empty():
+		return Vector2i(24, 24)
+	for _attempt in 24:
+		var c := _spawn_pool[_rng.randi() % _spawn_pool.size()]
+		var wp: Vector3 = grid.cell_center(c)
+		var busy := false
+		if is_instance_valid(combat):
+			for u: Dictionary in combat.units.values():
+				if Vector3(u.pos).distance_squared_to(wp) < 25.0:
+					busy = true
+					break
+		if not busy:
+			return c
+	return _spawn_pool[_rng.randi() % _spawn_pool.size()]
+
+
+func _spawn_agent(kind: String) -> void:
+	var c := _pick_free_cell()
+	var wp: Vector3 = grid.cell_center(c)
+	var root := Node3D.new()
+	root.name = "Ambient_%s_%d" % [kind, agents.size()]
+	root.position = wp
+	var yaw := _rng.randf_range(0.0, TAU)
+	root.rotation.y = yaw
+	add_child(root)
+
+	var ag: Dictionary = {
+		"kind": kind,
+		"root": root,
+		"body": null,
+		"lidar": null,
+		"flag": null,
+		"hazard": null,
+		"wheels": [],
+		"leg_l": null,
+		"leg_r": null,
+		"arm_l": null,
+		"arm_r": null,
+		"head": null,
+		"birds": [],
+		"pos": wp,
+		"yaw": yaw,
+		"target": wp,
+		"path": PackedVector3Array(),
+		"path_idx": 0,
+		"repath_cd": 0.0,
+		"stuck_t": 0.0,
+		"pause_t": 0.0,
+		"state": "calm",
+		"flee_t": 0.0,
+		"turbo_t": 0.0,
+		"respawn_cd": 0.0,
+		"fly_t": 0.0,
+		"phase": _rng.randf_range(0.0, TAU),
+		"click_streak": 0,
+		"last_click_ms": 0,
+		"order_no": _order_seq
+	}
+	_order_seq += 1
+
+	match kind:
+		"peace_rover":
+			_build_peace_rover(root, ag)
+		"rat":
+			var body := Node3D.new()
+			root.add_child(body)
+			_part(body, Vector3(0.0, 0.06, 0.0), Vector3(0.14, 0.09, 0.28), Color("#595654"))
+			_part(body, Vector3(0.0, 0.07, 0.16), Vector3(0.08, 0.06, 0.09), Color("#6b6560"))
+			_part(body, Vector3(0.0, 0.05, -0.22), Vector3(0.03, 0.025, 0.20), Color("#d48a8a"))
+			ag.body = body
+		"pigeons":
+			_build_pigeons(root, ag)
+		_:
+			_build_civilian(root, kind, ag)
+
+	ag.path = _plan_wander_path(wp, yaw)
+	ag.path_idx = 0
+	if not (ag.path as PackedVector3Array).is_empty():
+		ag.target = (ag.path as PackedVector3Array)[-1]
+	else:
+		ag.target = wp
+	agents.append(ag)
+
+
+func _build_peace_rover(root: Node3D, ag: Dictionary) -> void:
+	var body := Node3D.new()
+	root.add_child(body)
+	var mdl := _load_glb("res://assets/models/delivery_rover.glb")
+	if mdl != null:
+		body.add_child(mdl)
+		var ldr := mdl.find_child("Lidar", true, false) as Node3D
+		var flg := mdl.find_child("Flag", true, false) as Node3D
+		var hz := mdl.find_child("Hazard", true, false) as Node3D
+		if is_instance_valid(hz):
+			hz.visible = false
+		var wheels: Array[Node3D] = []
+		for wi in 6:
+			var wn := mdl.find_child("Wheel_%d" % wi, true, false) as Node3D
+			if is_instance_valid(wn):
+				wheels.append(wn)
+		ag.body = body
+		ag.lidar = ldr
+		ag.flag = flg
+		ag.hazard = hz
+		ag.wheels = wheels
+		return
+	var s := 0.62
+	for side: int in [-1, 1]:
+		for wz: float in [-0.46 * s, 0.0, 0.48 * s]:
+			_part(body, Vector3(side * 0.42 * s, 0.17 * s, wz), Vector3(0.15 * s, 0.34 * s, 0.34 * s), Color("#23272b"), false, "cyl", Vector3(0.0, 0.0, PI * 0.5))
+	_part(body, Vector3(0.0, 0.24 * s, 0.0), Vector3(0.70 * s, 0.11 * s, 1.08 * s), Color("#262b30"))
+	_part(body, Vector3(0.0, 0.46 * s, -0.24 * s), Vector3(0.78 * s, 0.44 * s, 0.65 * s), Color("#f2f4f7"))
+	_part(body, Vector3(0.0, 0.56 * s, -0.24 * s), Vector3(0.80 * s, 0.09 * s, 0.66 * s), Color("#ffd344"), true)
+	_part(body, Vector3(0.0, 0.44 * s, 0.29 * s), Vector3(0.78 * s, 0.41 * s, 0.52 * s), Color("#1d2227"))
+	_part(body, Vector3(0.0, 0.70 * s, 0.24 * s), Vector3(0.24 * s, 0.12 * s, 0.26 * s), Color("#252c33"))
+	_part(body, Vector3(0.38 * s, 0.90 * s, -0.05 * s), Vector3(0.03 * s, 0.86 * s, 0.03 * s), Color("#161a1d"))
+	for sx: int in [-1, 1]:
+		_part(body, Vector3(sx * 0.16 * s, 0.44 * s, 0.56 * s), Vector3(0.055 * s, 0.20 * s, 0.03 * s), Color("#fff3c2"), true)
+	var lidar := _part(body, Vector3(0.0, 0.81 * s, 0.24 * s), Vector3(0.17 * s, 0.10 * s, 0.17 * s), Color("#ffe36e"), true, "cyl")
+	var flag := Node3D.new()
+	flag.position = Vector3(0.38 * s, 1.25 * s, -0.05 * s)
+	_part(flag, Vector3(0.0, 0.0, -0.10 * s), Vector3(0.025 * s, 0.21 * s, 0.20 * s), Color("#ff881a"), true)
+	body.add_child(flag)
+	var hazard := Node3D.new()
+	_part(hazard, Vector3(-0.34 * s, 0.68 * s, -0.54 * s), Vector3(0.09 * s, 0.09 * s, 0.06 * s), Color("#ffaa00"), true)
+	_part(hazard, Vector3(0.34 * s, 0.68 * s, -0.54 * s), Vector3(0.09 * s, 0.09 * s, 0.06 * s), Color("#ffaa00"), true)
+	hazard.visible = false
+	body.add_child(hazard)
+	ag.body = body
+	ag.lidar = lidar
+	ag.flag = flag
+	ag.hazard = hazard
+
+
+func _build_civilian(root: Node3D, kind: String, ag: Dictionary) -> void:
+	var body := Node3D.new()
+	root.add_child(body)
+	var path := "res://assets/models/civ_%s.glb" % kind
+	var mdl := _load_glb(path)
+	if mdl != null:
+		body.add_child(mdl)
+		ag.body = body
+		ag.leg_l = mdl.find_child("LegL", true, false) as Node3D
+		ag.leg_r = mdl.find_child("LegR", true, false) as Node3D
+		ag.arm_l = mdl.find_child("ArmL", true, false) as Node3D
+		ag.arm_r = mdl.find_child("ArmR", true, false) as Node3D
+		ag.head = mdl.find_child("Head", true, false) as Node3D
+		return
+	var coat := Color("#3d5a63")
+	var pants := Color("#232c33")
+	var hat_col := Color("#8b2c4c")
+	var hat_sz := Vector3(0.24, 0.14, 0.24)
+	if kind == "hipster":
+		coat = Color("#2a3640")
+		pants = Color("#1e242b")
+		hat_col = Color("#3a2820")
+		hat_sz = Vector3(0.23, 0.08, 0.25)
+	elif kind == "janitor":
+		coat = Color("#ff6e1a")
+		pants = Color("#283038")
+		hat_col = Color("#2d3e4f")
+	elif kind == "metro_worker":
+		coat = Color("#ff7c1a")
+		pants = Color("#252d36")
+		hat_col = Color("#ffd33d")
+	for sx: int in [-1, 1]:
+		_part(body, Vector3(sx * 0.08, 0.20, 0.0), Vector3(0.11, 0.40, 0.12), pants)
+	_part(body, Vector3(0.0, 0.56, 0.0), Vector3(0.30, 0.36, 0.20), coat)
+	if kind == "janitor" or kind == "metro_worker":
+		_part(body, Vector3(0.0, 0.55, 0.0), Vector3(0.31, 0.07, 0.21), Color("#d6f266"), true)
+	_part(body, Vector3(0.0, 0.84, 0.0), Vector3(0.20, 0.20, 0.20), Color("#dbb89c"))
+	_part(body, Vector3(0.0, 0.94, 0.0), hat_sz, hat_col)
+	if kind == "babushka":
+		_part(body, Vector3(0.0, 0.40, -0.34), Vector3(0.24, 0.30, 0.20), Color("#9c3d48"))
+		_part(body, Vector3(0.0, 0.10, -0.34), Vector3(0.28, 0.14, 0.14), Color("#252a2e"))
+	elif kind == "hipster":
+		_part(body, Vector3(0.0, 0.72, 0.04), Vector3(0.28, 0.10, 0.22), Color("#e39a42"))
+		_part(body, Vector3(0.16, 0.58, 0.18), Vector3(0.10, 0.14, 0.10), Color("#f2efe8"))
+		_part(body, Vector3(0.16, 0.65, 0.18), Vector3(0.11, 0.03, 0.11), Color("#b990e8"))
+	elif kind == "janitor":
+		_part(body, Vector3(-0.20, 0.56, 0.16), Vector3(0.04, 0.95, 0.04), Color("#b68652"), false, "box", Vector3(0.24, 0.0, 0.0))
+	elif kind == "metro_worker":
+		_part(body, Vector3(0.0, 0.95, 0.13), Vector3(0.08, 0.06, 0.04), Color("#ffffff"), true)
+		_part(body, Vector3(0.19, 0.44, 0.14), Vector3(0.10, 0.14, 0.10), Color("#ffe066"), true)
+	ag.body = body
+
+
+func _build_pigeons(root: Node3D, ag: Dictionary) -> void:
+	var flock: Array[Dictionary] = []
+	for i in 4:
+		var ang := float(i) * TAU / 4.0 + _rng.randf_range(-0.3, 0.3)
+		var rad := _rng.randf_range(0.22, 0.65)
+		var bird := Node3D.new()
+		bird.position = Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
+		bird.rotation.y = _rng.randf_range(0.0, TAU)
+		_part(bird, Vector3(0.0, 0.07, 0.0), Vector3(0.10, 0.09, 0.18), Color("#8c969e"))
+		_part(bird, Vector3(0.0, 0.12, 0.09), Vector3(0.06, 0.07, 0.07), Color("#6f7880"))
+		var lw := _part(bird, Vector3(-0.08, 0.08, 0.0), Vector3(0.12, 0.02, 0.11), Color("#adb6bd"))
+		var rw := _part(bird, Vector3(0.08, 0.08, 0.0), Vector3(0.12, 0.02, 0.11), Color("#adb6bd"))
+		root.add_child(bird)
+		flock.append({"node": bird, "lw": lw, "rw": rw, "base": bird.position, "phase": _rng.randf_range(0.0, TAU)})
+	ag.birds = flock
+
+
+func _spawn_pond_swan(is_cygnet: bool) -> void:
+	if _pond_cells.is_empty():
+		return
+	var wc := _pond_cells[_rng.randi() % _pond_cells.size()]
+	var wp: Vector3 = grid.cell_center(wc) + Vector3(_rng.randf_range(-0.45, 0.45), _pond_surface_y, _rng.randf_range(-0.45, 0.45))
+	var root := Node3D.new()
+	root.name = "Ambient_pond_swan_%d" % agents.size()
+	root.position = wp
+	var yaw := _rng.randf_range(0.0, TAU)
+	root.rotation.y = yaw
+	add_child(root)
+
+	var body := Node3D.new()
+	var sc := _rng.randf_range(0.62, 0.72) if is_cygnet else _rng.randf_range(0.95, 1.08)
+	body.scale = Vector3.ONE * sc
+	root.add_child(body)
+	if _swan_scene == null and ResourceLoader.exists("res://assets/models/pond_swan.glb"):
+		_swan_scene = load("res://assets/models/pond_swan.glb") as PackedScene
+	var neck: Node3D = null
+	var wl: Node3D = null
+	var wr: Node3D = null
+	if _swan_scene != null:
+		var mdl := _swan_scene.instantiate() as Node3D
+		body.add_child(mdl)
+		neck = mdl.find_child("NeckPivot", true, false) as Node3D
+		wl = mdl.find_child("WingL", true, false) as Node3D
+		wr = mdl.find_child("WingR", true, false) as Node3D
+	else:
+		_part(body, Vector3(0.0, 0.10, 0.0), Vector3(0.32, 0.18, 0.56), Color("#faf6ed"))
+
+	if _wake_mesh == null:
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.34
+		tm.outer_radius = 0.41
+		tm.rings = 16
+		tm.ring_segments = 4
+		var wmat := StandardMaterial3D.new()
+		wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wmat.albedo_color = Color(0.86, 0.96, 1.0, 0.34)
+		tm.material = wmat
+		_wake_mesh = tm
+	var wake1 := MeshInstance3D.new()
+	wake1.mesh = _wake_mesh
+	wake1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wake1.position = Vector3(0.0, 0.015, -0.05)
+	wake1.scale = Vector3(1.0, 0.14, 1.35)
+	root.add_child(wake1)
+	var wake2 := MeshInstance3D.new()
+	wake2.mesh = _wake_mesh
+	wake2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wake2.position = Vector3(0.0, 0.01, -0.18)
+	wake2.scale = Vector3(1.3, 0.14, 1.65)
+	root.add_child(wake2)
+
+	var ag: Dictionary = {
+		"kind": "pond_swan",
+		"root": root,
+		"body": body,
+		"neck": neck,
+		"wing_l": wl,
+		"wing_r": wr,
+		"wake1": wake1,
+		"wake2": wake2,
+		"is_cygnet": is_cygnet,
+		"pos": wp,
+		"yaw": yaw,
+		"target": _next_pond_point(wp, yaw),
+		"state": "calm",
+		"flee_t": 0.0,
+		"flap_t": 0.0,
+		"dip_cd": _rng.randf_range(2.0, 8.0),
+		"dip_t": 0.0,
+		"respawn_cd": 0.0,
+		"phase": _rng.randf_range(0.0, TAU),
+		"click_streak": 0,
+		"last_click_ms": 0
+	}
+	agents.append(ag)
+
+
+func _next_pond_point(from_pos: Vector3, _yaw: float) -> Vector3:
+	if _pond_cells.is_empty():
+		return from_pos
+	for _att in 8:
+		var wc := _pond_cells[_rng.randi() % _pond_cells.size()]
+		var wp: Vector3 = grid.cell_center(wc) + Vector3(_rng.randf_range(-0.55, 0.55), _pond_surface_y, _rng.randf_range(-0.55, 0.55))
+		if wp.distance_to(from_pos) >= 3.2:
+			return wp
+	var fb := _pond_cells[_rng.randi() % _pond_cells.size()]
+	return grid.cell_center(fb) + Vector3(0.0, _pond_surface_y, 0.0)
+
+
+func _tick_pond_swan(ag: Dictionary, dt: float, _vis: bool) -> void:
+	var root := ag.root as Node3D
+	var body := ag.get("body") as Node3D
+	var neck := ag.get("neck") as Node3D
+	var wl := ag.get("wing_l") as Node3D
+	var wr := ag.get("wing_r") as Node3D
+	var wake1 := ag.get("wake1") as MeshInstance3D
+	var wake2 := ag.get("wake2") as MeshInstance3D
+
+	var fleeing := false
+	if float(ag.flee_t) > 0.0:
+		ag.flee_t = maxf(0.0, float(ag.flee_t) - dt)
+		fleeing = float(ag.flee_t) > 0.0
+		if not fleeing:
+			ag.state = "calm"
+	if float(ag.flap_t) > 0.0:
+		ag.flap_t = maxf(0.0, float(ag.flap_t) - dt)
+
+	var pos := Vector3(ag.pos)
+	var to_tgt := Vector3(ag.target) - pos
+	to_tgt.y = 0.0
+	if to_tgt.length() < 0.85:
+		ag.target = _next_pond_point(pos, float(ag.yaw))
+		to_tgt = Vector3(ag.target) - pos
+		to_tgt.y = 0.0
+
+	var desired_yaw := atan2(to_tgt.x, to_tgt.z) if to_tgt.length_squared() > 0.002 else float(ag.yaw)
+	var prev_yaw := float(ag.yaw)
+	ag.yaw = lerp_angle(prev_yaw, desired_yaw, clampf(dt * (3.6 if fleeing else 1.5), 0.0, 1.0))
+	var yaw_delta := angle_difference(prev_yaw, float(ag.yaw))
+
+	var spd := 2.45 if fleeing else (0.62 if bool(ag.get("is_cygnet", false)) else 0.78)
+	var forward := Vector3(sin(float(ag.yaw)), 0.0, cos(float(ag.yaw)))
+	var next_pos := pos + forward * spd * dt
+	next_pos.y = _pond_surface_y
+	var next_cell: Vector2i = grid.world_to_cell(next_pos)
+	if grid.is_inside(next_cell) and int(grid.kind_at(next_cell)) == int(grid.Tile.WATER):
+		pos = next_pos
+	else:
+		ag.yaw = float(ag.yaw) + 1.8
+		ag.target = _next_pond_point(pos, float(ag.yaw))
+	ag.pos = pos
+	root.position = pos
+	root.rotation.y = float(ag.yaw)
+
+	var ph := float(ag.phase)
+	if is_instance_valid(body):
+		body.position.y = sin(ph * 0.65) * 0.022 + (0.015 if fleeing else 0.0)
+		body.rotation.x = sin(ph * 0.45) * 0.035 - (0.06 if fleeing else 0.0)
+		body.rotation.z = clampf(-yaw_delta * 2.2, -0.18, 0.18)
+
+	# Periodic foraging neck dip + alert head glance
+	ag.dip_cd = float(ag.dip_cd) - dt
+	if float(ag.dip_cd) <= 0.0:
+		ag.dip_cd = _rng.randf_range(6.5, 11.5)
+		ag.dip_t = 1.45
+	if float(ag.dip_t) > 0.0:
+		ag.dip_t = maxf(0.0, float(ag.dip_t) - dt)
+	if is_instance_valid(neck):
+		var dip_u := sin(clampf(float(ag.dip_t) / 1.45, 0.0, 1.0) * PI)
+		neck.rotation.x = dip_u * 0.58 + sin(ph * 0.55) * 0.05
+		neck.rotation.y = sin(ph * 0.38) * 0.22
+
+	# Subtle resting wing ruffle or excited/startled flapping
+	if is_instance_valid(wl) and is_instance_valid(wr):
+		var flap_amp := 0.55 if float(ag.flap_t) > 0.0 else 0.035
+		var flap_freq := 14.0 if float(ag.flap_t) > 0.0 else 0.9
+		var wing_lift := absf(sin(ph * flap_freq * 0.16)) * flap_amp
+		wl.rotation.z = -wing_lift
+		wr.rotation.z = wing_lift
+
+	# Animated trailing water ripples
+	if is_instance_valid(wake1) and is_instance_valid(wake2):
+		var w1 := fmod(ph * 0.25, 1.0)
+		var w2 := fmod(ph * 0.25 + 0.5, 1.0)
+		wake1.scale = Vector3(0.75 + w1 * 0.95, 0.14, 1.0 + w1 * 1.25)
+		wake1.position.z = -0.05 - w1 * 0.45
+		wake2.scale = Vector3(0.75 + w2 * 0.95, 0.14, 1.0 + w2 * 1.25)
+		wake2.position.z = -0.05 - w2 * 0.45
+
+
+func _is_safe_ground(cell: Vector2i, require_water_margin: bool = false) -> bool:
+	if not grid.is_inside(cell) or not grid.is_walkable(cell):
+		return false
+	if not require_water_margin:
+		return true
+	for dy in range(-1, 2):
+		for dx in range(-1, 2):
+			var nc := cell + Vector2i(dx, dy)
+			if grid.is_inside(nc) and int(grid.kind_at(nc)) == int(grid.Tile.WATER):
+				return false
+	return true
+
+
+func _is_safe_pos(pos: Vector3) -> bool:
+	var center: Vector2i = grid.world_to_cell(pos)
+	if not _is_safe_ground(center):
+		return false
+	for off: Vector3 in [Vector3(0.36, 0.0, 0.0), Vector3(-0.36, 0.0, 0.0), Vector3(0.0, 0.0, 0.36), Vector3(0.0, 0.0, -0.36)]:
+		var edge: Vector2i = grid.world_to_cell(pos + off)
+		if not _is_safe_ground(edge):
+			return false
+	return true
+
+
+func _nearest_walkable_cell(from_pos: Vector3) -> Vector2i:
+	var c: Vector2i = grid.world_to_cell(from_pos)
+	if _is_safe_ground(c):
+		return c
+	var best := c
+	var best_d := 999999.0
+	for r in range(1, 4):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var nc := c + Vector2i(dx, dz)
+				if _is_safe_ground(nc):
+					var d := Vector3(grid.cell_center(nc)).distance_squared_to(from_pos)
+					if d < best_d:
+						best_d = d
+						best = nc
+		if best_d < 999999.0:
+			return best
+	return c
+
+
+func _trim_path(from_pos: Vector3, pts: PackedVector3Array) -> PackedVector3Array:
+	if pts.size() <= 1:
+		return pts
+	var flat_d := Vector2(pts[0].x - from_pos.x, pts[0].z - from_pos.z).length()
+	if flat_d < 0.72:
+		return pts.slice(1)
+	return pts
+
+
+func _plan_wander_path(from_pos: Vector3, yaw: float) -> PackedVector3Array:
+	if _spawn_pool.is_empty():
+		return PackedVector3Array()
+	var start_cell := _nearest_walkable_cell(from_pos)
+	if not _is_safe_ground(start_cell):
+		return PackedVector3Array()
+	var start_wp: Vector3 = grid.cell_center(start_cell)
+	var fwd := Vector2(sin(yaw), cos(yaw))
+	var best_pts := PackedVector3Array()
+	for attempt in 12:
+		var cand := _spawn_pool[_rng.randi() % _spawn_pool.size()]
+		var dest_wp: Vector3 = grid.cell_center(cand)
+		var delta := Vector2(dest_wp.x - from_pos.x, dest_wp.z - from_pos.z)
+		var dist := delta.length()
+		if attempt < 8 and (dist < 8.0 or dist > 30.0):
+			continue
+		if attempt < 4 and dist > 0.5 and delta.normalized().dot(fwd) < 0.15:
+			continue
+		var pts: PackedVector3Array = grid.find_path(start_wp, dest_wp)
+		if pts.size() >= 2:
+			return _trim_path(from_pos, pts)
+		elif pts.size() == 1 and best_pts.is_empty():
+			best_pts = pts
+	for _fb in 6:
+		var cand := _spawn_pool[_rng.randi() % _spawn_pool.size()]
+		var pts: PackedVector3Array = grid.find_path(start_wp, grid.cell_center(cand))
+		if not pts.is_empty():
+			return _trim_path(from_pos, pts)
+	return best_pts
+
+
+func _plan_flee_path(from_pos: Vector3, threat_pos: Vector3, cur_yaw: float) -> PackedVector3Array:
+	var start_cell := _nearest_walkable_cell(from_pos)
+	if not _is_safe_ground(start_cell):
+		return PackedVector3Array()
+	var start_wp: Vector3 = grid.cell_center(start_cell)
+	var away := Vector2(from_pos.x - threat_pos.x, from_pos.z - threat_pos.z)
+	if away.length_squared() < 0.01:
+		away = Vector2(sin(cur_yaw), cos(cur_yaw))
+	else:
+		away = away.normalized()
+	var fwd := Vector2(sin(cur_yaw), cos(cur_yaw))
+	var candidates: Array[Dictionary] = []
+	for dir_i in 8:
+		var ang := float(dir_i) * TAU / 8.0
+		var dir_v := Vector2(cos(ang), sin(ang))
+		for steps_out: int in [6, 9]:
+			var nc := start_cell + Vector2i(roundi(dir_v.x * steps_out), roundi(dir_v.y * steps_out))
+			if not _is_safe_ground(nc, true):
+				continue
+			var wp: Vector3 = grid.cell_center(nc)
+			var to_c := Vector2(wp.x - threat_pos.x, wp.z - threat_pos.z)
+			var move_d := Vector2(wp.x - from_pos.x, wp.z - from_pos.z).normalized()
+			var score := to_c.length() + move_d.dot(away) * 6.5 + move_d.dot(fwd) * 1.5
+			candidates.append({"cell": nc, "score": score})
+	if not _spawn_pool.is_empty():
+		for _si in 6:
+			var pc := _spawn_pool[_rng.randi() % _spawn_pool.size()]
+			if not _is_safe_ground(pc, true):
+				continue
+			var wp: Vector3 = grid.cell_center(pc)
+			var move_d := Vector2(wp.x - from_pos.x, wp.z - from_pos.z)
+			if move_d.length_squared() < 16.0:
+				continue
+			var score := Vector2(wp.x - threat_pos.x, wp.z - threat_pos.z).length() + move_d.normalized().dot(away) * 5.0
+			candidates.append({"cell": pc, "score": score})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.score) > float(b.score))
+
+	var fallback_pts := PackedVector3Array()
+	var thr_dist := Vector2(from_pos.x - threat_pos.x, from_pos.z - threat_pos.z).length()
+	var checked := 0
+	for cand: Dictionary in candidates:
+		if checked >= 6:
+			break
+		checked += 1
+		var dest_wp: Vector3 = grid.cell_center(cand.cell as Vector2i)
+		var pts: PackedVector3Array = _trim_path(from_pos, grid.find_path(start_wp, dest_wp))
+		if pts.is_empty():
+			continue
+		if fallback_pts.is_empty():
+			fallback_pts = pts
+		var first_d := Vector2(pts[0].x - threat_pos.x, pts[0].z - threat_pos.z).length()
+		if first_d >= thr_dist - 0.8 or thr_dist > 5.5:
+			return pts
+	return fallback_pts if not fallback_pts.is_empty() else _plan_wander_path(from_pos, cur_yaw)
+
+
+func _next_wander_point(from_pos: Vector3, yaw: float) -> Vector3:
+	for attempt in 10:
+		var a := yaw + _rng.randf_range(-1.1, 1.1) if attempt < 4 else _rng.randf_range(0.0, TAU)
+		var dist := _rng.randf_range(3.5, 9.0)
+		var cand := from_pos + Vector3(sin(a), 0.0, cos(a)) * dist
+		var cell: Vector2i = grid.world_to_cell(cand)
+		if not _is_safe_ground(cell, true):
+			continue
+		var path_ok := true
+		for s in range(1, 6):
+			var probe: Vector3 = from_pos.lerp(cand, float(s) / 5.0)
+			if not _is_safe_pos(probe):
+				path_ok = false
+				break
+		if path_ok:
+			return grid.cell_center(cell)
+	return grid.cell_center(_pick_free_cell())
+
+
+func _is_visible(pos: Vector3) -> bool:
+	return not is_instance_valid(fog) or bool(fog.world_visible(pos))
+
+
+func _say(pos: Vector3, text: String, col: Color, force: bool = false) -> void:
+	if not is_instance_valid(tactics) or not _is_visible(pos):
+		return
+	if not force and _popup_cd > 0.0:
+		return
+	if not force:
+		_popup_cd = 4.8
+	tactics.add_popup(pos + Vector3.UP * 0.75, text, col)
+
+
+func advance(dt: float) -> void:
+	_popup_cd = maxf(0.0, _popup_cd - dt)
+	for ag: Dictionary in agents:
+		var kind: String = str(ag.kind)
+		var root: Node3D = ag.root
+		if not is_instance_valid(root):
+			continue
+		if float(ag.respawn_cd) > 0.0:
+			ag.respawn_cd = float(ag.respawn_cd) - dt
+			root.visible = false
+			if float(ag.respawn_cd) <= 0.0:
+				_respawn_agent(ag)
+			continue
+
+		var pos: Vector3 = ag.pos
+		var vis := _is_visible(pos)
+		root.visible = vis
+		ag.phase = float(ag.phase) + dt * (12.0 if str(ag.state) != "calm" else 5.5)
+
+		if kind == "pigeons":
+			_tick_pigeons(ag, dt, vis)
+			continue
+		if kind == "pond_swan":
+			_tick_pond_swan(ag, dt, vis)
+			continue
+
+		if float(ag.turbo_t) > 0.0:
+			ag.turbo_t = maxf(0.0, float(ag.turbo_t) - dt)
+
+		var nearest_dist := 9999.0
+		var threat_pos := Vector3.ZERO
+		var threat_heavy := false
+		if is_instance_valid(combat):
+			for u: Dictionary in combat.units.values():
+				var up: Vector3 = Vector3(u.pos)
+				var d := pos.distance_to(up)
+				if d < nearest_dist:
+					nearest_dist = d
+					threat_pos = up
+					threat_heavy = str(u.kind) in HEAVY_VEHICLES
+
+		if threat_heavy:
+			var trample_r := 1.20 if kind == "peace_rover" else (0.75 if kind == "rat" else 1.05)
+			if nearest_dist <= trample_r:
+				if kind == "peace_rover":
+					_destroy_rover(ag, threat_pos)
+				elif kind == "rat":
+					ag.respawn_cd = 25.0
+					root.visible = false
+				else:
+					_blast_civilian(ag, threat_pos, false)
+				continue
+
+		var flee_r := 5.2 if kind == "rat" else 6.8
+		ag.repath_cd = maxf(0.0, float(ag.get("repath_cd", 0.0)) - dt)
+		var cur_path: PackedVector3Array = ag.get("path", PackedVector3Array())
+		var p_idx: int = int(ag.get("path_idx", 0))
+		if nearest_dist < flee_r:
+			var was_calm := str(ag.state) == "calm"
+			ag.state = "flee"
+			ag.flee_t = 4.5
+			if was_calm and vis:
+				_emit_flee_line(ag, false)
+			var need_flee_path := was_calm or cur_path.is_empty() or p_idx >= cur_path.size()
+			if not need_flee_path and float(ag.repath_cd) <= 0.0 and nearest_dist < 5.5:
+				var next_wp := cur_path[p_idx]
+				var cur_thr := Vector2(pos.x - threat_pos.x, pos.z - threat_pos.z).length()
+				var wp_thr := Vector2(next_wp.x - threat_pos.x, next_wp.z - threat_pos.z).length()
+				if wp_thr < cur_thr - 0.65:
+					need_flee_path = true
+			if need_flee_path:
+				cur_path = _plan_flee_path(pos, threat_pos, float(ag.yaw))
+				p_idx = 0
+				ag.path = cur_path
+				ag.path_idx = 0
+				ag.repath_cd = 1.25
+		elif float(ag.flee_t) > 0.0:
+			ag.flee_t = maxf(0.0, float(ag.flee_t) - dt)
+			if float(ag.flee_t) <= 0.0:
+				ag.state = "calm"
+				cur_path = _plan_wander_path(pos, float(ag.yaw))
+				p_idx = 0
+				ag.path = cur_path
+				ag.path_idx = 0
+				ag.repath_cd = 0.6
+
+		if cur_path.is_empty() or p_idx >= cur_path.size():
+			if str(ag.state) == "flee" and nearest_dist < 14.0:
+				cur_path = _plan_flee_path(pos, threat_pos, float(ag.yaw))
+			else:
+				cur_path = _plan_wander_path(pos, float(ag.yaw))
+			p_idx = 0
+			ag.path = cur_path
+			ag.path_idx = 0
+			ag.repath_cd = 1.0
+
+		var wp := Vector3(ag.target)
+		while not cur_path.is_empty() and p_idx < cur_path.size():
+			wp = cur_path[p_idx]
+			if Vector2(wp.x - pos.x, wp.z - pos.z).length() < 0.55:
+				p_idx += 1
+				ag.path_idx = p_idx
+			else:
+				break
+		if p_idx >= cur_path.size() and not cur_path.is_empty():
+			cur_path = PackedVector3Array()
+			ag.path = cur_path
+			ag.path_idx = 0
+
+		var speed := 1.35
+		if kind == "peace_rover":
+			speed = 5.4 if float(ag.turbo_t) > 0.0 else (4.1 if str(ag.state) == "flee" else 2.1)
+		elif kind == "rat":
+			speed = 4.4 if str(ag.state) == "flee" else 2.2
+		elif str(ag.state) == "flee":
+			speed = 4.5 if float(ag.turbo_t) > 0.0 else 3.6
+
+		var prev_yaw := float(ag.yaw)
+		var yaw_delta := 0.0
+		var move_speed := 0.0
+		if float(ag.get("pause_t", 0.0)) > 0.0:
+			ag.pause_t = maxf(0.0, float(ag.get("pause_t", 0.0)) - dt)
+		else:
+			var desired_dir := wp - pos
+			desired_dir.y = 0.0
+			move_speed = speed
+			if desired_dir.length_squared() > 0.002:
+				desired_dir = desired_dir.normalized()
+				var target_yaw := atan2(desired_dir.x, desired_dir.z)
+				var diff := angle_difference(prev_yaw, target_yaw)
+				var max_turn := 5.4 if (str(ag.state) == "flee" or float(ag.turbo_t) > 0.0) else 3.2
+				if kind != "peace_rover":
+					max_turn = 7.5 if str(ag.state) == "flee" else 5.5
+				var step_yaw := clampf(diff, -max_turn * dt, max_turn * dt)
+				ag.yaw = wrapf(prev_yaw + step_yaw, -PI, PI)
+				yaw_delta = step_yaw
+				if kind == "peace_rover":
+					var post_diff := absf(angle_difference(float(ag.yaw), target_yaw))
+					var turn_factor := 0.0 if post_diff > 1.25 else clampf(cos(post_diff), 0.18, 1.0)
+					move_speed *= turn_factor
+
+			var step_dir := Vector3(sin(float(ag.yaw)), 0.0, cos(float(ag.yaw)))
+			var next_pos := pos + step_dir * move_speed * dt
+			var mid_pos := pos.lerp(next_pos, 0.5)
+			if move_speed <= 0.001:
+				pass
+			elif _is_safe_pos(next_pos) and _is_safe_pos(mid_pos):
+				pos = next_pos
+				ag.stuck_t = 0.0
+			elif not bool(grid.is_walkable(grid.world_to_cell(pos))):
+				var safe_wp: Vector3 = grid.cell_center(_nearest_walkable_cell(pos))
+				var esc := safe_wp - pos
+				esc.y = 0.0
+				if esc.length_squared() > 0.001:
+					pos += esc.normalized() * minf(esc.length(), speed * dt)
+				ag.path = PackedVector3Array()
+				ag.path_idx = 0
+			else:
+				ag.stuck_t = float(ag.get("stuck_t", 0.0)) + dt
+				ag.path = PackedVector3Array()
+				ag.path_idx = 0
+				ag.repath_cd = 0.0
+				if float(ag.stuck_t) > 2.0:
+					ag.stuck_t = 0.0
+					ag.pause_t = 0.45
+
+		ag.pos = pos
+		root.position = pos
+		root.rotation.y = float(ag.yaw)
+
+		var body: Node3D = ag.get("body")
+		if is_instance_valid(body):
+			if kind == "peace_rover":
+				var ldr: Node3D = ag.get("lidar")
+				if is_instance_valid(ldr):
+					ldr.rotation.y += dt * (7.5 if str(ag.state) == "flee" else 3.5)
+				var flg: Node3D = ag.get("flag")
+				if is_instance_valid(flg):
+					flg.rotation.y = sin(float(ag.phase)) * 0.24
+				var hz: Node3D = ag.get("hazard")
+				if is_instance_valid(hz):
+					hz.visible = (str(ag.state) == "flee" or float(ag.turbo_t) > 0.0) and fmod(float(ag.phase), 2.0) < 1.0
+				for w_node: Node3D in (ag.get("wheels", []) as Array):
+					if is_instance_valid(w_node):
+						w_node.rotation.x += move_speed * dt / 0.105
+				body.position.y = absf(sin(float(ag.phase))) * (0.012 if str(ag.state) == "flee" else 0.005)
+				var turn_rate := yaw_delta / maxf(0.001, dt)
+				body.rotation.z = clampf(-turn_rate * 0.028, -0.10, 0.10)
+				body.rotation.x = clampf(move_speed * 0.012 if str(ag.state) == "flee" else 0.0, 0.0, 0.06)
+			elif kind == "rat":
+				body.rotation.y = sin(float(ag.phase) * 1.6) * 0.22
+			else:
+				var fleeing_c := str(ag.state) == "flee"
+				var ph_c := float(ag.phase)
+				var walk_mix := clampf(move_speed / 1.35, 0.0, 1.0)
+				var stride := (0.82 if fleeing_c else 0.44) * walk_mix
+				var ll := ag.get("leg_l") as Node3D
+				var lr := ag.get("leg_r") as Node3D
+				var al := ag.get("arm_l") as Node3D
+				var ar := ag.get("arm_r") as Node3D
+				var hd := ag.get("head") as Node3D
+				if is_instance_valid(ll):
+					ll.rotation.x = sin(ph_c) * stride
+				if is_instance_valid(lr):
+					lr.rotation.x = -sin(ph_c) * stride
+				if is_instance_valid(al):
+					al.rotation.x = -sin(ph_c) * stride * 0.65
+				if is_instance_valid(ar):
+					ar.rotation.x = sin(ph_c) * stride * 0.36
+				if is_instance_valid(hd):
+					hd.rotation.y = sin(ph_c * 0.42) * (0.26 if fleeing_c else 0.14)
+				body.position.y = -absf(sin(ph_c)) * (0.020 if fleeing_c else 0.010) * walk_mix
+				body.rotation.x = (0.12 if fleeing_c else 0.03) * walk_mix
+				body.rotation.z = cos(ph_c) * (0.05 if fleeing_c else 0.02) * walk_mix
+
+
+func _tick_pigeons(ag: Dictionary, dt: float, vis: bool) -> void:
+	var flock: Array = ag.birds
+	var pos: Vector3 = ag.pos
+	if str(ag.state) == "flying":
+		ag.fly_t = float(ag.fly_t) + dt
+		var ft: float = float(ag.fly_t)
+		for b: Dictionary in flock:
+			var bn: Node3D = b.node
+			if not is_instance_valid(bn):
+				continue
+			var p: float = float(b.phase) + ft * 16.0
+			bn.position = Vector3(b.base) + Vector3(cos(p * 0.08 + float(b.phase)) * ft * 2.2, ft * 4.2, sin(p * 0.08 + float(b.phase)) * ft * 2.2)
+			(b.lw as Node3D).rotation.z = sin(p) * 0.75
+			(b.rw as Node3D).rotation.z = -sin(p) * 0.75
+		if ft >= 3.8:
+			ag.respawn_cd = 22.0
+			(ag.root as Node3D).visible = false
+		return
+
+	for b: Dictionary in flock:
+		var bn: Node3D = b.node
+		if is_instance_valid(bn):
+			var peck := sin(float(ag.phase) * 1.4 + float(b.phase))
+			bn.position = Vector3(b.base) + Vector3(0.0, maxf(0.0, peck) * 0.015, 0.0)
+			bn.rotation.x = maxf(0.0, peck) * 0.28
+	if is_instance_valid(combat):
+		for u: Dictionary in combat.units.values():
+			if pos.distance_to(Vector3(u.pos)) < 5.5:
+				_startle_pigeons(ag, vis)
+				return
+
+
+func _startle_pigeons(ag: Dictionary, vis: bool) -> void:
+	if str(ag.state) == "flying":
+		return
+	ag.state = "flying"
+	ag.fly_t = 0.0
+	if vis:
+		_say(ag.pos, "Курлык!", Color("#d8e3e8"), false)
+
+
+func _emit_flee_line(ag: Dictionary, force: bool) -> void:
+	var kind: String = str(ag.kind)
+	if kind == "rat":
+		_say(ag.pos, "Пи-пи!", Color("#d4b4a8"), force)
+	elif kind == "peace_rover":
+		var line: String = ROVER_FLEE_LINES[_rng.randi() % ROVER_FLEE_LINES.size()]
+		_say(ag.pos, line, Color("#ffe07d"), force)
+	else:
+		var line: String
+		if _rng.randf() < 0.38:
+			line = POLICE_LINE
+		else:
+			var pool: Array = CIV_FLEE_LINES.get(kind, [POLICE_LINE])
+			line = str(pool[_rng.randi() % pool.size()])
+		_say(ag.pos, line, Color("#ffcf87"), force)
+
+
+func _destroy_rover(ag: Dictionary, src_pos: Vector3) -> void:
+	var p: Vector3 = ag.pos
+	var dir := (p - src_pos).normalized()
+	if dir.length_squared() < 0.01:
+		dir = Vector3.UP
+	if is_instance_valid(effects):
+		effects.spawn_armor_hit(p + Vector3.UP * 0.35, dir, true)
+		effects.spawn_rubble_chip(p + Vector3.UP * 0.25)
+	if is_instance_valid(sound):
+		sound.play("hit_armor", -5.0 + sound.atten_for(p), 1.15, 0.12)
+	if _is_visible(p):
+		_say(p, "ЗАКАЗ #%d НЕ ДОСТАВЛЕН!" % int(ag.order_no), Color("#ffd85e"), true)
+		if is_instance_valid(hud) and hud.has_method("add_feed"):
+			hud.add_feed("Заказ #%d не доставлен — ровер подбит!" % int(ag.order_no), Color("#ffd85e"), "blast")
+	ag.respawn_cd = 42.0
+	(ag.root as Node3D).visible = false
+
+
+func _blast_civilian(ag: Dictionary, src_pos: Vector3, heavy: bool) -> void:
+	var p: Vector3 = ag.pos
+	var dir := (p - src_pos).normalized()
+	if dir.length_squared() < 0.01:
+		dir = Vector3.UP
+	if is_instance_valid(effects):
+		effects.spawn_infantry_tumble(p, dir, 1)
+		effects.dust(p, dir, false)
+	if is_instance_valid(sound):
+		sound.play_infantry_scream(p)
+	if _is_visible(p):
+		var line := POLICE_LINE if _rng.randf() < 0.55 else "Вы за это ответите!"
+		_say(p, line, Color("#ff9d82"), true)
+	ag.respawn_cd = 40.0
+	(ag.root as Node3D).visible = false
+
+
+func _respawn_agent(ag: Dictionary) -> void:
+	var c := _pick_free_cell()
+	var wp: Vector3 = grid.cell_center(c)
+	ag.pos = wp
+	ag.yaw = _rng.randf_range(0.0, TAU)
+	ag.path = _plan_wander_path(wp, float(ag.yaw))
+	ag.path_idx = 0
+	ag.repath_cd = 0.0
+	ag.stuck_t = 0.0
+	ag.pause_t = 0.0
+	ag.target = (ag.path as PackedVector3Array)[-1] if not (ag.path as PackedVector3Array).is_empty() else wp
+	ag.state = "calm"
+	ag.flee_t = 0.0
+	ag.turbo_t = 0.0
+	ag.fly_t = 0.0
+	ag.click_streak = 0
+	var root: Node3D = ag.root
+	root.position = wp
+	root.rotation.y = float(ag.yaw)
+	if str(ag.kind) == "pigeons":
+		for b: Dictionary in ag.birds:
+			var bn: Node3D = b.node
+			if is_instance_valid(bn):
+				bn.position = Vector3(b.base)
+				(b.lw as Node3D).rotation.z = 0.0
+				(b.rw as Node3D).rotation.z = 0.0
+	var hz: Variant = ag.get("hazard")
+	if hz != null and is_instance_valid(hz):
+		(hz as Node3D).visible = false
+	root.visible = _is_visible(wp)
+
+
+func on_explosion(pos: Vector3, heavy: bool) -> void:
+	var rover_r := 4.8 if heavy else 3.0
+	for ag: Dictionary in agents:
+		if float(ag.respawn_cd) > 0.0:
+			continue
+		var kind: String = str(ag.kind)
+		var d := Vector3(ag.pos).distance_to(pos)
+		if kind == "pigeons":
+			if d <= 12.0:
+				_startle_pigeons(ag, _is_visible(ag.pos))
+		elif kind == "pond_swan":
+			if d <= 14.0:
+				ag.state = "flee"
+				ag.flee_t = maxf(float(ag.flee_t), 4.5)
+				ag.flap_t = maxf(float(ag.flap_t), 2.2)
+				ag.target = _next_pond_point(Vector3(ag.pos), float(ag.yaw))
+				if _is_visible(ag.pos):
+					_say(ag.pos, SWAN_STARTLE_LINES[_rng.randi() % SWAN_STARTLE_LINES.size()], Color("#d8f0ff"), false)
+		elif kind == "peace_rover":
+			if d <= rover_r:
+				_destroy_rover(ag, pos)
+			elif d <= 11.5:
+				_flee_from(ag, pos, 5.0)
+				_emit_flee_line(ag, false)
+		elif kind == "rat":
+			if d <= 10.0:
+				_flee_from(ag, pos, 4.5)
+		else:
+			if heavy and d <= 3.6:
+				_blast_civilian(ag, pos, true)
+			elif d <= 11.5:
+				_flee_from(ag, pos, 5.0)
+				_emit_flee_line(ag, false)
+
+
+func _flee_from(ag: Dictionary, src_pos: Vector3, dur: float) -> void:
+	ag.state = "flee"
+	ag.flee_t = maxf(float(ag.flee_t), dur)
+	var pts: PackedVector3Array = _plan_flee_path(Vector3(ag.pos), src_pos, float(ag.yaw))
+	ag.path = pts
+	ag.path_idx = 0
+	ag.repath_cd = 1.25
+
+
+func try_click(world_pos: Vector3) -> bool:
+	var best: Dictionary = {}
+	var best_d := 2.05
+	for ag: Dictionary in agents:
+		if float(ag.respawn_cd) > 0.0:
+			continue
+		var ak: String = str(ag.kind)
+		if ak == "pigeons" and str(ag.state) == "flying":
+			continue
+		if not _is_visible(ag.pos):
+			continue
+		var limit := 2.05 if ak == "pond_swan" else 1.65
+		var d := Vector2(float(ag.pos.x) - world_pos.x, float(ag.pos.z) - world_pos.z).length()
+		if d <= limit and d < best_d:
+			best_d = d
+			best = ag
+	if best.is_empty():
+		return false
+
+	var kind: String = str(best.kind)
+	if kind == "pond_swan":
+		best.state = "flee"
+		best.flee_t = 3.6
+		best.flap_t = 2.0
+		best.target = _next_pond_point(Vector3(best.pos), float(best.yaw))
+		if is_instance_valid(sound):
+			sound.play("honk", -5.5)
+		_say(best.pos, SWAN_CALM_LINES[_rng.randi() % SWAN_CALM_LINES.size()], Color("#fff4c4"), true)
+		return true
+	if kind == "pigeons":
+		_startle_pigeons(best, true)
+		if is_instance_valid(sound):
+			sound.play("click", -8.5)
+		return true
+	if kind == "rat":
+		_flee_from(best, world_pos, 4.0)
+		_say(best.pos, "Пи-пи!", Color("#d4b4a8"), true)
+		if is_instance_valid(sound):
+			sound.play("click", -9.0)
+		return true
+
+	var now := Time.get_ticks_msec()
+	if now - int(best.last_click_ms) < 5000:
+		best.click_streak = int(best.click_streak) + 1
+	else:
+		best.click_streak = 1
+	best.last_click_ms = now
+	var streak := int(best.click_streak)
+
+	if streak >= 5:
+		best.click_streak = 0
+		best.turbo_t = 5.0
+		_flee_from(best, world_pos, 5.0)
+		if is_instance_valid(sound):
+			sound.play("alert", -7.0)
+		if kind == "peace_rover":
+			_say(best.pos, "5 кликов! С вас 500 руб. за ложный вызов!", Color("#ffd85e"), true)
+		else:
+			_say(best.pos, "ВСЁ! Я сейчас реально полицию вызову!", Color("#ff9d82"), true)
+		return true
+
+	if is_instance_valid(sound):
+		sound.play("click", -7.0)
+	if kind == "peace_rover":
+		var pool := ROVER_CALM_LINES
+		var txt: String = pool[(streak - 1 + _rng.randi()) % pool.size()]
+		_say(best.pos, txt, Color("#ffe8a3"), true)
+	else:
+		if streak >= 3:
+			_say(best.pos, POLICE_LINE, Color("#ffd494"), true)
+		else:
+			var pool: Array = CIV_CALM_LINES.get(kind, [POLICE_LINE])
+			var txt: String = str(pool[(streak - 1 + _rng.randi()) % pool.size()])
+			_say(best.pos, txt, Color("#e6ecea"), true)
+	return true

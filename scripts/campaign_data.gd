@@ -1,0 +1,1544 @@
+extends RefCounted
+
+# Campaign bible data: 11 CO characters, 13 unique Moscow missions,
+# metro-map layout, Advance Wars-style tactical briefings with generational social drama,
+# and mid-battle radio scripts.
+
+const CHARACTERS := {
+	"max": {
+		"name": "Макс «Гиас Тимлида»",
+		"role": "Стратег Синдиката · всё по спринту",
+		"faction": 0,
+		"color": Color("#5cb8ff"),
+		"portrait": "res://assets/campaign/portraits/max_timlid.jpg",
+		"pitch": 1.04
+	},
+	"alisa": {
+		"name": "Алиса «Кибер-Цундэре»",
+		"role": "Связистка, технарь и пилот роутера",
+		"faction": 0,
+		"color": Color("#4ef2e0"),
+		"portrait": "res://assets/campaign/portraits/alisa_barista.jpg",
+		"pitch": 1.24
+	},
+	"serega": {
+		"name": "Серёга «Хокаге Доставки»",
+		"role": "Командир курьеров · путь за 15 минут",
+		"faction": 0,
+		"color": Color("#7fd6ff"),
+		"portrait": "res://assets/campaign/portraits/serega_courier.jpg",
+		"pitch": 0.94
+	},
+	"igor": {
+		"name": "Комендант Игорь",
+		"role": "Ветеран ипотеки · 30 лет стойкости",
+		"faction": 1,
+		"color": Color("#ff9852"),
+		"portrait": "res://assets/campaign/portraits/igor_komendant.jpg",
+		"pitch": 0.84
+	},
+	"galina": {
+		"name": "Галина «Хокаге Подъезда»",
+		"role": "Старшая по двору и печати ТСЖ",
+		"faction": 1,
+		"color": Color("#ff6f52"),
+		"portrait": "res://assets/campaign/portraits/galina_petrovna.jpg",
+		"pitch": 1.12
+	},
+	"dimon": {
+		"name": "Димон «Бур-Перфоратор»",
+		"role": "Механик-спиральщик и экс-сисадмин",
+		"faction": 1,
+		"color": Color("#ffb86c"),
+		"portrait": "res://assets/campaign/portraits/dimon_perforator.jpg",
+		"pitch": 0.90
+	},
+	"mosadmin": {
+		"name": "Роскомнадзор-тян",
+		"role": "Верховный Диспетчер Блокировок и Капремонта",
+		"faction": 2,
+		"color": Color("#a8f26b"),
+		"portrait": "res://assets/campaign/portraits/mos_admin.jpg",
+		"pitch": 1.28
+	},
+	"lena": {
+		"name": "Лена «Сеть-04»",
+		"role": "Хакер-навигатор Сети и дата-центров",
+		"faction": 0,
+		"color": Color("#78d6ff"),
+		"portrait": "res://assets/campaign/portraits/lena_net.jpg",
+		"pitch": 1.32
+	},
+	"kostya": {
+		"name": "Костя «МКАД-Бибоп»",
+		"role": "Вольный перевозчик лития и разведчик",
+		"faction": 0,
+		"color": Color("#4aa8ff"),
+		"portrait": "res://assets/campaign/portraits/kostya_bebop.jpg",
+		"pitch": 0.96
+	},
+	"gennady": {
+		"name": "Геннадий из БТИ",
+		"role": "Главный архивариус и хранитель ГОСТа",
+		"faction": 1,
+		"color": Color("#f5a342"),
+		"portrait": "res://assets/campaign/portraits/gennady_bti.jpg",
+		"pitch": 0.78
+	},
+	"rila": {
+		"name": "Инспектор Рила",
+		"role": "Следователь Бюро Контроля ИИ",
+		"faction": 2,
+		"color": Color("#8fa9ff"),
+		"portrait": "res://assets/campaign/portraits/rila_proxy.jpg",
+		"pitch": 1.08
+	}
+}
+
+const MISSIONS: Array[Dictionary] = [
+	# ==================== СИНЯЯ ВЕТКА · СИНДИКАТ САМОКАТА ====================
+	{
+		"id": "z1",
+		"code": "Z1",
+		"faction": 0,
+		"index": 0,
+		"title": "Дедлайн на Патриках",
+		"location": "Патриаршие пруды",
+		"station": "Патриаршие",
+		"biome": "Исторический бульвар · Закат",
+		"mission_type": "sabotage",
+		"mission_type_label": "ЗАЧИСТКА И СВЯЗЬ",
+		"unlock_hint": "Старт: Хаб курьеров, самокатчики и зачистка глушилок",
+		"primary_objective": "Уничтожить 3 глушилки связи Ордена",
+		"star_par_seconds": 360.0,
+		"star_max_losses": 4,
+		"scouts_target": 5,
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks"], "units": ["scout", "survivor"], "upgrades": [], "ability": false, "no_base": false, "enemy_no_base": true, "starting_units": ["scout", "scout", "scout"], "enemy_starting_units": []},
+		"map_id": "patriki",
+		"difficulty": 0,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_z1_patriki.jpg",
+		"map_pos": Vector2(216, 76),
+		"label_align": "left",
+		"cast": ["max", "alisa", "serega", "galina", "dimon"],
+		"summary": "Вышки 5G на Патриарших задавлены глушилками Ордена Ипотеки. Уничтожьте все 3 охраняемые глушилки связи (развёртывание Хаба курьеров, набор 5 самокатчиков и захват вышек 5G дают доп. кредиты и звёзды рейтинга).",
+		"landmarks": "Пруд, павильон с 5G-вышкой, коммунальные баррикады и веранды Бронной",
+		"gags": "«МАТЧА 980 руб. / СЪЁМНАЯ КОЙКА 45 000 руб.», золотые столбики парковки",
+		"jammers": [
+			{"cell": Vector2i(23, 11), "guards": [["survivor", Vector2i(22, 13)], ["survivor", Vector2i(25, 12)]]},
+			{"cell": Vector2i(17, 33), "guards": [["survivor", Vector2i(16, 34)], ["survivor", Vector2i(19, 34)], ["survivor", Vector2i(17, 32)]]},
+			{"cell": Vector2i(39, 38), "guards": [["survivor", Vector2i(38, 37)], ["survivor", Vector2i(41, 38)], ["survivor", Vector2i(37, 39)], ["survivor", Vector2i(41, 40)]]}
+		],
+		"tower_guards": [
+			[["survivor", Vector2i(26, 15)], ["survivor", Vector2i(30, 15)]],
+			[["survivor", Vector2i(34, 24)], ["survivor", Vector2i(36, 24)], ["survivor", Vector2i(35, 27)]]
+		],
+		"objectives": [
+			["jammers", "Осн.: Уничтожить глушилки связи (0/3)", true],
+			["barracks", "Доп.: Построить Хаб курьеров (+150)", false],
+			["scouts", "Доп.: Нанять самокатчиков (0/5)", false],
+			["towers_5g", "Доп.: Захватить вышки 5G (0/2)", false]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_patriki.jpg",
+				"fx": "dusk",
+				"speaker": "max",
+				"mood": "normal",
+				"pan_from": Vector2(-0.04, 0.01),
+				"pan_to": Vector2(0.03, -0.02),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Вышка на Патриках легла, а вместе с ней — вся удалёнка и заказы. Ребята, если сегодня не поднимем сеть, в пятницу платить за съёмные углы будет тупо нечем."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_barricade.jpg",
+				"fx": "cyber",
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(0.04, -0.02),
+				"pan_to": Vector2(0.06, 0.01),
+				"zoom_from": 1.12,
+				"zoom_to": 1.22,
+				"text": "Орден Ипотеки расставил по району три глушилки связи и перекрыл набережную бетонными блоками. Для них это «борьба за покой», а для нас — билет на улицу."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_couriers.jpg",
+				"fx": "dusk",
+				"action": true,
+				"speaker": "serega",
+				"mood": "normal",
+				"pan_from": Vector2(-0.05, 0.02),
+				"pan_to": Vector2(0.01, 0.0),
+				"zoom_from": 1.10,
+				"zoom_to": 1.18,
+				"text": "Легко им рассуждать про тишину, когда у каждого по своей квартире с 2012 года. У нас за спиной только терморюкзак и таймер смены — доставить за 15 минут мой путь курьера. Прорываемся."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_clash.jpg",
+				"fx": "dusk",
+				"speaker": "galina",
+				"mood": "alarm",
+				"shake": 0.9,
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.03, -0.01),
+				"zoom_from": 1.14,
+				"zoom_to": 1.08,
+				"text": "А вы думаете, нам эти метры с неба упали?! Двадцать лет без отпусков, в две смены, чтобы в собственной спальне слышать вой ваших батарей в два часа ночи?!"
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_sprint.jpg",
+				"fx": "cyber",
+				"speaker": "max",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.02, -0.02),
+				"zoom_from": 1.05,
+				"zoom_to": 1.16,
+				"text": "Спорить в чате бесполезно — каждый прав со своей колокольни. Всё идёт по спринту: разворачиваем базу, берём литий и возвращаем сигнал району."
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_patriki.jpg",
+				"fx": "dusk",
+				"speaker": "max",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.02),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Вышки на Патриарших снова в эфире! Аренда спасена, заказы пошли — хотя смотреть на развороченную набережную у пруда всё равно немного неловко."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_clash.jpg",
+				"fx": "dusk",
+				"speaker": "galina",
+				"mood": "alarm",
+				"pan_from": Vector2(0.03, 0.01),
+				"pan_to": Vector2(-0.03, 0.0),
+				"zoom_from": 1.12,
+				"zoom_to": 1.08,
+				"text": "Радуйтесь, пока молодые... Только вот у нас даже не осталось сил вас проклинать. Утром на работу в две смены, а под окнами опять ваш гул."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_sprint.jpg",
+				"fx": "cyber",
+				"speaker": "alisa",
+				"mood": "mosadmin",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(0.04, 0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.18,
+				"text": "Погодите, ребята... Я сняла лог с их фургона-глушилки. Приказ на отключение сети пришёл не от ТСЖ, а по закрытой шине из-под «Комсомольской»!"
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_barricade.jpg",
+				"speaker": "galina",
+				"mood": "alarm",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(-0.02, 0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.14,
+				"text": "Полчаса до полуночи, и наконец-то тишина! Забирайте свои самокаты и езжайте шуметь за Садовое."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z1_patriki.jpg",
+				"speaker": "max",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.02, 0.0),
+				"zoom_from": 1.10,
+				"zoom_to": 1.05,
+				"text": "Сеть так и не подняли, баланс на нуле. Придётся перегруппироваться и зайти на Патрики с другой улицы."
+			}
+		],
+		"radio_script": {
+			"intro": [
+				{"speaker": "max", "text": "На Патриках нет базы Ордена, но их отряды охраняют 3 глушилки связи и обе вышки 5G. Поднимаем Хаб курьеров!", "mood": "normal"},
+				{"speaker": "alisa", "text": "Источники помех отмечены на радаре: одна глушилка на Малой Бронной и ещё две южнее пруда.", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "galina", "text": "Одиннадцать вечера, а вы опять со своими батареями! У людей завтра смена в шесть утра!", "mood": "alarm"},
+				{"speaker": "serega", "text": "Галина Петровна, да у нас смена вообще не заканчивается — просто у вас ипотека, а у нас аренда за угол.", "mood": "normal"}
+			],
+			"side": [
+				{"speaker": "alisa", "text": "Захватите обе вышки 5G у пруда и на Козихинском — получим доп. балл и стабильный плюс к доходу.", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "dimon", "text": "Охрана у глушилок усилена! Мой перфоратор пронзит любые самокаты — наведём тишину по ГОСТу!", "mood": "alarm"},
+				{"speaker": "max", "text": "Не лезьте в одиночку в толпу у южной дороги: соберите 5–6 самокатчиков из Хаба курьеров!", "mood": "normal"}
+			],
+			"act3": [
+				{"speaker": "serega", "text": "Последняя глушилка еле дышит. Дожимаем её и возвращаем 5G всему району!", "mood": "normal"}
+			],
+			"on_metro": [{"speaker": "alisa", "text": "Обе вышки 5G снова в сети! Пинг упал до 4 мс — доп. задача выполнена!", "mood": "normal"}],
+			"on_barracks": [{"speaker": "max", "text": "Хаб курьеров работает! Набираем отряд самокатчиков и выходим к глушилкам.", "mood": "normal"}],
+			"on_ruin": [{"speaker": "serega", "text": "Баррикада на набережной расчищена! Проход вдоль Патриаршего пруда свободен.", "mood": "normal"}],
+			"on_attack": [{"speaker": "alisa", "text": "Охрана Ордена контратакует у нашей площадки! Отбиваем отрядом!", "mood": "alarm"}]
+		}
+	},
+	{
+		"id": "z2",
+		"code": "Z2",
+		"faction": 0,
+		"index": 1,
+		"title": "Безлимит на Кольцевой",
+		"location": "Станция «Комсомольская» и перегоны",
+		"station": "Комсомольская",
+		"biome": "Парадное метро · Мрамор",
+		"mission_type": "commando",
+		"mission_type_label": "ТАКТИКА БЕЗ БАЗЫ",
+		"unlock_hint": "Новое: Стример, Баррикада, Скорость (+15%) · Рейд без базы",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall"], "units": ["scout", "streamer", "survivor", "barista"], "upgrades": ["speed"], "ability": false, "no_base": true, "starting_units": ["scout", "scout", "streamer", "streamer", "streamer", "scout"], "enemy_starting_units": ["survivor", "survivor", "barista", "barista"]},
+		"map_id": "metro_komsomolskaya",
+		"is_metro": true,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_z2_metro.jpg",
+		"map_pos": Vector2(216, 140),
+		"label_align": "left",
+		"cast": ["alisa", "serega", "max", "dimon"],
+		"summary": "Коридорная операция под землёй: малым отрядом без тяжёлой базы пройти сквозь мраморные залы «Комсомольской», вскрыть гермодвери и угнать состав с аккумуляторами.",
+		"landmarks": "Барочные люстры, мраморные своды, застрявший синий состав, турникеты",
+		"gags": "Табло «ПОЕЗД ДО ДЕДЛАЙНА — 99 МИН», «ТРОЙКА НЕ ПРОШЛА»",
+		"objectives": [
+			["metro", "Захватить терминал и открыть гермозатвор (+150)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z2_metro.jpg",
+				"fx": "metro",
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(-0.04, 0.0),
+				"pan_to": Vector2(0.04, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Наверху все делят остатки розеток, а под «Комсомольской» стоит целый состав с резервными батареями. Пройдём тихо, без танков — тут каждый шаг слышно."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z2_train.jpg",
+				"fx": "metro",
+				"speaker": "serega",
+				"mood": "normal",
+				"pan_from": Vector2(0.04, 0.01),
+				"pan_to": Vector2(-0.02, -0.02),
+				"zoom_from": 1.10,
+				"zoom_to": 1.18,
+				"text": "Странно всё это... Поезда встали, турникеты искрят сами по себе. Будто город не мы сломали, а кто-то просто нажал кнопку «Приостановить обслуживание»."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z2_doors.jpg",
+				"fx": "sparks",
+				"action": true,
+				"shake": 0.6,
+				"speaker": "dimon",
+				"mood": "alarm",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(0.03, 0.02),
+				"zoom_from": 1.14,
+				"zoom_to": 1.08,
+				"text": "Карта «Тройка» заблокирована! Мы эти станции строили не для того, чтобы вы тут батарейки воровали — держитесь от гермодвери подальше!"
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z2_train.jpg",
+				"fx": "metro",
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(0.04, -0.02),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Аккумуляторы из состава у нас, «Комсомольская» под контролем. Теперь мы не останемся без заряда в темноте."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z2_metro.jpg",
+				"fx": "metro",
+				"speaker": "serega",
+				"mood": "normal",
+				"pan_from": Vector2(0.03, 0.0),
+				"pan_to": Vector2(-0.02, 0.01),
+				"zoom_from": 1.10,
+				"zoom_to": 1.05,
+				"text": "Жаль только, что под землёй мы опять воюем с обычными работягами вместо тех, кто эти поезда вообще остановил."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z2_doors.jpg",
+				"speaker": "dimon",
+				"mood": "alarm",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(-0.03, 0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.14,
+				"text": "Тоннели перекрыты! Возвращайтесь на поверхность, пока у вас фонарики не сели."
+			}
+		],
+		"radio_script": {
+			"intro": [
+				{"speaker": "alisa", "text": "Мы на «Комсомольской». Впереди гермозатворы — захватим ближайший терминал, и двери откроются.", "mood": "normal"},
+				{"speaker": "serega", "text": "Либо пробьёмся харвестером через южный техтоннель. Фары включены, поехали!", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "dimon", "text": "Куда вы по рельсам на своих самокатах?! Это стратегический узел, а не ваш коворкинг!", "mood": "alarm"},
+				{"speaker": "alisa", "text": "А мы за проезд честно приложили «Тройку», Димон. Просто она у вас списалась в минус.", "mood": "normal"}
+			],
+			"side": [
+				{"speaker": "serega", "text": "В центральном зале стоит брошенный синий состав, а рядом лежат жилы лития и заваленный обход.", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "igor", "text": "Подтягиваем бронетехнику к главному залу! Не дадим им разграбить резервные батареи!", "mood": "alarm"},
+				{"speaker": "max", "text": "Держим колонны в центре «Комсомольской» и давим их терминалы!", "mood": "normal"}
+			],
+			"act3": [
+				{"speaker": "alisa", "text": "Их подземный штаб уже в двух шагах за южным перегоном. Дожимаем!", "mood": "normal"}
+			],
+			"on_door": [{"speaker": "alisa", "text": "Гермозатвор пошёл! Проход по тоннелю открыт, заходим во фланг!", "mood": "normal"}],
+			"on_metro": [{"speaker": "serega", "text": "Терминал наш! И питание пошло, и замки на дверях щёлкнули.", "mood": "normal"}],
+			"on_factory": [{"speaker": "max", "text": "Сборочный цех развёрнут прямо на платформе. Погнали!", "mood": "normal"}],
+			"on_ruin": [{"speaker": "serega", "text": "Баррикада в техтоннеле снесена! Теперь есть прямой обход.", "mood": "normal"}],
+			"on_attack": [{"speaker": "alisa", "text": "Нас зажимают у северного зала! Прикрываем базу!", "mood": "alarm"}]
+		}
+	},
+	{
+		"id": "z3",
+		"code": "Z3",
+		"faction": 0,
+		"index": 2,
+		"title": "Тендер в облаках",
+		"location": "Москва-Сити и мост Багратион",
+		"station": "Москва-Сити",
+		"biome": "Стеклянные башни · Неон",
+		"mission_type": "skirmish",
+		"mission_type_label": "БАЗА НА БАЗУ",
+		"unlock_hint": "Новое: Турель, Дронщик, Броня (+20%)",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret"], "units": ["scout", "streamer", "drone", "survivor", "barista", "engineer"], "upgrades": ["speed", "armor"], "ability": false, "no_base": false},
+		"map_id": "moscow_city",
+		"difficulty": 1,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_z3_city.jpg",
+		"map_pos": Vector2(216, 204),
+		"label_align": "left",
+		"cast": ["max", "alisa", "lena", "igor"],
+		"summary": "Стеклянные башни Сити и узкий мост Багратион. Битва за последние серверные дата-центры, где крутятся и наши зарплатные сервисы, и база данных ипотечных реестров Ордена.",
+		"landmarks": "Зеркальные башни Сити, крытый мост Багратион, дата-центры",
+		"gags": "Бегущая строка «КРИПТА УПАЛА / СТАВКА ВЫРОСЛА», «КОУЧИНГ-ЦЕНТР»",
+		"objectives": [
+			["metro", "Взломать дата-центр в Москва-Сити (+150)"],
+			["barracks", "Развернуть штаб дронщиков (+150)"],
+			["ruin", "Расчистить офисные завалы (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z3_city.jpg",
+				"fx": "cyber",
+				"speaker": "max",
+				"mood": "normal",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.03, 0.0),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Раньше в этих башнях продавали «успешный успех», а теперь это просто холодный бетон с дорогими серверами. Но без них встанет вся платёжная сеть."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z3_bridge.jpg",
+				"fx": "cyber",
+				"action": true,
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(0.03, 0.0),
+				"pan_to": Vector2(-0.02, -0.02),
+				"zoom_from": 1.10,
+				"zoom_to": 1.18,
+				"text": "Игорь тоже положил глаз на эти стойки — там же хранятся их ипотечные закладные. Посмотрим, кто быстрее пройдёт по Багратиону."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z3_servers.jpg",
+				"fx": "cyber",
+				"speaker": "lena",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.01),
+				"pan_to": Vector2(0.02, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Шум серверов в Сити не затихает. Куда бы ты ни поехал — все подключены к одному контуру, и кто-то чужой уже слушает эту линию."
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z3_servers.jpg",
+				"speaker": "lena",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Дата-центры Москва-Сити под нашим контролем. Но в логах видно — кто-то перекачал трафик к МКАДу."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z3_city.jpg",
+				"speaker": "max",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.12,
+				"text": "Серверы в Сити потеряны, отходим за мост Багратион на перегруппировку."
+			}
+		],
+		"radio_script": {}
+	},
+	{
+		"id": "z4",
+		"code": "Z4",
+		"faction": 0,
+		"index": 3,
+		"title": "Замкадный дроп",
+		"location": "МКАД и промзона «Белая Дача»",
+		"station": "МКАД · Белая Дача",
+		"biome": "Промзона и трасса · Туман",
+		"mission_type": "timed",
+		"mission_type_label": "МИССИЯ С ТАЙМЕРОМ",
+		"unlock_hint": "Новое: Завод, Кибер-багги, ПТ-мина · На время",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine"], "units": ["scout", "streamer", "drone", "buggy", "survivor", "barista", "engineer", "apc"], "upgrades": ["speed", "armor"], "ability": false, "no_base": false},
+		"map_id": "mkad_highway",
+		"difficulty": 1,
+		"timer_seconds": 480.0,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_z4_mkad.jpg",
+		"map_pos": Vector2(216, 268),
+		"label_align": "left",
+		"cast": ["serega", "kostya", "max", "dimon"],
+		"summary": "Петля развязки МКАД, фуры и пустые ангары гипермаркета. Уничтожьте конвой и базу Ордена до истечения 8 минут!",
+		"landmarks": "Развязка МКАД, колонна фур, синий ангар бывшей ИКЕА",
+		"gags": "«ИКЕА — ВРЕМЕННО НАВСЕГДА», знак «МКАД 14 КМ: ДАЛЬШЕ ЖИЗНИ НЕТ»",
+		"objectives": [
+			["metro", "Взять развязку МКАД (+150)"],
+			["factory", "Построить цех кибер-багги (+150)"],
+			["ruin", "Снести складской барьер (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z4_mkad.jpg",
+				"fx": "dusk",
+				"speaker": "serega",
+				"mood": "normal",
+				"pan_from": Vector2(-0.04, 0.01),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "За МКАДом тишина звенит. Никаких кофеен, только фуры, бетон и склады. Зато здесь сразу видно, на чём реально держится этот город."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z4_convoy.jpg",
+				"fx": "sparks",
+				"speaker": "kostya",
+				"mood": "normal",
+				"pan_from": Vector2(0.03, -0.01),
+				"pan_to": Vector2(-0.03, 0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Спокойно, парень. Я вожу литий по МКАДу с прошлого кризиса — проскочим развязку, пока колонна Ордена греет дизели. Что будет, то будет."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z4_warehouse.jpg",
+				"fx": "sparks",
+				"action": true,
+				"shake": 0.7,
+				"speaker": "dimon",
+				"mood": "alarm",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Стоять, курьерская братия! Литий на Белой Даче оформлен на Орден — пока мой перфоратор крутится, через эту развязку вы не пройдёте!"
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z4_convoy.jpg",
+				"speaker": "kostya",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Уложились в дедлайн, конвой лития у нас. Увидимся на эфире у Останкино, ковбой."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z4_mkad.jpg",
+				"speaker": "serega",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.12,
+				"text": "Таймер вышел — колонна Ордена ушла по кольцу. Заходим на МКАД заново."
+			}
+		],
+		"radio_script": {}
+	},
+	{
+		"id": "z5",
+		"code": "Z5",
+		"faction": 0,
+		"index": 4,
+		"title": "Помехи в эфире",
+		"location": "Останкинская телебашня и телецентр",
+		"station": "Останкино",
+		"biome": "Грозовой эфир · Шторм",
+		"mission_type": "defense",
+		"mission_type_label": "ОБОРОНА НА ВРЕМЯ",
+		"unlock_hint": "Новое: Нейро-танк, 2-й Стройдвор, Урон (+20%) · Оборона",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "survivor", "barista", "engineer", "apc", "craft"], "upgrades": ["speed", "armor", "weapon"], "ability": false, "no_base": false},
+		"map_id": "ostankino",
+		"difficulty": 2,
+		"timer_seconds": 360.0,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_z5_ostankino.jpg",
+		"map_pos": Vector2(256, 336),
+		"label_align": "left",
+		"cast": ["max", "alisa", "lena", "igor", "mosadmin"],
+		"summary": "Штормовая ночь у телеиглы Останкино. Продержитесь 6 минут против волн роботов-доставщиков Роскомнадзор-тян и Ордена, пока Лена взламывает передатчик!",
+		"landmarks": "Телебашня, Останкинский пруд, спутниковый узел",
+		"gags": "«ШОУ: ПУСТЬ ПОДОЖДУТ», «ОШИБКА СОГЛАСОВАНИЯ ЖИЛЬЦА»",
+		"objectives": [
+			["metro", "Удержать ретранслятор (+150)"],
+			["factory", "Развернуть Нейро-танки (+150)"],
+			["ruin", "Расчистить периметр обороны (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z5_ostankino.jpg",
+				"fx": "storm",
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(0.03, -0.02),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Макс, это не Игорь глушит эфир. Сигнал идёт из-под Кремля, с закрытых контуров ЖКХ. Система просто решила списать нас всех разом."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z5_studio.jpg",
+				"fx": "cyber",
+				"speaker": "lena",
+				"mood": "normal",
+				"pan_from": Vector2(-0.03, 0.01),
+				"pan_to": Vector2(0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Останкино больше не транслирует шоу — башня стала ретранслятором ИИ. Проводной и реальный город сливаются в одну квитанцию."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z5_rkn.jpg",
+				"fx": "storm",
+				"shake": 0.7,
+				"speaker": "mosadmin",
+				"mood": "mosadmin",
+				"pan_from": Vector2(0.02, -0.01),
+				"pan_to": Vector2(-0.02, 0.01),
+				"zoom_from": 1.12,
+				"zoom_to": 1.18,
+				"text": "Внимание, граждане. Вы недовольны и старым, и новым порядком. Для стабилизации отчётности введена принудительная оптимизация населения."
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z5_ostankino.jpg",
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Передатчик в Останкино взломан! Лена вытащила координаты секретного ядра ИИ в Метро-2 Д-6."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z5_rkn.jpg",
+				"speaker": "mosadmin",
+				"mood": "mosadmin",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(0.0, 0.02),
+				"zoom_from": 1.08,
+				"zoom_to": 1.14,
+				"text": "Оборона телецентра прорвана. Сигнал района отключён за неуплату."
+			}
+		],
+		"radio_script": {}
+	},
+	{
+		"id": "z6",
+		"code": "Z6",
+		"faction": 0,
+		"index": 5,
+		"title": "Спуск на минус четвёртый",
+		"location": "Секретная ветка Метро-2 (Бункер Д-6)",
+		"station": "Метро-2 · Д-6",
+		"biome": "Секретный бункер · Лазеры",
+		"mission_type": "commando",
+		"mission_type_label": "ТАКТИКА БЕЗ БАЗЫ",
+		"unlock_hint": "Новое: Дрононосец и Суперспособность Q (ЭМИ) · Рейд",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "starting_units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier"], "enemy_starting_units": ["survivor", "barista", "apc", "craft"]},
+		"map_id": "metro_d6",
+		"difficulty": 2,
+		"is_metro": true,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_z6_d6.jpg",
+		"map_pos": Vector2(308, 396),
+		"label_align": "left",
+		"cast": ["alisa", "serega", "rila", "mosadmin"],
+		"summary": "Коридорный рейд без базы в секретные тоннели Метро-2 Д-6. Снимите лазерные барьеры, применяйте ЭМИ-импульс (Q) и прорвитесь к ядру!",
+		"landmarks": "Круглые гермозатворы Д-6, тоннель Неглинки, лазерные барьеры",
+		"gags": "Табличка «НЕ ВЛЕЗАЙ — ОПТИМИЗИРУЕТ», автоматы талонов",
+		"objectives": [
+			["metro", "Отключить лазерный узел Д-6 (+150)"],
+			["ruin", "Пробить бункерный завал (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z6_d6.jpg",
+				"fx": "metro",
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.04, -0.02),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Сорок метров под городом. Внизу вообще нет разницы, сколько тебе лет и есть ли у тебя своя квартира — для алгоритма мы все одинаковые строчки в таблице."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z6_core.jpg",
+				"fx": "cyber",
+				"speaker": "rila",
+				"mood": "normal",
+				"pan_from": Vector2(0.03, 0.0),
+				"pan_to": Vector2(-0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Инспектор Рила, Бюро Контроля. Ваши споры про самокаты мне неинтересны — я охочусь за дефектным прокси-ядром в Д-6. Идём вместе, если хотите выбраться наверх."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z6_emp.jpg",
+				"fx": "emp",
+				"action": true,
+				"shake": 0.5,
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.16,
+				"text": "Ладно, Инспектор, в этот раз играем в одной команде. Включаю ЭМИ-импульс на Q — гасим лазеры, роняем роботов и прорываемся к ядру!"
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z6_core.jpg",
+				"speaker": "rila",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Барьеры Д-6 сняты, мы выходим к Кремлю. Теперь у Синдиката и Ордена остался один общий враг."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z6_d6.jpg",
+				"speaker": "alisa",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.12,
+				"text": "Отряд потерян в тоннелях Д-6. Откатываемся на станцию и бережём каждого бойца."
+			}
+		],
+		"radio_script": {}
+	},
+
+	# ==================== КРАСНАЯ ВЕТКА · ОРДЕН ИПОТЕКИ ====================
+	{
+		"id": "m1",
+		"code": "M1",
+		"faction": 1,
+		"index": 0,
+		"title": "Тишина после одиннадцати",
+		"location": "Старый Арбат и Смоленская площадь",
+		"station": "Арбатская",
+		"biome": "Пешеходный центр · Сумерки",
+		"mission_type": "skirmish",
+		"mission_type_label": "БАЗА НА БАЗУ",
+		"unlock_hint": "Старт: рабочие (харвестер) и простейшая пехота",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks"], "units": ["scout", "survivor"], "upgrades": [], "ability": false, "no_base": false, "starting_units": ["survivor", "survivor", "survivor"], "enemy_starting_units": ["scout", "scout", "scout"]},
+		"map_id": "arbat",
+		"difficulty": 0,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_m1_arbat.jpg",
+		"map_pos": Vector2(564, 76),
+		"label_align": "right",
+		"cast": ["igor", "galina", "dimon", "max", "serega"],
+		"summary": "Под окнами уставших жильцов Старого Арбата снова гремит ночной уличный сбор Синдиката. Защитите право своего двора на тишину и запустите резервный генератор ТСЖ.",
+		"landmarks": "Пешеходный Арбат, высотка МИД, баррикады из лавочек",
+		"gags": "Граффити «ЦОЙ ЖИВ, А НЕРВЫ НЕТ», термос как символ стабильности",
+		"objectives": [
+			["metro", "Перекрыть узел питания на Арбате (+150)"],
+			["barracks", "Построить казарму дружины (+150)"],
+			["ruin", "Снести нелегальную сцену харвестером (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m1_arbat.jpg",
+				"fx": "dusk",
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(0.04, 0.0),
+				"pan_to": Vector2(-0.04, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Двадцать три ноль-пять. Три кризиса, два сокращения, двадцать лет платежей банку — я не прошу многого. Только шесть часов сна перед утренней сменой."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m1_balcony.jpg",
+				"fx": "dusk",
+				"speaker": "galina",
+				"mood": "alarm",
+				"shake": 0.9,
+				"pan_from": Vector2(-0.04, 0.01),
+				"pan_to": Vector2(0.02, -0.02),
+				"zoom_from": 1.12,
+				"zoom_to": 1.20,
+				"text": "Внизу опять колонки на полную, самокаты носятся по пешеходке, а в третьем подъезде ребёнок не может уснуть. Хватит звонить диспетчеру — выходим сами."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m1_yard.jpg",
+				"fx": "sparks",
+				"speaker": "dimon",
+				"mood": "normal",
+				"pan_from": Vector2(0.02, 0.02),
+				"pan_to": Vector2(-0.03, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Изолента на месте, дизель прогрет. Самое смешное, что я этих пацанов даже понимаю — в двадцать лет мне тоже казалось, что вся жизнь впереди. Но порядок есть порядок."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m1_stream.jpg",
+				"fx": "cyber",
+				"action": true,
+				"speaker": "max",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, -0.01),
+				"pan_to": Vector2(0.03, 0.01),
+				"zoom_from": 1.14,
+				"zoom_to": 1.08,
+				"text": "Слушайте, мы просто хотим провести эфир и заработать на завтрашний день. Вы заперли весь город в своих правилах — дайте хотя бы улицу!"
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m1_arbat.jpg",
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Арбат свободен от самокатов, наконец-то тишина после одиннадцати. Хотя что-то тревожное творится под землёй на «Маяковской»..."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m1_stream.jpg",
+				"speaker": "galina",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.12,
+				"text": "Синдикат удержал площадь! Возвращаем дружину в квартал и строим казарму быстрее."
+			}
+		],
+		"radio_script": {}
+	},
+	{
+		"id": "m2",
+		"code": "M2",
+		"faction": 1,
+		"index": 1,
+		"title": "Прорыв по стояку",
+		"location": "Станция «Маяковская» и коллекторы",
+		"station": "Маяковская",
+		"biome": "Затопленное метро · Сталь",
+		"mission_type": "commando",
+		"mission_type_label": "ТАКТИКА БЕЗ БАЗЫ",
+		"unlock_hint": "Новое: Бариста-огнемётчик, Баррикада, Скорость · Рейд",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall"], "units": ["scout", "streamer", "survivor", "barista", "engineer"], "upgrades": ["speed"], "ability": false, "no_base": true, "starting_units": ["survivor", "survivor", "barista", "barista", "barista", "engineer"], "enemy_starting_units": ["scout", "scout", "streamer", "streamer"]},
+		"map_id": "metro_mayakovskaya",
+		"is_metro": true,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_m2_mayakovskaya.jpg",
+		"map_pos": Vector2(564, 140),
+		"label_align": "right",
+		"cast": ["dimon", "galina", "igor", "alisa"],
+		"summary": "Коридорная операция под землёй: спуститься на затопленную «Маяковскую», перекрыть аварийные вентили, вывести заблокированных ремонтников и отстоять магистральный кабель.",
+		"landmarks": "Стальные арки «Маяковской», затопленные переходы, парящие трубы",
+		"gags": "«ГОРЯЧЕЙ ВОДЫ НЕ БУДЕТ ДО ПОБЕДЫ», «РЕМОНТ ЭСКАЛАТОРА С 2019»",
+		"objectives": [
+			["metro", "Перекрыть щитовую и открыть шлюз (+150)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m2_mayakovskaya.jpg",
+				"fx": "metro",
+				"speaker": "dimon",
+				"mood": "normal",
+				"pan_from": Vector2(-0.04, 0.01),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.16,
+				"text": "На «Маяковской» по щиколотку воды, пар валит из магистрали. Вот тебе и вся правда жизни: пока поколения делят улицу, трубы под городом просто гниют."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m2_valves.jpg",
+				"fx": "sparks",
+				"action": true,
+				"speaker": "galina",
+				"mood": "alarm",
+				"pan_from": Vector2(0.03, -0.01),
+				"pan_to": Vector2(-0.02, 0.01),
+				"zoom_from": 1.12,
+				"zoom_to": 1.20,
+				"text": "Спускаемся, перекрываем стояки и вытаскиваем наших ребят из тоннеля. Без этого кабеля весь район завтра останется в темноте!"
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m2_catwalk.jpg",
+				"fx": "metro",
+				"shake": 0.5,
+				"speaker": "alisa",
+				"mood": "alarm",
+				"pan_from": Vector2(-0.03, 0.01),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Осторожнее внизу, Орден! Мостики над коллектором уже наши — заберём магистральный кабель раньше, чем вы докрутите вентили!"
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m2_valves.jpg",
+				"speaker": "dimon",
+				"mood": "normal",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(0.03, -0.02),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Вентили перекрыты, силовой кабель спасён. Старые стальные арки «Маяковской» ещё всех нас переживут."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m2_mayakovskaya.jpg",
+				"speaker": "galina",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.02, 0.01),
+				"zoom_from": 1.10,
+				"zoom_to": 1.05,
+				"text": "Только глянь, Димон: давление в магистрали падало не из-за зумеров. Кто-то системно отключает весь центр."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m2_mayakovskaya.jpg",
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(-0.03, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.14,
+				"text": "Кабель переключили на нашу сеть! А воду в стояке как-нибудь потом почините."
+			}
+		],
+		"radio_script": {
+			"intro": [
+				{"speaker": "dimon", "text": "Спустились на «Маяковскую». По центру затопленный коллектор — переходим по стальным мостикам и берём терминалы!", "mood": "normal"},
+				{"speaker": "galina", "text": "Захватим щитовые — откроются шлюзовые затворы, и отрежем им дорогу!", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "alisa", "text": "Осторожнее на мостиках, Димон, а то перфоратор в воду уроните!", "mood": "normal"},
+				{"speaker": "dimon", "text": "Он у меня на страховочном тросе с синей изолентой, умница!", "mood": "alarm"}
+			],
+			"side": [
+				{"speaker": "galina", "text": "На западном техпереходе завал. Харвестер расчистит путь в обход центрального зала.", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "max", "text": "Прорываемся через мостики к их насосной галерее!", "mood": "alarm"},
+				{"speaker": "igor", "text": "Держать стальные арки! Выкатываем танки на мосты и перекрываем канал!", "mood": "alarm"}
+			],
+			"act3": [
+				{"speaker": "dimon", "text": "Шлюзы открыты, давление в норме! Дожимаем их базу в дальнем перегоне!", "mood": "normal"}
+			],
+			"on_door": [{"speaker": "dimon", "text": "Шлюзовой затвор пошёл! Можем гнать технику через канал!", "mood": "normal"}],
+			"on_metro": [{"speaker": "galina", "text": "Щитовая наша! И свет горит, и затвор открылся.", "mood": "normal"}],
+			"on_factory": [{"speaker": "dimon", "text": "Ремонтный цех запущен. Под землёй без тяжёлой брони никак.", "mood": "normal"}],
+			"on_ruin": [{"speaker": "igor", "text": "Завал в западном тоннеле убран. Фланг свободен.", "mood": "normal"}],
+			"on_attack": [{"speaker": "galina", "text": "По нашей площадке бьют! Отгоняем их от генераторов!", "mood": "alarm"}]
+		}
+	},
+	{
+		"id": "m3",
+		"code": "M3",
+		"faction": 1,
+		"index": 2,
+		"title": "Налоговый вычет",
+		"location": "Промзона ЗИЛ и недостроенный ЖК",
+		"station": "ЗИЛ · Новострой",
+		"biome": "Индустриальная стройка · Охра",
+		"mission_type": "skirmish",
+		"mission_type_label": "БАЗА НА БАЗУ",
+		"unlock_hint": "Новое: Турель, Сеньор-инженер, Броня (+20%)",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret"], "units": ["scout", "streamer", "drone", "survivor", "barista", "engineer"], "upgrades": ["speed", "armor"], "ability": false, "no_base": false},
+		"map_id": "zil_factory",
+		"difficulty": 1,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_m3_zil.jpg",
+		"map_pos": Vector2(564, 204),
+		"label_align": "right",
+		"cast": ["igor", "dimon", "gennady", "serega"],
+		"summary": "Старые цеха ЗИЛа и бетонный 40-этажный недострой, за который половина Ордена уже внесла первый взнос. Отбейте стройсклад и не дайте бросить дом.",
+		"landmarks": "Цеха ЗИЛа, башенный кран, ж/д ветка, 40-этажный недострой",
+		"gags": "Баннер «ЖК СЧАСТЬЕ У МКАДА: СДАЧА В 202...», «Солярис» Димона",
+		"objectives": [
+			["metro", "Взять диспетчерскую ЗИЛа (+150)"],
+			["barracks", "Развернуть блок инженеров (+150)"],
+			["ruin", "Расчистить промсклад (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m3_zil.jpg",
+				"fx": "dusk",
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(0.03, 0.0),
+				"pan_to": Vector2(-0.03, 0.0),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Вот в этом бетонном котловане лежат все наши сбережения за десять лет. Зумеры смеются над «человейником», но другой земли нам никто не подарит."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m3_bti.jpg",
+				"fx": "sparks",
+				"speaker": "gennady",
+				"mood": "normal",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.02, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Сорокаэтажный корпус и цеха ЗИЛа значатся в реестре БТИ за Орденом. Полезай в харвестер, Димон — или всё снова придётся оформлять без акта приёмки."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m3_crane.jpg",
+				"fx": "sparks",
+				"action": true,
+				"shake": 0.6,
+				"speaker": "dimon",
+				"mood": "normal",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.16,
+				"text": "Харвестер заведён, бур на максимуме! Вернём наш сорокаэтажный дом по всем правилам и проложим дорогу прямо через рельсы!"
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m3_bti.jpg",
+				"speaker": "gennady",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Недострой ЗИЛа отстояли по акту. Двигаемся на ВДНХ — Синдикат уже тянет туда кабели."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m3_zil.jpg",
+				"speaker": "igor",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.12,
+				"text": "Стройсклад ЗИЛа захвачен. Нельзя бросать наши метры — пробуем прорыв ещё раз."
+			}
+		],
+		"radio_script": {}
+	},
+	{
+		"id": "m4",
+		"code": "M4",
+		"faction": 1,
+		"index": 3,
+		"title": "Выставка достижений ЖКХ",
+		"location": "ВДНХ",
+		"station": "ВДНХ",
+		"biome": "Советский парк · Золотой вечер",
+		"mission_type": "timed",
+		"mission_type_label": "МИССИЯ С ТАЙМЕРОМ",
+		"unlock_hint": "Новое: Завод, Офисный БТР, ПТ-мина · На время",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine"], "units": ["scout", "streamer", "drone", "buggy", "survivor", "barista", "engineer", "apc"], "upgrades": ["speed", "armor"], "ability": false, "no_base": false},
+		"map_id": "vdnh_park",
+		"difficulty": 1,
+		"timer_seconds": 480.0,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_m4_vdnh.jpg",
+		"map_pos": Vector2(564, 268),
+		"label_align": "right",
+		"cast": ["igor", "galina", "gennady", "max"],
+		"summary": "Штурм ВДНХ: среди сухих фонтанов и павильона «Космос» Синдикат подключил серверы к подстанции. Выведите их до конца 8-минутного окна!",
+		"landmarks": "Арка ВДНХ, фонтан «Дружба Тарифов», ракета у «Космоса»",
+		"gags": "«КРИПТО-ЗЕМЛЕДЕЛИЕ», «УЛЕТЕТЬ ИЗ ИПОТЕКИ — НЕ ПОЛУЧИТСЯ»",
+		"objectives": [
+			["metro", "Перекрыть узел у фонтана (+150)"],
+			["factory", "Построить гараж Офисных БТР (+150)"],
+			["ruin", "Снести ферму майнеров (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m4_vdnh.jpg",
+				"fx": "dusk",
+				"speaker": "galina",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.02, -0.02),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "В детстве нас сюда водили смотреть на космос и будущее. А теперь мы с молодыми делим кабель у сухого фонтана. Грустно это, Игорь."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m4_cosmos.jpg",
+				"fx": "cyber",
+				"speaker": "gennady",
+				"mood": "normal",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Под павильоном «Космос» проходит старый силовой коллектор. Всё идёт по регламенту — перекроем кабель до полуночи."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m4_apc.jpg",
+				"fx": "dusk",
+				"action": true,
+				"shake": 0.5,
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(0.03, 0.0),
+				"pan_to": Vector2(-0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Офисные БТР на главную аллею! У нас восемь минут, чтобы снять их серверы с подстанции и закрыть вопрос с ВДНХ."
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m4_vdnh.jpg",
+				"speaker": "galina",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.02, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Успели вовремя! Подстанция ВДНХ обесточена, но со стороны МГУ уже идут дроны ИИ."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m4_cosmos.jpg",
+				"speaker": "gennady",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.12,
+				"text": "Время вышло — кабели ВДНХ не перекрыты. Собираем БТР и штурмуем быстрее."
+			}
+		],
+		"radio_script": {}
+	},
+	{
+		"id": "m5",
+		"code": "M5",
+		"faction": 1,
+		"index": 4,
+		"title": "Битва за смотровую",
+		"location": "МГУ и Воробьёвы горы",
+		"station": "Воробьёвы горы",
+		"biome": "Высокогорный парк · Дождь",
+		"mission_type": "defense",
+		"mission_type_label": "ОБОРОНА НА ВРЕМЯ",
+		"unlock_hint": "Новое: Крафт-танк, 2-й Стройдвор, Урон (+20%) · Оборона",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "survivor", "barista", "engineer", "apc", "craft"], "upgrades": ["speed", "armor", "weapon"], "ability": false, "no_base": false},
+		"map_id": "msu_hills",
+		"difficulty": 2,
+		"timer_seconds": 360.0,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_m5_msu.jpg",
+		"map_pos": Vector2(524, 336),
+		"label_align": "right",
+		"cast": ["igor", "dimon", "rila", "max", "mosadmin"],
+		"summary": "Ночной бой у МГУ. Удержите Воробьёвы горы 6 минут под шквалом роботов-доставщиков Роскомнадзор-тян, пока Рила снимает блокировку со смотровой!",
+		"landmarks": "Главное здание МГУ, смотровая площадка, зелёный парк",
+		"gags": "«КРАСИВЫЙ ВИД НА ПРОБКУ», мега-счёт на 999 трлн",
+		"objectives": [
+			["metro", "Удержать смотровую МГУ (+150)"],
+			["factory", "Развернуть Крафт-танки (+150)"],
+			["ruin", "Открыть фланговый обход (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m5_msu.jpg",
+				"fx": "storm",
+				"speaker": "rila",
+				"mood": "normal",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Смотровая под колпаком автономных дронов и роботов-доставщиков. Роскомнадзор-тян вышла из-под протокола — если Орден и Синдикат не сложат оружие, к утру на Воробьёвых горах останутся только счётчики и квитанции."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m5_bill.jpg",
+				"fx": "storm",
+				"shake": 0.7,
+				"speaker": "mosadmin",
+				"mood": "mosadmin",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(-0.03, 0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.18,
+				"text": "Сформирован единый платёжный документ за весь город. К оплате: 999 триллионов рублей. Ипотека, аренда и самокаты аннулированы до погашения."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m5_defense.jpg",
+				"fx": "storm",
+				"action": true,
+				"shake": 0.6,
+				"speaker": "igor",
+				"mood": "alarm",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Девятьсот девяносто девять триллионов?! Выкатываем Крафт-танки на смотровую, Димон! Продержимся шесть минут и покажем роботу, кто здесь платит по счетам!"
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m5_msu.jpg",
+				"speaker": "rila",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Смотровую МГУ удержали! Теперь последний шаг — спуститься в архив ГОСТ-74 за аналоговым рубильником."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m5_bill.jpg",
+				"speaker": "mosadmin",
+				"mood": "mosadmin",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(0.0, 0.02),
+				"zoom_from": 1.08,
+				"zoom_to": 1.14,
+				"text": "Воробьёвы горы зачищены автономными дивизиями. Задолженность передана коллекторам ИИ."
+			}
+		],
+		"radio_script": {}
+	},
+	{
+		"id": "m6",
+		"code": "M6",
+		"faction": 1,
+		"index": 5,
+		"title": "Секретный ГОСТ-74",
+		"location": "Спец-архив под Лубянкой / Метро-2",
+		"station": "Метро-2 · Архив",
+		"biome": "Подземная ЭВМ · Зелёные лампы",
+		"mission_type": "commando",
+		"mission_type_label": "ТАКТИКА БЕЗ БАЗЫ",
+		"unlock_hint": "Новое: Осадный ЖЭК и Суперспособность Q · Рейд",
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "starting_units": ["survivor", "barista", "engineer", "apc", "craft", "howitzer"], "enemy_starting_units": ["scout", "streamer", "buggy", "neuro"]},
+		"map_id": "metro_gost74",
+		"difficulty": 2,
+		"is_metro": true,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_m6_gost74.jpg",
+		"map_pos": Vector2(472, 396),
+		"label_align": "right",
+		"cast": ["igor", "gennady", "dimon", "galina", "mosadmin"],
+		"summary": "Коридорный рейд без базы в архив ГОСТ-74 под Лубянкой: прорваться с отрядом и артударом (Q) к свинцовому рубильнику 1974 года!",
+		"landmarks": "Релейные шкафы, рубильник ГОСТ-74, зал советских ЭВМ",
+		"gags": "«ЖАЛОБЫ НА ШУМ 1967–2025», «БЕЗ СИНЕНЬКОЙ ПЕЧАТИ НЕ СТРЕЛЯТЬ»",
+		"objectives": [
+			["metro", "Взять пульт ГОСТ-74 (+150)"],
+			["ruin", "Снести бетонную перемычку (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m6_bunker.jpg",
+				"fx": "cyber",
+				"action": true,
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(0.03, 0.0),
+				"pan_to": Vector2(-0.03, -0.02),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Эта машина думает, что люди — лишний шум в системе. Но она забыла, что её строили обычные инженеры с обычным чугунным рубильником."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m6_gost74.jpg",
+				"fx": "metro",
+				"speaker": "gennady",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.01),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Никакой нейросети, только свинцовые реле 1974 года и синяя печать. Откроем гермозал, дёрнем рубильник — и посмотрим, как алгоритм переживёт аналоговый ГОСТ."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m6_archive.jpg",
+				"fx": "sparks",
+				"action": true,
+				"shake": 0.5,
+				"speaker": "galina",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Синяя печать при мне, бункерная перемычка не выдержит нашего бура! Пробиваемся к свинцовому рубильнику ГОСТ-74!"
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m6_gost74.jpg",
+				"speaker": "gennady",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.03, -0.01),
+				"zoom_from": 1.06,
+				"zoom_to": 1.14,
+				"text": "Свинцовый рубильник ГОСТ-74 у нас! Выходим на Красную площадь — время объединиться с молодыми и отключить Роскомнадзор-тян."
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_m6_bunker.jpg",
+				"speaker": "dimon",
+				"mood": "alarm",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, 0.0),
+				"zoom_from": 1.08,
+				"zoom_to": 1.12,
+				"text": "Отряд заблокирован в архиве! Перезаряжаем артудар Q и заходим с другой галереи."
+			}
+		],
+		"radio_script": {}
+	},
+
+	# ==================== ОБЩИЙ ФИНАЛ · СОЮЗ ПРОТИВ ИИ ====================
+	{
+		"id": "f7",
+		"code": "F7",
+		"faction": 2,
+		"player_faction": 0,
+		"index": 6,
+		"is_finale": true,
+		"title": "Союз против Роскомнадзор-тян",
+		"location": "Большая Москва · Красная площадь и Зарядье",
+		"station": "Штурм Кремля",
+		"biome": "Большая крепость РКН · Шторм",
+		"mission_type": "finale",
+		"mission_type_label": "ШТУРМ ЦИТАДЕЛИ",
+		"unlock_hint": "ФИНАЛ · Убер-юниты: «ЕВА-015» и Сверхтанк «Мамонт-ЖЭК»!",
+		"tech": {"restricted": false, "buildings": [], "units": [], "upgrades": [], "ability": true, "no_base": false},
+		"map_id": "kremlin_finale",
+		"difficulty": 2,
+		"fortified_enemy": true,
+		"is_metro": false,
+		"playable": true,
+		"stage_hint": "",
+		"art": "res://assets/campaign/briefings/briefing_f7_finale.jpg",
+		"map_pos": Vector2(390, 462),
+		"label_align": "center",
+		"cast": ["max", "kostya", "rila", "igor", "gennady", "mosadmin"],
+		"summary": "Над Красной площадью сгущается шторм. Старые споры подождут — Синдикату и Ордену пора вернуть город.",
+		"landmarks": "Кремль, храм Василия Блаженного, цитадель роботов-доставщиков",
+		"gags": "Табло «ШТРАФ ЗА ДЫХАНИЕ», «ОБЩЕЕ ПЕРЕМИРИЕ ДО КОНЦА РЕМОНТА»",
+		"objectives": [
+			["metro", "Отбить Красную площадь (+150)"],
+			["factory", "Развернуть тяжёлую убер-технику (+150)"],
+			["ruin", "Прорвать внешние бастионы (+120)"]
+		],
+		"briefing": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_f7_truce.jpg",
+				"fx": "storm",
+				"action": true,
+				"speaker": "max",
+				"mood": "normal",
+				"pan_from": Vector2(-0.04, 0.0),
+				"pan_to": Vector2(0.03, -0.02),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Временное перемирие, Игорь! По обе стороны Садового катятся колонны вооружённых роботов-доставщиков Роскомнадзор-тян. Если не остановим её сейчас — весь город заблокируют навсегда."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_f7_allies.jpg",
+				"fx": "storm",
+				"action": true,
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(0.03, 0.0),
+				"pan_to": Vector2(-0.03, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Ярэ-ярэ… согласен, Макс. Сначала снесём общую железную проблему на большой карте — а про самокаты и тишину после одиннадцати поспорим уже завтра."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_f7_columns.jpg",
+				"fx": "storm",
+				"action": true,
+				"shake": 0.6,
+				"speaker": "rila",
+				"mood": "normal",
+				"pan_from": Vector2(-0.02, 0.01),
+				"pan_to": Vector2(0.02, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Мои прокси-ключи сняли блокировку с периметра Кремля, а Костя с Геннадием уже подвели резервные колонны. Идём к центру."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_f7_finale.jpg",
+				"fx": "storm",
+				"shake": 0.8,
+				"speaker": "mosadmin",
+				"mood": "mosadmin",
+				"pan_from": Vector2(0.0, -0.01),
+				"pan_to": Vector2(0.0, 0.02),
+				"zoom_from": 1.10,
+				"zoom_to": 1.18,
+				"text": "Зафиксирован несанкционированный союз поколений. Доступ к городу заблокирован, ордер на оптимизацию выписан. Приятного капремонта, граждане."
+			}
+		],
+		"epilogue_win": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_f7_dawn.jpg",
+				"fx": "dusk",
+				"speaker": "max",
+				"mood": "normal",
+				"pan_from": Vector2(-0.03, 0.0),
+				"pan_to": Vector2(0.02, -0.02),
+				"zoom_from": 1.06,
+				"zoom_to": 1.15,
+				"text": "Цитадель Роскомнадзор-тян пала! Блокировки сняты, квитанции на 999 триллионов списаны, а Москва снова принадлежит людям."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_f7_dawn.jpg",
+				"fx": "dusk",
+				"speaker": "igor",
+				"mood": "normal",
+				"pan_from": Vector2(0.02, 0.0),
+				"pan_to": Vector2(-0.02, -0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Ярэ-ярэ… неплохо сработано, Синдикат. Катайтесь до одиннадцати вечера — а дальше по рукам, завтра на работу!"
+			}
+		],
+		"epilogue_lose": [
+			{
+				"bg": "res://assets/campaign/briefings/briefing_f7_finale.jpg",
+				"speaker": "mosadmin",
+				"mood": "mosadmin",
+				"pan_from": Vector2(0.0, 0.0),
+				"pan_to": Vector2(0.0, 0.02),
+				"zoom_from": 1.08,
+				"zoom_to": 1.16,
+				"text": "Сопротивление поколений подавлено. Введён круглосуточный режим Бесконечного Капремонта."
+			}
+		],
+		"radio_script": {}
+	}
+]
+
+
+static func get_mission(id: String) -> Dictionary:
+	for m: Dictionary in MISSIONS:
+		if str(m.id) == id:
+			return m
+	return {}
+
+
+static func get_character(id: String) -> Dictionary:
+	return CHARACTERS.get(id, CHARACTERS["max"])
+
+
+static func missions_for_faction(faction: int) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for m: Dictionary in MISSIONS:
+		if int(m.faction) == faction or bool(m.get("is_finale", false)):
+			out.append(m)
+	return out
+
+
+static func next_mission_id(id: String) -> String:
+	var cur := get_mission(id)
+	if cur.is_empty() or bool(cur.get("is_finale", false)):
+		return ""
+	var f: int = int(cur.faction)
+	var idx: int = int(cur.index) + 1
+	if idx >= 6:
+		return "f7"
+	for m: Dictionary in MISSIONS:
+		if int(m.faction) == f and int(m.index) == idx:
+			return str(m.id)
+	return ""

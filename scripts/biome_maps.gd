@@ -1,0 +1,759 @@
+extends RefCounted
+
+# Bespoke 3D Moscow Biome Maps for the Campaign:
+#   - "arbat"          (M1): Old Arbat pedestrian promenade, globe lamps, MID skyscraper, stage & bench ruins
+#   - "moscow_city"    (Z3): Dark cyber skyscrapers, Moskva canal, twin glass Bagration bridges, cyan fiber plazas
+#   - "zil_factory"    (M3): Industrial rail corridor, red lattice cranes, 40-floor unfinished tower, ZIL brick halls
+#   - "mkad_highway"   (Z4): Sweeping MKAD ring-road interchange, cargo tankers, giant blue/yellow warehouse hangars
+#   - "vdnh_park"      (M4): Colonnade triumphal arch, golden "Druzhba" fountain, Vostok rocket, glowing cables
+#   - "ostankino"      (Z5): Ostankino TV tower needle, pond, satellite dishes, hovering emerald AI monoliths
+#   - "msu_hills"      (M5): Sparrow Hills green forest terrace, stone overlook balustrade, Stalinist MSU spire
+#   - "kremlin_finale" (F7): Fortified Red Square & Zaryadye, Kremlin towers, St. Basil's, emerald AI citadel
+
+const DistrictArt := preload("res://scripts/district_art.gd")
+const HumorProps := preload("res://scripts/moscow_humor_props.gd")
+const GroundShader := preload("res://scripts/moscow_paving.gdshader")
+const FlowShader := preload("res://scripts/moskva_water.gdshader")
+const Grain := preload("res://scripts/district_grain.tres")
+const Weather := preload("res://scripts/district_weather.gd")
+
+const TILE_ASH := 0
+const TILE_ROAD := 1
+const TILE_RUBBLE := 2
+const TILE_CRATER := 3
+const TILE_LITHIUM := 4
+const TILE_WATER := 5
+
+const THEME_PALETTES := {
+	"arbat": {
+		"ground": "#a39c92", "patch": "#948d83", "curb": "#c4bcb0", "road": "#545861", "dash": "#e6e0d4",
+		"accent": "#e8a852", "park": "#558239", "has_water": false
+	},
+	"moscow_city": {
+		"ground": "#56616e", "patch": "#495461", "curb": "#7d8e9e", "road": "#3e4754", "dash": "#4fe8ff",
+		"accent": "#4fe8ff", "park": "#376168", "has_water": true, "water_z": 22, "water_h": 4
+	},
+	"zil_factory": {
+		"ground": "#9d9284", "patch": "#8c8175", "curb": "#b8ad9e", "road": "#4e535c", "dash": "#d9a23b",
+		"accent": "#d96b38", "park": "#5f7a44", "has_water": false
+	},
+	"mkad_highway": {
+		"ground": "#848d94", "patch": "#737c84", "curb": "#b2bac2", "road": "#49525e", "dash": "#f0c94d",
+		"accent": "#2d78c9", "park": "#527d46", "has_water": false
+	},
+	"vdnh_park": {
+		"ground": "#98a186", "patch": "#849173", "curb": "#cfc4b2", "road": "#535b66", "dash": "#f2e8d4",
+		"accent": "#f2b844", "park": "#558239", "has_water": false
+	},
+	"ostankino": {
+		"ground": "#5e6a75", "patch": "#4f5b66", "curb": "#8594a1", "road": "#3f4854", "dash": "#76f2a6",
+		"accent": "#66f2a1", "park": "#436e46", "has_water": true, "water_z": 19, "water_h": 6
+	},
+	"msu_hills": {
+		"ground": "#738268", "patch": "#627356", "curb": "#b2aaa0", "road": "#48505c", "dash": "#e6ded0",
+		"accent": "#f5c258", "park": "#4c7d3b", "has_water": false
+	},
+	"kremlin_finale": {
+		"ground": "#847e78", "patch": "#706b66", "curb": "#b5aca0", "road": "#454c57", "dash": "#f06e58",
+		"accent": "#68f29e", "park": "#4b7048", "has_water": true, "water_z": 28, "water_h": 4
+	}
+}
+
+static var atlas_cache: Dictionary = {}
+
+
+static func build_grid(grid: Node, map_id: String) -> void:
+	var cells: int = grid.CELLS
+	grid._tiles.fill(TILE_ASH)
+	grid.landmark_plots = {}
+	grid.park_rect = Rect2i()
+
+	match map_id:
+		"arbat":
+			_build_arbat(grid)
+		"moscow_city":
+			_build_moscow_city(grid)
+		"zil_factory":
+			_build_zil_factory(grid)
+		"mkad_highway":
+			_build_mkad_highway(grid)
+		"vdnh_park":
+			_build_vdnh_park(grid)
+		"ostankino":
+			_build_ostankino(grid)
+		"msu_hills":
+			_build_msu_hills(grid)
+		_:
+			_build_kremlin_finale(grid)
+
+	# Keep NW Player Base (0..10, 0..10) & SE Enemy AI Base (34..47, 34..47) clear and walkable!
+	_clear_base_zones(grid)
+
+	# 3 Capture Nodes + walkable 3x3 aprons
+	for mc: Vector2i in grid.metro_cells:
+		grid._tiles[mc.y * cells + mc.x] = TILE_RUBBLE
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dz == 0:
+					continue
+				var nc := mc + Vector2i(dx, dz)
+				if grid.is_inside(nc) and grid.kind_at(nc) != TILE_WATER and grid.kind_at(nc) != TILE_RUBBLE:
+					grid._tiles[nc.y * cells + nc.x] = TILE_ROAD
+
+	# 8 Balanced Lithium Deposits (well outside base yards, roads, water & landmarks)
+	var ores := [
+		Vector2i(15, 4), Vector2i(4, 15),
+		Vector2i(19, 8), Vector2i(6, 21), Vector2i(40, 17), Vector2i(21, 39),
+		Vector2i(33, 43), Vector2i(43, 32)
+	]
+	for center: Vector2i in ores:
+		_ore_field(grid, center)
+
+	# Crater accents outside bases
+	for cr: Vector2i in [Vector2i(14, 14), Vector2i(31, 16), Vector2i(16, 32)]:
+		if grid.kind_at(cr) == TILE_ASH:
+			grid._tiles[cr.y * cells + cr.x] = TILE_CRATER
+
+
+static func _clear_base_zones(grid: Node) -> void:
+	for rect: Rect2i in [Rect2i(0, 0, 11, 11), Rect2i(34, 34, 14, 14)]:
+		for z in range(rect.position.y, mini(grid.CELLS, rect.end.y)):
+			for x in range(rect.position.x, mini(grid.CELLS, rect.end.x)):
+				var c := Vector2i(x, z)
+				if grid.kind_at(c) in [TILE_WATER, TILE_RUBBLE]:
+					grid._tiles[z * grid.CELLS + x] = TILE_ASH
+
+
+static func _fill_rect(grid: Node, rect: Rect2i, kind: int) -> void:
+	for z in range(maxi(0, rect.position.y), mini(grid.CELLS, rect.end.y)):
+		for x in range(maxi(0, rect.position.x), mini(grid.CELLS, rect.end.x)):
+			grid._tiles[z * grid.CELLS + x] = kind
+
+
+static func _ore_field(grid: Node, preferred: Vector2i) -> void:
+	var shape := [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i(-1, 1)]
+	for r in range(0, 5):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var base := preferred + Vector2i(dx, dz)
+				var ok := true
+				for off: Vector2i in shape:
+					var c := base + off
+					if not grid.is_inside(c) or grid.kind_at(c) != TILE_ASH:
+						ok = false
+						break
+					if c.x <= 9 and c.y <= 9:
+						ok = false
+						break
+					if c.x >= 35 and c.y >= 35:
+						ok = false
+						break
+				if ok:
+					for off: Vector2i in shape:
+						var c := base + off
+						grid._tiles[c.y * grid.CELLS + c.x] = TILE_LITHIUM
+					return
+
+
+static func _place_ruin_blocks(grid: Node, candidates: Array) -> void:
+	for r_v in candidates:
+		var r: Rect2i = r_v
+		if r.intersects(Rect2i(0, 0, 11, 11)) or r.intersects(Rect2i(34, 34, 14, 14)):
+			continue
+		var ok := true
+		for z in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				if grid.kind_at(Vector2i(x, z)) != TILE_ASH:
+					ok = false
+					break
+			if not ok:
+				break
+		if ok:
+			grid.ruins.append(r)
+			_fill_rect(grid, r, TILE_RUBBLE)
+
+
+static func _build_arbat(grid: Node) -> void:
+	# Broad pedestrian Arbat promenade + Smolenskaya avenue + side lanes
+	_fill_rect(grid, Rect2i(4, 12, 40, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(6, 31, 38, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(12, 4, 3, 40), TILE_ROAD)
+	_fill_rect(grid, Rect2i(31, 6, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(16, 20, 14, 6), TILE_ROAD) # Central Arbat pedestrian mall
+	_fill_rect(grid, Rect2i(21, 15, 4, 16), TILE_ROAD)
+
+	grid.landmark_plots = {
+		"mid_tower": Rect2i(25, 13, 3, 3),
+		"arbat_stage": Rect2i(18, 22, 2, 2)
+	}
+	for p: Rect2i in grid.landmark_plots.values():
+		_fill_rect(grid, p, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(23, 21), Vector2i(33, 31)])
+	grid.corridor_waypoints.assign([Vector2i(13, 22), Vector2i(23, 23), Vector2i(32, 22)])
+	grid.crate_spots.assign([Vector2i(17, 17), Vector2i(28, 28), Vector2i(16, 29), Vector2i(29, 17), Vector2i(11, 27), Vector2i(36, 19)])
+	_place_ruin_blocks(grid, [
+		Rect2i(16, 16, 2, 2), Rect2i(28, 17, 2, 2), Rect2i(17, 27, 2, 2), Rect2i(27, 27, 2, 2),
+		Rect2i(16, 5, 3, 2), Rect2i(24, 5, 3, 2), Rect2i(5, 18, 3, 3), Rect2i(5, 25, 3, 3),
+		Rect2i(36, 16, 3, 3), Rect2i(37, 23, 3, 3), Rect2i(17, 36, 3, 3), Rect2i(25, 36, 3, 3)
+	])
+
+
+static func _build_moscow_city(grid: Node) -> void:
+	# Cyber river canal along z=22..25 crossed by 3 glass sky-bridges
+	_fill_rect(grid, Rect2i(0, 22, 48, 4), TILE_WATER)
+	_fill_rect(grid, Rect2i(11, 21, 4, 6), TILE_ROAD)
+	_fill_rect(grid, Rect2i(22, 21, 5, 6), TILE_ROAD) # Bagration main glass bridge
+	_fill_rect(grid, Rect2i(34, 21, 4, 6), TILE_ROAD)
+
+	_fill_rect(grid, Rect2i(5, 11, 38, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(6, 31, 37, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 4, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(34, 6, 3, 38), TILE_ROAD)
+
+	grid.landmark_plots = {
+		"city_fed": Rect2i(16, 15, 3, 3),
+		"city_evo": Rect2i(28, 15, 3, 3),
+		"city_datacenter": Rect2i(17, 28, 3, 2)
+	}
+	for p: Rect2i in grid.landmark_plots.values():
+		_fill_rect(grid, p, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(12, 9), Vector2i(24, 18), Vector2i(35, 29)])
+	grid.corridor_waypoints.assign([Vector2i(12, 27), Vector2i(24, 27), Vector2i(35, 27)])
+	grid.crate_spots.assign([Vector2i(15, 19), Vector2i(31, 19), Vector2i(21, 28), Vector2i(28, 28), Vector2i(8, 27), Vector2i(39, 18)])
+	_place_ruin_blocks(grid, [
+		Rect2i(15, 5, 3, 3), Rect2i(22, 5, 3, 3), Rect2i(28, 5, 3, 3),
+		Rect2i(4, 15, 3, 3), Rect2i(39, 15, 3, 3), Rect2i(4, 27, 3, 3),
+		Rect2i(15, 36, 3, 3), Rect2i(22, 36, 3, 3), Rect2i(28, 36, 3, 3),
+		Rect2i(39, 27, 3, 3)
+	])
+
+
+static func _build_zil_factory(grid: Node) -> void:
+	# Industrial highway + diagonal/stepped ZIL freight tracks
+	_fill_rect(grid, Rect2i(4, 12, 40, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(6, 30, 38, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 4, 3, 40), TILE_ROAD)
+	_fill_rect(grid, Rect2i(22, 14, 4, 18), TILE_ROAD)
+	_fill_rect(grid, Rect2i(33, 6, 3, 38), TILE_ROAD)
+
+	grid.landmark_plots = {
+		"zil_tower40": Rect2i(16, 17, 4, 4),
+		"zil_crane": Rect2i(28, 17, 3, 3),
+		"zil_hall": Rect2i(16, 25, 4, 3)
+	}
+	for p: Rect2i in grid.landmark_plots.values():
+		_fill_rect(grid, p, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(24, 22), Vector2i(34, 30)])
+	grid.corridor_waypoints.assign([Vector2i(12, 22), Vector2i(24, 21), Vector2i(34, 22)])
+	grid.crate_spots.assign([Vector2i(21, 16), Vector2i(26, 27), Vector2i(15, 15), Vector2i(30, 26), Vector2i(8, 25), Vector2i(39, 17)])
+	_place_ruin_blocks(grid, [
+		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 17, 3, 3), Rect2i(4, 24, 3, 3),
+		Rect2i(38, 16, 4, 3), Rect2i(38, 23, 4, 3), Rect2i(16, 35, 3, 3), Rect2i(23, 35, 3, 3),
+		Rect2i(28, 25, 3, 3), Rect2i(27, 13, 2, 2)
+	])
+
+
+static func _build_mkad_highway(grid: Node) -> void:
+	# Double MKAD ring-road interchange corridors
+	_fill_rect(grid, Rect2i(3, 15, 42, 4), TILE_ROAD)
+	_fill_rect(grid, Rect2i(3, 28, 42, 4), TILE_ROAD)
+	_fill_rect(grid, Rect2i(13, 3, 4, 42), TILE_ROAD)
+	_fill_rect(grid, Rect2i(30, 3, 4, 42), TILE_ROAD)
+	_fill_rect(grid, Rect2i(17, 20, 13, 6), TILE_ROAD) # Central interchange bridge
+
+	grid.landmark_plots = {
+		"mkad_ikea": Rect2i(18, 6, 6, 4),
+		"mkad_warehouse": Rect2i(19, 36, 5, 3)
+	}
+	for p: Rect2i in grid.landmark_plots.values():
+		_fill_rect(grid, p, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(14, 12), Vector2i(24, 23), Vector2i(32, 33)])
+	grid.corridor_waypoints.assign([Vector2i(15, 22), Vector2i(23, 23), Vector2i(31, 22)])
+	grid.crate_spots.assign([Vector2i(20, 19), Vector2i(27, 25), Vector2i(17, 27), Vector2i(29, 19), Vector2i(9, 22), Vector2i(38, 22)])
+	_place_ruin_blocks(grid, [
+		Rect2i(4, 20, 3, 3), Rect2i(8, 20, 3, 3), Rect2i(37, 20, 3, 3), Rect2i(41, 20, 3, 3),
+		Rect2i(20, 12, 3, 2), Rect2i(25, 12, 3, 2), Rect2i(20, 33, 3, 2), Rect2i(25, 33, 3, 2),
+		Rect2i(26, 5, 3, 3), Rect2i(37, 6, 3, 3), Rect2i(4, 34, 3, 3), Rect2i(8, 36, 3, 3)
+	])
+
+
+static func _build_vdnh_park(grid: Node) -> void:
+	# Symmetrical VDNH Exhibition Boulevard + Fountain Plaza + Park lawns
+	grid.park_rect = Rect2i(14, 13, 20, 22)
+	_fill_rect(grid, Rect2i(5, 11, 38, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(6, 32, 37, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 5, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(34, 5, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(17, 21, 14, 5), TILE_ROAD) # Central fountain square
+	_fill_rect(grid, Rect2i(22, 14, 4, 18), TILE_ROAD)
+
+	grid.landmark_plots = {
+		"vdnh_arch": Rect2i(14, 22, 2, 3),
+		"vdnh_fountain": Rect2i(23, 22, 2, 2),
+		"vdnh_rocket": Rect2i(29, 16, 3, 3)
+	}
+	for p: Rect2i in grid.landmark_plots.values():
+		_fill_rect(grid, p, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(21, 23), Vector2i(34, 30)])
+	grid.corridor_waypoints.assign([Vector2i(12, 23), Vector2i(24, 19), Vector2i(35, 23)])
+	grid.crate_spots.assign([Vector2i(18, 17), Vector2i(28, 28), Vector2i(18, 28), Vector2i(28, 17), Vector2i(8, 21), Vector2i(39, 24)])
+	_place_ruin_blocks(grid, [
+		Rect2i(16, 5, 3, 3), Rect2i(23, 5, 3, 3), Rect2i(4, 17, 3, 3), Rect2i(4, 24, 3, 3),
+		Rect2i(38, 16, 3, 3), Rect2i(38, 24, 3, 3), Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3),
+		Rect2i(17, 16, 2, 2), Rect2i(27, 28, 2, 2)
+	])
+
+
+static func _build_ostankino(grid: Node) -> void:
+	# Ostankino TV Pond along z=19..24 + crossed bridges + TV tower compound
+	grid.park_rect = Rect2i(13, 15, 22, 18)
+	_fill_rect(grid, Rect2i(14, 19, 20, 6), TILE_WATER)
+	_fill_rect(grid, Rect2i(12, 18, 4, 8), TILE_ROAD)
+	_fill_rect(grid, Rect2i(22, 18, 4, 8), TILE_ROAD)
+	_fill_rect(grid, Rect2i(32, 18, 4, 8), TILE_ROAD)
+	_fill_rect(grid, Rect2i(4, 12, 40, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(6, 31, 38, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 4, 3, 40), TILE_ROAD)
+	_fill_rect(grid, Rect2i(33, 6, 3, 38), TILE_ROAD)
+
+	grid.landmark_plots = {
+		"ostankino_tower": Rect2i(22, 14, 4, 3),
+		"ostankino_studio": Rect2i(16, 26, 4, 3)
+	}
+	for p: Rect2i in grid.landmark_plots.values():
+		_fill_rect(grid, p, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(27, 27), Vector2i(34, 31)])
+	grid.corridor_waypoints.assign([Vector2i(13, 27), Vector2i(23, 27), Vector2i(33, 27)])
+	grid.crate_spots.assign([Vector2i(18, 16), Vector2i(29, 16), Vector2i(21, 28), Vector2i(30, 28), Vector2i(8, 22), Vector2i(39, 22)])
+	_place_ruin_blocks(grid, [
+		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 16, 3, 3), Rect2i(4, 24, 3, 3),
+		Rect2i(38, 16, 3, 3), Rect2i(38, 25, 3, 3), Rect2i(16, 35, 3, 3), Rect2i(24, 35, 3, 3),
+		Rect2i(27, 15, 2, 2), Rect2i(28, 27, 2, 2)
+	])
+
+
+static func _build_msu_hills(grid: Node) -> void:
+	# Lush Sparrow Hills green plateau + central MSU campus terrace
+	grid.park_rect = Rect2i(12, 12, 24, 22)
+	_fill_rect(grid, Rect2i(5, 11, 38, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(6, 32, 37, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 5, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(34, 5, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(16, 22, 16, 4), TILE_ROAD)
+	_fill_rect(grid, Rect2i(22, 14, 4, 18), TILE_ROAD)
+
+	grid.landmark_plots = {
+		"msu_main": Rect2i(21, 16, 5, 4),
+		"msu_overlook": Rect2i(17, 27, 3, 2)
+	}
+	for p: Rect2i in grid.landmark_plots.values():
+		_fill_rect(grid, p, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(24, 25), Vector2i(35, 30)])
+	grid.corridor_waypoints.assign([Vector2i(12, 24), Vector2i(24, 24), Vector2i(35, 24)])
+	grid.crate_spots.assign([Vector2i(17, 18), Vector2i(29, 18), Vector2i(21, 28), Vector2i(29, 28), Vector2i(8, 21), Vector2i(39, 21)])
+	_place_ruin_blocks(grid, [
+		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 16, 3, 3), Rect2i(4, 24, 3, 3),
+		Rect2i(38, 16, 3, 3), Rect2i(38, 24, 3, 3), Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3),
+		Rect2i(16, 17, 2, 2), Rect2i(28, 27, 2, 2)
+	])
+
+
+static func _build_kremlin_finale(grid: Node) -> void:
+	# Grand Red Square + Moskva River canal at z=28..31 with 3 armored bridges + Kremlin Citadel
+	grid.park_rect = Rect2i(14, 14, 14, 10)
+	_fill_rect(grid, Rect2i(0, 28, 48, 4), TILE_WATER)
+	_fill_rect(grid, Rect2i(11, 27, 4, 6), TILE_ROAD)
+	_fill_rect(grid, Rect2i(22, 27, 5, 6), TILE_ROAD)
+	_fill_rect(grid, Rect2i(33, 27, 4, 6), TILE_ROAD)
+
+	_fill_rect(grid, Rect2i(4, 11, 40, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(6, 34, 37, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 4, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(33, 6, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(16, 19, 15, 5), TILE_ROAD) # Red Square
+
+	grid.landmark_plots = {
+		"kremlin_spasskaya": Rect2i(16, 15, 3, 3),
+		"kremlin_basil": Rect2i(21, 15, 3, 3),
+		"ai_citadel": Rect2i(28, 21, 4, 4)
+	}
+	for p: Rect2i in grid.landmark_plots.values():
+		_fill_rect(grid, p, TILE_RUBBLE)
+
+	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(22, 22), Vector2i(35, 33)])
+	grid.corridor_waypoints.assign([Vector2i(12, 26), Vector2i(24, 26), Vector2i(34, 26)])
+	grid.crate_spots.assign([Vector2i(17, 24), Vector2i(26, 18), Vector2i(18, 34), Vector2i(29, 34), Vector2i(7, 21), Vector2i(39, 19)])
+	_place_ruin_blocks(grid, [
+		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 16, 3, 3), Rect2i(4, 22, 3, 3),
+		Rect2i(38, 16, 3, 3), Rect2i(38, 22, 3, 3), Rect2i(16, 38, 3, 3), Rect2i(24, 38, 3, 3),
+		Rect2i(26, 15, 2, 2), Rect2i(15, 33, 2, 2)
+	])
+
+
+static func _build_atlas(grid: Node) -> ImageTexture:
+	var mid := str(grid.map_id)
+	var pal: Dictionary = THEME_PALETTES.get(mid, THEME_PALETTES["arbat"])
+	var res := 2048
+	var s := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 48 48">' % [res, res]])
+	s.append('<rect x="0" y="0" width="48" height="48" fill="%s"/>' % pal.ground)
+	s.append('<rect x="0" y="0" width="18" height="14" fill="%s"/>' % pal.patch)
+	s.append('<rect x="30" y="30" width="18" height="18" fill="%s"/>' % pal.patch)
+
+	if grid.park_rect.size.x > 0:
+		var pr: Rect2i = grid.park_rect
+		s.append('<rect x="%d" y="%d" width="%d" height="%d" rx="1.2" fill="%s"/>' % [pr.position.x, pr.position.y, pr.size.x, pr.size.y, pal.park])
+
+	# Draw road tiles cleanly onto SVG atlas
+	for z in grid.CELLS:
+		for x in grid.CELLS:
+			if grid.kind_at(Vector2i(x, z)) == TILE_ROAD:
+				s.append('<rect x="%d" y="%d" width="1.05" height="1.05" fill="%s"/>' % [x, z, pal.curb])
+	for z in grid.CELLS:
+		for x in grid.CELLS:
+			if grid.kind_at(Vector2i(x, z)) == TILE_ROAD:
+				s.append('<rect x="%.2f" y="%.2f" width="0.88" height="0.88" fill="%s"/>' % [x + 0.06, z + 0.06, pal.road])
+	# Crisp dashed lane lines along biome main road spans
+	for z in range(2, grid.CELLS - 2):
+		for x in range(2, grid.CELLS - 2):
+			if grid.kind_at(Vector2i(x, z)) != TILE_ROAD:
+				continue
+			if grid.kind_at(Vector2i(x - 1, z)) == TILE_ROAD and grid.kind_at(Vector2i(x + 1, z)) == TILE_ROAD and grid.kind_at(Vector2i(x, z - 1)) == TILE_ROAD and grid.kind_at(Vector2i(x, z + 1)) != TILE_ROAD and x % 2 == 0:
+				s.append('<rect x="%.2f" y="%.2f" width="0.56" height="0.06" fill="#eaedf0"/>' % [x + 0.22, float(z) - 0.03])
+			elif grid.kind_at(Vector2i(x, z - 1)) == TILE_ROAD and grid.kind_at(Vector2i(x, z + 1)) == TILE_ROAD and grid.kind_at(Vector2i(x - 1, z)) == TILE_ROAD and grid.kind_at(Vector2i(x + 1, z)) != TILE_ROAD and z % 2 == 0:
+				s.append('<rect x="%.2f" y="%.2f" width="0.06" height="0.56" fill="#eaedf0"/>' % [float(x) - 0.03, z + 0.22])
+
+	# Biome floor details
+	if mid == "vdnh_park":
+		s.append('<rect x="17" y="21" width="14" height="5" fill="#c9bba3"/>')
+		s.append('<circle cx="24" cy="23.5" r="2.1" fill="#dba944"/>')
+	elif mid == "kremlin_finale":
+		s.append('<rect x="16" y="19" width="15" height="5" fill="#4f3b38"/>')
+		s.append('<circle cx="30" cy="23" r="3.4" fill="#18382c" opacity="0.85"/>')
+	elif mid == "moscow_city":
+		s.append('<rect x="22" y="21" width="5" height="6" fill="#325e78"/>')
+
+	# Concrete slabs under NW and SE starting yards
+	for depot: Vector2 in [Vector2(0, 0), Vector2(39, 39)]:
+		s.append('<rect x="%.1f" y="%.1f" width="9" height="9" fill="#9a958d" opacity="0.85"/>' % [depot.x, depot.y])
+		for j in 9:
+			s.append('<rect x="%.2f" y="%.1f" width="0.03" height="9" fill="#6b6e70"/>' % [depot.x + j, depot.y])
+			s.append('<rect x="%.1f" y="%.2f" width="9" height="0.03" fill="#6b6e70"/>' % [depot.x, depot.y + j])
+
+	# AO under landmarks & ruins
+	for plot: Rect2i in grid.landmark_plots.values():
+		s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#2d2926" fill-opacity="0.65"/>' % [
+			plot.position.x - 0.16, plot.position.y - 0.16, plot.size.x + 0.32, plot.size.y + 0.32
+		])
+	for plot: Rect2i in grid.ruins:
+		s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#3b3632" fill-opacity="0.65"/>' % [
+			plot.position.x - 0.15, plot.position.y - 0.15, plot.size.x + 0.30, plot.size.y + 0.30
+		])
+
+	# Cutout for water strip if present
+	if bool(pal.has_water):
+		var wz := int(pal.water_z)
+		var wh := int(pal.water_h)
+		var wx0 := 14 if mid == "ostankino" else 0
+		var ww := 20 if mid == "ostankino" else 48
+		s.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#ff00ff"/>' % [wx0, wz, ww, wh])
+
+	s.append('</svg>')
+	var img := Image.new()
+	if img.load_svg_from_string("".join(s)) != OK:
+		push_error("Не удалось создать атлас биома: " + mid)
+		return null
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+static func populate(parent: Node3D, grid: Node) -> Dictionary:
+	var mid := str(grid.map_id)
+	var art := DistrictArt.Pieces.new()
+	var lithium_lamps: Dictionary = {}
+	var step: float = grid.STEP
+	var half: float = grid.HALF_WORLD
+	var pal: Dictionary = THEME_PALETTES.get(mid, THEME_PALETTES["arbat"])
+
+	art.part("ground", Vector3(0.0, -1.86, 0.0), Vector3(1200.0, 0.44, 1200.0), Color(pal.patch))
+	if not atlas_cache.has(mid):
+		atlas_cache[mid] = _build_atlas(grid)
+
+	var paving := ShaderMaterial.new()
+	paving.shader = GroundShader
+	paving.set_shader_parameter("atlas", atlas_cache[mid])
+	paving.set_shader_parameter("grain", Grain)
+	paving.set_shader_parameter("square_enabled", 1.0 if mid in ["kremlin_finale", "vdnh_park", "arbat"] else 0.0)
+	var base_mesh := PlaneMesh.new()
+	base_mesh.size = Vector2.ONE * half * 2.0
+	var ground := MeshInstance3D.new()
+	ground.name = "Улицы и площади"
+	ground.mesh = base_mesh
+	ground.material_override = paving
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(ground)
+
+	# Optional canal / pond water plane ("Москва-река" name auto-binds DayNight reflections)
+	if bool(pal.has_water):
+		var wz := float(pal.water_z)
+		var wh := float(pal.water_h)
+		var wx0 := 14.0 if mid == "ostankino" else 0.0
+		var ww := 20.0 if mid == "ostankino" else 48.0
+		var w_mesh := PlaneMesh.new()
+		w_mesh.size = Vector2(ww * step + 1.0, wh * step + 0.6)
+		w_mesh.subdivide_width = 16
+		w_mesh.subdivide_depth = 12
+		var flow := ShaderMaterial.new()
+		flow.shader = FlowShader
+		var water_node := MeshInstance3D.new()
+		water_node.name = "Москва-река"
+		water_node.mesh = w_mesh
+		water_node.material_override = flow
+		water_node.position = Vector3((wx0 + ww * 0.5) * step - half, -0.78, (wz + wh * 0.5) * step - half)
+		water_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(water_node)
+
+		# Draw bridges across canal
+		var bridge_xs := [13.0, 24.5, 36.0] if mid == "moscow_city" else ([14.0, 24.0, 34.0] if mid == "ostankino" else [13.0, 24.5, 35.0])
+		for bx in bridge_xs:
+			var bpos := Vector3(bx * step - half, 0.0, (wz + wh * 0.5) * step - half)
+			var bw := 8.5 if (mid == "moscow_city" and absf(bx - 24.5) < 1.0) else 6.2
+			art.box(bpos + Vector3(0.0, 0.05, 0.0), Vector3(bw, 0.24, wh * step + 1.4), Color("#3b444f"))
+			if mid == "moscow_city" and absf(bx - 24.5) < 1.0:
+				# Bagration glazed pedestrian canopy arches
+				art.part("shelter_glass", bpos + Vector3(0.0, 2.2, 0.0), Vector3(bw * 0.92, 2.4, wh * step + 1.0), Color("#7be0ff"))
+				art.box(bpos + Vector3(0.0, 3.45, 0.0), Vector3(bw * 0.96, 0.18, wh * step + 1.2), Color("#586e82"))
+
+	# Build unique architectural landmarks per biome
+	_build_biome_landmarks(art, grid, mid)
+	for i in grid.metro_cells.size():
+		DistrictArt._metro(art, grid, i)
+
+	# Lithium & ground props
+	for z: int in grid.CELLS:
+		for x: int in grid.CELLS:
+			var cell := Vector2i(x, z)
+			var pos: Vector3 = grid.cell_center(cell)
+			var k: int = grid.kind_at(cell)
+			if k == TILE_LITHIUM:
+				var first: int = art.transforms.get("lamp", []).size()
+				DistrictArt._salvage(art, pos, step)
+				lithium_lamps[cell] = Vector2i(first, art.transforms["lamp"].size() - first)
+			elif k == TILE_ASH:
+				DistrictArt._ash_detail(art, grid, cell, pos)
+
+	# Ruin buildings (recorded into ruin_slices for Harvester demolition)
+	DistrictArt.ruin_slices.clear()
+	for idx in grid.ruins.size():
+		var plot: Rect2i = grid.ruins[idx]
+		var before := {}
+		for shape_k: String in art.transforms:
+			before[shape_k] = art.transforms[shape_k].size()
+		var center: Vector3 = grid.cell_center(plot.position) + Vector3(plot.size.x - 1, 0, plot.size.y - 1) * step * 0.5
+		var rotated := plot.size.y > plot.size.x
+		art.frame = Transform3D(Basis(Vector3.UP, PI * 0.5 if rotated else 0.0), center)
+		var w := maxf(float(plot.size.x), float(plot.size.y)) * step * 0.86
+		var d := minf(float(plot.size.x), float(plot.size.y)) * step * 0.82
+		_draw_biome_ruin(art, mid, w, d, plot.position.x * 7 + plot.position.y * 13, -1 if rotated else 1)
+		art.frame = Transform3D.IDENTITY
+		var slices := {}
+		for shape_k: String in art.transforms:
+			var start_i: int = int(before.get(shape_k, 0))
+			var count_i: int = art.transforms[shape_k].size() - start_i
+			if count_i > 0:
+				slices[shape_k] = Vector2i(start_i, count_i)
+		DistrictArt.ruin_slices[idx] = slices
+
+	DistrictArt._periphery(art, grid, half)
+	art.bake(parent)
+	Weather.plant(parent, art.weeds, art.roof_sites, grid)
+	_spawn_biome_signs(parent, grid, mid)
+	preload("res://scripts/street_decals.gd").populate(parent, grid, "biome")
+	return lithium_lamps
+
+
+static func _plot_center(grid: Node, plot: Rect2i) -> Vector3:
+	return grid.cell_center(plot.position) + Vector3(plot.size.x - 1, 0, plot.size.y - 1) * grid.STEP * 0.5
+
+
+static func _draw_biome_ruin(art: DistrictArt.Pieces, mid: String, w: float, d: float, seed_v: int, blank_side: int = 0) -> void:
+	match mid:
+		"moscow_city":
+			# Sleek dark glass office annex
+			var h := 4.4 + float(seed_v % 3) * 1.4
+			art.box(Vector3(0, h * 0.5, 0), Vector3(w * 0.9, h, d * 0.9), Color("#263442"))
+			art.part("glass", Vector3(0, h * 0.52, 0), Vector3(w * 0.93, h * 0.8, d * 0.85), Color("#4688ab"))
+			art.part("city_lamp", Vector3(0, h + 0.12, 0), Vector3(w * 0.85, 0.14, d * 0.85), Color("#4fe8ff"))
+		"zil_factory", "mkad_highway":
+			# Concrete/brick warehouse or shipping containers
+			DistrictArt._factory_hall(art, w, d, seed_v)
+		"ostankino", "kremlin_finale":
+			# High-tech modular pavilion / concrete bunker block
+			var h := 3.6 + float(seed_v % 2) * 1.2
+			art.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color("#3d454d"))
+			art.box(Vector3(0, h + 0.18, 0), Vector3(w * 1.04, 0.36, d * 1.04), Color("#242a30"))
+			art.part("city_lamp", Vector3(0, h * 0.72, d * 0.51), Vector3(w * 0.72, 0.24, 0.08), Color("#68f29e"))
+		_:
+			DistrictArt._street_house(art, w, d, seed_v, (seed_v % 2) == 0, blank_side)
+
+
+static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: String) -> void:
+	for lname: String in grid.landmark_plots:
+		var plot: Rect2i = grid.landmark_plots[lname]
+		var c := _plot_center(grid, plot)
+		match lname:
+			"mid_tower":
+				# Stalinist MID stepped wedding-cake skyscraper + spire
+				art.box(c + Vector3(0, 2.2, 0), Vector3(5.2, 4.4, 5.2), Color("#d4c6ad"))
+				art.box(c + Vector3(0, 5.8, 0), Vector3(3.4, 3.0, 3.4), Color("#ddd0b8"))
+				art.box(c + Vector3(0, 8.6, 0), Vector3(2.0, 2.8, 2.0), Color("#e5dac4"))
+				art.part("shard", c + Vector3(0, 11.8, 0), Vector3(0.45, 3.6, 0.45), Color("#e0a24a"))
+				art.part("city_lamp", c + Vector3(0, 4.6, 2.65), Vector3(2.8, 0.6, 0.1), Color("#ffd27d"))
+			"arbat_stage":
+				# Illegal indie concert stage with speakers
+				art.box(c + Vector3(0, 0.45, 0), Vector3(3.6, 0.9, 3.2), Color("#2c3238"))
+				art.box(c + Vector3(-1.4, 2.0, -1.2), Vector3(0.25, 2.4, 0.25), Color("#586570"))
+				art.box(c + Vector3(1.4, 2.0, -1.2), Vector3(0.25, 2.4, 0.25), Color("#586570"))
+				art.box(c + Vector3(0, 3.2, -1.2), Vector3(3.2, 0.25, 0.35), Color("#586570"))
+				art.part("city_lamp", c + Vector3(0, 2.9, -1.0), Vector3(2.6, 0.35, 0.14), Color("#4fe8ff"))
+			"city_fed", "city_evo":
+				# Towering Moscow-City cyber glass towers
+				var h := 14.5 if lname == "city_fed" else 12.2
+				art.box(c + Vector3(0, h * 0.5, 0), Vector3(4.8, h, 4.8), Color("#1e2d3b"))
+				art.part("glass", c + Vector3(0, h * 0.52, 0), Vector3(5.05, h * 0.88, 5.05), Color("#3f8cb5"))
+				for floor_i in range(3, int(h), 3):
+					art.part("city_lamp", c + Vector3(0, float(floor_i), 0), Vector3(5.16, 0.16, 5.16), Color("#5ef0ff"))
+			"city_datacenter":
+				# Glowing cyan server rack compound
+				art.box(c + Vector3(0, 1.4, 0), Vector3(6.8, 2.8, 3.2), Color("#222b33"))
+				for rx in [-2.2, -0.7, 0.8, 2.3]:
+					art.part("city_lamp", c + Vector3(rx, 1.5, 1.66), Vector3(0.7, 1.8, 0.08), Color("#42e8ff"))
+			"zil_tower40":
+				# Half-built 40-story concrete skeleton with orange safety rails
+				art.box(c + Vector3(0, 5.2, 0), Vector3(6.2, 10.4, 6.2), Color("#8a857e"))
+				for fy in [2.2, 4.4, 6.6, 8.8]:
+					art.box(c + Vector3(0, fy, 0), Vector3(6.8, 0.24, 6.8), Color("#b0aaa0"))
+					art.box(c + Vector3(0, fy + 0.3, 0), Vector3(6.9, 0.12, 6.9), Color("#e66a2e"))
+			"zil_crane":
+				# Massive red lattice tower crane with counterweight boom
+				art.box(c + Vector3(0, 5.5, 0), Vector3(1.1, 11.0, 1.1), Color("#c9422e"))
+				art.box(c + Vector3(2.4, 10.6, 0), Vector3(9.5, 0.85, 0.95), Color("#d94c36"))
+				art.box(c + Vector3(-2.6, 10.6, 0), Vector3(2.4, 1.1, 1.3), Color("#63666b"))
+			"zil_hall":
+				DistrictArt._factory_hall(art, 7.2, 5.2, 17)
+			"mkad_ikea", "mkad_warehouse":
+				# Giant blue-and-yellow industrial logistics hangars + tanker trucks
+				var is_blue := lname == "mkad_ikea"
+				art.box(c + Vector3(0, 2.4, 0), Vector3(10.8, 4.8, 6.8), Color("#1b5ca8") if is_blue else Color("#4a5866"))
+				art.box(c + Vector3(0, 4.2, 0), Vector3(11.0, 0.8, 7.0), Color("#f2c629"))
+				art.part("city_lamp", c + Vector3(0, 2.8, 3.45), Vector3(5.2, 0.65, 0.1), Color("#ffe169"))
+			"vdnh_arch":
+				# Classical Soviet Triumphal Colonnade Arch
+				for sx in [-1.5, 1.5]:
+					art.box(c + Vector3(sx, 2.2, 0), Vector3(0.95, 4.4, 1.4), Color("#e0d2ba"))
+				art.box(c + Vector3(0, 4.6, 0), Vector3(4.6, 1.0, 1.8), Color("#ede1cb"))
+				art.box(c + Vector3(0, 5.4, 0), Vector3(2.2, 0.8, 1.2), Color("#d6a340"))
+			"vdnh_fountain":
+				# Golden "Дружба Тарифов" octagonal dry fountain
+				art.part("round", c + Vector3(0, 0.35, 0), Vector3(3.4, 0.7, 3.4), Color("#c9bca4"))
+				art.part("round", c + Vector3(0, 1.35, 0), Vector3(1.4, 1.8, 1.4), Color("#e8b846"))
+				art.part("city_lamp", c + Vector3(0, 2.35, 0), Vector3(1.6, 0.25, 1.6), Color("#ffd873"))
+			"vdnh_rocket":
+				# Iconic silver Vostok Space Rocket monument on truss stand
+				art.box(c + Vector3(0, 1.1, 0), Vector3(2.6, 2.2, 2.6), Color("#636a73"))
+				art.part("shard", c + Vector3(0, 6.2, 0), Vector3(1.25, 8.8, 1.25), Color("#cfd7de"))
+				art.part("city_lamp", c + Vector3(0, 2.4, 0), Vector3(1.6, 0.35, 1.6), Color("#ff8c42"))
+			"ostankino_tower":
+				# Colossal Ostankino TV Tower needle spire with glowing observation decks
+				art.part("round", c + Vector3(0, 1.5, 0), Vector3(4.6, 3.0, 4.6), Color("#6e7782"))
+				art.part("shard", c + Vector3(0, 9.8, 0), Vector3(2.2, 16.5, 2.2), Color("#cfd6de"))
+				art.part("round", c + Vector3(0, 9.2, 0), Vector3(3.2, 0.85, 3.2), Color("#2d3945"))
+				art.part("city_lamp", c + Vector3(0, 9.2, 0), Vector3(3.35, 0.32, 3.35), Color("#5effa8"))
+				art.part("city_lamp", c + Vector3(0, 17.8, 0), Vector3(0.45, 0.65, 0.45), Color("#ff473d"))
+			"ostankino_studio":
+				art.box(c + Vector3(0, 1.9, 0), Vector3(6.8, 3.8, 4.8), Color("#3c4652"))
+				art.part("city_lamp", c + Vector3(0, 3.9, 0), Vector3(6.9, 0.22, 4.9), Color("#63f2a8"))
+			"msu_main":
+				# Grand Stalinist MSU stepped Gothic fortress + golden star spire
+				art.box(c + Vector3(0, 2.0, 0), Vector3(8.6, 4.0, 6.4), Color("#d9ccb4"))
+				art.box(c + Vector3(0, 5.4, 0), Vector3(4.8, 3.8, 4.8), Color("#e3d6bf"))
+				art.box(c + Vector3(0, 8.5, 0), Vector3(2.8, 3.0, 2.8), Color("#ebe0cb"))
+				art.part("shard", c + Vector3(0, 11.8, 0), Vector3(0.55, 3.8, 0.55), Color("#e6b148"))
+				art.part("city_lamp", c + Vector3(0, 7.6, 2.46), Vector3(1.2, 1.2, 0.08), Color("#ffe48c"))
+			"msu_overlook":
+				# Stone Sparrow Hills balustrade parapet overlooking the city
+				art.box(c + Vector3(0, 0.45, 0), Vector3(5.4, 0.9, 2.2), Color("#b0a493"))
+				for bx in [-2.2, -1.1, 0.0, 1.1, 2.2]:
+					art.box(c + Vector3(bx, 1.15, 0.7), Vector3(0.32, 0.65, 0.32), Color("#cfc4b4"))
+			"kremlin_spasskaya":
+				# Red-brick Kremlin tower with clock face and ruby star
+				art.box(c + Vector3(0, 2.4, 0), Vector3(4.6, 4.8, 4.6), Color("#913329"))
+				art.box(c + Vector3(0, 5.8, 0), Vector3(3.2, 2.6, 3.2), Color("#ebe1cc"))
+				art.part("shard", c + Vector3(0, 8.9, 0), Vector3(2.6, 3.8, 2.6), Color("#266b4e"))
+				art.part("city_lamp", c + Vector3(0, 11.1, 0), Vector3(0.6, 0.6, 0.25), Color("#ff3b30"))
+			"kremlin_basil":
+				# St. Basil's Cathedral colorful onion spires
+				art.box(c + Vector3(0, 1.6, 0), Vector3(4.6, 3.2, 4.6), Color("#d45e45"))
+				art.part("shard", c + Vector3(0, 5.2, 0), Vector3(1.8, 4.2, 1.8), Color("#e8b844"))
+				for sx in [-1.5, 1.5]:
+					for sz in [-1.5, 1.5]:
+						art.part("round", c + Vector3(sx, 3.8, sz), Vector3(1.25, 1.6, 1.25), Color("#347dc4") if sx * sz > 0 else Color("#409c68"))
+			"ai_citadel":
+				# Colossal emerald-lit MOS-ADMIN SEELE monolith complex
+				art.box(c + Vector3(0, 2.2, 0), Vector3(6.8, 4.4, 6.8), Color("#151e24"))
+				for mx in [-2.4, 0.0, 2.4]:
+					art.box(c + Vector3(mx, 6.6, -1.6 if mx != 0 else 1.4), Vector3(1.4, 6.8, 0.65), Color("#0e151a"))
+					art.part("city_lamp", c + Vector3(mx, 7.6, -1.25 if mx != 0 else 1.75), Vector3(1.1, 0.35, 0.08), Color("#6eff9c"))
+
+	# Bonus biome atmosphere: floating SEELE monolith pylons above Ostankino & Kremlin Finale
+	if mid in ["ostankino", "kremlin_finale"]:
+		for mp: Vector3 in [Vector3(-12.0, 9.5, -6.0), Vector3(14.0, 10.5, 4.0), Vector3(4.0, 11.0, -14.0)]:
+			art.box(mp, Vector3(1.4, 4.4, 0.45), Color("#10181f"))
+			art.part("city_lamp", mp + Vector3(0, 0.8, 0.26), Vector3(1.05, 0.28, 0.06), Color("#6eff9c"))
+
+
+static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
+	var presets := {
+		"arbat": [
+			{"cell": Vector2i(13, 19), "yaw": 0.0, "txt": "ЦОЙ ЖИВ,\nА НЕРВЫ НЕТ", "bd": Color("#ff9852")},
+			{"cell": Vector2i(21, 14), "yaw": -0.3, "txt": "ТИШИНА ПОСЛЕ 23:00\nШТРАФ: ПЕРЦОВКА", "bd": Color("#ff6f52")}
+		],
+		"moscow_city": [
+			{"cell": Vector2i(16, 19), "yaw": 0.0, "txt": "КРИПТА УПАЛА\nСТАВКА ВЫРОСЛА", "bd": Color("#4fe8ff")},
+			{"cell": Vector2i(28, 19), "yaw": 0.35, "txt": "КОУЧИНГ-ЦЕНТР\nУСПЕШНЫЙ УСПЕХ 24/7", "bd": Color("#5cb8ff")}
+		],
+		"zil_factory": [
+			{"cell": Vector2i(19, 16), "yaw": 0.0, "txt": "ЖК СЧАСТЬЕ У МКАДА\nСДАЧА В 202... Г.", "bd": Color("#f5a342")},
+			{"cell": Vector2i(27, 25), "yaw": 0.4, "txt": "КАСКИ НАДЕТЬ!\nИПОТЕКА СДАНА", "bd": Color("#ff6f52")}
+		],
+		"mkad_highway": [
+			{"cell": Vector2i(18, 11), "yaw": 0.0, "txt": "ИКЕА · ВРЕМЕННО\nНАВСЕГДА", "bd": Color("#4aa8ff")},
+			{"cell": Vector2i(28, 22), "yaw": -0.25, "txt": "МКАД 14 КМ\nДАЛЬШЕ ЖИЗНИ НЕТ", "bd": Color("#ffd166")}
+		],
+		"vdnh_park": [
+			{"cell": Vector2i(21, 20), "yaw": 0.0, "txt": "ФОНТАН ДРУЖБЫ\nТАРИФОВ ЖКХ", "bd": Color("#f2b844")},
+			{"cell": Vector2i(28, 15), "yaw": -0.35, "txt": "УЛЕТЕТЬ ИЗ ИПОТЕКИ\nНЕ ПОЛУЧИТСЯ", "bd": Color("#ff9852")}
+		],
+		"ostankino": [
+			{"cell": Vector2i(21, 13), "yaw": 0.0, "txt": "ШОУ «ПУСТЬ ПОДОЖДУТ»\nОШИБКА СОГЛАСОВАНИЯ", "bd": Color("#66f2a1")},
+			{"cell": Vector2i(25, 27), "yaw": 0.2, "txt": "СЕТЕВОЙ СБОЙ\nВСЕ ПОДКЛЮЧЕНЫ", "bd": Color("#78d6ff")}
+		],
+		"msu_hills": [
+			{"cell": Vector2i(20, 26), "yaw": 0.0, "txt": "КРАСИВЫЙ ВИД\nНА ВЕЧНУЮ ПРОБКУ", "bd": Color("#8fa9ff")},
+			{"cell": Vector2i(26, 20), "yaw": -0.25, "txt": "СЧЁТ ЗА КАПРЕМОНТ:\n999 ТРЛН РУБ.", "bd": Color("#a8f26b")}
+		],
+		"kremlin_finale": [
+			{"cell": Vector2i(16, 24), "yaw": 0.0, "txt": "ОБЩЕЕ ПЕРЕМИРИЕ\nДО КОНЦА РЕМОНТА", "bd": Color("#ffd166")},
+			{"cell": Vector2i(28, 25), "yaw": 0.25, "txt": "ВНИМАНИЕ!\nДОСТУП ЗАБЛОКИРОВАН", "bd": Color("#a8f26b")}
+		]
+	}
+	var holder := HumorProps.ensure_holder(parent)
+	for s: Dictionary in presets.get(mid, []):
+		var pos: Vector3 = grid.cell_center(s.cell) + Vector3(0.0, 2.5, 0.0)
+		HumorProps._make_sign(holder, pos, float(s.yaw), str(s.txt), Color("#131a21"), s.bd, Color("#f6eed9"), 3.2, 1.35, 64, 0.14)

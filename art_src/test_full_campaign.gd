@@ -1,0 +1,854 @@
+extends SceneTree
+
+# Comprehensive end-to-end headless verification suite covering:
+#  1. All 49 GDScripts load cleanly without parse errors
+#  2. All 11 COs + 13 missions + briefings + win/lose epilogues + CampaignStore progression
+#  3. Full District scene instantiation & live simulation across Z1, Z2, Z4, Z5, F7, and Skirmish
+#  4. Tech-tree visibility in ConstructionPanel, commando reinforcements/loss, mission timers,
+#     defense spawner, Uber-Units ("ЕВА-015" & "Мамонт-ЖЭК") + HP regen, and MapEvents
+#  5. CampaignMap & CampaignBriefing UI stress-pass across all 13 missions
+
+const DistrictScene := preload("res://scenes/district.tscn")
+const CampaignData := preload("res://scripts/campaign_data.gd")
+const CampaignStore := preload("res://scripts/campaign_store.gd")
+const CampaignMap := preload("res://scripts/campaign_map.gd")
+const CampaignBriefing := preload("res://scripts/campaign_briefing.gd")
+
+var _last_won := false
+var _ended_count := 0
+
+
+func _init() -> void:
+	call_deferred("_run_all")
+
+
+func _run_all() -> void:
+	# 1. Load-check every .gd script
+	var dir := DirAccess.open("res://scripts")
+	assert(dir != null, "Cannot open res://scripts")
+	dir.list_dir_begin()
+	var fn := dir.get_next()
+	var script_count := 0
+	while fn != "":
+		if fn.ends_with(".gd"):
+			var res := load("res://scripts/" + fn)
+			assert(res != null, "Failed to load script: " + fn)
+			script_count += 1
+		fn = dir.get_next()
+	assert(script_count >= 45, "Expected >=45 scripts, got %d" % script_count)
+
+	# 1b. Verify every string literal across res://scripts and res://scenes uses glyphs supported by fallback_font
+	var fb_font: Font = ThemeDB.fallback_font
+	for folder: String in ["res://scripts", "res://scenes"]:
+		var fdir := DirAccess.open(folder)
+		assert(fdir != null, "Cannot open " + folder)
+		fdir.list_dir_begin()
+		var fname := fdir.get_next()
+		while fname != "":
+			if fname.ends_with(".gd") or fname.ends_with(".tscn"):
+				var fpath := folder + "/" + fname
+				var ftxt := FileAccess.get_file_as_string(fpath)
+				var in_str := false
+				var esc := false
+				var line_comment := false
+				for i in ftxt.length():
+					var ch := ftxt.substr(i, 1)
+					if ch == "\n":
+						in_str = false
+						esc = false
+						line_comment = false
+						continue
+					if line_comment:
+						continue
+					if not in_str:
+						if ch == "#":
+							line_comment = true
+						elif ch == "\"":
+							in_str = true
+						continue
+					if esc:
+						esc = false
+						continue
+					if ch == "\\":
+						esc = true
+						continue
+					if ch == "\"":
+						in_str = false
+						continue
+					var cp := ch.unicode_at(0)
+					if cp >= 0x20:
+						assert(fb_font.has_char(cp), "Unsupported glyph U+%04X ('%s') in %s" % [cp, ch, fpath])
+			fname = fdir.get_next()
+
+	# 2. Validate 11 CO portraits & 13 mission briefings + epilogues
+	assert(CampaignData.CHARACTERS.size() == 11, "Expected 11 COs")
+	for ck: String in CampaignData.CHARACTERS:
+		var ch: Dictionary = CampaignData.CHARACTERS[ck]
+		assert(ResourceLoader.exists(str(ch.portrait)), "Missing CO portrait: " + ck)
+
+	assert(CampaignData.MISSIONS.size() == 13, "Expected 13 missions")
+	var seen_ids := {}
+	var seen_maps := {}
+	var seen_biomes := {}
+	for m: Dictionary in CampaignData.MISSIONS:
+		var mid := str(m.id)
+		assert(not seen_ids.has(mid), "Duplicate mission id: " + mid)
+		seen_ids[mid] = true
+		assert(bool(m.get("playable", false)), "Not playable: " + mid)
+		assert(ResourceLoader.exists(str(m.art)), "Missing art for " + mid)
+		assert(not seen_maps.has(str(m.map_id)), "Duplicate map_id in " + mid)
+		seen_maps[str(m.map_id)] = true
+		assert(not seen_biomes.has(str(m.biome)), "Duplicate biome in " + mid)
+		seen_biomes[str(m.biome)] = true
+		for mode_k: String in ["briefing", "epilogue_win", "epilogue_lose"]:
+			var frames: Array = m.get(mode_k, [])
+			assert(not frames.is_empty(), "%s missing %s" % [mid, mode_k])
+			var seen_bgs := {}
+			for fr: Dictionary in frames:
+				assert(CampaignData.CHARACTERS.has(str(fr.speaker)), "Invalid speaker in %s.%s" % [mid, mode_k])
+				var bgp := str(fr.bg)
+				assert(ResourceLoader.exists(bgp), "Invalid bg in %s.%s" % [mid, mode_k])
+				seen_bgs[bgp] = true
+			if mode_k == "briefing":
+				assert(seen_bgs.size() >= 3 and seen_bgs.size() == frames.size(), "Briefing for %s must have >=3 unique CGs with zero repeats (%d/%d)" % [mid, seen_bgs.size(), frames.size()])
+
+	# 3. CampaignStore unlock graph + stars check
+	var mock_prog := {"completed": {}, "stars": {}}
+	assert(CampaignStore.is_unlocked("z1", 0, 0, mock_prog) and CampaignStore.is_unlocked("m1", 1, 0, mock_prog), "Starers must be unlocked")
+	assert(not CampaignStore.is_unlocked("f7", 2, 6, mock_prog), "f7 should lock when nothing beaten")
+	assert(CampaignStore.get_stars("z1", mock_prog) == 0, "Unbeaten mission must have 0 stars")
+	mock_prog.completed["z1"] = true
+	assert(CampaignStore.get_stars("z1", mock_prog) == 1, "Legacy completed mission without stars field defaults to 1 star")
+	mock_prog.stars["z1"] = 3
+	assert(CampaignStore.get_stars("z1", mock_prog) == 3, "Saved stars must be read")
+	mock_prog.completed["z6"] = true
+	assert(CampaignStore.is_unlocked("f7", 2, 6, mock_prog), "z6 should unlock f7")
+	mock_prog.completed.erase("z6")
+	mock_prog.completed["m6"] = true
+	assert(CampaignStore.is_unlocked("f7", 2, 6, mock_prog), "m6 should unlock f7")
+
+	# 4. CampaignMap & CampaignBriefing UI pass over all 13 missions & epilogues
+	var ui_root := Control.new()
+	get_root().add_child(ui_root)
+	var cmap := CampaignMap.new()
+	ui_root.add_child(cmap)
+	var cbrief := CampaignBriefing.new()
+	ui_root.add_child(cbrief)
+	await process_frame
+	cmap.progress = {"completed": {"z6": true}}
+	for m: Dictionary in CampaignData.MISSIONS:
+		cmap.selected_id = str(m.id)
+		cmap._rebuild_dossier()
+		assert(cmap.preview_mat != null and cmap.preview_rect.scale == Vector2.ONE, "Dossier preview must use smooth GPU ShaderMaterial: " + str(m.id))
+		var sum_lbl := cmap.dossier_panel.get_node_or_null("SummaryLabel") as Label
+		var tasks_hdr := cmap.dossier_panel.get_node_or_null("TasksHeader") as Label
+		var cast_hdr := cmap.dossier_panel.get_node_or_null("CastHeader") as Label
+		assert(sum_lbl != null and tasks_hdr != null and cast_hdr != null, "Dossier layout nodes missing for " + str(m.id))
+		assert(sum_lbl.position.y + sum_lbl.size.y <= tasks_hdr.position.y, "Summary overlaps TasksHeader on %s (%.1f > %.1f)" % [str(m.id), sum_lbl.position.y + sum_lbl.size.y, tasks_hdr.position.y])
+		var last_bottom: float = tasks_hdr.position.y + tasks_hdr.size.y
+		for ti in 4:
+			var trow := cmap.dossier_panel.get_node_or_null("TaskRow_%d" % ti) as Label
+			if trow != null:
+				assert(trow.position.y >= last_bottom, "TaskRow_%d overlaps previous element on %s" % [ti, str(m.id)])
+				last_bottom = trow.position.y + trow.size.y
+		assert(last_bottom < cast_hdr.position.y, "Tasks overflow into CastHeader on %s (%.1f >= %.1f)" % [str(m.id), last_bottom, cast_hdr.position.y])
+		var cast_box := cmap.dossier_panel.get_node_or_null("CastBox_0") as Control
+		if cast_box != null:
+			assert(cast_box.position.y + cast_box.size.y < 518.0, "Cast portraits overflow into buttons on %s (%.1f >= 518)" % [str(m.id), cast_box.position.y + cast_box.size.y])
+		cmap._process(0.1)
+		cbrief.start_sequence(str(m.id), "briefing", false)
+		if str(m.id) in ["z1", "z6", "m2", "f7"]:
+			assert(is_instance_valid(cbrief.back_btn), "Briefing top bar must include visible BackToMap exit button")
+			var mm := InputEventMouseMotion.new()
+			mm.position = Vector2(960, 220)
+			cbrief._input(mm)
+			for fi in cbrief._frames.size():
+				cbrief._load_frame(fi)
+				cbrief._process(0.35)
+				cbrief._process(0.35)
+			assert(is_instance_valid(cbrief.mid_fx_layer) and is_instance_valid(cbrief.fg_sil_layer) and is_instance_valid(cbrief.fg_fx_layer) and is_instance_valid(cbrief.portrait_wave), "All 4 parallax & animated FX layers must exist")
+			assert(is_equal_approx(float(cbrief.bg_mat.get_shader_parameter("depth_strength")), 0.0), "Briefing backdrop shader must use clean artifact-free UV transform (depth_strength=0.0)")
+			assert(cbrief._parallax_offset.length() > 0.0005, "Multi-layer game parallax must scroll smoothly across camera + mouse")
+			if str(m.id) == "z1":
+				var was_cancelled := [false]
+				var cancel_cb := func() -> void: was_cancelled[0] = true
+				cbrief.cancelled.connect(cancel_cb)
+				cbrief.start_sequence("z1", "briefing", true)
+				cbrief._cancel_now()
+				cbrief.cancelled.disconnect(cancel_cb)
+				assert(was_cancelled[0] and not cbrief.visible, "Briefing BackToMap button must emit cancelled & hide briefing even when launch_after=true")
+		cbrief.start_sequence(str(m.id), "epilogue_win", false)
+		cbrief.start_sequence(str(m.id), "epilogue_lose", false)
+	for fm: int in [-1, 0, 1]:
+		assert(CampaignMap._build_metro_svg_tex(fm) != null, "Metro SVG failed for filter %d" % fm)
+	assert(ResourceLoader.exists(CampaignMap.MAP_BG_PATH), "Missing tactical map backdrop: " + CampaignMap.MAP_BG_PATH)
+	for fac: int in [0, 1]:
+		var tr := CampaignMap._get_track_samples(fac)
+		assert(float(tr.total_len) > 400.0, "Track too short for faction %d" % fac)
+		var tpts: PackedVector2Array = tr.pts
+		for m: Dictionary in CampaignData.missions_for_faction(fac):
+			if bool(m.get("is_finale", false)):
+				continue
+			var mp: Vector2 = m.map_pos
+			var min_d := 9999.0
+			for si in tpts.size() - 1:
+				var cp := Geometry2D.get_closest_point_to_segment(mp, tpts[si], tpts[si + 1])
+				min_d = minf(min_d, mp.distance_to(cp))
+			assert(min_d <= 1.0, "Station %s misaligned from track curve (%.2f px)" % [str(m.id), min_d])
+	cmap.progress = {"completed": {}}
+	cmap.selected_id = "f7"
+	cmap._rebuild_dossier()
+	assert(cmap.dossier_panel.get_node_or_null("WatchLocked") == null, "Classified F7 must hide briefing button")
+	cmap.progress = {"completed": {"z6": true}}
+	cmap._rebuild_dossier()
+	assert(cmap.dossier_panel.get_node_or_null("BriefAndPlay") != null, "Unlocked F7 must show full dossier & play button")
+	ui_root.queue_free()
+	await process_frame
+
+	# 5. Live District scene tests
+	# 5a. Z1 (Patriki): No enemy base, Hub, 3 guarded jammers, 2 guarded 5G towers, & star rating
+	var d_z1 := _spawn_district(0, 0, "z1")
+	await process_frame
+	assert(d_z1.mission_sabotage_mode and d_z1.commander.garrison_mode, "Z1 must run in sabotage + garrison mode")
+	assert(bool(d_z1.objectives_rows["jammers"].get("primary", false)), "Z1 jammers row must flag primary=true")
+	assert(not bool(d_z1.objectives_rows["barracks"].get("primary", true)) and not bool(d_z1.objectives_rows["scouts"].get("primary", true)) and not bool(d_z1.objectives_rows["towers_5g"].get("primary", true)), "Z1 secondary rows (barracks/scouts/5G) must flag primary=false")
+	assert(d_z1.panel.cards.slab.button.visible and d_z1.panel.cards.barracks.button.visible, "Z1 basic buildings must show")
+	assert((d_z1.panel.cards.barracks.title as Label).text == "Хаб курьеров", "Z1 syndicate barracks must be Хаб курьеров")
+	assert(not d_z1.panel.cards.factory.button.visible and not d_z1.panel.cards.turret.button.visible, "Z1 advanced buildings must hide")
+	assert(d_z1.panel.unit_cards.scout.button.visible and not d_z1.panel.unit_cards.buggy.button.visible, "Z1 must show only scout")
+	assert(d_z1.panel.ability_button.disabled, "Z1 ability must be disabled")
+	var z1_yards_e := 0
+	var z1_jammers_e := 0
+	for b_z1: Dictionary in d_z1.economy.buildings.values():
+		if int(b_z1.team) == 1:
+			if str(b_z1.kind) == "yard": z1_yards_e += 1
+			elif str(b_z1.kind) == "jammer": z1_jammers_e += 1
+	assert(z1_yards_e == 0 and z1_jammers_e == 3, "Z1 must have 0 enemy yards and 3 enemy jammers (%d/%d)" % [z1_yards_e, z1_jammers_e])
+	assert(d_z1.economy.metro_points.size() == 2, "Z1 must have 2 5G towers")
+	assert(d_z1.mission_scouts_target == 5, "Z1 must require 5 trained scouts for optional objective")
+	for ore_cell: Vector2i in d_z1.economy.ore_left.keys():
+		assert(Vector2(ore_cell).distance_to(Vector2(d_z1.grid.SPAWN_CELLS[0])) >= 10.0, "Z1 lithium pallets must stay outside starting base at %s" % str(ore_cell))
+	var se_ruins := 0
+	for r_se: Rect2i in d_z1.grid.ruins:
+		if r_se.intersects(Rect2i(37, 36, 11, 12)):
+			se_ruins += 1
+	assert(se_ruins >= 3, "Z1 SE corner must be populated with >= 3 buildings (%d)" % se_ruins)
+	var z1_decals := d_z1.get_node_or_null("Scenery/WallArtDecals")
+	assert(z1_decals != null, "Z1 must instantiate WallArtDecals")
+	var z1_kry := d_z1.get_node_or_null("Scenery/KrylovMonument")
+	assert(z1_kry != null and z1_kry.find_child("GranitePedestal", true, false) is MeshInstance3D and z1_kry.find_child("BronzeStatue", true, false) is MeshInstance3D, "Z1 Patriki must instantiate sculpted KrylovMonument with GranitePedestal and BronzeStatue")
+	assert(z1_decals.get_node_or_null("GroundDecals") != null and z1_decals.get_node_or_null("LandmarkDecals") != null, "Z1 WallArtDecals must contain GroundDecals and LandmarkDecals")
+	var z1_ruin_decals := 0
+	for zd_child: Node in z1_decals.get_children():
+		if zd_child.name.begins_with("RuinDecal_"):
+			z1_ruin_decals += 1
+	assert(z1_ruin_decals >= 12, "Z1 must populate >= 12 per-ruin WallArtDecals (%d)" % z1_ruin_decals)
+	var z1_vp := d_z1.get_node_or_null("Scenery/VegetationPlots")
+	assert(z1_vp != null, "Z1 must have VegetationPlots")
+	var z1_grass: PackedVector3Array = z1_vp.get_meta("grass_sites", PackedVector3Array())
+	assert(z1_grass.size() >= 15, "Z1 park lawns must spawn grass (%d)" % z1_grass.size())
+	for gp: Vector3 in z1_grass:
+		assert(d_z1.grid.is_grass_pos(gp), "Z1 grass must never spawn on cobblestone/promenade: " + str(gp))
+	assert(not d_z1.grid.is_grass_pos(d_z1.grid.cell_center(Vector2i(22, 17))) and not d_z1.grid.is_grass_pos(d_z1.grid.cell_center(Vector2i(8, 22))), "Z1 promenade & sidewalks must reject grass")
+	var swan_sample: Dictionary = {}
+	var swan_count := 0
+	for ag_sw: Dictionary in d_z1.ambient_life.agents:
+		if str(ag_sw.kind) == "pond_swan":
+			swan_count += 1
+			if swan_sample.is_empty():
+				swan_sample = ag_sw
+	assert(swan_count >= 4 and not swan_sample.is_empty(), "Z1 Patriki must spawn >= 4 live animated pond swans (%d)" % swan_count)
+	d_z1.fog.add_reveal(Vector3(swan_sample.pos), 4, 6.0)
+	d_z1.fog.refresh()
+	assert(d_z1.ambient_life.try_click(Vector3(swan_sample.pos)), "Clicking revealed Patriki swan must respond")
+	assert(str(swan_sample.state) == "flee" and float(swan_sample.get("flap_t", 0.0)) > 0.5, "Clicked swan must honk, flap wings and swim briskly")
+	for _i in 30:
+		d_z1.advance_match(0.5)
+	for u: Dictionary in d_z1.combat.units.values():
+		assert(u.kind in ["scout", "survivor"], "Z1 leaked higher tier unit: " + str(u.kind))
+	# Check Z1 garrison AI rallies non-anchor guard when jammer is attacked without leaving jammer completely unguarded
+	var jam0_id: int = int(d_z1.mission_jammer_ids[0])
+	var jam0_pos: Vector3 = Vector3(d_z1.mission_jammer_pos.get(jam0_id, Vector3.ZERO))
+	d_z1.commander._on_attacked(1, jam0_pos)
+	d_z1.commander.advance(0.2)
+	var rally_cnt := 0
+	for gu: Dictionary in d_z1.combat.units.values():
+		if int(gu.team) == 1 and str(gu.order) == "intercept":
+			rally_cnt += 1
+	assert(rally_cnt >= 1, "Z1 garrison AI must rally nearby guard when jammer is attacked")
+	# Check optional objectives do NOT block victory: finish all optional tasks first, then complete primary jammers, AND verify primary-only win on a clean Z1 instance
+	var d_z1_prim := _spawn_district(0, 0, "z1")
+	await process_frame
+	for jid_p: int in d_z1_prim.mission_jammer_ids:
+		d_z1_prim.economy.remove_building(jid_p)
+	d_z1_prim._check_outcome()
+	assert(d_z1_prim.match_ending and d_z1_prim.match_end_won, "Z1 must immediately win when primary jammers are destroyed even if secondary barracks/scouts/5G are incomplete")
+	assert(is_instance_valid(d_z1_prim.match_end_banner) and d_z1_prim.match_end_banner.visible, "Match victory must show MatchEndBanner notification overlay")
+	var sum_no_sec: Dictionary = d_z1_prim.build_mission_summary(true)
+	assert(int(sum_no_sec.get("stars", 0)) == 2, "Winning Z1 without optional tasks must award 2 stars (primary + mastery), not 3")
+	d_z1_prim.sound.silence()
+	d_z1_prim.queue_free()
+	await process_frame
+
+	_ended_count = 0
+	for mp_i in d_z1.economy.metro_points.size():
+		d_z1.economy.metro_points[mp_i].owner = 0
+		d_z1._on_metro_captured(mp_i, 0, Vector3(d_z1.economy.metro_points[mp_i].pos))
+	assert(bool(d_z1.objectives_done.get("towers_5g", false)), "Z1 capturing both 5G towers must complete secondary objective")
+	d_z1._on_building_finished(0, "barracks")
+	for _si in 5:
+		d_z1._on_unit_ready(0, "scout")
+	assert(bool(d_z1.objectives_done.get("scouts", false)) and not d_z1.match_ending, "Z1 completing secondary objectives must NOT end match early")
+	for jid: int in d_z1.mission_jammer_ids:
+		d_z1.economy.remove_building(jid)
+	d_z1._check_outcome()
+	assert(d_z1.match_ending and d_z1.match_end_won and _ended_count == 0, "Z1 destroying all 3 jammers must start 3s victory banner outro before finishing")
+	assert(not d_z1.grid.is_walkable(Vector2i(18, 19)) and not d_z1.ambient_life._is_safe_ground(Vector2i(18, 19)), "Patriki chamfered pond corners must stay unwalkable water")
+	assert(d_z1.day_night.CYCLE_SECONDS >= 600.0, "Day/night cycle must be >= 600s")
+	assert(d_z1.day_night.env.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "Environment must use Filmic tonemapper")
+	assert(d_z1.day_night.hour >= 14.0 and d_z1.day_night.hour <= 16.5, "Z1 patriki must start in bright crisp afternoon")
+	var dn_noon: Dictionary = d_z1.day_night._sample(12.0)
+	var dn_night: Dictionary = d_z1.day_night._sample(0.0)
+	var dn_sunset: Dictionary = d_z1.day_night._sample(18.8)
+	assert(float(dn_noon.exp) >= 1.00 and float(dn_noon.exp) <= 1.10 and float(dn_noon.sun_e) >= 1.25 and float(dn_noon.sun_e) <= 1.50, "Noon must preserve bright natural Filmic exposure and RA3 sunlight")
+	assert(float(dn_night.exp) >= 1.04 and Color(dn_sunset.sun_col).g >= 0.78, "Night must stay luminous and sunset must avoid orange-red wash")
+	assert(d_z1.weather_rain.CYCLE_SECONDS >= 480.0 and d_z1.weather_rain.RAIN_START_S >= 360.0 and d_z1.weather_rain.rain_amount < 0.05, "Dynamic rain must start clear and occur rarely")
+	assert(int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_3d")) == 0 and int(ProjectSettings.get_setting("rendering/anti_aliasing/quality/msaa_2d")) == 0, "WebGL2 build must keep MSAA disabled to prevent context loss")
+	assert(int(ProjectSettings.get_setting("rendering/textures/default_filters/anisotropic_filtering_level")) >= 3, "Project must enable 8x anisotropic filtering")
+	var fxaa_layer := d_z1.get_node_or_null("FXAALayer") as CanvasLayer
+	assert(fxaa_layer != null and fxaa_layer.layer == 0, "District must mount FXAALayer at layer 0 below SurveyUI")
+	assert(d_z1.day_night.sun.shadow_opacity >= 0.70 and d_z1.day_night.paving_mat != null and d_z1.day_night.weathered_mats.size() >= 1, "DayNight must drive rich shadows, cloud shadows, and building highlight materials")
+	assert(d_z1.get_node_or_null("FXAALayer/GodRaysRect") != null and float(d_z1.god_rays_mat.get_shader_parameter("ray_intensity")) >= 0.18, "Daytime Patriki must mount visible soft GodRaysRect above scene and below HUD")
+	assert(d_z1.fxaa_mat != null and float(d_z1.fxaa_mat.get_shader_parameter("bloom_intensity")) >= 0.30, "WebGL2 FXAA/Bloom post shader must drive soft bloom")
+	d_z1.advance_match(1.0)
+	assert(_ended_count == 0, "Z1 outro delay must hold before ending")
+	d_z1.advance_match(2.2)
+	assert(_ended_count == 1 and _last_won, "Z1 must emit win after 3s outro delay")
+	var sum3: Dictionary = d_z1.build_mission_summary(true)
+	assert(int(sum3.get("stars", 0)) == 3 and (sum3.get("star_criteria", []) as Array).size() == 3, "Perfect Z1 clear must award 3 stars")
+	d_z1.combat.match_stats["losses_0"] = 10
+	var sum2: Dictionary = d_z1.build_mission_summary(true)
+	assert(int(sum2.get("stars", 0)) == 2, "Exceeding max losses must drop rating to 2 stars")
+	var mmenu := preload("res://scripts/match_menu.gd").new()
+	get_root().add_child(mmenu)
+	await process_frame
+	mmenu.show_campaign_result(sum3)
+	await process_frame
+	mmenu.show_loading(0, 0, "Z1 · Дедлайн на Патриках")
+	mmenu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
+	await process_frame
+	assert(is_instance_valid(mmenu.loading_pct_label) and mmenu.loading_pct_label.text == "78%", "Loading bar must display updated percentage")
+	mmenu.queue_free()
+	await process_frame
+	d_z1.queue_free()
+	await process_frame
+
+	# 5b. Z2 (Komsomolskaya): No-base commando + terminal capture healing/reinforcements + lose when squad dies
+	var d_z2 := _spawn_district(0, 1, "z2")
+	await process_frame
+	assert(d_z2.economy.player_no_base and d_z2.panel.tab_build.disabled and d_z2.panel.tab == "troops", "Z2 must force troops tab & disable build")
+	assert(d_z2.commander.commando_mode, "Z2 AI must run in commando_mode")
+	assert(is_instance_valid(d_z2.ambient_life), "Z2 must init AmbientLife")
+	assert(is_equal_approx(float(d_z2.god_rays_mat.get_shader_parameter("ray_intensity")), 0.0), "Underground metro must keep God Rays off")
+	var z2_workers := 0
+	for ag: Dictionary in d_z2.ambient_life.agents:
+		assert(str(ag.kind) != "peace_rover" and str(ag.kind) != "pigeons", "Metro map must not spawn outdoor rovers or pigeons")
+		if str(ag.kind) == "metro_worker":
+			z2_workers += 1
+	assert(z2_workers >= 2, "Metro map must spawn metro workers")
+	var start_p_cnt := _team_unit_count(d_z2.combat, 0)
+	assert(start_p_cnt == 6, "Z2 must start with 6 units, got %d" % start_p_cnt)
+	# Damage one unit then simulate capturing terminal 0
+	for u: Dictionary in d_z2.combat.units.values():
+		if u.team == 0:
+			u.hp = 10.0
+			break
+	d_z2._on_metro_captured(0, 0, d_z2.grid.cell_center(d_z2.grid.metro_cells[0]))
+	assert(_team_unit_count(d_z2.combat, 0) == 8, "Z2 terminal capture must spawn +2 reinforcements")
+	assert(d_z2.grid.blast_doors[0].open, "Z2 terminal 0 must open blast door 0")
+	# Kill all player units and verify defeat triggers after 3s outro delay
+	d_z2.combat.units.clear()
+	_ended_count = 0
+	d_z2._check_outcome()
+	assert(d_z2.match_ending and not d_z2.match_end_won and _ended_count == 0, "Z2 defeat must wait 3s outro delay")
+	d_z2.advance_match(3.2)
+	assert(_ended_count == 1 and not _last_won, "Z2 must end in defeat when all commando units die")
+	d_z2.queue_free()
+	await process_frame
+
+	# 5c. Z4 (MKAD Timed): Timer expiration ends in defeat + MapEvents + Radio offset + Destructible biome sign + Landmark click
+	var d_z4 := _spawn_district(0, 1, "z4")
+	await process_frame
+	assert(d_z4.mission_timer_mode == "timed" and d_z4.mission_timer_left > 475.0 and d_z4.mission_timer_left <= 480.0, "Z4 must init 480s timed clock")
+	assert(is_instance_valid(d_z4.campaign_radio) and is_equal_approx(d_z4.campaign_radio.top_offset, 64.0), "Timed mission radio must offset below timer panel")
+	var ikea_cell: Vector2i = d_z4.grid.landmark_plots["mkad_ikea"].position
+	d_z4.fog.add_reveal(d_z4.grid.cell_center(ikea_cell), 3, 5.0)
+	d_z4.fog.refresh()
+	d_z4.choose_cell(ikea_cell)
+	assert(d_z4.status.text.find("Гипермаркет") >= 0, "Biome landmark click must show witty title: " + d_z4.status.text)
+	var z4_sign_pos: Vector3 = d_z4.grid.cell_center(Vector2i(18, 11)) + Vector3(0.0, 2.5, 0.0)
+	var z4_blasted: Array[Dictionary] = preload("res://scripts/moscow_humor_props.gd").blast_props_near(d_z4.get_node("Scenery"), z4_sign_pos, 4.0, 90.0)
+	assert(z4_blasted.size() >= 1, "Biome satire billboards must be destructible")
+	d_z4.map_events._trigger_next_event()
+	d_z4.map_events._trigger_next_event()
+	_ended_count = 0
+	d_z4.mission_timer_left = 0.05
+	d_z4.advance_match(0.1)
+	assert(d_z4.match_ending and not d_z4.match_end_won and _ended_count == 0, "Z4 defeat must wait 3s outro delay")
+	d_z4.advance_match(3.2)
+	assert(_ended_count == 1 and not _last_won, "Z4 timer expiration must end in defeat")
+	d_z4.queue_free()
+	await process_frame
+
+	# 5d. Z5 (Ostankino Defense): Rain storm + defense mode + timer survival victory
+	var d_z5 := _spawn_district(0, 2, "z5")
+	await process_frame
+	assert(d_z5.mission_timer_mode == "defense" and d_z5.commander.defense_mode, "Z5 must init defense mode")
+	assert(d_z5.weather_rain.forced_rain > 0.7, "Z5 Ostankino must force storm rain")
+	assert(d_z5.troops.rover_enemy_skin and d_z5.panel.rover_enemy_skin, "Z5 must enable enemy rover skin")
+	_ended_count = 0
+	d_z5.mission_timer_left = 0.05
+	d_z5.advance_match(0.1)
+	assert(d_z5.match_ending and d_z5.match_end_won and _ended_count == 0, "Z5 victory must wait 3s outro delay")
+	d_z5.advance_match(3.2)
+	assert(_ended_count == 1 and _last_won, "Z5 defense timer reaching 0 must win")
+	d_z5.queue_free()
+	await process_frame
+
+	# 5e. F7 (Kremlin Finale): Fortified AI base + Uber-Units + self-repair
+	var d_f7 := _spawn_district(1, 2, "f7")
+	await process_frame
+	var ai_turrets := 0
+	var ai_fac := 0
+	for b: Dictionary in d_f7.economy.buildings.values():
+		if b.team == 1 and b.kind == "turret": ai_turrets += 1
+		if b.team == 1 and b.kind == "factory": ai_fac += 1
+	assert(ai_turrets >= 4 and ai_fac >= 1, "F7 must prebuild fortified AI base (%d turrets, %d factory)" % [ai_turrets, ai_fac])
+	assert(bool(d_f7.objectives_rows["primary_goal"].get("primary", false)) and not bool(d_f7.objectives_rows["metro"].get("primary", true)), "F7 must classify primary_goal as primary and metro as secondary")
+	assert(d_f7.combat.is_unit_allowed("mammoth_zhek") and d_f7.panel.unit_cards.mammoth_zhek.button.visible, "F7 must unlock Mammoth-ZHEK")
+	var built_fac := false
+	for fy in range(1, 12):
+		if built_fac: break
+		for fx in range(1, 12):
+			var fac_rect := Rect2i(Vector2i(fx, fy), d_f7.economy.DATA.factory.size)
+			if d_f7.grid.reserve_footprint(fac_rect, 998):
+				d_f7.economy._make_building("factory", fac_rect, 1.0, true, 0)
+				built_fac = true
+				break
+	assert(built_fac, "Must find free site for F7 test factory")
+	assert(d_f7.combat.train("mammoth_zhek", 0), "F7 player must be able to train Mammoth-ZHEK: " + d_f7.combat.train_reason("mammoth_zhek", 0))
+	var motion_cls := preload("res://scripts/combat_motion.gd")
+	assert(motion_cls.radius("eva_mech") > 1.0 and motion_cls.radius("mammoth_zhek") > 1.0, "Uber-units must use heavy collision radius")
+	var u_mam: Dictionary = d_f7.combat._spawn("mammoth_zhek", 0, Vector2i(7, 7))
+	assert(not u_mam.is_empty(), "Must spawn mammoth_zhek cleanly")
+	u_mam.hp = 1000.0
+	d_f7.combat.advance(1.0)
+	assert(float(u_mam.hp) > 1005.0, "Uber-unit passive HP regen must heal")
+	assert(d_f7.troops.rover_enemy_skin and d_f7.panel.rover_enemy_skin, "F7 must enable enemy rover skin")
+	d_f7.troops.sync([])
+	var found_rover := false
+	for u_f7: Dictionary in d_f7.combat.units.values():
+		if int(u_f7.team) == 1:
+			var vw: Dictionary = d_f7.troops.views.get(int(u_f7.id), {})
+			if bool(vw.get("is_rover", false)):
+				assert(vw.get("lidar") != null and vw.get("flag") != null, "Rover 3D model must attach lidar and red flag")
+				found_rover = true
+				break
+	assert(found_rover, "F7 enemy units must instantiate 3D delivery rover models")
+	for ag_f7: Dictionary in d_f7.ambient_life.agents:
+		assert(str(ag_f7.kind) != "peace_rover", "F7 must not mix peaceful rovers with enemy RKN rovers")
+	assert(is_instance_valid(d_f7.audio_arena), "F7 must instantiate AudioReactiveArena")
+	assert(ResourceLoader.exists("res://assets/models/rkn_boss.glb"), "Missing rkn_boss.glb model")
+	_ended_count = 0
+	for bid_f7 in d_f7.economy.buildings.keys():
+		if int(d_f7.economy.buildings[bid_f7].team) == 1:
+			d_f7.economy.remove_building(bid_f7)
+	d_f7._check_outcome()
+	assert(d_f7.f7_boss_phase == 1 and not d_f7.match_ending, "Destroying F7 enemy base must trigger Phase-2 Boss instead of ending")
+	assert(d_f7.combat.units.has(d_f7.f7_boss_id) and str(d_f7.combat.units[d_f7.f7_boss_id].kind) == "rkn_boss", "Phase 2 must spawn rkn_boss")
+	assert(bool(d_f7.objectives_rows["boss"].get("primary", false)) and bool(d_f7.objectives_done.get("primary_goal", false)), "F7 Phase 2 must mark Phase-1 primary_goal done and boss row primary=true")
+	assert(is_instance_valid(d_f7.boss_hud_panel) and d_f7.boss_hud_panel.visible, "Phase 2 must display Boss HUD bar")
+	d_f7.troops.sync([])
+	assert(not bool(d_f7.troops.views[d_f7.f7_boss_id].get("is_rover", true)), "Final boss must use giant Roskomnadzor-chan 3D model, not rover skin")
+	d_f7.audio_arena._process(0.1)
+	d_f7.advance_match(0.1)
+	d_f7.combat.units.erase(d_f7.f7_boss_id)
+	d_f7._check_outcome()
+	assert(d_f7.f7_boss_phase == 2 and d_f7.match_ending and d_f7.match_end_won, "Defeating rkn_boss must win F7 finale")
+	d_f7.advance_match(3.2)
+	assert(_ended_count == 1 and _last_won, "F7 must emit win after 3s outro delay once boss is defeated")
+	d_f7.queue_free()
+	await process_frame
+
+	# 5f. Skirmish default: everything unlocked (including Uber-Units + ability) + combat juice checks
+	var d_sk := _spawn_district(0, 1, "")
+	await process_frame
+	assert(not d_sk.troops.rover_enemy_skin and not d_sk.panel.rover_enemy_skin, "Skirmish must keep normal enemy skins")
+	assert(not d_sk.economy.restrict_tech and not d_sk.combat.restrict_tech, "Skirmish must be unrestricted")
+	assert(d_sk.panel.unit_cards.size() == 7 and d_sk.panel.unit_cards.eva_mech.button.visible, "Skirmish must show all 7 units")
+	assert(not d_sk.panel.cards.factory.button.visible == false, "Skirmish must show factory")
+
+	# Audio streams + adaptive combat bed + battle rhythm + victory/defeat fanfares + honk + GLB checks
+	for s_key: String in ["scream_1", "scream_2", "scream_3", "scream_4", "grunt", "hit_armor", "ruin_collapse", "combat_bed", "battle_rhythm", "metro_bed", "distant_battle", "siren_far", "promotion", "streak", "wood_shatter", "uber_deploy", "victory", "defeat", "honk"]:
+		assert(d_sk.sound.streams.has(s_key), "Missing procedural stream: " + s_key)
+	assert(ResourceLoader.exists("res://assets/models/lithium_node.glb"), "Missing lithium_node.glb pallet model")
+	assert(ResourceLoader.exists("res://assets/models/pond_swan.glb"), "Missing pond_swan.glb model")
+	for amb_glb: String in ["delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor", "civ_metro_worker"]:
+		assert(ResourceLoader.exists("res://assets/models/%s.glb" % amb_glb) and load("res://assets/models/%s.glb" % amb_glb) is PackedScene, "Missing or invalid ambient GLB: " + amb_glb)
+	assert(ResourceLoader.exists("res://assets/textures/moscow_wall_art.png") and load("res://assets/textures/moscow_wall_art.png") is Texture2D, "moscow_wall_art.png must load as Texture2D")
+	assert(ResourceLoader.exists("res://assets/textures/moscow_ground_decals.png") and load("res://assets/textures/moscow_ground_decals.png") is Texture2D, "moscow_ground_decals.png must load as Texture2D")
+	assert(d_sk.day_night.decal_mats.size() >= 2, "DayNight must track both wall and ground decal materials")
+	var sw_sc := load("res://assets/models/pond_swan.glb") as PackedScene
+	assert(sw_sc != null, "pond_swan.glb must load cleanly")
+	var sw_inst := sw_sc.instantiate()
+	assert(sw_inst.find_child("NeckPivot", true, false) != null and sw_inst.find_child("WingL", true, false) != null and sw_inst.find_child("WingR", true, false) != null, "pond_swan.glb must expose NeckPivot, WingL and WingR")
+	sw_inst.free()
+	assert(d_sk.sound.atten_for(Vector3(d_sk.rig.focus.x + 48.0, 0.0, d_sk.rig.focus.y)) < -4.0, "Distance attenuation must drop far sounds")
+	assert(is_instance_valid(d_sk.sound.ambient_combat) and is_instance_valid(d_sk.sound.ambient_rhythm), "Missing adaptive ambient players")
+	d_sk.sound.muted = false
+	d_sk.sound._apply_volumes()
+	assert(d_sk.sound.ambient.volume_db <= -24.0, "Surface wind ambient must stay soft and quiet (got %.1f dB)" % d_sk.sound.ambient.volume_db)
+	d_sk.sound.cooldowns.erase("cash")
+	d_sk.economy.deliver(0, 10, Vector3(d_sk.economy.metro_points[0].pos))
+	assert(not d_sk.sound.cooldowns.has("cash"), "Passive +10 metro/5G income tick must not play cash beep")
+	d_sk.economy.deliver(0, 80, Vector3.ZERO)
+	assert(d_sk.sound.cooldowns.has("cash"), "Real credit deliveries must still play soft cash chime")
+	d_sk.sound.notify_combat(0.95)
+	d_sk.sound._process(0.6)
+	assert(d_sk.sound._smooth_heat > 0.39 and d_sk.sound.ambient_combat.volume_db > -60.0 and d_sk.sound.ambient_rhythm.volume_db > -60.0, "Adaptive combat bed & rhythm must ramp up")
+	d_sk.sound.set_muted(true)
+
+	# Tactical HUD + Kill Feed + Toast + Edge Alerts + Camera Glide + Building & Harvester Hit Shake
+	assert(is_instance_valid(d_sk.hud), "TacticalHud must be instantiated")
+	d_sk.hud.set_feed_top(140.0)
+	d_sk.hud.show_toast("Тестовый статус", Color("#88f5c8"), true)
+	d_sk.hud.clear_sticky_toast()
+	d_sk.hud.add_feed("Тестовый лог боя", Color("#88f5c8"))
+	d_sk.hud.add_feed("Тест уничтожения", Color("#ff8765"), "kill")
+	d_sk.hud.add_feed("Тест тревоги", Color("#ff7c68"), "alert")
+	d_sk.hud._process(0.1)
+	d_sk.hud.sync_state([], d_sk.groups, "", false)
+	var hud_vp_x: float = d_sk.hud.get_viewport_rect().size.x
+	if hud_vp_x <= 10.0:
+		hud_vp_x = 1280.0
+	assert(d_sk.hud._dock.size.y <= 46.0 and d_sk.hud._dock.size.x <= 500.0, "Compact unselected CommandDock size invalid: %s" % str(d_sk.hud._dock.size))
+	assert(d_sk.hud._dock.position.x + d_sk.hud._dock.size.x <= hud_vp_x - 356.0, "Unselected dock overlaps right panel")
+	d_sk.hud.sync_state(d_sk.combat.units.keys(), d_sk.groups, "attack_move", true)
+	assert(d_sk.hud._dock.position.x + d_sk.hud._dock.size.x <= hud_vp_x - 356.0, "Selected dock must leave clear gap before right Construction panel")
+	assert(d_sk.panel.hint_button.position.y + d_sk.panel.hint_button.size.y <= 676.0 and d_sk.panel.hint.size.y >= 36.0, "Right panel bottom hint must fit inside 720p panel without clipping")
+	d_sk.tactics.add_edge_alert(Vector3(38.0, 0.0, 38.0), Color("#ff5a45"), "!")
+	assert(d_sk.tactics.edge_alerts.size() >= 1, "Edge alert must register")
+	d_sk.rig.glide_to(Vector3(12.0, 0.0, 12.0))
+	d_sk.rig._process(0.1)
+	var first_bid: int = int(d_sk.economy.buildings.keys()[0])
+	d_sk.base.trigger_building_hit(first_bid, 0.8)
+	if not d_sk.economy.harvesters.is_empty():
+		var first_hid: int = int(d_sk.economy.harvesters.keys()[0])
+		d_sk.base.trigger_harvester_hit(first_hid, 0.8)
+
+	# Destructible humor props check
+	var shelter_pos: Vector3 = d_sk.grid.cell_center(d_sk.grid.TRANSIT_STOPS[0].shelter)
+	var blasted_props: Array[Dictionary] = preload("res://scripts/moscow_humor_props.gd").blast_props_near(d_sk.get_node("Scenery"), shelter_pos, 4.5, 120.0)
+	assert(blasted_props.size() >= 1, "Explosions must destroy nearby tagged street props")
+
+	# Ambient life check (peaceful rovers, civilians, 5-click Easter egg, explosion reaction)
+	assert(is_instance_valid(d_sk.ambient_life) and d_sk.ambient_life.agents.size() >= 6, "Skirmish must spawn >=6 ambient life agents")
+	d_sk.ambient_life.advance(0.4)
+	var test_civ: Dictionary = {}
+	var test_rover: Dictionary = {}
+	for ag: Dictionary in d_sk.ambient_life.agents:
+		if str(ag.kind) in ["babushka", "hipster", "janitor"] and test_civ.is_empty():
+			test_civ = ag
+		elif str(ag.kind) == "peace_rover" and test_rover.is_empty():
+			test_rover = ag
+	assert(not test_civ.is_empty() and not test_rover.is_empty(), "Skirmish must have peaceful civilians and peaceful rovers")
+	assert(test_rover.get("lidar") != null and test_rover.get("flag") != null and test_rover.get("hazard") != null and (test_rover.get("wheels", []) as Array).size() == 6, "delivery_rover.glb must expose lidar, flag, hazard and 6 wheels")
+	assert(test_civ.get("leg_l") != null and test_civ.get("leg_r") != null and test_civ.get("head") != null, "Sculpted civilian GLB must expose LegL, LegR and Head pivots")
+	d_sk.fog.add_reveal(Vector3(test_civ.pos), 3, 5.0)
+	d_sk.fog.refresh()
+	for _ci in 5:
+		assert(d_sk.ambient_life.try_click(Vector3(test_civ.pos)), "Clicking revealed civilian must trigger reaction")
+	assert(str(test_civ.state) == "flee", "5th click Easter egg must make civilian flee")
+	var rover_start := Vector3(test_rover.pos)
+	var threat_cell: Vector2i = d_sk.combat._nearest_free_cell(d_sk.grid.world_to_cell(rover_start) + Vector2i(1, 0))
+	var threat_sc: Dictionary = d_sk.combat._spawn("scout", 0, threat_cell)
+	assert(not threat_sc.is_empty(), "Must spawn nearby threat scout for rover flee test")
+	var max_yaw_step := 0.0
+	var had_flee_path := false
+	for _ri in 40:
+		var prev_y := float(test_rover.yaw)
+		d_sk.ambient_life.advance(0.1)
+		max_yaw_step = maxf(max_yaw_step, absf(angle_difference(prev_y, float(test_rover.yaw))))
+		if not (test_rover.get("path", PackedVector3Array()) as PackedVector3Array).is_empty():
+			had_flee_path = true
+	d_sk.combat.units.erase(int(threat_sc.id))
+	assert(str(test_rover.state) == "flee" and had_flee_path, "Rover threatened by nearby unit must plan an A* flee path")
+	assert(max_yaw_step <= 0.65, "Rover flee steering must turn smoothly without spin snaps (got %.2f rad/tick)" % max_yaw_step)
+	assert(d_sk.grid.is_walkable(d_sk.grid.world_to_cell(Vector3(test_rover.pos))), "Fleeing rover must stay on walkable cells")
+	assert(Vector3(test_rover.pos).distance_to(rover_start) >= 2.0, "Fleeing rover must travel cleanly away (moved %.2fm)" % Vector3(test_rover.pos).distance_to(rover_start))
+	d_sk.fog.add_reveal(Vector3(test_rover.pos), 3, 5.0)
+	d_sk.fog.refresh()
+	d_sk.ambient_life.on_explosion(Vector3(test_rover.pos), true)
+	assert(float(test_rover.respawn_cd) > 10.0, "Heavy explosion must destroy nearby peaceful rover with respawn timer")
+
+	# Blastable vegetation + Blood spray & decal FX + Armor sparks + Tread marks + Promotion FX (in active camera frustum)
+	var veg_plots := d_sk.get_node_or_null("Scenery/VegetationPlots")
+	assert(veg_plots != null and not veg_plots.cells.is_empty(), "VegetationPlots must track plants")
+	var sample_veg_cell: Vector2i = veg_plots.cells.keys()[0]
+	var veg_cleared: int = veg_plots.blast_radius(d_sk.grid.cell_center(sample_veg_cell), 3.0)
+	assert(veg_cleared >= 1, "Explosions must blast tracked vegetation")
+	var cam_center := Vector3(d_sk.rig.focus.x, 0.0, d_sk.rig.focus.y)
+	d_sk.troops.effects.spawn_blood(cam_center, Vector3.RIGHT, true)
+	assert(d_sk.troops.effects.blood_decals.size() >= 1, "spawn_blood(heavy) must emit blood decal")
+	assert(d_sk.troops.effects.blood_decals[0].scale.x <= 0.65, "Infantry KO ground mark must remain discreet (<= 0.65m)")
+	var decals_before: int = d_sk.troops.effects.blood_decals.size()
+	d_sk.troops.effects.spawn_blood(cam_center, Vector3.RIGHT, false)
+	assert(d_sk.troops.effects.blood_decals.size() == decals_before, "Non-lethal hit must not add extra blood decals")
+	d_sk.troops.effects.spawn_tread_mark(cam_center, 0.5, true)
+	assert(d_sk.troops.effects.tread_marks.size() >= 1, "spawn_tread_mark must emit tread mark decal")
+	d_sk.troops.effects.spawn_armor_hit(cam_center + Vector3.UP * 0.7, Vector3.LEFT, true)
+	d_sk.troops.effects.spawn_foliage_blast(cam_center, 2)
+	d_sk.troops.effects.spawn_promotion(cam_center)
+
+	# Destructible environment check
+	assert(d_sk.grid.ruins.size() > 0, "Skirmish map must have ruins")
+	var sk_decals := d_sk.get_node_or_null("Scenery/WallArtDecals")
+	assert(sk_decals != null and sk_decals.get_node_or_null("GroundDecals") != null, "Skirmish must instantiate WallArtDecals/GroundDecals")
+	var r0_decal := sk_decals.get_node_or_null("RuinDecal_0") as MeshInstance3D
+	var r0_cell: Vector2i = d_sk.grid.ruins[0].position
+	var r0_center: Vector3 = d_sk.grid.ruin_center(0)
+	d_sk.grid.damage_ruins_near(r0_center, 6.0, 90.0)
+	assert(d_sk.grid.ruin_hp.has(0) and not d_sk.grid.demolished_ruins.has(0), "Partial ruin damage must track HP")
+	d_sk.combat._blast_environment(r0_center, 6.0, 150.0)
+	assert(d_sk.grid.demolished_ruins.has(0) and d_sk.grid.is_walkable(r0_cell), "Destroyed ruin must clear & become walkable")
+	assert(not d_sk.DistrictArt.ruin_decal_nodes.has(0), "Destroyed ruin must erase its ruin_decal_nodes entry")
+	if r0_decal != null:
+		assert(not r0_decal.visible, "Destroyed ruin must hide its RuinDecal_0 mesh")
+
+	# Lithium pallet glowing indicator lights, additive halos, low-charge amber & depletion shutoff + stock cluster badges
+	var halo_mi := d_sk.get_node_or_null("Scenery/District_ore_halo") as MultiMeshInstance3D
+	var lamp_mi_sk := d_sk.get_node_or_null("Scenery/District_lamp") as MultiMeshInstance3D
+	assert(halo_mi != null and halo_mi.multimesh != null, "District_ore_halo MultiMeshInstance3D must exist")
+	assert(lamp_mi_sk != null and lamp_mi_sk.multimesh != null, "District_lamp MultiMeshInstance3D must exist")
+	assert(halo_mi.multimesh.instance_count == d_sk.base.ore_lights.size() * 3, "Every lithium pallet must emit 3 additive halo sprites (%d vs %d)" % [halo_mi.multimesh.instance_count, d_sk.base.ore_lights.size() * 3])
+	var clusters: Array[Dictionary] = d_sk.tactics.get_ore_clusters()
+	assert(not clusters.is_empty(), "TacticalOverlay must detect resource clusters")
+	var sample_cl: Dictionary = clusters[0]
+	var cl_cells: Array = sample_cl.cells
+	assert(cl_cells.size() >= 1, "Resource cluster must contain cells")
+	var sample_cell := Vector2i(cl_cells[0])
+	assert(int((d_sk.base.ore_lights[sample_cell] as Vector2i).y) >= 10, "Each lithium pallet must register >= 10 lamp segments")
+	assert((d_sk.base.ore_halo_indices.get(sample_cell, []) as Array).size() == 3, "Each lithium pallet must map 3 ore halo instances")
+	d_sk.fog.add_reveal(Vector3(sample_cl.center), 4, 12.0)
+	d_sk.fog.refresh()
+	var st_full: Dictionary = d_sk.tactics.cluster_stock(sample_cl)
+	assert(bool(st_full.explored) and int(st_full.remaining) > 0, "Explored cluster must report positive remaining stock")
+	d_sk.economy.ore_left[sample_cell] = roundi(float(d_sk.base.ore_initial[sample_cell]) * 0.20)
+	d_sk.base.sync()
+	assert(d_sk.base.low_cells.has(sample_cell), "Cell at 20%% must transition into low_cells amber state")
+	var st_mid: Dictionary = d_sk.tactics.cluster_stock(sample_cl)
+	assert(int(st_mid.remaining) < int(st_full.remaining), "Cluster remaining stock must decrease when mined")
+	d_sk.economy.ore_left[sample_cell] = 0
+	d_sk.base.sync()
+	assert(d_sk.base.spent_cells.has(sample_cell), "Depleted cell must be marked spent")
+	assert(d_sk.base.lamps == lamp_mi_sk.multimesh and d_sk.base.ore_halos == halo_mi.multimesh, "BaseWorld must hold live references to District_lamp and District_ore_halo MultiMeshes")
+	var cell_span: Vector2i = d_sk.base.ore_lights[sample_cell]
+	assert(cell_span.x >= 0 and cell_span.x + cell_span.y <= lamp_mi_sk.multimesh.instance_count, "Lamp span must lie within District_lamp MultiMesh bounds")
+	var h_arr_chk: Array = d_sk.base.ore_halo_indices[sample_cell]
+	for h_i: Variant in h_arr_chk:
+		assert(int(h_i) >= 0 and int(h_i) < halo_mi.multimesh.instance_count, "Halo index must lie within District_ore_halo MultiMesh bounds")
+	for rem_raw: Variant in cl_cells:
+		d_sk.economy.ore_left[Vector2i(rem_raw)] = 0
+	d_sk.base.sync()
+	assert(int(d_sk.tactics.cluster_stock(sample_cl).remaining) == 0, "Fully mined cluster must report 0 remaining stock")
+
+	# Articulated biped walk cycle check (infantry + drone + eva_mech): grounded feet, opposite hips, backward knees
+	var um_cls := preload("res://scripts/unit_models.gd")
+	for b_kind: String in ["streamer", "survivor", "barista", "engineer", "drone", "eva_mech"]:
+		var b_mdl: Node3D = um_cls.make(b_kind, 0, 0)
+		for req_part: String in ["Pelvis", "Torso", "LegL", "ShinL", "LegR", "ShinR"]:
+			assert(b_mdl.find_child(req_part, true, false) != null, "Articulated %s must expose %s" % [b_kind, req_part])
+		if b_kind == "drone":
+			assert(b_mdl.find_child("Quadrotor", true, false) != null, "Drone unit must expose Quadrotor pivot")
+		b_mdl.free()
+	var walk_surv: Dictionary = d_sk.combat._spawn("survivor", 1, d_sk.combat._nearest_free_cell(Vector2i(11, 10)))
+	var walk_drone: Dictionary = d_sk.combat._spawn("drone", 0, d_sk.combat._nearest_free_cell(Vector2i(12, 10)))
+	var walk_mech: Dictionary = d_sk.combat._spawn("eva_mech", 0, d_sk.combat._nearest_free_cell(Vector2i(13, 10)))
+	assert(not walk_surv.is_empty() and not walk_drone.is_empty() and not walk_mech.is_empty(), "Must spawn biped walk test units")
+	d_sk.troops.sync([])
+	var opp_hip := false
+	for _wi in 10:
+		walk_surv.pos = Vector3(walk_surv.pos) + Vector3(0.0, 0.0, 0.24)
+		walk_drone.pos = Vector3(walk_drone.pos) + Vector3(0.0, 0.0, 0.24)
+		walk_mech.pos = Vector3(walk_mech.pos) + Vector3(0.0, 0.0, 0.22)
+		d_sk.troops.sync([])
+		d_sk.troops._process(0.06)
+		var vw_s: Dictionary = d_sk.troops.views[int(walk_surv.id)]
+		var vw_d: Dictionary = d_sk.troops.views[int(walk_drone.id)]
+		var vw_m: Dictionary = d_sk.troops.views[int(walk_mech.id)]
+		assert(vw_s.model.position.y <= 0.01 and vw_s.model.scale.is_equal_approx(Vector3.ONE), "Walking survivor must stay grounded with scale=(1,1,1)")
+		assert(vw_d.model.position.y <= 0.01 and vw_m.model.position.y <= 0.01, "Drone operator and eva_mech must stay grounded while walking")
+		var hl: float = (vw_s.leg_l as Node3D).rotation.x
+		var hr: float = (vw_s.leg_r as Node3D).rotation.x
+		var kl: float = (vw_s.shin_l as Node3D).rotation.x
+		var kr: float = (vw_s.shin_r as Node3D).rotation.x
+		assert(kl >= -0.001 and kr >= -0.001, "Knee joints must only flex anatomically backward (got %.3f, %.3f)" % [kl, kr])
+		if hl * hr < -0.01:
+			opp_hip = true
+	assert(opp_hip, "Walking infantry hips must swing in opposite phases")
+
+	# Combat damage signal + hit-flash + floating damage popup check
+	var test_u: Dictionary = d_sk.combat._spawn("survivor", 1, Vector2i(10, 10))
+	if test_u.is_empty():
+		test_u = d_sk.combat._spawn("survivor", 1, d_sk.combat._nearest_free_cell(Vector2i(10, 10)))
+	assert(not test_u.is_empty(), "Must spawn enemy target for damage check")
+	d_sk.fog.add_reveal(Vector3(test_u.pos), 4, 5.0)
+	var pops_before: int = d_sk.tactics.popups.size()
+	d_sk.combat._damage("unit", test_u, 25.0)
+	assert(test_u.has("hit_flash_ms") and d_sk.tactics.popups.size() > pops_before, "Damage must set hit_flash_ms & spawn popup")
+
+	# Scout vs Survivor balance, crowded-melee approach, fog-flicker attack order persistence, RMB snap, lunge FX, and AI tactics
+	var sd: Dictionary = d_sk.combat.DATA.scout
+	var svd: Dictionary = d_sk.combat.DATA.survivor
+	var scout_dps: float = float(sd.damage) / float(sd.cooldown)
+	var surv_dps: float = float(svd.damage) / float(svd.cooldown)
+	assert(float(sd.hp) < float(svd.hp) and scout_dps < surv_dps, "Scout must be lighter/lower-DPS than Order survivor")
+	assert(float(d_sk.economy.DATA.jammer.hp) >= 320.0, "Jammer HP must be buffed to >= 320")
+	d_sk.combat.units.clear()
+	d_sk.troops.sync([])
+	var c_arena: Vector2i = d_sk.combat._nearest_free_cell(Vector2i(20, 22))
+	d_sk.fog.add_reveal(d_sk.grid.cell_center(c_arena), 9, 25.0)
+	d_sk.fog.refresh()
+	var s1: Dictionary = d_sk.combat._spawn("scout", 0, c_arena)
+	var surv1_cell: Vector2i = d_sk.combat._nearest_free_cell(c_arena + Vector2i(3, 0))
+	var surv1: Dictionary = d_sk.combat._spawn("survivor", 1, surv1_cell)
+	assert(not s1.is_empty() and not surv1.is_empty(), "Must spawn 1v1 duel units")
+	assert(d_sk.combat.command_target([int(s1.id)], "unit", int(surv1.id), 0), "command_target must engage enemy")
+	assert(str(s1.order) == "target" and (not (s1.path as Array).is_empty() or d_sk.combat._motion.separation(s1.pos, surv1) <= float(sd.range)), "Scout must begin approaching immediately on command_target")
+	# Simulate brief fog-of-war flicker during direct target attack: unit must keep chasing instead of dropping order
+	d_sk.combat.player_can_see = func(_t: String, _id: int) -> bool: return false
+	d_sk.combat.advance(0.4)
+	assert(str(s1.order) == "target" and int(s1.target_id) == int(surv1.id), "Direct target order must NOT drop on fog-of-war flicker")
+	d_sk.combat.player_can_see = d_sk.fog.entity_visible
+	for _duel_i in 90:
+		if not d_sk.combat.units.has(int(surv1.id)) or not d_sk.combat.units.has(int(s1.id)):
+			break
+		d_sk.combat.advance(0.1)
+	assert(not d_sk.combat.units.has(int(s1.id)) and d_sk.combat.units.has(int(surv1.id)), "Order survivor must win 1v1 against single scout so player must build Hub")
+
+	# Crowded melee (6 scouts vs 1 survivor) + RMB proximity snap + blade lunge FX
+	d_sk.combat.units.clear()
+	d_sk.troops.sync([])
+	var c_crowd: Vector2i = d_sk.combat._nearest_free_cell(c_arena)
+	var surv2: Dictionary = d_sk.combat._spawn("survivor", 1, c_crowd)
+	var crowd_ids: Array = []
+	for off_c: Vector2i in [Vector2i(-3, 0), Vector2i(-3, 1), Vector2i(-2, -2), Vector2i(-2, 2), Vector2i(3, 0), Vector2i(0, -3)]:
+		var sc_u: Dictionary = d_sk.combat._spawn("scout", 0, d_sk.combat._nearest_free_cell(c_crowd + off_c))
+		assert(not sc_u.is_empty(), "Must spawn squad scout")
+		crowd_ids.append(int(sc_u.id))
+	assert(d_sk.combat.command_target(crowd_ids, "unit", int(surv2.id), 0), "Squad command_target must succeed")
+	d_sk.combat.advance(0.25)
+	for cid in crowd_ids:
+		var cu: Dictionary = d_sk.combat.units.get(cid, {})
+		assert(not cu.is_empty() and str(cu.order) == "target", "Every crowded scout must retain target order")
+		var in_melee: bool = d_sk.combat._motion.separation(cu.pos, surv2) <= float(sd.range) + 0.35
+		assert(in_melee or not (cu.path as Array).is_empty(), "No crowded scout may stall without path or range")
+	var snapped: Dictionary = d_sk._find_enemy_near(Vector3(surv2.pos) + Vector3(1.1, 0.0, 0.0), 1.65)
+	assert(not snapped.is_empty() and int(snapped.get("id", -1)) == int(surv2.id), "RMB near enemy must snap to enemy target")
+	d_sk.troops.sync(crowd_ids)
+	var lead_sc: Dictionary = d_sk.combat.units[crowd_ids[0]]
+	d_sk.troops._fire(Vector3(lead_sc.pos) + Vector3.UP * 0.87, Vector3(surv2.pos) + Vector3.UP * 0.8, "blade", 0)
+	d_sk.troops.order_marker(Vector3(surv2.pos), true)
+	assert(float(d_sk.troops.views[int(lead_sc.id)].get("lunge", 0.0)) > 0.5, "Scout blade attack must trigger forward lunge animation")
+	# AI tactical checks: ability usage + crate capture dispatch
+	d_sk.combat.ability_cd[1] = 0.0
+	d_sk.commander.elapsed = 90.0
+	d_sk.combat._spawn("buggy", 0, d_sk.combat._nearest_free_cell(c_arena + Vector2i(-1, 0)))
+	d_sk.combat._spawn("buggy", 0, d_sk.combat._nearest_free_cell(c_arena + Vector2i(0, 1)))
+	d_sk.commander._try_use_ability()
+	assert(d_sk.combat.ability_cd[1] > 10.0, "AI commander must fire super-ability on player cluster when off cooldown")
+	var ai_c_cell: Vector2i = d_sk.combat._nearest_free_cell(Vector2i(36, 36))
+	var ai_crate_u: Dictionary = d_sk.combat._spawn("buggy", 1, ai_c_cell)
+	var ai_crate_cell: Vector2i = d_sk.combat._nearest_free_cell(ai_c_cell + Vector2i(4, 0))
+	d_sk.economy.crates[999] = {"id": 999, "kind": "cash", "cell": ai_crate_cell, "pos": d_sk.grid.cell_center(ai_crate_cell)}
+	d_sk.commander._run_map_control()
+	assert(str(ai_crate_u.order) == "intercept", "AI commander must dispatch idle unit toward nearby unguarded supply crate")
+
+	d_sk.sound.set_muted(true)
+	for sp: Node in d_sk.sound.get_children():
+		if sp is AudioStreamPlayer:
+			sp.stop()
+			sp.stream = null
+	d_sk.sound.streams.clear()
+	d_sk.queue_free()
+	await process_frame
+	await process_frame
+	await process_frame
+
+	# 6. Campaign, briefing & Syndicate battle music verification on Command shell
+	assert(ResourceLoader.exists("res://assets/campaign_theme.mp3"), "Missing campaign_theme.mp3")
+	var camp_stream: Resource = load("res://assets/campaign_theme.mp3")
+	assert(camp_stream is AudioStreamMP3, "campaign_theme.mp3 must load as AudioStreamMP3")
+	for track_path: String in [
+		"res://assets/music/syndicate_stealth_1.mp3",
+		"res://assets/music/syndicate_stealth_2.mp3",
+		"res://assets/music/syndicate_main_1.mp3",
+		"res://assets/music/syndicate_main_2.mp3",
+		"res://assets/music/syndicate_combat_1.mp3",
+		"res://assets/music/syndicate_combat_2.mp3",
+		"res://assets/music/f7_boss_theme.mp3",
+	]:
+		assert(ResourceLoader.exists(track_path), "Missing battle track: " + track_path)
+		assert(load(track_path) is AudioStreamMP3, "Battle track must load as AudioStreamMP3: " + track_path)
+	var shell := preload("res://scenes/command.tscn").instantiate()
+	get_root().add_child(shell)
+	await process_frame
+	assert(is_instance_valid(shell.campaign_music_player), "MatchShell must create CampaignMusic player")
+	assert(is_instance_valid(shell.battle_music_player), "MatchShell must create BattleMusic player")
+	assert(AudioServer.bus_count == 1 and shell.music_player.bus == &"Master" and shell.campaign_music_player.bus == &"Master" and shell.battle_music_player.bus == &"Master", "WebGL2 build must route all music through single Master bus")
+	assert((shell.campaign_music_player.stream as AudioStreamMP3).loop, "CampaignMusic stream must loop")
+	assert(shell._build_battle_playlist(0, "z1", false)[0].ends_with("syndicate_stealth_1.mp3"), "Z1 must start with Syndicate stealth track")
+	assert(shell._build_battle_playlist(0, "z3", false)[0].ends_with("syndicate_main_1.mp3"), "Z3 must start with Syndicate main track")
+	assert(shell._build_battle_playlist(0, "z5", false)[0].ends_with("syndicate_combat_1.mp3"), "Z5 must start with Syndicate combat track")
+	assert(shell._build_battle_playlist(0, "", false).size() == 6, "Syndicate skirmish must rotate all 6 tracks")
+	assert(shell._build_battle_playlist(1, "m1", false).is_empty(), "Order missions must keep silent until Order soundtrack exists")
+	shell._toggle_music()
+	shell._battle_playlist = shell._build_battle_playlist(0, "z1", false)
+	assert(shell._load_battle_track(0), "Battle track 0 must load cleanly")
+	shell._open_campaign_map()
+	assert(shell.music_context == "campaign_map", "Campaign map must set music_context=campaign_map")
+	shell.campaign_map.briefing_requested.emit("z1", false)
+	assert(shell.music_context == "briefing", "Briefing must set music_context=briefing")
+	shell.campaign_briefing.cancelled.emit()
+	assert(shell.music_context == "campaign_map", "Cancelling briefing back to map must keep campaign_map context")
+	shell.open_menu()
+	assert(shell.music_context == "menu", "Returning to main menu must restore music_context=menu")
+	shell.queue_free()
+	await process_frame
+	await process_frame
+	preload("res://scripts/street_decals.gd").clear_cache()
+	preload("res://scripts/ambient_life.gd").clear_cache()
+
+	print("TEST_FULL_CAMPAIGN_OK (scripts=%d, missions=13)" % script_count)
+	quit(0)
+
+
+func _spawn_district(side: int, diff: int, mission_id: String) -> Node:
+	var inst := DistrictScene.instantiate()
+	inst.faction = side
+	inst.difficulty = diff
+	inst.campaign_mission_id = mission_id
+	inst.initial_music_muted = true
+	inst.match_ended.connect(func(w: bool) -> void:
+		_last_won = w
+		_ended_count += 1)
+	get_root().add_child(inst)
+	return inst
+
+
+func _team_unit_count(sim: Node, tm: int) -> int:
+	var n := 0
+	for u: Dictionary in sim.units.values():
+		if int(u.team) == tm:
+			n += 1
+	return n

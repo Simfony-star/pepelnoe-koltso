@@ -1,0 +1,710 @@
+extends RefCounted
+
+# All colour lives on shared primitive resources. Clearing material_override
+# after construction or placement therefore restores the original finish.
+const Weather := preload("res://scripts/district_weather.gd")
+const HeatShock := preload("res://scripts/heat_shock.gdshader")
+const PavingTile := preload("res://scripts/paving_tile.gdshader")
+static var _meshes: Dictionary = {}
+static var _materials: Dictionary = {}
+static var _harvester_cache: Dictionary = {}
+static var _glb_cache: Dictionary = {}
+static var _polished: Dictionary = {}
+static var _blue_meshes: Dictionary = {}
+static var _blue_mats: Dictionary = {}
+static var _smoke_mesh: SphereMesh
+static var _smoke_proc: Dictionary = {}
+static var _chimney_heat_mesh: PlaneMesh
+static var _slab_mesh: BoxMesh
+
+
+static func _remap_color(c: Color, is_linear: bool, src_faction: int, color_slot: int) -> Color:
+	var sc := c.linear_to_srgb() if is_linear else c
+	var out := sc
+	var changed := false
+	if src_faction == 0:
+		if sc.s > 0.28 and c.g > c.r * 1.30 and c.g > 0.015:
+			var t: float = clampf((sc.h - 0.30) / 0.25, 0.0, 1.0)
+			if color_slot == 0:
+				out = Color.from_hsv(lerpf(0.595, 0.630, t), clampf(sc.s * 1.12, 0.42, 0.96), clampf(sc.v * 1.08, 0.10, 1.0), sc.a)
+			else:
+				out = Color.from_hsv(lerpf(0.012, 0.062, t), clampf(sc.s * 1.12, 0.52, 0.96), clampf(sc.v * 1.06, 0.12, 1.0), sc.a)
+			changed = true
+	elif color_slot == 0:
+		if sc.s > 0.42 and c.r > c.b * 1.45 and c.r > 0.02 and (sc.h <= 0.12 or sc.h >= 0.92):
+			var ht: float = clampf(sc.h / 0.12, 0.0, 1.0) if sc.h <= 0.12 else 0.0
+			out = Color.from_hsv(lerpf(0.585, 0.628, ht), clampf(sc.s * 1.05, 0.45, 0.96), clampf(sc.v * 1.05, 0.12, 1.0), sc.a)
+			changed = true
+	if not changed:
+		return c
+	return out.srgb_to_linear() if is_linear else out
+
+
+static func _recolor_mesh(mesh: Mesh, src_faction: int, color_slot: int) -> Mesh:
+	if src_faction == 1 and color_slot == 1:
+		return mesh
+	var slot: int = src_faction * 2 + color_slot
+	var by_mesh: Dictionary = _blue_meshes.get(mesh, {})
+	if by_mesh.has(slot):
+		return by_mesh[slot]
+	if not (mesh is ArrayMesh):
+		return mesh
+	var src := mesh as ArrayMesh
+	var dst := ArrayMesh.new()
+	for s in src.get_surface_count():
+		var arrays := src.surface_get_arrays(s)
+		if arrays.size() > Mesh.ARRAY_COLOR and arrays[Mesh.ARRAY_COLOR] != null:
+			var cols: PackedColorArray = (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).duplicate()
+			for i in cols.size():
+				cols[i] = _remap_color(cols[i], true, src_faction, color_slot)
+			arrays[Mesh.ARRAY_COLOR] = cols
+		dst.add_surface_from_arrays(src.surface_get_primitive_type(s), arrays)
+		var sname := src.surface_get_name(s)
+		if not sname.is_empty():
+			dst.surface_set_name(s, sname)
+		var smat := src.surface_get_material(s)
+		if smat is StandardMaterial3D:
+			var std := smat as StandardMaterial3D
+			var c: Color = std.albedo_color
+			var em: Color = std.emission
+			var recolor_alb: bool = _remap_color(c, false, src_faction, color_slot) != c
+			var recolor_em := false
+			if std.emission_enabled:
+				if src_faction == 0:
+					recolor_em = em.g > em.r * 1.25 and em.g > 0.20 and not (em.r > 0.35 and em.b < 0.25)
+				elif color_slot == 0:
+					recolor_em = em.r > em.b * 2.0 and em.r > 0.40
+			if recolor_alb or recolor_em:
+				var by_mat: Dictionary = _blue_mats.get(std, {})
+				if not by_mat.has(slot):
+					var copy := std.duplicate() as StandardMaterial3D
+					if recolor_alb:
+						copy.albedo_color = _remap_color(c, false, src_faction, color_slot)
+					if recolor_em:
+						copy.emission = Color("#2ea8ff") if color_slot == 0 else Color("#ff6628")
+						copy.emission_energy_multiplier = maxf(copy.emission_energy_multiplier, 2.35)
+					by_mat[slot] = copy
+					_blue_mats[std] = by_mat
+				smat = by_mat[slot]
+		dst.surface_set_material(s, smat)
+	by_mesh[slot] = dst
+	_blue_meshes[mesh] = by_mesh
+	return dst
+
+
+static func _recolor_zoomer_mesh(mesh: Mesh) -> Mesh:
+	return _recolor_mesh(mesh, 0, 0)
+
+
+static func _polish_glb(node: Node3D, src_faction: int = 1, color_slot: int = -1) -> void:
+	var cslot: int = src_faction if color_slot < 0 else clampi(color_slot, 0, 1)
+	var do_recolor: bool = src_faction == 0 or cslot != src_faction
+	var queue: Array[Node] = [node]
+	while not queue.is_empty():
+		var cur: Node = queue.pop_back()
+		for ch in cur.get_children():
+			queue.append(ch)
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if do_recolor and mi.mesh != null:
+				mi.mesh = _recolor_mesh(mi.mesh, src_faction, cslot)
+			var mesh: Mesh = mi.mesh
+			if mesh == null or _polished.has(mesh):
+				continue
+			_polished[mesh] = true
+			for s in mesh.get_surface_count():
+				var smat: StandardMaterial3D = mesh.surface_get_material(s) as StandardMaterial3D
+				if smat == null:
+					continue
+				if smat.emission_enabled:
+					smat.emission_energy_multiplier = maxf(smat.emission_energy_multiplier, 2.35)
+				elif smat.albedo_color.b > smat.albedo_color.r * 1.15 and smat.albedo_color.get_luminance() < 0.28:
+					smat.roughness = 0.12
+					smat.metallic = 0.52
+					smat.metallic_specular = 0.88
+				else:
+					smat.roughness = clampf(smat.roughness * 0.68, 0.24, 0.48)
+					smat.metallic = maxf(smat.metallic, 0.34)
+					smat.metallic_specular = 0.84
+					smat.rim_enabled = true
+					smat.rim = 0.26
+					smat.rim_tint = 0.42
+
+
+static func _add_chimney_smoke(root: Node3D, at: Vector3, warm_tint: Color) -> void:
+	if _smoke_mesh == null:
+		_smoke_mesh = SphereMesh.new()
+		_smoke_mesh.radius = 0.22
+		_smoke_mesh.height = 0.44
+		_smoke_mesh.radial_segments = 6
+		_smoke_mesh.rings = 3
+		var smat := StandardMaterial3D.new()
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.vertex_color_use_as_albedo = true
+		smat.roughness = 1.0
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		_smoke_mesh.material = smat
+	var key := warm_tint.to_html(true)
+	if not _smoke_proc.has(key):
+		var grad := Gradient.new()
+		grad.colors = PackedColorArray([Color(warm_tint.r, warm_tint.g, warm_tint.b, 0.0), warm_tint, Color(warm_tint.r * 0.8, warm_tint.g * 0.8, warm_tint.b * 0.8, 0.0)])
+		grad.offsets = PackedFloat32Array([0.0, 0.24, 1.0])
+		var gtex := GradientTexture1D.new()
+		gtex.gradient = grad
+		var curve := Curve.new()
+		curve.add_point(Vector2(0.0, 0.35))
+		curve.add_point(Vector2(0.5, 1.10))
+		curve.add_point(Vector2(1.0, 1.95))
+		var ctex := CurveTexture.new()
+		ctex.curve = curve
+		var proc := ParticleProcessMaterial.new()
+		proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+		proc.emission_sphere_radius = 0.14
+		proc.direction = Vector3(0.28, 1.0, 0.14).normalized()
+		proc.spread = 14.0
+		proc.initial_velocity_min = 0.55
+		proc.initial_velocity_max = 0.95
+		proc.gravity = Vector3(0.12, 0.14, 0.06)
+		proc.color_ramp = gtex
+		proc.scale_curve = ctex
+		_smoke_proc[key] = proc
+	var emitter := GPUParticles3D.new()
+	emitter.name = "ChimneySmoke"
+	emitter.position = at
+	emitter.amount = 6
+	emitter.lifetime = 3.2
+	emitter.preprocess = 1.5
+	emitter.visibility_aabb = AABB(Vector3(-2.5, -0.5, -2.5), Vector3(6, 7, 6))
+	emitter.process_material = _smoke_proc[key]
+	emitter.draw_pass_1 = _smoke_mesh
+	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(emitter)
+	if _chimney_heat_mesh == null:
+		_chimney_heat_mesh = PlaneMesh.new()
+		_chimney_heat_mesh.size = Vector2(1.4, 1.4)
+		var hmat := ShaderMaterial.new()
+		hmat.shader = HeatShock
+		hmat.render_priority = 17
+		hmat.set_shader_parameter("distort_mode", 1)
+		hmat.set_shader_parameter("progress", 0.5)
+		hmat.set_shader_parameter("strength", 0.009)
+		hmat.set_shader_parameter("tint", Color("#ffdca8"))
+		_chimney_heat_mesh.material = hmat
+	var haze := MeshInstance3D.new()
+	haze.name = "HeatHaze"
+	haze.mesh = _chimney_heat_mesh
+	haze.position = at + Vector3(0.0, 0.55, 0.0)
+	haze.rotation = Vector3(0.72, 0.78, 0.0)
+	haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(haze)
+
+
+static func _load_glb(path: String, src_faction: int = 1, color_slot: int = -1) -> Node3D:
+	if not _glb_cache.has(path):
+		_glb_cache[path] = load(path)
+	var scene: PackedScene = _glb_cache[path] as PackedScene
+	if scene == null:
+		return null
+	var inst := scene.instantiate() as Node3D
+	_polish_glb(inst, src_faction, color_slot)
+	return inst
+
+# Palette of art_src/brief.md, section 2.
+const STEEL := Color("#3c4a4e")
+const RUBBER := Color("#2a2f31")
+const ALLOY := Color("#8a9994")
+const SLATE := Color("#4e5b58")
+const CEMENT := Color("#aba494")
+const CHALK := Color("#dfd6be")
+const WINDOW := Color("#1d3a47")
+const BRONZE := Color("#c48a42")
+const CAUTION := Color("#f0b035")
+const MINT := Color("#2f82ff")
+const SEA := Color("#13377a")
+const FOAM := Color("#7ec4ff")
+const OXIDE := Color("#ad4b24")
+const SAFFRON := Color("#eb9338")
+const RATION := Color("#d4bc8c")
+const CELL_LIGHT := Color("#b8f752")
+const GLOW_CYAN := Color("#38b2ff")
+const GLOW_AMBER := Color("#ffaa33")
+# Shared glow scale: vivid bloom under ACES tonemapping.
+const GLOW_ENERGY := 2.2
+
+
+static func _mesh(shape:String,color:Color,luminous:bool=false)->PrimitiveMesh:
+	var color_key:=color.to_html(false)+("+" if luminous else "")
+	var key:=shape+color_key
+	if _meshes.has(key):
+		return _meshes[key]
+	if not _materials.has(color_key):
+		var m:=StandardMaterial3D.new()
+		m.albedo_color=color
+		m.roughness=0.62
+		if luminous:
+			# The lamp shows its emission, not the sunlit paint underneath.
+			m.albedo_color=color.darkened(0.7)
+			m.emission_enabled=true
+			m.emission=color
+			m.emission_energy_multiplier=GLOW_ENERGY
+		else:
+			m.metallic_specular=0.58
+			m.rim_enabled=true
+			m.rim=0.20
+			m.rim_tint=0.40
+		if not luminous and color in [CEMENT,CHALK,SLATE]:
+			_materials[color_key]=Weather.mineral(color)
+		else:
+			_materials[color_key]=m
+	var piece:PrimitiveMesh
+	match shape:
+		"tube","bevel","foot","pin":
+			var tube:=CylinderMesh.new()
+			tube.radial_segments=6 if shape=="pin" else (8 if shape=="foot" else 12)
+			tube.rings=0
+			tube.bottom_radius=0.5
+			tube.top_radius=0.32 if shape=="bevel" else 0.5
+			tube.height=1.0
+			piece=tube
+		"wedge":
+			var wedge:=PrismMesh.new()
+			wedge.size=Vector3.ONE
+			wedge.left_to_right=0.20
+			piece=wedge
+		_:
+			var box:=BoxMesh.new()
+			box.size=Vector3.ONE
+			piece=box
+	piece.material=_materials[color_key]
+	_meshes[key]=piece
+	return piece
+
+
+static func _part(parent:Node3D,shape:String,p:Vector3,s:Vector3,c:Color,rot:Vector3=Vector3.ZERO,lit:bool=false)->MeshInstance3D:
+	var node:=MeshInstance3D.new()
+	node.mesh=_mesh(shape,c,lit)
+	node.transform=Transform3D(Basis.from_euler(rot)*Basis.from_scale(s),p)
+	parent.add_child(node)
+	return node
+
+
+static func _box(parent:Node3D,x:float,y:float,z:float,w:float,h:float,d:float,c:Color)->MeshInstance3D:
+	return _part(parent,"box",Vector3(x,y,z),Vector3(w,h,d),c)
+
+
+static func _round(parent:Node3D,x:float,y:float,z:float,w:float,h:float,c:Color,shape:String="tube")->MeshInstance3D:
+	return _part(parent,shape,Vector3(x,y,z),Vector3(w,h,w),c)
+
+
+static func _beam(parent:Node3D,a:Vector3,b:Vector3,w:float,d:float,c:Color,shape:String="box")->MeshInstance3D:
+	var dy:=(b-a).normalized()
+	var dx:=Vector3.UP.cross(dy)
+	if dx.length_squared()<0.0001:
+		dx=Vector3.RIGHT
+	dx=dx.normalized()
+	var m:=MeshInstance3D.new()
+	m.mesh=_mesh(shape,c)
+	m.transform=Transform3D(Basis(dx,dy,dx.cross(dy))*Basis.from_scale(Vector3(w,a.distance_to(b),d)),(a+b)*0.5)
+	parent.add_child(m)
+	return m
+
+
+static func _group(parent:Node3D,title:String,p:Vector3)->Node3D:
+	var n:=Node3D.new()
+	n.name=title
+	n.position=p
+	parent.add_child(n)
+	return n
+
+
+static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->Node3D:
+	var root:=Node3D.new()
+	root.name=kind.capitalize()
+	var f:=1 if faction==1 else 0
+	var cslot:int=f if color_slot<0 else clampi(color_slot,0,1)
+	var order:=cslot==1
+	var canonical:=Vector2i(2,2)
+	match kind:
+		"yard":
+			canonical=Vector2i(3,3)
+			var glb:=_load_glb("res://assets/models/yard_%d.glb" % f, f, cslot)
+			if glb!=null: root.add_child(glb)
+			else: _yard(root,order)
+		"generator":
+			var glb:=_load_glb("res://assets/models/generator_%d.glb" % f, f, cslot)
+			if glb!=null: root.add_child(glb)
+			else: _generator(root,order)
+			_add_chimney_smoke(root, Vector3(0.77, 2.55, -1.08) if order else Vector3(-1.17, 2.45, -1.25), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
+		"refinery":
+			canonical=Vector2i(3,2)
+			var glb:=_load_glb("res://assets/models/refinery_%d.glb" % f, f, cslot)
+			if glb!=null: root.add_child(glb)
+			else: _refinery(root,order)
+			_add_chimney_smoke(root, Vector3(1.91, 2.00, -0.85) if order else Vector3(1.97, 2.28, -0.87), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
+		"barracks":
+			var glb:=_load_glb("res://assets/models/barracks_%d.glb" % f, f, cslot)
+			if glb!=null: root.add_child(glb)
+			else: _barracks(root,order)
+		"factory":
+			canonical=Vector2i(3,3)
+			var glb:=_load_glb("res://assets/models/factory_%d.glb" % f, f, cslot)
+			if glb!=null: root.add_child(glb)
+			else: _factory(root,order)
+			_add_chimney_smoke(root, Vector3(-1.55, 3.45, -1.73) if order else Vector3(-1.35, 2.55, -1.10), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
+		"turret":
+			canonical=Vector2i.ONE
+			var base_glb:=_load_glb("res://assets/models/turret_base_%d.glb" % f, f, cslot)
+			var head_glb:=_load_glb("res://assets/models/turret_head_%d.glb" % f, f, cslot)
+			if base_glb!=null and head_glb!=null:
+				root.add_child(base_glb)
+				var head:=_group(root,"Head",Vector3(0,0.79,0))
+				head.add_child(head_glb)
+				var barrel:=_group(head,"Barrel",Vector3(0,0.25,0.13))
+				if order:
+					for x:float in [-0.28,0.28]:
+						_beam(barrel,Vector3(x,0,0),Vector3(x,0.05,0.76),0.20,0.20,STEEL,"pin")
+						_beam(barrel,Vector3(x,0.04,0.59),Vector3(x,0.05,0.79),0.24,0.24,ALLOY,"pin")
+				else:
+					_beam(barrel,Vector3(-0.13,0,0),Vector3(-0.13,0.07,0.80),0.16,0.16,STEEL,"pin")
+					_box(barrel,-0.13,0.047,0.45,0.25,0.20,0.36,CHALK)
+				var beacon:=_part(root,"tube",Vector3(-0.49,0.82,0.32),Vector3(0.18,0.18,0.18),GLOW_AMBER if order else GLOW_CYAN,Vector3.ZERO,true)
+				beacon.name="Beacon"
+			else:
+				if base_glb!=null: base_glb.free()
+				if head_glb!=null: head_glb.free()
+				_turret(root,order)
+		"wall":
+			canonical=Vector2i.ONE
+			_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, CEMENT)
+			_box(root, 0.0, 0.52, 0.0, 1.78, 0.52, 0.56, SLATE if not order else RATION)
+			_box(root, 0.0, 0.84, 0.0, 1.80, 0.14, 0.34, CAUTION)
+			for sx: float in [-0.62, 0.62]:
+				_box(root, sx, 0.48, 0.0, 0.18, 0.72, 0.72, STEEL)
+		"mine":
+			canonical=Vector2i.ONE
+			_round(root, 0.0, 0.06, 0.0, 0.66, 0.10, STEEL, "tube")
+			_round(root, 0.0, 0.13, 0.0, 0.24, 0.05, CAUTION, "tube")
+		"jammer":
+			canonical=Vector2i(2,2)
+			_jammer(root)
+		_:
+			canonical=size
+			_foundation(root,size.x*2.0-0.18,size.y*2.0-0.18,order)
+	root.scale=Vector3(float(size.x)/maxi(1,canonical.x),1.0,float(size.y)/maxi(1,canonical.y))
+	return root
+
+
+static func _jammer(n:Node3D)->void:
+	_foundation(n, 3.76, 3.76, true)
+	# Hazard corner bollards around perimeter
+	for sx: float in [-1.58, 1.58]:
+		for sz: float in [-1.58, 1.58]:
+			_box(n, sx, 0.44, sz, 0.22, 0.36, 0.22, CAUTION)
+	# Order RЭБ signal-jammer utility van & diesel generator unit
+	_box(n, 0.0, 0.86, 0.15, 1.72, 1.16, 2.65, Color("#ebe7dc"))
+	_box(n, 0.0, 0.82, 0.15, 1.78, 0.26, 2.70, SAFFRON)
+	_box(n, 0.0, 0.96, 1.49, 1.24, 0.44, 0.06, WINDOW)
+	_box(n, -1.15, 0.62, -0.35, 0.56, 0.72, 1.32, OXIDE)
+	_vent(n, Vector3(0.0, 1.48, 0.45), 1.10, 0.85)
+	# Steel lattice mast + rotating directional jammer array + glowing red beacon
+	for lx: float in [-0.36, 0.36]:
+		for lz: float in [-0.36, 0.36]:
+			_beam(n, Vector3(lx, 1.42, -0.35 + lz), Vector3(lx * 0.35, 2.95, -0.35 + lz * 0.35), 0.10, 0.10, STEEL)
+	_round(n, 0.0, 2.95, -0.35, 0.68, 0.20, OXIDE)
+	var head := _group(n, "Head", Vector3(0.0, 3.12, -0.35))
+	_box(head, 0.0, 0.0, 0.0, 1.45, 0.18, 0.22, STEEL)
+	_box(head, 0.0, 0.14, 0.16, 1.68, 0.08, 0.08, Color("#ff5a36"))
+	_round(head, -0.76, 0.02, 0.08, 0.56, 0.14, CHALK)
+	_round(head, 0.76, 0.02, -0.08, 0.56, 0.14, CHALK)
+	var beacon := _part(n, "tube", Vector3(0.0, 3.55, -0.35), Vector3(0.28, 0.30, 0.28), Color("#ff3828"), Vector3.ZERO, true)
+	beacon.name = "Beacon"
+
+static func _foundation(root:Node3D,w:float,d:float,order:bool)->void:
+	_box(root,0,0.10,0,w,0.20,d,CEMENT if order else SLATE)
+	_box(root,0,0.23,0,w-0.14,0.08,d-0.14,RATION if order else ALLOY)
+
+
+static func _vent(parent:Node3D,p:Vector3,w:float,d:float)->void:
+	_box(parent,p.x,p.y,p.z,w,0.09,d,STEEL)
+	for i in 4:
+		_box(parent,p.x,p.y+0.065,p.z+(-0.36+i*0.24)*d,w*0.82,0.064,d*0.095,ALLOY)
+
+
+static func _yard(n:Node3D,order:bool)->void:
+	_foundation(n,5.75,5.65,order)
+	var shell:=OXIDE if order else SEA
+	var stripe:=SAFFRON if order else MINT
+	var top:=RATION if order else FOAM
+	# Precast dispatch office and its glazed service window.
+	_box(n,0.70,0.90,-1.47,3.38,1.22,1.72,CEMENT if order else shell)
+	_box(n,0.66,1.42,-1.47,3.43,0.13,1.77,shell)
+	_box(n,0.62,1.59,-1.47,3.52,0.20,1.88,top)
+	_box(n,0.40,1.03,-0.595,1.62,0.46,0.055,WINDOW)
+	_box(n,1.70,0.77,-0.56,0.69,0.92,0.10,STEEL)
+	for x:float in [-0.38,0.39,1.18]:
+		_box(n,x,1.02,-0.54,0.056,0.48,0.075,top)
+	_vent(n,Vector3(1.40,1.73,-1.51),1.20,0.72)
+	if order:
+		for x:float in [-0.94,2.32]:
+			_box(n,x,0.94,-1.46,0.32,1.44,1.94,RATION)
+		var foot:=Vector3(-1.68,0.37,0.58)
+		for side:int in [-1,1]:
+			_beam(n,foot+Vector3(side*0.68,0,0),foot+Vector3(side*0.28,2.64,-0.06),0.38,0.64,CEMENT)
+		_box(n,-1.68,2.98,0.52,1.04,0.35,0.76,OXIDE)
+	else:
+		_box(n,-1.72,0.39,0.56,1.58,0.26,1.73,STEEL)
+		for side:int in [-1,1]:
+			for sign_:int in [-1,1]:
+				_beam(n,Vector3(-1.73+side*0.61,0.51,0.55+sign_*0.61),Vector3(-1.69+side*0.30,2.96,0.53+sign_*0.29),0.16,0.16,MINT)
+			_beam(n,Vector3(-1.73+side*0.55,0.69,1.10),Vector3(-1.69-side*0.32,2.67,0.86),0.10,0.10,CHALK)
+	var pivot:=Vector3(-1.68,3.13,0.53)
+	var end:=Vector3(1.98,3.56,1.14)
+	var back:=Vector3(-2.51,3.05,0.38)
+	_beam(n,back,end,0.35,0.25,stripe)
+	_box(n,back.x,back.y-0.13,back.z,0.61,0.58,0.63,STEEL)
+	_beam(n,pivot+Vector3.UP*0.95,end,0.075,0.075,STEEL)
+	_beam(n,pivot+Vector3.UP*0.95,back,0.10,0.10,STEEL)
+	_beam(n,pivot,pivot+Vector3.UP*0.98,0.14,0.14,stripe)
+	_beam(n,end,end-Vector3.UP*1.52,0.054,0.054,STEEL)
+	_box(n,end.x,1.94,end.z,0.25,0.21,0.23,CAUTION)
+	_box(n,end.x-0.08,1.82,end.z,0.22,0.074,0.10,STEEL)
+	for i in 3:
+		_box(n,0.35,0.39+i*0.19,1.64,1.48-i*0.12,0.14,0.76,CEMENT if order else ALLOY)
+	_box(n,-1.79,0.54,-1.53,1.10,0.51,1.12,shell)
+	_box(n,-1.79,0.83,-1.53,1.15,0.105,1.15,stripe)
+
+
+static func _generator(n:Node3D,order:bool)->void:
+	_foundation(n,3.76,3.76,order)
+	if order:
+		_box(n,0,0.61,-0.03,3.21,0.65,2.78,CEMENT)
+		for x:float in [-0.71,0.71]:
+			_beam(n,Vector3(x,1.19,-1.0),Vector3(x,1.19,1.04),0.97,0.97,OXIDE,"tube")
+			for z:float in [-0.73,0.1,0.81]:
+				_beam(n,Vector3(x,1.19,z-0.065),Vector3(x,1.19,z+0.065),1.03,1.03,SAFFRON,"tube")
+		_box(n,0,1.03,-1.15,2.94,1.41,0.45,RATION)
+		_round(n,0.77,1.99,-1.08,0.40,1.29,STEEL)
+		_round(n,0.77,2.54,-1.08,0.49,0.14,OXIDE)
+	else:
+		_box(n,-0.33,0.53,0.03,2.45,0.46,2.93,STEEL)
+		_beam(n,Vector3(-0.31,1.12,-1.07),Vector3(-0.31,1.12,0.96),1.43,1.43,SEA,"tube")
+		for z:float in [-0.86,-0.48,-0.10,0.28,0.66]:
+			_beam(n,Vector3(-0.31,1.12,z-0.055),Vector3(-0.31,1.12,z+0.055),1.53,1.53,BRONZE,"tube")
+		_beam(n,Vector3(-0.31,1.12,0.94),Vector3(-0.31,1.12,1.15),1.25,1.25,MINT,"tube")
+		_beam(n,Vector3(-0.31,1.12,1.15),Vector3(-0.31,1.12,1.22),0.74,0.74,STEEL,"tube")
+		_box(n,1.23,0.78,0.23,0.62,0.97,2.16,MINT)
+		_vent(n,Vector3(1.23,1.30,0.25),0.57,1.45)
+		_round(n,-1.17,1.39,-1.25,0.32,2.23,STEEL)
+		_round(n,-1.17,2.43,-1.25,0.42,0.18,FOAM)
+	# Bus bar and porcelain insulators give the power plant a distinct outline.
+	_box(n,-0.10,1.71,-1.07,1.67,0.12,0.30,STEEL)
+	if not order:
+		_box(n,-0.61,1.12,-1.08,0.13,1.11,0.19,ALLOY)
+		_box(n,0.38,1.12,-1.08,0.13,1.11,0.19,ALLOY)
+	for j in 3:
+		var x:float=-0.67+j*0.55
+		_round(n,x,1.91,-1.08,0.15,0.48,BRONZE,"pin")
+		_round(n,x,1.96,-1.08,0.25,0.12,CHALK)
+		_round(n,x,2.11,-1.08,0.23,0.105,CHALK)
+	_beam(n,Vector3(-0.71,2.16,-1.08),Vector3(0.55,2.16,-1.08),0.075,0.075,BRONZE)
+
+
+static func _refinery(n:Node3D,order:bool)->void:
+	_foundation(n,5.75,3.75,order)
+	var shell:=OXIDE if order else SEA
+	var stripe:=SAFFRON if order else MINT
+	var tank_x:=-1.52
+	_round(n,tank_x,0.50,-0.41,1.66,0.46,STEEL,"foot")
+	_round(n,tank_x,1.33,-0.41,1.42,1.44,CEMENT if order else CHALK)
+	for y:float in [0.72,1.44,2.03]:
+		_round(n,tank_x,y,-0.41,1.49,0.13,shell)
+	_round(n,tank_x,2.22,-0.41,1.47,0.36,stripe,"bevel")
+	_round(n,tank_x,2.43,-0.41,0.45,0.11,ALLOY)
+	_box(n,0.58,0.79,-0.88,2.35,1.0,1.27,CEMENT if order else shell)
+	_box(n,0.58,1.34,-0.88,2.47,0.16,1.34,RATION if order else FOAM)
+	_vent(n,Vector3(0.68,1.45,-1.06),1.37,0.56)
+	if order:
+		_round(n,1.91,1.02,-0.85,1.19,1.39,OXIDE)
+		_round(n,1.91,1.63,-0.85,1.23,0.19,SAFFRON)
+		_round(n,1.91,1.82,-0.85,1.16,0.29,RATION,"bevel")
+	else:
+		_round(n,1.97,1.26,-0.87,0.71,1.94,MINT)
+		for y:float in [0.70,1.60,2.18]:
+			_round(n,1.97,y,-0.87,0.80,0.10,STEEL)
+		_beam(n,Vector3(1.97,2.27,-0.87),Vector3(0.73,2.27,-0.87),0.12,0.12,BRONZE,"tube")
+		_beam(n,Vector3(0.73,2.30,-0.87),Vector3(0.73,1.43,-0.87),0.12,0.12,BRONZE,"tube")
+	# Front unloading lane stays open along the entire long edge.
+	_box(n,0.15,0.32,1.09,4.87,0.09,1.31,STEEL)
+	for i in 9:
+		_box(n,-1.88+i*0.50,0.395,1.09,0.18,0.074,0.83,ALLOY)
+	for x:float in [-2.32,2.51]:
+		_box(n,x,0.48,1.10,0.15,0.40,1.28,stripe)
+		_box(n,x,0.72,1.57,0.21,0.11,0.26,CAUTION)
+	_beam(n,Vector3(-0.49,0.62,0.39),Vector3(0.14,1.31,-0.39),0.65,0.19,STEEL)
+	for x:float in [-0.73,-0.26]:
+		_beam(n,Vector3(x,0.74,0.42),Vector3(x+0.63,1.43,-0.37),0.082,0.09,stripe)
+
+
+static func _barracks(n:Node3D,order:bool)->void:
+	_foundation(n,3.75,3.75,order)
+	if order:
+		_box(n,0,1.02,-0.32,2.93,1.53,2.55,CEMENT)
+		_box(n,0,1.68,-0.32,3.09,0.19,2.73,OXIDE)
+		_box(n,0,1.85,-0.32,2.89,0.17,2.55,RATION)
+		for x:float in [-1.25,1.25]:
+			_box(n,x,1.01,0.23,0.39,1.46,2.65,RATION)
+			_box(n,x,1.72,0.32,0.44,0.15,2.52,SAFFRON)
+		_box(n,0,1.01,1.01,1.21,1.03,0.11,STEEL)
+		_box(n,0,1.61,1.22,1.64,0.22,0.73,OXIDE)
+		_vent(n,Vector3(-0.56,1.98,-0.76),0.78,1.03)
+		_box(n,0.64,1.98,0.25,0.85,0.09,0.85,SLATE)
+		_part(n,"wedge",Vector3(0.64,2.13,0.25),Vector3(0.78,0.22,0.78),RATION)
+	else:
+		for x:float in [-0.81,0.68]:
+			_box(n,x,0.90,-0.22,1.35,1.19,2.53,SEA)
+			_box(n,x,1.47,-0.22,1.44,0.18,2.62,MINT)
+			_part(n,"wedge",Vector3(x,1.67,-0.22),Vector3(1.37,0.31,2.48),FOAM)
+			_box(n,x,1.03,1.08,0.73,0.42,0.064,WINDOW)
+		_box(n,-0.11,0.73,1.10,0.73,0.87,0.35,STEEL)
+		_box(n,-0.08,1.29,1.21,1.46,0.14,0.72,FOAM)
+		for x:float in [-0.68,0.57]:
+			_box(n,x,0.74,1.43,0.075,0.97,0.075,MINT)
+		_beam(n,Vector3(-1.32,1.49,-0.96),Vector3(-1.32,2.26,-0.96),0.060,0.060,STEEL)
+		_beam(n,Vector3(-1.57,2.12,-0.96),Vector3(-1.07,2.12,-0.96),0.05,0.05,STEEL)
+		for side:int in [-1,1]:
+			_box(n,side*1.52,0.76,0.08,0.10,0.36,1.07,WINDOW)
+			_box(n,side*1.56,0.96,0.08,0.11,0.07,1.11,MINT)
+	_box(n,0,0.33,1.53,1.28,0.12,0.46,ALLOY)
+	_box(n,0,0.45,1.35,1.23,0.12,0.38,CHALK)
+
+
+static func _factory(n:Node3D,order:bool)->void:
+	_foundation(n,5.74,5.74,order)
+	_box(n,0,1.19,-0.31,4.78,1.84,3.75,CEMENT if order else SEA)
+	var shell:=OXIDE if order else MINT
+	var roof:=RATION if order else ALLOY
+	# Vehicle-sized shutter faces the deployment apron.
+	_box(n,0,1.09,1.59,2.96,1.57,0.14,STEEL)
+	for i in 5:
+		_box(n,0,0.50+i*0.27,1.685,2.70,0.12,0.07,SLATE)
+	for x:float in [-1.93,1.93]:
+		_box(n,x,1.21,1.20,0.62,1.88,1.16,RATION if order else ALLOY)
+		_box(n,x,1.92,1.81,0.38,0.16,0.075,CAUTION)
+		_box(n,x,0.37,2.18,0.28,0.20,0.79,shell)
+	_box(n,0,2.12,-0.22,4.96,0.16,4.02,roof)
+	if order:
+		for x:float in [-2.05,2.05]:
+			_box(n,x,2.32,-0.27,0.70,0.32,3.98,OXIDE)
+			_box(n,x,2.53,-0.27,0.74,0.13,4.0,SAFFRON)
+		_box(n,0,2.40,-0.29,2.81,0.38,2.75,SLATE)
+		_vent(n,Vector3(0,2.65,-0.29),2.33,1.94)
+		_round(n,-1.55,2.85,-1.73,0.49,1.32,STEEL)
+		_round(n,-1.55,3.43,-1.73,0.55,0.17,OXIDE)
+	else:
+		for j in 3:
+			var z:float=-1.48+j*1.09
+			_part(n,"wedge",Vector3(-0.38,2.43,z),Vector3(0.99,0.55,3.51),FOAM,Vector3(0,PI*0.5,0))
+			_box(n,-0.38,2.36,z-0.42,3.46,0.25,0.11,WINDOW)
+		for z:float in [-1.61,1.39]:
+			_box(n,2.19,1.93,z,0.16,3.25,0.16,STEEL)
+		_box(n,2.19,3.50,-0.11,0.24,0.24,3.27,MINT)
+		_beam(n,Vector3(2.19,2.22,-1.59),Vector3(2.19,3.40,-0.46),0.09,0.09,ALLOY)
+		_beam(n,Vector3(2.19,3.40,0.22),Vector3(2.19,2.22,1.39),0.09,0.09,ALLOY)
+	for x:float in [-0.86,0.86]:
+		_box(n,x,0.31,2.19,0.11,0.07,1.02,CHALK)
+
+
+static func _turret(n:Node3D,order:bool)->void:
+	var shell:=OXIDE if order else SEA
+	var top:=SAFFRON if order else MINT
+	_round(n,0,0.12,0,1.86,0.24,CEMENT if order else SLATE,"foot")
+	_round(n,0,0.44,0,1.45,0.48,RATION if order else MINT,"bevel")
+	_round(n,0,0.72,0,0.94,0.14,STEEL,"foot")
+	var head:=_group(n,"Head",Vector3(0,0.79,0))
+	_box(head,0,0.22,-0.12,1.06,0.42,0.90,shell)
+	_part(head,"wedge",Vector3(0.04,0.46,-0.15),Vector3(0.86,0.20,0.67),top)
+	var barrel:=_group(head,"Barrel",Vector3(0,0.25,0.13))
+	if order:
+		for x:float in [-0.28,0.28]:
+			_beam(barrel,Vector3(x,0,0),Vector3(x,0.05,0.76),0.20,0.20,STEEL,"pin")
+			_beam(barrel,Vector3(x,0.04,0.59),Vector3(x,0.05,0.79),0.24,0.24,ALLOY,"pin")
+	else:
+		_beam(barrel,Vector3(-0.13,0,0),Vector3(-0.13,0.07,0.80),0.16,0.16,STEEL,"pin")
+		_box(barrel,-0.13,0.047,0.45,0.25,0.20,0.36,CHALK)
+		_box(head,0.36,0.29,0.34,0.26,0.26,0.51,SLATE)
+		_box(head,0.36,0.32,0.61,0.18,0.11,0.04,WINDOW)
+	# Power lamp deliberately stays fixed to the control pedestal.
+	_box(n,-0.49,0.68,0.32,0.23,0.14,0.23,STEEL)
+	var beacon:=_part(n,"tube",Vector3(-0.49,0.82,0.32),Vector3(0.18,0.18,0.18),GLOW_AMBER if order else GLOW_CYAN,Vector3.ZERO,true)
+	beacon.name="Beacon"
+
+
+static func harvester(faction:int, color_slot:int=-1)->Node3D:
+	var key := 1 if faction == 1 else 0
+	var cslot := key if color_slot < 0 else clampi(color_slot, 0, 1)
+	if not _harvester_cache.has(key):
+		_harvester_cache[key] = load("res://assets/models/harvester_%d.glb" % key)
+	var scene: PackedScene = _harvester_cache[key] as PackedScene
+	if scene != null:
+		var inst := scene.instantiate() as Node3D
+		_polish_glb(inst, key, cslot)
+		inst.name = "Harvester"
+		return inst
+	var n:=Node3D.new()
+	n.name="Harvester"
+	var order:=cslot==1
+	var shell:=OXIDE if order else SEA
+	var stripe:=SAFFRON if order else MINT
+	var top:=RATION if order else FOAM
+	for side:int in [-1,1]:
+		for z:float in [-0.61,0,0.59]:
+			var x:float=side*0.68
+			_beam(n,Vector3(x-side*0.14,0.248,z),Vector3(x+side*0.09,0.248,z),0.49,0.49,RUBBER,"foot")
+			_beam(n,Vector3(x+side*0.10,0.248,z),Vector3(x+side*0.125,0.248,z),0.30,0.30,ALLOY,"pin")
+	_box(n,0,0.35,-0.01,1.31,0.28,1.60,STEEL)
+	_box(n,0,0.51,-0.03,1.40,0.17,1.68,shell)
+	# Cargo compartment, with an independent load transform anchored at its floor.
+	_box(n,0,0.59,-0.42,1.19,0.13,0.84,SLATE)
+	for side:int in [-1,1]:
+		_box(n,side*0.584,0.76,-0.42,0.11,0.36,0.92,stripe)
+		_box(n,side*0.584,0.96,-0.42,0.13,0.07,0.96,top)
+	_box(n,0,0.75,-0.88,1.17,0.33,0.09,shell)
+	var cargo:=_group(n,"Cargo",Vector3(0,0.66,-0.42))
+	for i in 3:
+		var x:float=-0.35+i*0.35
+		var h:float=0.28+(0.075 if i==1 else 0.0)
+		_box(cargo,x,h*0.50,0,0.27,h,0.61,SLATE)
+		_part(cargo,"box",Vector3(x,h+0.022,0),Vector3(0.17,0.045,0.48),CELL_LIGHT,Vector3.ZERO,true)
+	# Offset cab, exposed hydraulic arms, transverse comb and wear teeth.
+	var cab_x:=0.18 if order else -0.21
+	_box(n,cab_x,0.70,0.32,0.77,0.30,0.64,shell)
+	_box(n,cab_x,0.91,0.29,0.73,0.26,0.51,WINDOW)
+	_box(n,cab_x,1.07,0.28,0.81,0.095,0.58,top)
+	if order:
+		_box(n,-0.47,0.72,0.27,0.24,0.27,0.68,SAFFRON)
+	else:
+		_beam(n,Vector3(0.48,0.61,0.06),Vector3(0.48,1.01,0.02),0.09,0.09,STEEL,"pin")
+	for side:int in [-1,1]:
+		_beam(n,Vector3(side*0.52,0.54,0.43),Vector3(side*0.60,0.27,0.84),0.095,0.095,stripe)
+	_box(n,0,0.23,0.83,1.43,0.20,0.14,STEEL)
+	for i in 7:
+		var x:float=-0.61+i*0.205
+		_beam(n,Vector3(x,0.28,0.79),Vector3(x,0.12,0.95),0.087,0.09,CAUTION if i%2==0 else ALLOY)
+	return n
+
+
+static func slab() -> Node3D:
+	if _slab_mesh == null:
+		_slab_mesh = BoxMesh.new()
+		_slab_mesh.size = Vector3(1.97, 0.092, 1.97)
+		var smat := ShaderMaterial.new()
+		smat.shader = PavingTile
+		_slab_mesh.material = smat
+	var n := Node3D.new()
+	n.name = "Slab"
+	var tile := MeshInstance3D.new()
+	tile.name = "PavingTile"
+	tile.mesh = _slab_mesh
+	tile.position = Vector3(0.0, 0.046, 0.0)
+	n.add_child(tile)
+	return n
