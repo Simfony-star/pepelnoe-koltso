@@ -323,14 +323,14 @@ func _draw() -> void:
 			var t_done := own == lt_m
 			var t_col := Color("#4ef2e0") if t_done else (Color("#ffd95e") if sin(float(Time.get_ticks_msec()) * 0.0045) > 0.0 else Color("#4ae08a"))
 			var t_txt := "ТЕРМИНАЛ #%d · ОТКРЫТ" % (int(m.idx) + 1) if t_done else "ТЕРМИНАЛ #%d · ВЗЛОМ" % (int(m.idx) + 1)
-			draw_rect(Rect2(mp - Vector2(58, 12), Vector2(116, 16)), Color(0.06, 0.10, 0.12, 0.88))
-			draw_rect(Rect2(mp - Vector2(58, 12), Vector2(116, 16)), t_col, false, 1.3)
+			draw_rect(Rect2(mp - Vector2(77, 12), Vector2(154, 17)), Color(0.06, 0.10, 0.12, 0.90))
+			draw_rect(Rect2(mp - Vector2(77, 12), Vector2(154, 17)), t_col, false, 1.3)
 			if _font != null:
-				draw_string(_font, mp + Vector2(-55, 0), t_txt, HORIZONTAL_ALIGNMENT_CENTER, 110, 10, t_col)
+				draw_string(_font, mp + Vector2(-74, 1), t_txt, HORIZONTAL_ALIGNMENT_CENTER, 148, 10, t_col)
 			var cap_t: float = float(m.progress)
 			if not t_done and cap_t > 0.01 and cap_t < 0.999:
-				draw_rect(Rect2(mp + Vector2(-58, 6), Vector2(116, 3)), BACK)
-				draw_rect(Rect2(mp + Vector2(-58, 6), Vector2(116.0 * cap_t, 3)), Color("#4ef2e0"))
+				draw_rect(Rect2(mp + Vector2(-77, 7), Vector2(154, 3)), BACK)
+				draw_rect(Rect2(mp + Vector2(-77, 7), Vector2(154.0 * cap_t, 3)), Color("#4ef2e0"))
 			continue
 		var col := Color("#4ae08a") if own < 0 else (ALLY if own == lt_m else FOE)
 		var is_5g: bool = is_instance_valid(economy) and is_instance_valid(economy.grid) and str(economy.grid.map_id) == "patriki"

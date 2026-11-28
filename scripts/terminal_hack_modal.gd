@@ -79,7 +79,7 @@ class CircuitBoard extends Control:
 		return Vector2i(gx, gy)
 
 	func _grid_rect() -> Rect2:
-		var pad_x := 48.0
+		var pad_x := 64.0
 		var pad_y := 14.0
 		var avail_w := maxf(120.0, size.x - pad_x * 2.0)
 		var avail_h := maxf(120.0, size.y - pad_y * 2.0)
@@ -115,8 +115,8 @@ class CircuitBoard extends Control:
 
 		var font: Font = owner_modal._fonts.get("mono", ThemeDB.fallback_font)
 		if font != null:
-			draw_string(font, in_p + Vector2(-46, -12), "ВХОД", HORIZONTAL_ALIGNMENT_LEFT, 48, 10, TRACE_ON)
-			draw_string(font, out_p + Vector2(4, -12), "ЗАТВОР", HORIZONTAL_ALIGNMENT_LEFT, 56, 10, out_col)
+			draw_string(font, in_p + Vector2(-54, -12), "ВХОД", HORIZONTAL_ALIGNMENT_LEFT, 50, 10, TRACE_ON)
+			draw_string(font, out_p + Vector2(10, -12), "ЗАТВОР", HORIZONTAL_ALIGNMENT_LEFT, 58, 10, out_col)
 
 		var flash := 0.5 + 0.5 * sin(pulse_t * 6.0)
 		for y in owner_modal.rows:

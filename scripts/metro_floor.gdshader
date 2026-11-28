@@ -37,21 +37,26 @@ void fragment() {
 	float vein = noise2(uv * 0.65 + vec2(noise2(uv * 1.4) * 1.6));
 	float grit = noise2(uv * 4.5) * 0.06;
 
-	vec3 col_a = theme_id == 0 ? vec3(0.42, 0.36, 0.29) : vec3(0.24, 0.27, 0.31);
-	vec3 col_b = theme_id == 0 ? vec3(0.32, 0.27, 0.22) : vec3(0.18, 0.20, 0.24);
-	vec3 col = mix(col_a, col_b, checker * 0.72) + vec3(vein * 0.055 - grit);
+	vec3 col_a = theme_id == 0 ? vec3(0.46, 0.36, 0.33) : vec3(0.24, 0.27, 0.31);
+	vec3 col_b = theme_id == 0 ? vec3(0.36, 0.33, 0.32) : vec3(0.18, 0.20, 0.24);
+	float border_ring = (mod(tile_id.x, 4.0) < 0.5 || mod(tile_id.y, 4.0) < 0.5) ? 1.0 : 0.0;
+	vec3 col = mix(col_a, col_b, checker * 0.72);
+	if (theme_id == 0) {
+		col = mix(col, vec3(0.32, 0.19, 0.18), border_ring * 0.28);
+	}
+	col += vec3(vein * 0.065 - grit);
 
-	// Subtle yellow platform safety stripe near X = -10 and X = +12
+	// Subtle yellow platform safety stripe near Komsomolskaya track edge
 	float edge_line = smoothstep(0.16, 0.04, abs(abs(world_pos.x) - 13.8));
 	if (abs(world_pos.z) < 16.0) {
-		col = mix(col, vec3(0.78, 0.62, 0.16), edge_line * 0.45);
+		col = mix(col, vec3(0.84, 0.66, 0.18), edge_line * 0.52);
 	}
 
 	col = mix(col, vec3(0.08, 0.09, 0.10), seam * 0.65);
 
 	float puddle = smoothstep(0.58, 0.78, noise2(uv * 0.28 + vec2(3.1, 7.4))) * wetness;
 	ALBEDO = col * (1.0 - puddle * 0.22);
-	ROUGHNESS = clamp(mix(0.46, 0.14, puddle), 0.1, 0.85);
+	ROUGHNESS = clamp(mix(theme_id == 0 ? 0.34 : 0.46, 0.12, puddle), 0.1, 0.85);
 	SPECULAR = mix(0.48, 0.85, puddle);
 	METALLIC = theme_id == 1 ? 0.12 : 0.04;
 }

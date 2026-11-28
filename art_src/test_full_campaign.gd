@@ -374,6 +374,36 @@ func _run_all() -> void:
 	assert(d_z2.economy.metro_manual_hack_team0 and is_instance_valid(d_z2.terminal_hack_modal), "Z2 must enable manual terminal puzzle hacking")
 	assert(d_z2.fog._mask_size == d_z2.grid.CELLS * 2 and d_z2.fog._pixels.size() == d_z2.fog._mask_size * d_z2.fog._mask_size * 2, "Fog must render at 2x sub-cell smooth resolution")
 	assert(d_z2.economy.buildings.is_empty(), "Z2 spec-op must have 0 AI base buildings")
+	assert(d_z2.economy.ore_left.is_empty(), "Z2 metro must have 0 lithium ore tiles")
+	for glb_arch: String in [
+		"res://assets/models/metro_escalator.glb",
+		"res://assets/models/metro_controller_booth.glb",
+		"res://assets/models/metro_turnstile_gate.glb",
+		"res://assets/models/metro_stained_glass.glb",
+		"res://assets/models/metro_sculpture_art.glb",
+		"res://assets/models/metro_column_koms.glb",
+		"res://assets/models/metro_vent_grille.glb",
+		"res://assets/models/metro_train_car.glb"
+	]:
+		assert(ResourceLoader.exists(glb_arch), "Missing metro architecture GLB: " + glb_arch)
+	for arch_node: String in [
+		"District_metro_escalator",
+		"District_metro_controller_booth",
+		"District_metro_turnstile_gate",
+		"District_metro_stained_glass",
+		"District_metro_sculpture_art",
+		"District_metro_column_koms",
+		"District_metro_vent_grille",
+		"District_metro_train_car"
+	]:
+		assert(is_instance_valid(d_z2.get_node_or_null("Scenery/" + arch_node)), "Z2 Scenery missing " + arch_node)
+	var scenery_q: Array[Node] = [d_z2.get_node("Scenery")]
+	while not scenery_q.is_empty():
+		var sn: Node = scenery_q.pop_back()
+		var sname := sn.name.to_lower()
+		assert(not sname.contains("moscow_electrobus") and not sname.contains("moscow_taxi") and not sname.contains("moscow_metro"), "Underground metro must have no street buses, taxis, or surface subway pavilions: " + sn.name)
+		for ch in sn.get_children():
+			scenery_q.append(ch)
 	assert(is_instance_valid(d_z2.get_node_or_null("Scenery/PowCage")) and is_instance_valid(d_z2.get_node_or_null("Scenery/ScientistVault")), "Z2 must instantiate PowCage & ScientistVault set-pieces")
 	assert(is_instance_valid(d_z2.ambient_life), "Z2 must init AmbientLife")
 	assert(is_equal_approx(float(d_z2.god_rays_mat.get_shader_parameter("ray_intensity")), 0.0), "Underground metro must keep God Rays off")

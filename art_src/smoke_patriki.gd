@@ -178,7 +178,10 @@ func _init() -> void:
 		var sc_m := Node3D.new()
 		root.add_child(sc_m)
 		var lamps_m: Dictionary = DistrictArt.populate(sc_m, grid)
-		assert(lamps_m.size() >= 12, "lithium lamps missing in %s" % mp_name)
+		if mp_name == "metro_komsomolskaya":
+			assert(lamps_m.is_empty(), "metro_komsomolskaya solo spec-op must have 0 lithium deposits")
+		else:
+			assert(lamps_m.size() >= 12, "lithium lamps missing in %s" % mp_name)
 		sc_m.queue_free()
 
 	# Timer checks on M4/Z4 & M5/Z5 and F7 fortress
