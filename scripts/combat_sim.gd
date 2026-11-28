@@ -17,21 +17,21 @@ signal boss_pulse(pos: Vector3, radius: float)
 
 const Motion := preload("res://scripts/combat_motion.gd")
 const DATA := {
-	"scout":{"title":"Самокатчик-разведчик","faction":0,"facility":"barracks","cost":55,"seconds":4.0,"hp":74,"range":2.6,"damage":10,"speed":6.8,"cooldown":0.78,"weapon":"blade"},
-	"drone":{"title":"Дронщик","faction":0,"facility":"barracks","cost":105,"seconds":7.0,"hp":85,"range":11.0,"damage":17,"speed":3.8,"cooldown":1.40,"weapon":"pulse"},
-	"streamer":{"title":"Стример","faction":0,"facility":"barracks","cost":72,"seconds":5.0,"hp":82,"range":5.7,"damage":9,"speed":6.2,"cooldown":0.68,"weapon":"rifle"},
-	"buggy":{"title":"Кибер-багги","faction":0,"facility":"factory","cost":155,"seconds":8.0,"hp":185,"range":7.4,"damage":15,"speed":6.4,"cooldown":0.85,"weapon":"rifle"},
-	"neuro":{"title":"Нейро-танк","faction":0,"facility":"factory","cost":260,"seconds":13.0,"hp":320,"range":10.2,"damage":38,"speed":3.2,"cooldown":1.75,"weapon":"beam"},
-	"carrier":{"title":"Дрононосец","faction":0,"facility":"factory","cost":450,"seconds":18.0,"hp":480,"range":11.8,"damage":38,"speed":3.1,"cooldown":1.35,"weapon":"pulse"},
+	"scout":{"title":"Самокатчик-разведчик","faction":0,"facility":"barracks","cost":55,"seconds":4.0,"hp":88,"range":2.6,"damage":11,"speed":6.8,"cooldown":0.72,"weapon":"blade"},
+	"drone":{"title":"Дронщик","faction":0,"facility":"barracks","cost":105,"seconds":7.0,"hp":85,"range":11.0,"damage":19,"speed":3.8,"cooldown":1.32,"weapon":"pulse"},
+	"streamer":{"title":"Стример","faction":0,"facility":"barracks","cost":72,"seconds":5.0,"hp":90,"range":5.7,"damage":10,"speed":6.2,"cooldown":0.66,"weapon":"rifle"},
+	"buggy":{"title":"Кибер-багги","faction":0,"facility":"factory","cost":155,"seconds":8.0,"hp":200,"range":7.4,"damage":17,"speed":6.4,"cooldown":0.82,"weapon":"rifle"},
+	"neuro":{"title":"Нейро-танк","faction":0,"facility":"factory","cost":260,"seconds":13.0,"hp":345,"range":10.2,"damage":42,"speed":3.2,"cooldown":1.70,"weapon":"beam"},
+	"carrier":{"title":"Дрононосец","faction":0,"facility":"factory","cost":450,"seconds":18.0,"hp":510,"range":11.8,"damage":44,"speed":3.1,"cooldown":1.30,"weapon":"pulse"},
 	"eva_mech":{"title":"Меха-Курьер «ЕВА-015»","faction":0,"facility":"factory","cost":850,"seconds":26.0,"hp":1150,"range":13.5,"damage":92,"speed":4.0,"cooldown":1.45,"weapon":"beam","splash":2.4,"uber":true},
-	"survivor":{"title":"Выживальщик с перцовкой","faction":1,"facility":"barracks","cost":60,"seconds":4.5,"hp":118,"range":3.0,"damage":13,"speed":4.7,"cooldown":0.76,"weapon":"pulse"},
+	"survivor":{"title":"Выживальщик с перцовкой","faction":1,"facility":"barracks","cost":60,"seconds":4.5,"hp":108,"range":3.0,"damage":12,"speed":4.7,"cooldown":0.78,"weapon":"pulse"},
 	"barista":{"title":"Бариста-огнемётчик","faction":1,"facility":"barracks","cost":90,"seconds":6.0,"hp":125,"range":4.4,"damage":10,"speed":4.2,"cooldown":0.57,"weapon":"flame"},
 	"engineer":{"title":"Сеньор-инженер","faction":1,"facility":"barracks","cost":105,"seconds":7.0,"hp":100,"range":2.5,"damage":0,"speed":4.3,"cooldown":0.44,"weapon":"repair"},
 	"apc":{"title":"Офисный БТР","faction":1,"facility":"factory","cost":175,"seconds":9.0,"hp":240,"range":7.8,"damage":23,"speed":4.5,"cooldown":1.15,"weapon":"shell"},
 	"craft":{"title":"Тяжёлый крафт-танк","faction":1,"facility":"factory","cost":290,"seconds":15.0,"hp":410,"range":9.6,"damage":50,"speed":2.8,"cooldown":2.05,"weapon":"shell"},
 	"howitzer":{"title":"Осадный ЖЭК","faction":1,"facility":"factory","cost":470,"seconds":19.0,"hp":520,"range":14.5,"damage":72,"speed":2.4,"cooldown":2.65,"weapon":"shell","splash":3.8},
 	"mammoth_zhek":{"title":"Сверхтанк «Мамонт-ЖЭК»","faction":1,"facility":"factory","cost":900,"seconds":28.0,"hp":1450,"range":12.2,"damage":108,"speed":2.5,"cooldown":1.85,"weapon":"shell","splash":3.4,"uber":true},
-	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":4200,"range":15.5,"damage":135,"speed":2.35,"cooldown":1.65,"weapon":"beam","splash":3.8,"uber":true,"boss":true}
+	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":3800,"range":15.5,"damage":112,"speed":2.35,"cooldown":1.75,"weapon":"beam","splash":3.4,"uber":true,"boss":true}
 }
 const CAPTURE_SECONDS := 4.0
 const REPAIR_PER_SECOND := 28.0
@@ -1095,14 +1095,14 @@ func _advance_boss(u: Dictionary, dt: float) -> void:
 				near_foe = true
 				break
 		if near_foe:
-			u["boss_pulse_cd"] = 16.0
+			u["boss_pulse_cd"] = 18.0
 			for oid in units.keys():
 				var ou: Dictionary = units.get(oid, {})
 				if ou.is_empty() or int(ou.team) == int(u.team):
 					continue
 				if Vector3(ou.pos).distance_to(Vector3(u.pos)) <= pulse_r:
 					ou["emp_timer"] = maxf(float(ou.get("emp_timer", 0.0)), 1.8)
-					_damage("unit", ou, 75.0, int(u.id))
+					_damage("unit", ou, 55.0, int(u.id))
 			boss_pulse.emit(Vector3(u.pos), pulse_r)
 			exploded.emit(Vector3(u.pos), true)
 		else:

@@ -95,6 +95,11 @@ func _run_all() -> void:
 		assert(not seen_ids.has(mid), "Duplicate mission id: " + mid)
 		seen_ids[mid] = true
 		assert(bool(m.get("playable", false)), "Not playable: " + mid)
+		assert(m.has("difficulty") and int(m.difficulty) >= 0 and int(m.difficulty) <= 2, "Mission %s missing valid difficulty 0..2" % mid)
+		assert(float(m.get("star_par_seconds", 0.0)) >= 300.0 and int(m.get("star_max_losses", 0)) >= 4, "Mission %s missing valid star par / losses targets" % mid)
+		assert(m.has("balance") and not (m.get("balance", {}) as Dictionary).is_empty(), "Mission %s missing balance table" % mid)
+		if str(m.get("mission_type", "")) == "defense":
+			assert(float(m.get("star_par_seconds", 0.0)) >= float(m.get("timer_seconds", 360.0)), "Defense mission %s star_par_seconds must be >= timer_seconds" % mid)
 		assert(ResourceLoader.exists(str(m.art)), "Missing art for " + mid)
 		assert(not seen_maps.has(str(m.map_id)), "Duplicate map_id in " + mid)
 		seen_maps[str(m.map_id)] = true
@@ -367,6 +372,9 @@ func _run_all() -> void:
 			break
 	d_z2._on_metro_captured(0, 0, d_z2.grid.cell_center(d_z2.grid.metro_cells[0]))
 	assert(_team_unit_count(d_z2.combat, 0) == 8, "Z2 terminal capture must spawn +2 reinforcements")
+	d_z2._on_metro_captured(0, 0, d_z2.grid.cell_center(d_z2.grid.metro_cells[0]))
+	assert(_team_unit_count(d_z2.combat, 0) == 8, "Z2 terminal recapture must NOT grant duplicate reinforcements")
+	assert(not bool(d_z2.commander._active_profile.get("allow_ability", true)), "Z2 commando mission must disable AI super-ability")
 	assert(d_z2.grid.blast_doors[0].open, "Z2 terminal 0 must open blast door 0")
 	# Kill all player units and verify defeat triggers after 3s outro delay
 	d_z2.combat.units.clear()
@@ -406,6 +414,12 @@ func _run_all() -> void:
 	var d_z5 := _spawn_district(0, 2, "z5")
 	await process_frame
 	assert(d_z5.mission_timer_mode == "defense" and d_z5.commander.defense_mode, "Z5 must init defense mode")
+	assert(d_z5.economy.balances[0] == 1350, "Z5 player starting credits must match balance table (got %d)" % d_z5.economy.balances[0])
+	assert(d_z5.commander.next_wave_at >= 50.0, "Z5 first defense wave must hold >= 50s")
+	d_z5.commander._spawn_defense_wave()
+	for z5_eu: Dictionary in d_z5.combat.units.values():
+		if int(z5_eu.team) == 1:
+			assert(not (str(z5_eu.kind) in ["neuro", "craft"]), "Z5 wave #1 must not spawn heavy tanks: " + str(z5_eu.kind))
 	assert(d_z5.weather_rain.forced_rain > 0.7, "Z5 Ostankino must force storm rain")
 	assert(d_z5.troops.rover_enemy_skin and d_z5.panel.rover_enemy_skin, "Z5 must enable enemy rover skin")
 	_ended_count = 0
@@ -426,6 +440,8 @@ func _run_all() -> void:
 		if b.team == 1 and b.kind == "turret": ai_turrets += 1
 		if b.team == 1 and b.kind == "factory": ai_fac += 1
 	assert(ai_turrets >= 4 and ai_fac >= 1, "F7 must prebuild fortified AI base (%d turrets, %d factory)" % [ai_turrets, ai_fac])
+	assert(d_f7.economy.balances[0] == 2200, "F7 player starting credits must be 2200 (got %d)" % d_f7.economy.balances[0])
+	assert(d_f7.commander.next_wave_at >= 84.0, "F7 first wave delay must match balance override (>=84s)")
 	assert(bool(d_f7.objectives_rows["primary_goal"].get("primary", false)) and not bool(d_f7.objectives_rows["metro"].get("primary", true)), "F7 must classify primary_goal as primary and metro as secondary")
 	assert(d_f7.combat.is_unit_allowed("mammoth_zhek") and d_f7.panel.unit_cards.mammoth_zhek.button.visible, "F7 must unlock Mammoth-ZHEK")
 	var built_fac := false
@@ -468,6 +484,7 @@ func _run_all() -> void:
 	d_f7._check_outcome()
 	assert(d_f7.f7_boss_phase == 1 and not d_f7.match_ending, "Destroying F7 enemy base must trigger Phase-2 Boss instead of ending")
 	assert(d_f7.combat.units.has(d_f7.f7_boss_id) and str(d_f7.combat.units[d_f7.f7_boss_id].kind) == "rkn_boss", "Phase 2 must spawn rkn_boss")
+	assert(is_equal_approx(float(d_f7.combat.units[d_f7.f7_boss_id].max_hp), 3800.0), "Rebalanced F7 boss must have 3800 HP")
 	assert(bool(d_f7.objectives_rows["boss"].get("primary", false)) and bool(d_f7.objectives_done.get("primary_goal", false)), "F7 Phase 2 must mark Phase-1 primary_goal done and boss row primary=true")
 	assert(is_instance_valid(d_f7.boss_hud_panel) and d_f7.boss_hud_panel.visible, "Phase 2 must display Boss HUD bar")
 	d_f7.troops.sync([])
@@ -479,8 +496,24 @@ func _run_all() -> void:
 	assert(d_f7.f7_boss_phase == 2 and d_f7.match_ending and d_f7.match_end_won, "Defeating rkn_boss must win F7 finale")
 	d_f7.advance_match(3.2)
 	assert(_ended_count == 1 and _last_won, "F7 must emit win after 3s outro delay once boss is defeated")
+	d_f7.sound.silence()
 	d_f7.queue_free()
 	await process_frame
+
+	# 5e-bis. Remaining 8 missions live scene + balance curve smoke verification
+	for rem_id: String in ["z3", "z6", "m1", "m2", "m3", "m4", "m5", "m6"]:
+		var rm: Dictionary = CampaignData.get_mission(rem_id)
+		var rm_fac: int = int(rm.faction)
+		var rm_foe: int = 2 if rem_id == "m5" else (1 - rm_fac)
+		var d_rm := _spawn_district(rm_fac, rm_foe, rem_id)
+		await process_frame
+		var rm_bal: Dictionary = rm.get("balance", {})
+		assert(d_rm.economy.balances[0] == int(rm_bal.get("player_credits", 1100)), "Mission %s starting credits mismatch (%d)" % [rem_id, d_rm.economy.balances[0]])
+		assert(_team_unit_count(d_rm.combat, 0) >= 3, "Mission %s must spawn >= 3 starting player units" % rem_id)
+		d_rm.advance_match(0.5)
+		d_rm.sound.silence()
+		d_rm.queue_free()
+		await process_frame
 
 	# 5f. Skirmish default: everything unlocked (including Uber-Units + ability) + combat juice checks
 	var d_sk := _spawn_district(0, 1, "")

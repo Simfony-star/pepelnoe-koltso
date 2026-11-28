@@ -25,8 +25,8 @@ const TURRET_SITES := [
 ]
 const PROFILES := [
 	{
-		"title": "Спокойный", "first_wave": 116.0, "wave_gap": 84.0, "min_gap": 66.0,
-		"think": 1.85, "turrets": 2, "harvesters": 2, "bonus": 0, "max_wave": 6,
+		"title": "Спокойный", "first_wave": 105.0, "wave_gap": 78.0, "min_gap": 60.0,
+		"think": 1.85, "turrets": 2, "harvesters": 2, "bonus": 0, "max_wave": 5,
 		"generators": 2, "refineries": 1, "factories": 1,
 		"slabs": false, "flank": false, "raids": false, "retreat": false
 	},
@@ -49,6 +49,8 @@ var survival_mode := false
 var defense_mode := false
 var commando_mode := false
 var garrison_mode := false
+var mission_overrides: Dictionary = {}
+var _active_profile: Dictionary = {}
 var waves_sent := 0
 var elapsed := 0.0
 var next_wave_at := 86.0
@@ -77,10 +79,19 @@ func setup(map: Node, model: Node, battle: Node, level: int = 1, survival: bool 
 	combat = battle
 	difficulty = clampi(level, 0, 2)
 	survival_mode = survival
-	var prof: Dictionary = PROFILES[difficulty]
+	_active_profile = (PROFILES[difficulty] as Dictionary).duplicate()
+	for ok: Variant in mission_overrides:
+		_active_profile[ok] = mission_overrides[ok]
 	waves_sent = 0
 	elapsed = 0.0
-	next_wave_at = 32.0 if survival_mode else (38.0 if defense_mode else float(prof.first_wave))
+	if survival_mode:
+		next_wave_at = 32.0
+	elif mission_overrides.has("first_wave"):
+		next_wave_at = float(_active_profile.first_wave)
+	elif defense_mode:
+		next_wave_at = 52.0
+	else:
+		next_wave_at = float(_active_profile.first_wave)
 	next_raid_at = 52.0 if difficulty == 2 else 68.0
 	_think_at = 0.0
 	_recruit_index = 0
@@ -93,8 +104,8 @@ func setup(map: Node, model: Node, battle: Node, level: int = 1, survival: bool 
 	_garrison_think_at = 2.0
 	wave_history.clear()
 	_compute_bridge_waypoints()
-	if int(prof.bonus) > 0:
-		economy.balances[TEAM] += int(prof.bonus)
+	if int(_active_profile.bonus) > 0:
+		economy.balances[TEAM] += int(_active_profile.bonus)
 	combat.attacked.connect(_on_attacked)
 
 
@@ -173,12 +184,12 @@ func advance(delta: float) -> void:
 		return
 	for i in _bridge_heat.size():
 		_bridge_heat[i] = maxf(0.0, _bridge_heat[i] - delta * 0.035)
-	var prof: Dictionary = PROFILES[difficulty]
+	var prof: Dictionary = _active_profile if not _active_profile.is_empty() else PROFILES[difficulty]
 	if elapsed >= _think_at:
 		_think_at = elapsed + float(prof.think)
 		_run_base(prof)
 		_run_tactics(prof)
-	if bool(prof.raids) and elapsed >= next_raid_at:
+	if not commando_mode and bool(prof.raids) and elapsed >= next_raid_at:
 		if _send_raid():
 			next_raid_at = elapsed + (48.0 if difficulty == 2 else 64.0)
 		else:
@@ -188,12 +199,14 @@ func advance(delta: float) -> void:
 			_spawn_survival_wave()
 			next_wave_at = elapsed + maxf(26.0, 44.0 - waves_sent * 1.8 - difficulty * 4.0)
 		elif _send_wave(prof):
-			var gap_base := 42.0 if defense_mode else float(prof.wave_gap)
-			var gap_min := 28.0 if defense_mode else float(prof.min_gap)
-			next_wave_at = elapsed + maxf(gap_min, gap_base - waves_sent * 3.0)
+			var gap_base := float(prof.get("wave_gap", 50.0))
+			var gap_min := float(prof.get("min_gap", 36.0))
+			next_wave_at = elapsed + maxf(gap_min, gap_base - waves_sent * (2.2 if defense_mode else 3.0))
 		elif defense_mode:
 			_spawn_defense_wave()
-			next_wave_at = elapsed + maxf(30.0, 46.0 - waves_sent * 2.5)
+			var d_base := float(prof.get("wave_gap", 50.0))
+			var d_min := float(prof.get("min_gap", 36.0))
+			next_wave_at = elapsed + maxf(d_min, d_base - waves_sent * 2.2)
 		else:
 			next_wave_at = elapsed + 5.0
 
@@ -201,18 +214,28 @@ func advance(delta: float) -> void:
 func _spawn_defense_wave() -> void:
 	waves_sent += 1
 	var side: int = economy.faction_for(TEAM)
-	var raw_pool := ["scout", "streamer", "drone", "buggy", "neuro"] if side == 0 else ["survivor", "barista", "apc", "craft"]
+	var raw_pool: Array = []
+	if waves_sent <= 2:
+		raw_pool = ["scout", "streamer", "buggy"] if side == 0 else ["survivor", "barista", "apc"]
+	else:
+		raw_pool = ["scout", "streamer", "drone", "buggy", "neuro"] if side == 0 else ["survivor", "barista", "apc", "craft"]
 	var pool: Array[String] = []
 	for k: String in raw_pool:
 		if combat.is_unit_allowed(k):
 			pool.append(k)
 	if pool.is_empty():
 		return
-	var count := mini(7, 3 + waves_sent)
+	var count := mini(6, 2 + waves_sent)
 	var spawn_anchor := Vector2i(42, 41)
 	var ids: Array[int] = []
+	var heavy_spawned := 0
 	for i in count:
 		var kind: String = pool[posmod(i + waves_sent, pool.size())]
+		if waves_sent <= 4 and kind in ["neuro", "craft"]:
+			if heavy_spawned >= 1:
+				kind = "buggy" if side == 0 else "apc"
+			else:
+				heavy_spawned += 1
 		var cell := _nearest_walkable(spawn_anchor + Vector2i(-(i % 4), -(i / 4)))
 		var u: Dictionary = combat._spawn(kind, TEAM, cell)
 		if not u.is_empty():
@@ -289,7 +312,8 @@ func _run_base(prof: Dictionary) -> void:
 	for h: Dictionary in economy.harvesters.values():
 		if h.team == TEAM:
 			harvesters += 1
-	if harvesters < int(prof.harvesters) and economy.harvest_orders[TEAM] < 0.0:
+	var wanted_harv: int = mini(1, int(prof.harvesters)) if commando_mode else int(prof.harvesters)
+	if harvesters < wanted_harv and economy.harvest_orders[TEAM] < 0.0:
 		if economy.order_harvester(TEAM):
 			return
 
@@ -303,7 +327,7 @@ func _train_adaptive(stock: Dictionary, prof: Dictionary) -> void:
 		for u: Dictionary in combat.units.values():
 			if int(u.team) == TEAM:
 				ai_total += 1
-		if ai_total >= 6:
+		if ai_total >= int(prof.get("commando_cap", 6)):
 			return
 	var side: int = economy.faction_for(TEAM)
 	# Survey player's army composition to pick counter-units
@@ -421,8 +445,8 @@ func _run_tactics(prof: Dictionary) -> void:
 			if hp_ratio < 0.28 and u.pos.distance_to(grid.cell_center(safe_cell)) > 12.0:
 				combat.command_ai_retreat(int(u.id), safe_cell)
 
-	# 3. AI super-ability on player clusters (Standard / Hard difficulty)
-	if difficulty >= 1 and elapsed >= 75.0 and combat.can_use_ability(TEAM):
+	# 3. AI super-ability on player clusters (Standard / Hard difficulty, disabled on commando/stealth maps)
+	if not commando_mode and bool(prof.get("allow_ability", true)) and difficulty >= 1 and elapsed >= 75.0 and combat.can_use_ability(TEAM):
 		_try_use_ability()
 
 	# 4. Contested metro/5G points and supply crates map control

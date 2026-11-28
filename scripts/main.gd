@@ -178,6 +178,7 @@ var mission_jammers_total := 0
 var mission_towers_total := 0
 var mission_scouts_trained := 0
 var mission_scouts_target := 0
+var commando_reinforced_terminals: Dictionary = {}
 var groups: Dictionary = {}
 var _last_group_key := -1
 var _last_group_ms := 0
@@ -269,9 +270,15 @@ func _ready() -> void:
 	combat.local_team = local_team
 	combat.setup(grid,economy)
 	var m_cfg: Dictionary = {} if campaign_mission_id.is_empty() else CampaignData.get_mission(campaign_mission_id)
-	if not m_cfg.is_empty() and bool(m_cfg.get("fortified_enemy", false)) and not pvp_mode:
-		economy.balances[0] = 1800
-		economy.balances[1] = 2400
+	var m_bal: Dictionary = {} if m_cfg.is_empty() else (m_cfg.get("balance", {}) as Dictionary)
+	if not m_bal.is_empty() and not pvp_mode:
+		if m_bal.has("player_credits"):
+			economy.balances[local_team] = int(m_bal.player_credits)
+		if m_bal.has("enemy_credits"):
+			economy.balances[1 - local_team] = int(m_bal.enemy_credits)
+	if not m_cfg.is_empty() and not pvp_mode and bool(m_cfg.get("fortified_enemy", false)):
+		economy.balances[local_team] = int(m_bal.get("player_credits", 2200))
+		economy.balances[1 - local_team] = int(m_bal.get("enemy_credits", 2000))
 		for sk: String in ["generator", "barracks", "factory"]:
 			var s_pos: Vector2i = commander.SITES[sk]
 			var rect := Rect2i(s_pos, BaseEconomy.DATA[sk].size)
@@ -292,6 +299,7 @@ func _ready() -> void:
 	mission_towers_total = 0
 	mission_scouts_trained = 0
 	mission_scouts_target = 0
+	commando_reinforced_terminals.clear()
 	if not m_cfg.is_empty() and not pvp_mode:
 		mission_scouts_target = int(m_cfg.get("scouts_target", 0))
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("jammers"):
@@ -374,6 +382,7 @@ func _ready() -> void:
 		commander.defense_mode = (mission_timer_mode == "defense")
 		commander.commando_mode = economy.player_no_base
 		commander.garrison_mode = economy.enemy_no_base
+		commander.mission_overrides = m_bal.duplicate()
 		commander.setup(grid,economy,combat,difficulty,survival_mode)
 	fog.local_team = local_team
 	fog.setup(grid,economy,combat)
@@ -1358,7 +1367,7 @@ func _build_boss_hud() -> void:
 	boss_hp_label.size = Vector2(436, 18)
 	boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	boss_hp_label.text = "4200 / 4200"
+	boss_hp_label.text = "3800 / 3800"
 	boss_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_hp_label.add_theme_font_size_override("font_size", 11)
 	boss_hp_label.add_theme_color_override("font_color", Color("#ffffff"))
@@ -1920,20 +1929,22 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if grid.is_underground:
 		grid.unlock_doors_for_terminal(idx)
 	if mine and economy.player_no_base and not pvp_mode:
-		for u: Dictionary in combat.units.values():
-			if int(u.team) == local_team and float(u.hp) > 0.0:
-				u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.35)
-		var mc: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
-		var r_cands := ["neuro", "streamer", "scout"] if economy.faction_for(local_team) == 0 else ["craft", "barista", "survivor"]
-		var r_pick := "streamer" if economy.faction_for(local_team) == 0 else "barista"
-		for rc: String in r_cands:
-			if combat.is_unit_allowed(rc):
-				r_pick = rc
-				break
-		for r_off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
-			combat._spawn(r_pick, local_team, combat._nearest_free_cell(mc + r_off))
-		tactics.add_popup(pos + Vector3.UP * 2.4, "+2 ПОДКРЕПЛЕНИЕ И АПТЕЧКА", Color("#4ef2e0"))
-		panel.show_message("Терминал взят! Подкрепление (+2) и +35% лечения отряду!")
+		if not commando_reinforced_terminals.has(idx):
+			commando_reinforced_terminals[idx] = true
+			for u: Dictionary in combat.units.values():
+				if int(u.team) == local_team and float(u.hp) > 0.0:
+					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.50)
+			var mc: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
+			var r_cands := ["neuro", "streamer", "scout"] if economy.faction_for(local_team) == 0 else ["craft", "barista", "survivor"]
+			var r_pick := "streamer" if economy.faction_for(local_team) == 0 else "barista"
+			for rc: String in r_cands:
+				if combat.is_unit_allowed(rc):
+					r_pick = rc
+					break
+			for r_off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
+				combat._spawn(r_pick, local_team, combat._nearest_free_cell(mc + r_off))
+			tactics.add_popup(pos + Vector3.UP * 2.4, "+2 ПОДКРЕПЛЕНИЕ И +50% ХП", Color("#4ef2e0"))
+			panel.show_message("Терминал взят! Подкрепление (+2) и +50% лечения отряду!")
 	if mission_sabotage_mode and not pvp_mode:
 		if mine:
 			var twr_owned := _towers_owned_by_local()
