@@ -160,6 +160,16 @@ var selected: Array[int] = []
 var _last_voiced_id := -1
 var left_held := false
 const MATCH_END_DELAY_S := 3.0
+var touch_mode := false
+var touch_box_mode := false
+var _touch_points: Dictionary = {}
+var _touch_primary_id := -1
+var _touch_start_pos := Vector2.ZERO
+var _touch_last_pos := Vector2.ZERO
+var _touch_panning := false
+var touch_bar: Panel
+var touch_box_btn: Button
+var touch_ability_btn: Button
 
 var down_at := Vector2.ZERO
 var additive := false
@@ -826,7 +836,52 @@ func _train(kind: String) -> void:
 	refresh_panel()
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if not touch_mode:
+			_enable_touch_mode()
+		if st.pressed:
+			_touch_points[st.index] = st.position
+			if _touch_points.size() >= 2:
+				_touch_primary_id = -1
+				_touch_panning = false
+				_end_gesture()
+		else:
+			_touch_points.erase(st.index)
+			if st.index == _touch_primary_id:
+				var end_pos := st.position
+				if touch_box_mode and down_at.distance_to(end_pos) >= DRAG_DISTANCE:
+					_select_box(Rect2(down_at, end_pos - down_at).abs(), false)
+					_set_touch_box_mode(false)
+				elif not _touch_panning and _touch_start_pos.distance_to(end_pos) < 16.0:
+					_smart_touch_tap(end_pos)
+				_touch_primary_id = -1
+				_touch_panning = false
+				_end_gesture()
+				get_viewport().set_input_as_handled()
+		return
+	if event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if _touch_points.has(sd.index):
+			_touch_points[sd.index] = sd.position
+		if _touch_points.size() == 1 and sd.index == _touch_primary_id:
+			pointer = sd.position
+			if is_instance_valid(tactics):
+				tactics.pointer_pos = pointer
+			if touch_box_mode:
+				tactics.boxing = down_at.distance_to(pointer) >= DRAG_DISTANCE
+				tactics.box = Rect2(down_at, pointer - down_at).abs()
+			else:
+				if not _touch_panning and _touch_start_pos.distance_to(sd.position) >= 14.0:
+					_touch_panning = true
+				if _touch_panning:
+					rig.touch_pan_delta(_touch_last_pos, sd.position)
+			_touch_last_pos = sd.position
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventMouse:
+		if touch_mode and event.device == InputEvent.DEVICE_ID_EMULATION:
+			return
 		pointer = event.position
 		if is_instance_valid(tactics):
 			tactics.pointer_pos = pointer
@@ -998,6 +1053,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") and is_instance_valid(terminal_hack_modal):
 			terminal_hack_modal.close_modal(true)
 		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed and _touch_points.size() == 1:
+			_touch_primary_id = st.index
+			_touch_start_pos = st.position
+			_touch_last_pos = st.position
+			_touch_panning = false
+			pointer = st.position
+			if touch_box_mode:
+				down_at = st.position
+			get_viewport().set_input_as_handled()
+		return
+	if touch_mode and event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode >= KEY_1 and event.keycode <= KEY_5:
@@ -1707,6 +1776,113 @@ func _build_boss_hud() -> void:
 
 	boss_hud_panel.hide()
 	$SurveyUI.add_child(boss_hud_panel)
+	_build_touch_bar()
+	if DisplayServer.is_touchscreen_available():
+		_enable_touch_mode()
+
+func _enable_touch_mode() -> void:
+	touch_mode = true
+	if is_instance_valid(touch_bar):
+		touch_bar.show()
+	_refresh_touch_bar()
+
+func _set_touch_box_mode(active: bool) -> void:
+	touch_box_mode = active
+	if is_instance_valid(touch_box_btn):
+		touch_box_btn.modulate = Color("#58ffe6") if active else Color.WHITE
+	if active:
+		_set_status("Режим рамки · проведите пальцем по отряду", Color("#58ffe6"))
+
+func _refresh_touch_bar() -> void:
+	if is_instance_valid(touch_ability_btn) and is_instance_valid(combat):
+		touch_ability_btn.visible = combat.ability_enabled
+		touch_ability_btn.text = "ЭМИ" if economy.faction_for(local_team) == 0 else "УДАР"
+
+func _build_touch_bar() -> void:
+	if is_instance_valid(touch_bar):
+		return
+	touch_bar = Panel.new()
+	touch_bar.name = "TouchActionBar"
+	touch_bar.anchor_left = 0.0
+	touch_bar.anchor_right = 0.0
+	touch_bar.anchor_top = 1.0
+	touch_bar.anchor_bottom = 1.0
+	touch_bar.offset_left = 12.0
+	touch_bar.offset_right = 472.0
+	touch_bar.offset_top = -86.0
+	touch_bar.offset_bottom = -42.0
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.05, 0.08, 0.11, 0.88)
+	st.set_corner_radius_all(6)
+	st.set_border_width_all(1)
+	st.border_color = Color(0.45, 0.85, 0.78, 0.45)
+	touch_bar.add_theme_stylebox_override("panel", st)
+
+	var hbox := HBoxContainer.new()
+	hbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hbox.offset_left = 4.0
+	hbox.offset_right = -4.0
+	hbox.offset_top = 4.0
+	hbox.offset_bottom = -4.0
+	hbox.add_theme_constant_override("separation", 4)
+	touch_bar.add_child(hbox)
+
+	var specs: Array = [
+		["РАМКА", func() -> void: _set_touch_box_mode(not touch_box_mode)],
+		["АРМИЯ", func() -> void: _handle_army_hotkey(KEY_F1)],
+		["АТАКА", _touch_attack_move],
+		["СТОП", _touch_stop],
+		["ЭМИ", _begin_ability],
+		["ДОМОЙ", go_home],
+		["МЕНЮ", func() -> void: _set_paused(not match_paused)]
+	]
+	for sp: Array in specs:
+		var b := Button.new()
+		b.text = str(sp[0])
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 11)
+		b.pressed.connect(sp[1])
+		hbox.add_child(b)
+		if str(sp[0]) == "РАМКА":
+			touch_box_btn = b
+		elif str(sp[0]) == "ЭМИ":
+			touch_ability_btn = b
+
+	touch_bar.hide()
+	$SurveyUI.add_child(touch_bar)
+
+func _touch_attack_move() -> void:
+	if not selected.is_empty():
+		command_mode = "attack_move"
+		_set_status("Атака-движение · тапните по цели на карте", Color("#ff9852"), true)
+
+func _touch_stop() -> void:
+	if not selected.is_empty():
+		_cmd_stop(selected)
+		_set_status("Отряд остановлен")
+
+func _smart_touch_tap(pos: Vector2) -> void:
+	if not command_mode.is_empty():
+		_queue_ray("order", pos)
+		return
+	if not tool.is_empty():
+		_queue_ray("place", pos)
+		return
+	if not selected.is_empty():
+		# Check if player tapped directly on one of their own units (28px touch tolerance)
+		for u: Dictionary in combat.units.values():
+			if int(u.team) != local_team:
+				continue
+			var wp := Vector3(u.pos) + Vector3.UP * 0.65
+			if rig.camera.is_position_behind(wp):
+				continue
+			if rig.camera.unproject_position(wp).distance_to(pos) <= 28.0:
+				_queue_ray("inspect", pos, false)
+				return
+		# Otherwise 1-tap orders the selected squad to move/attack/capture!
+		_queue_ray("order", pos, false)
+		return
+	_queue_ray("inspect", pos, false)
 
 func _update_boss_hud(hp: float, max_hp: float) -> void:
 	var ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)

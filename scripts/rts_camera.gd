@@ -21,6 +21,9 @@ var _shake_time := 0.0
 var _shake_offset := Vector3.ZERO
 var _glide_active := false
 var _glide_target := Vector2.ZERO
+var _touches: Dictionary = {}
+var _pinch_dist := 0.0
+var _pinch_mid := Vector2.ZERO
 
 func _ready() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -105,6 +108,41 @@ func _process(delta: float) -> void:
 	focus_on(Vector3(focus.x, 0.0, focus.y) + offset)
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			_touches[st.index] = st.position
+			if _touches.size() == 2:
+				end_drag()
+				_glide_active = false
+				var pts := _touches.values()
+				var p0: Vector2 = pts[0]
+				var p1: Vector2 = pts[1]
+				_pinch_dist = maxf(10.0, p0.distance_to(p1))
+				_pinch_mid = (p0 + p1) * 0.5
+		else:
+			_touches.erase(st.index)
+		return
+	if event is InputEventScreenDrag and _touches.size() >= 2:
+		var sd := event as InputEventScreenDrag
+		if _touches.has(sd.index):
+			_touches[sd.index] = sd.position
+		if _touches.size() == 2 and not input_locked:
+			var pts := _touches.values()
+			var p0: Vector2 = pts[0]
+			var p1: Vector2 = pts[1]
+			var new_dist := maxf(10.0, p0.distance_to(p1))
+			var new_mid := (p0 + p1) * 0.5
+			if _pinch_dist > 10.0:
+				var pan_delta := ground_at(_pinch_mid) - ground_at(new_mid)
+				focus_on(Vector3(focus.x, 0.0, focus.y) + pan_delta)
+				var zf := clampf(_pinch_dist / new_dist, 0.78, 1.28)
+				if absf(zf - 1.0) > 0.004:
+					zoom_at(zf, new_mid)
+			_pinch_dist = new_dist
+			_pinch_mid = new_mid
+			get_viewport().set_input_as_handled()
+		return
 	# Finish an acquired drag even when the cursor moves over a GUI control.
 	if not dragging:
 		return
@@ -137,6 +175,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func end_drag() -> void:
 	dragging = false
+
+
+func touch_pan_delta(prev_px: Vector2, cur_px: Vector2) -> void:
+	if input_locked:
+		return
+	_glide_active = false
+	var translation := ground_at(prev_px) - ground_at(cur_px)
+	focus_on(Vector3(focus.x, 0.0, focus.y) + translation)
 
 func zoom_at(factor: float, pivot: Vector2) -> void:
 	var new_size := clampf(camera.size * factor, minimum_size, maximum_size)
