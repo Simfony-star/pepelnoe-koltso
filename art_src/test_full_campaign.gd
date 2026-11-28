@@ -237,7 +237,8 @@ func _run_all() -> void:
 	assert(z1_decals != null, "Z1 must instantiate WallArtDecals")
 	var z1_kry := d_z1.get_node_or_null("Scenery/KrylovMonument")
 	assert(z1_kry != null and z1_kry.find_child("GranitePedestal", true, false) is MeshInstance3D and z1_kry.find_child("BronzeStatue", true, false) is MeshInstance3D, "Z1 Patriki must instantiate sculpted KrylovMonument with GranitePedestal and BronzeStatue")
-	assert(is_instance_valid(d_z1.campaign_radio) and is_instance_valid(d_z1.campaign_radio.voice_player), "Z1 CampaignRadio must have a valid voice_player")
+	assert(is_instance_valid(d_z1.campaign_radio) and is_instance_valid(d_z1.campaign_radio.sfx), "Z1 CampaignRadio must use clean RadioSfx without stub voice clips")
+	assert(not ResourceLoader.exists("res://assets/audio/voices/radio_f_1.ogg"), "Stale radio_f_1.ogg stub must be removed")
 	assert(z1_decals.get_node_or_null("GroundDecals") != null and z1_decals.get_node_or_null("LandmarkDecals") != null, "Z1 WallArtDecals must contain GroundDecals and LandmarkDecals")
 	var z1_ruin_decals := 0
 	for zd_child: Node in z1_decals.get_children():
@@ -516,8 +517,8 @@ func _run_all() -> void:
 	assert(str(badge_heal.label) == "ЛЕЧЕНИЕ" and str(badge_rank.label) == "РАНГ +1" and str(badge_cash.label) == "+160", "Crate badge labels must match crate effects")
 	d_sk.economy.crates.clear()
 	d_sk.base._process(0.05)
-	# Russian radio voices (24 Vorbis .ogg files + SoundBank integration)
-	assert(d_sk.sound.voice_streams.size() == 24, "SoundBank must load all 24 Russian voice lines (got %d)" % d_sk.sound.voice_streams.size())
+	# Russian radio voices (20 Edge Neural Vorbis .ogg files + SoundBank integration)
+	assert(d_sk.sound.voice_streams.size() == 20, "SoundBank must load all 20 Russian neural voice lines (got %d)" % d_sk.sound.voice_streams.size())
 	assert(is_instance_valid(d_sk.sound.voice_player), "SoundBank voice_player must be valid")
 	d_sk.sound.muted = false
 	d_sk.sound.play_unit_voice("select", 0)

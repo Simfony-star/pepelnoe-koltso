@@ -105,7 +105,14 @@ def cmd_to_ogg(inp: str, out: str, bitrate: str) -> int:
 def cmd_voice_radio(inp: str, out: str) -> int:
     ffmpeg = resolve_tool("ffmpeg")
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    af = "highpass=f=320,lowpass=f=3400,acompressor=threshold=-18dB:ratio=4:attack=5:release=60,loudnorm=I=-16:TP=-1.5"
+    af = (
+        "silenceremove=start_periods=1:start_threshold=-45dB,"
+        "highpass=f=110,lowpass=f=6800,"
+        "equalizer=f=2200:t=q:w=1.2:g=2.5,"
+        "acompressor=threshold=-18dB:ratio=2.4:attack=10:release=80,"
+        "loudnorm=I=-17:TP=-1.5,"
+        "apad=pad_dur=0.06"
+    )
     cmd = [
         ffmpeg,
         "-y",
@@ -116,11 +123,11 @@ def cmd_voice_radio(inp: str, out: str) -> int:
         "-ac",
         "1",
         "-ar",
-        "24000",
+        "32000",
         "-c:a",
         "libvorbis",
         "-q:a",
-        "4",
+        "5",
         "-vn",
         out,
     ]

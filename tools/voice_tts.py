@@ -1,12 +1,13 @@
-"""Russian voiceover synthesizer using Piper TTS + FFmpeg radio/OGG pipeline.
+"""Russian voiceover synthesizer using Edge Neural TTS (default) or Piper + FFmpeg radio/OGG pipeline.
 
 Usage:
-  python tools/voice_tts.py --voice dmitri --text "Погнал на самокате!" --output out.ogg --radio
+  python tools/voice_tts.py --voice dmitry --text "Погнали!" --output out.ogg --radio
   python tools/voice_tts.py --batch lines.json out_dir --radio
   python tools/voice_tts.py --self-test
 """
 
 import argparse
+import asyncio
 import json
 import os
 import shutil
@@ -19,9 +20,17 @@ sys.path.insert(0, TOOLS_DIR)
 import audio_pipeline  # noqa: E402
 
 PIPER_ROOT = os.path.expandvars(r"%LOCALAPPDATA%\Programs\Piper")
-VOICES = {
+PIPER_VOICES = {
     "dmitri": os.path.join(PIPER_ROOT, "voices", "ru_RU-dmitri-medium.onnx"),
+    "dmitry": os.path.join(PIPER_ROOT, "voices", "ru_RU-dmitri-medium.onnx"),
     "irina": os.path.join(PIPER_ROOT, "voices", "ru_RU-irina-medium.onnx"),
+    "svetlana": os.path.join(PIPER_ROOT, "voices", "ru_RU-irina-medium.onnx"),
+}
+EDGE_VOICES = {
+    "dmitry": "ru-RU-DmitryNeural",
+    "dmitri": "ru-RU-DmitryNeural",
+    "svetlana": "ru-RU-SvetlanaNeural",
+    "irina": "ru-RU-SvetlanaNeural",
 }
 
 
@@ -38,49 +47,96 @@ def find_piper() -> str:
     raise FileNotFoundError(f"piper.exe not found under {PIPER_ROOT}")
 
 
-def synthesize_line(text: str, output_path: str, voice: str = "dmitri", radio: bool = True, speed: float = 1.0) -> str:
-    model_path = VOICES.get(voice)
+async def _synth_edge_mp3(text: str, voice_name: str, out_mp3: str, rate: str = "+0%", pitch: str = "+0Hz") -> None:
+    import edge_tts
+
+    last_err: Exception | None = None
+    for attempt in range(5):
+        if attempt > 0:
+            await asyncio.sleep(0.8 * attempt)
+        try:
+            comm = edge_tts.Communicate(text.strip(), voice=voice_name, rate=rate, pitch=pitch)
+            await comm.save(out_mp3)
+            if os.path.exists(out_mp3) and os.path.getsize(out_mp3) > 512:
+                return
+        except Exception as exc:
+            last_err = exc
+    raise RuntimeError(f"Edge TTS failed after 5 attempts for {text!r}: {last_err}")
+
+
+def _synth_piper_wav(text: str, voice: str, out_wav: str, speed: float, tmp_dir: str) -> None:
+    model_path = PIPER_VOICES.get(voice)
     if not model_path or not os.path.exists(model_path):
-        raise FileNotFoundError(f"Voice model '{voice}' missing at: {model_path}")
+        raise FileNotFoundError(f"Piper voice model '{voice}' missing at: {model_path}")
     piper = find_piper()
     piper_dir = os.path.dirname(piper)
     espeak_dir = os.path.join(piper_dir, "espeak-ng-data")
+    cfg_path = model_path + ".json"
+    if os.path.exists(cfg_path):
+        with open(cfg_path, "r", encoding="utf-8") as cf:
+            cfg_data = json.load(cf)
+        pmap = cfg_data.get("phoneme_id_map", {})
+        if any(len(k) > 1 for k in pmap):
+            cfg_data["phoneme_id_map"] = {k: v for k, v in pmap.items() if len(k) == 1}
+            cfg_path = os.path.join(tmp_dir, "clean_config.json")
+            with open(cfg_path, "w", encoding="utf-8") as out_cf:
+                json.dump(cfg_data, out_cf, ensure_ascii=False)
+    cmd = [piper, "--model", model_path, "--config", cfg_path, "--output_file", out_wav, "--length_scale", str(speed)]
+    if os.path.isdir(espeak_dir):
+        cmd.extend(["--espeak_data", espeak_dir])
+    subprocess.run(
+        cmd,
+        input=(text.strip() + "\n").encode("utf-8"),
+        cwd=piper_dir,
+        capture_output=True,
+        check=True,
+    )
+
+
+def synthesize_line(
+    text: str,
+    output_path: str,
+    voice: str = "dmitry",
+    radio: bool = True,
+    speed: float = 1.0,
+    rate: str = "+0%",
+    pitch: str = "+0Hz",
+    engine: str = "edge",
+) -> str:
     out_abs = os.path.abspath(output_path)
     os.makedirs(os.path.dirname(out_abs), exist_ok=True)
     ext = os.path.splitext(out_abs)[1].lower()
 
     with tempfile.TemporaryDirectory(prefix="pk_tts_") as tmp:
-        cfg_path = model_path + ".json"
-        if os.path.exists(cfg_path):
-            with open(cfg_path, "r", encoding="utf-8") as cf:
-                cfg_data = json.load(cf)
-            pmap = cfg_data.get("phoneme_id_map", {})
-            if any(len(k) > 1 for k in pmap):
-                cfg_data["phoneme_id_map"] = {k: v for k, v in pmap.items() if len(k) == 1}
-                cfg_path = os.path.join(tmp, "clean_config.json")
-                with open(cfg_path, "w", encoding="utf-8") as out_cf:
-                    json.dump(cfg_data, out_cf, ensure_ascii=False)
-        raw_wav = out_abs if (ext == ".wav" and not radio) else os.path.join(tmp, "raw.wav")
-        cmd = [piper, "--model", model_path, "--config", cfg_path, "--output_file", raw_wav, "--length_scale", str(speed)]
-        if os.path.isdir(espeak_dir):
-            cmd.extend(["--espeak_data", espeak_dir])
-        subprocess.run(
-            cmd,
-            input=(text.strip() + "\n").encode("utf-8"),
-            cwd=piper_dir,
-            capture_output=True,
-            check=True,
-        )
-        if ext == ".wav" and not radio:
-            return out_abs
-        if radio:
-            audio_pipeline.cmd_voice_radio(raw_wav, out_abs)
+        if engine == "edge":
+            edge_name = EDGE_VOICES.get(voice)
+            if not edge_name:
+                raise ValueError(f"Unknown Edge voice '{voice}', choose from {sorted(EDGE_VOICES)}")
+            raw_src = os.path.join(tmp, "raw.mp3")
+            asyncio.run(_synth_edge_mp3(text, edge_name, raw_src, rate=rate, pitch=pitch))
         else:
-            audio_pipeline.cmd_to_ogg(raw_wav, out_abs, "96k")
+            raw_src = out_abs if (ext == ".wav" and not radio) else os.path.join(tmp, "raw.wav")
+            _synth_piper_wav(text, voice, raw_src, speed=speed, tmp_dir=tmp)
+            if ext == ".wav" and not radio:
+                return out_abs
+
+        if radio:
+            audio_pipeline.cmd_voice_radio(raw_src, out_abs)
+        else:
+            audio_pipeline.cmd_to_ogg(raw_src, out_abs, "96k")
     return out_abs
 
 
-def run_batch(json_path: str, out_dir: str, voice: str, radio: bool, speed: float) -> int:
+def run_batch(
+    json_path: str,
+    out_dir: str,
+    voice: str,
+    radio: bool,
+    speed: float,
+    rate: str,
+    pitch: str,
+    engine: str,
+) -> int:
     with open(json_path, "r", encoding="utf-8") as fh:
         mapping = json.load(fh)
     os.makedirs(out_dir, exist_ok=True)
@@ -90,29 +146,38 @@ def run_batch(json_path: str, out_dir: str, voice: str, radio: bool, speed: floa
             v = str(spec.get("voice", voice))
             r = bool(spec.get("radio", radio))
             sp = float(spec.get("speed", speed))
+            rt = str(spec.get("rate", rate))
+            pt = str(spec.get("pitch", pitch))
+            eng = str(spec.get("engine", engine))
         else:
             line = str(spec)
             v = voice
             r = radio
             sp = speed
+            rt = rate
+            pt = pitch
+            eng = engine
         out_path = os.path.join(out_dir, f"{key}.ogg")
-        synthesize_line(line, out_path, voice=v, radio=r, speed=sp)
+        synthesize_line(line, out_path, voice=v, radio=r, speed=sp, rate=rt, pitch=pt, engine=eng)
+        if eng == "edge":
+            import time
+            time.sleep(0.35)
     return 0
 
 
-def run_self_test() -> int:
+def run_self_test(engine: str = "edge") -> int:
     ffprobe = audio_pipeline.resolve_tool("ffprobe")
     tests = [
-        ("dmitri", "Самокат заряжен, двигаюсь к перекрёстку на Патриках!"),
-        ("irina", "Связь установлена, глушилка Ордена обнаружена в секторе."),
+        ("dmitry", "+12%", "+3Hz", "Погнали! Цель вижу, работаем!"),
+        ("svetlana", "+8%", "+0Hz", "Внимание, база под атакой!"),
     ]
     with tempfile.TemporaryDirectory(prefix="pk_tts_selftest_") as tmp:
-        for v, line in tests:
+        for v, rt, pt, line in tests:
             out_ogg = os.path.join(tmp, f"test_{v}.ogg")
-            synthesize_line(line, out_ogg, voice=v, radio=True, speed=1.0)
+            synthesize_line(line, out_ogg, voice=v, radio=True, rate=rt, pitch=pt, engine=engine)
             info = audio_pipeline.probe_audio(ffprobe, out_ogg)
             sz_kb = os.path.getsize(out_ogg) / 1024.0
-            print(f"TTS_CHECK[{v}]: codec={info['codec']} ch={info['ch']} hz={info['rate_hz']} dur={info['dur_s']}s size={sz_kb:.1f}KB")
+            print(f"TTS_CHECK[{engine}:{v}]: codec={info['codec']} ch={info['ch']} hz={info['rate_hz']} dur={info['dur_s']}s size={sz_kb:.1f}KB")
             assert info["codec"] == "vorbis", f"Expected vorbis, got {info['codec']}"
             assert info["dur_s"] >= 0.8, f"Duration too short: {info['dur_s']}"
             assert os.path.getsize(out_ogg) > 4096, f"Output too small: {sz_kb:.1f}KB"
@@ -121,22 +186,43 @@ def run_self_test() -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Piper Russian TTS + FFmpeg radio voiceover synthesizer")
-    ap.add_argument("--voice", choices=sorted(VOICES.keys()), default="dmitri", help="Russian speaker voice")
+    ap = argparse.ArgumentParser(description="Edge Neural / Piper Russian TTS + FFmpeg voice pipeline")
+    ap.add_argument("--engine", choices=("edge", "piper"), default="edge", help="TTS backend (default: edge)")
+    ap.add_argument("--voice", choices=sorted(EDGE_VOICES.keys()), default="dmitry", help="Russian speaker voice")
     ap.add_argument("--text", help="Russian text to synthesize (UTF-8)")
     ap.add_argument("--output", help="Output .ogg or .wav file path")
-    ap.add_argument("--radio", action="store_true", help="Apply military/courier radio filter + loudnorm")
-    ap.add_argument("--speed", type=float, default=1.0, help="Piper length_scale (default 1.0)")
+    ap.add_argument("--radio", action="store_true", help="Apply warm tactical radio EQ + loudnorm")
+    ap.add_argument("--rate", default="+0%", help="Edge TTS speaking rate (e.g. +12%%)")
+    ap.add_argument("--pitch", default="+0Hz", help="Edge TTS pitch shift (e.g. -6Hz)")
+    ap.add_argument("--speed", type=float, default=1.0, help="Piper length_scale fallback")
     ap.add_argument("--batch", nargs=2, metavar=("LINES_JSON", "OUT_DIR"), help="Batch synthesize JSON map -> .ogg files")
-    ap.add_argument("--self-test", action="store_true", help="Run roundtrip synthesis test for dmitri & irina")
+    ap.add_argument("--self-test", action="store_true", help="Run roundtrip synthesis test for dmitry & svetlana")
     args = ap.parse_args()
     if args.self_test:
-        return run_self_test()
+        return run_self_test(engine=args.engine)
     if args.batch:
-        return run_batch(args.batch[0], args.batch[1], args.voice, args.radio, args.speed)
+        return run_batch(
+            args.batch[0],
+            args.batch[1],
+            args.voice,
+            args.radio,
+            args.speed,
+            args.rate,
+            args.pitch,
+            args.engine,
+        )
     if not args.text or not args.output:
         ap.error("--text and --output are required unless --self-test or --batch is used")
-    synthesize_line(args.text, args.output, voice=args.voice, radio=args.radio, speed=args.speed)
+    synthesize_line(
+        args.text,
+        args.output,
+        voice=args.voice,
+        radio=args.radio,
+        speed=args.speed,
+        rate=args.rate,
+        pitch=args.pitch,
+        engine=args.engine,
+    )
     return 0
 
 
