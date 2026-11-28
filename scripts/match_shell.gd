@@ -21,6 +21,18 @@ const SYNDICATE_COMBAT: Array[String] = [
 	"res://assets/music/syndicate_combat_1.mp3",
 	"res://assets/music/syndicate_combat_2.mp3",
 ]
+const ORDER_STEALTH: Array[String] = [
+	"res://assets/music/order_stealth_1.mp3",
+	"res://assets/music/order_stealth_2.mp3",
+]
+const ORDER_MAIN: Array[String] = [
+	"res://assets/music/order_main_1.mp3",
+	"res://assets/music/order_main_2.mp3",
+]
+const ORDER_COMBAT: Array[String] = [
+	"res://assets/music/order_combat_1.mp3",
+	"res://assets/music/order_combat_2.mp3",
+]
 const F7_BOSS_TRACK := "res://assets/music/f7_boss_theme.mp3"
 
 @onready var battlefield: Node = $Battlefield
@@ -206,6 +218,12 @@ func start_campaign_mission(mid: String) -> void:
 	start_match(side, m_diff, false)
 
 func _build_battle_playlist(side: int, mid: String, survival: bool) -> Array[String]:
+	if side == 1:
+		if mid in ["m2", "m6"]:
+			return [ORDER_STEALTH[0], ORDER_STEALTH[1], ORDER_MAIN[0], ORDER_MAIN[1]]
+		if survival or mid in ["m4", "m5"]:
+			return [ORDER_COMBAT[0], ORDER_COMBAT[1], ORDER_MAIN[0], ORDER_MAIN[1]]
+		return [ORDER_MAIN[0], ORDER_MAIN[1], ORDER_COMBAT[0], ORDER_STEALTH[0], ORDER_COMBAT[1], ORDER_STEALTH[1]]
 	if side != 0:
 		return []
 	if mid in ["z1", "z2", "z6"]:
