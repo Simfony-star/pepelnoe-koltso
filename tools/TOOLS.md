@@ -68,3 +68,24 @@
   ```powershell
   & "C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" --background --python-exit-code 1 --python tools\mixamo_to_glb.py -- --input raw.fbx --output assets\models\unit.glb --height 1.35
   ```
+
+---
+
+## Этап 3 — Звук и русская озвучка (установлены и проверены)
+
+### 7. Piper TTS (`2023.11.14-2`) + русские нейроголоса (`dmitri`, `irina`)
+- Бинарник: `C:\Users\Simfony\AppData\Local\Programs\Piper\piper\piper.exe`
+- Голосовые модели (`C:\Users\Simfony\AppData\Local\Programs\Piper\voices\`):
+  - `ru_RU-dmitri-medium.onnx` (`60.3 MB`) — мужской голос (курьеры, Макс, Орден)
+  - `ru_RU-irina-medium.onnx` (`60.3 MB`) — женский голос (Алиса, радиобрифинги)
+- Скрипт: `tools/voice_tts.py` (автоматически фильтрует лишние многокодовые фонемы из `.onnx.json` через временный `--config`, подаёт UTF-8 и прогоняет через рацию `audio_pipeline.py --voice-radio`):
+  ```powershell
+  python tools\voice_tts.py --self-test
+  python tools\voice_tts.py --voice dmitri --text "Погнал на самокате!" --output out.ogg --radio
+  python tools\voice_tts.py --batch lines.json out_dir --radio
+  ```
+- Размер одной реплики в рации (Vorbis 24 kHz mono): **~21–27 KB**.
+
+### 8. Audacity 4.0.2
+- Путь: `C:\Program Files\Audacity 4\bin\Audacity4.exe`
+- Ручное сведение и нарезка SFX / реплик / музыкальных лупов.
