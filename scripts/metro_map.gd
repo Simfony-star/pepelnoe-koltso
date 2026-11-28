@@ -36,11 +36,21 @@ static func _komsomolskaya_prop_cells() -> Dictionary:
 	return p
 
 
+static func _d6_prop_cells() -> Dictionary:
+	var p := {}
+	for c: Vector2i in [
+		Vector2i(18, 16), Vector2i(24, 16), Vector2i(30, 16),
+		Vector2i(35, 36), Vector2i(45, 36)
+	]:
+		p[c] = true
+	return p
+
+
 static func build_grid(grid: Node, map_id: String) -> void:
 	var cells: int = grid.CELLS
 	grid._tiles.fill(TILE_RUBBLE)
 
-	if map_id != "metro_komsomolskaya":
+	if not (map_id in ["metro_komsomolskaya", "metro_d6"]):
 		# 1. Carve Player NW Base Hall (supports yard 2,2 and units 5..8,4..7) & AI SE Base Hall (supports all Commander SITES up to 47,47)
 		_carve_rect(grid, Rect2i(1, 1, 13, 12), TILE_ASH)
 		_carve_rect(grid, Rect2i(34, 35, 14, 13), TILE_ASH)
@@ -49,9 +59,7 @@ static func build_grid(grid: Node, map_id: String) -> void:
 
 	var is_mayak := map_id == "metro_mayakovskaya"
 	if map_id == "metro_d6":
-		_build_komsomolskaya_grid(grid)
-		grid.blast_doors[0].name = "Лазер-барьер Д-6 «Запад»"
-		grid.blast_doors[1].name = "Шлюз «Неглинка-Юг»"
+		_build_d6_bunker_grid(grid)
 	elif map_id == "metro_gost74":
 		_build_mayakovskaya_grid(grid)
 		grid.blast_doors[0].name = "Бронедверь Архива №1"
@@ -63,8 +71,8 @@ static func build_grid(grid: Node, map_id: String) -> void:
 	else:
 		_build_mayakovskaya_grid(grid)
 
-	# Lithium seams near both bases + central platforms (omitted in solo Komsomolskaya spec-op)
-	if map_id != "metro_komsomolskaya":
+	# Lithium seams near both bases + central platforms (omitted in solo Komsomolskaya spec-op & Metro-2 D-6 raid)
+	if not (map_id in ["metro_komsomolskaya", "metro_d6"]):
 		var ores := [
 			Vector2i(10, 3), Vector2i(4, 10),
 			Vector2i(24, 19), Vector2i(24, 28) if not is_mayak else Vector2i(21, 30),
@@ -90,10 +98,61 @@ static func build_grid(grid: Node, map_id: String) -> void:
 		for c: Vector2i in door.cells:
 			grid._tiles[c.y * cells + c.x] = TILE_RUBBLE
 
-	# Lock solid Z2 architectural props so units never walk through turnstiles, escalator, cage or vault
+	# Lock solid Z2/D6 architectural props so units never clip server banks, turnstiles or vault
 	if map_id == "metro_komsomolskaya":
 		for pc: Vector2i in _komsomolskaya_prop_cells():
 			grid._tiles[pc.y * cells + pc.x] = TILE_RUBBLE
+	elif map_id == "metro_d6":
+		for pc: Vector2i in _d6_prop_cells():
+			grid._tiles[pc.y * cells + pc.x] = TILE_RUBBLE
+
+
+static func _build_d6_bunker_grid(grid: Node) -> void:
+	# Sector 1: NW Insertion Airlock (covers spawn (5,5) and starting commando + carrier squad)
+	_carve_rect(grid, Rect2i(2, 2, 12, 11), TILE_ASH)
+	# North Feeder Tunnel -> Central D-6 Server Atrium
+	_carve_rect(grid, Rect2i(14, 5, 9, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(19, 8, 4, 9), TILE_ROAD)
+
+	# Sector 2: West Neglinka Bypass behind Door #0
+	_carve_rect(grid, Rect2i(5, 13, 4, 18), TILE_ROAD)
+	_carve_rect(grid, Rect2i(9, 26, 8, 4), TILE_ROAD)
+
+	# Sector 3: Central D-6 Server Atrium with 6 reinforced bunker pillars (NO Komsomolskaya train!)
+	_carve_rect(grid, Rect2i(17, 16, 16, 15), TILE_ASH)
+	for pz: int in [19, 23, 27]:
+		for px: int in [21, 28]:
+			grid._tiles[pz * grid.CELLS + px] = TILE_RUBBLE
+
+	# East Reactor Corridor -> South Vault Approach (sealed by Door #1 & Laser Gate #2)
+	_carve_rect(grid, Rect2i(33, 20, 9, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(38, 24, 4, 12), TILE_ROAD)
+
+	# Sector 4: Proxy Core Vault ((40,40) stays open & walkable while 3x3 Proxy Core sits at 41..43, 41..43)
+	_carve_rect(grid, Rect2i(34, 36, 13, 11), TILE_ASH)
+
+	grid.metro_cells.assign([Vector2i(12, 10), Vector2i(24, 23), Vector2i(36, 22)])
+	grid.blast_doors.assign([
+		{
+			"idx": 0, "name": "Лазер-барьер Д-6 «Запад»", "terminal_idx": 0, "open": false,
+			"horizontal": true, "cells": [Vector2i(5, 21), Vector2i(6, 21), Vector2i(7, 21), Vector2i(8, 21)],
+			"center": grid.cell_center(Vector2i(6, 21)) + Vector3(1.0, 0.0, 0.0)
+		},
+		{
+			"idx": 1, "name": "Шлюз «Неглинка-Юг»", "terminal_idx": 1, "open": false,
+			"horizontal": true, "cells": [Vector2i(38, 29), Vector2i(39, 29), Vector2i(40, 29), Vector2i(41, 29)],
+			"center": grid.cell_center(Vector2i(39, 29)) + Vector3(1.0, 0.0, 0.0)
+		},
+		{
+			"idx": 2, "name": "Щит «Прокси-Ядро Д-6»", "terminal_idx": 2, "open": false, "is_laser": true,
+			"horizontal": true, "cells": [Vector2i(38, 35), Vector2i(39, 35), Vector2i(40, 35), Vector2i(41, 35)],
+			"center": grid.cell_center(Vector2i(39, 35)) + Vector3(1.0, 0.0, 0.0)
+		}
+	])
+
+	grid.corridor_waypoints.assign([Vector2i(21, 12), Vector2i(24, 21), Vector2i(36, 22)])
+	grid.crate_spots.assign([Vector2i(7, 27), Vector2i(20, 27), Vector2i(30, 18), Vector2i(36, 39)])
+	grid.ruins.clear()
 
 
 static func _build_komsomolskaya_spec_op_grid(grid: Node) -> void:
@@ -314,10 +373,10 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	for mc: Vector2i in grid.metro_cells:
 		metro_set[mc] = true
 	var is_koms_spec_op := (mid == "metro_komsomolskaya")
-	var prop_cells: Dictionary = _komsomolskaya_prop_cells() if is_koms_spec_op else {}
-	var train_rect := Rect2i(17, 17, 2, 14) if is_koms_spec_op else (Rect2i(17, 19, 2, 10) if not is_mayak else Rect2i())
+	var prop_cells: Dictionary = _komsomolskaya_prop_cells() if is_koms_spec_op else (_d6_prop_cells() if is_d6 else {})
+	var train_rect := Rect2i(17, 17, 2, 14) if is_koms_spec_op else (Rect2i(17, 19, 2, 10) if (not is_mayak and not is_d6) else Rect2i())
 
-	var wall_h := 3.35 if is_koms_spec_op else 2.84
+	var wall_h := 3.35 if (is_koms_spec_op or is_d6) else 2.84
 	var wall_top_col := Color("#161d24")
 	var wall_face_col := Color("#c7bca6") if (not is_mayak and not is_d6) else (Color("#3b4f54") if is_d6 else (Color("#697568") if is_gost else Color("#79848f")))
 	var trim_col := Color("#8d795a") if (not is_mayak and not is_d6) else (Color("#2cb89e") if is_d6 else (Color("#82b86e") if is_gost else Color("#8f3e34")))
@@ -337,8 +396,8 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 					continue
 				if train_rect.has_point(cell):
 					continue
-				if _is_station_pillar(grid, cell, is_mayak):
-					_build_pillar(art, pos, is_mayak)
+				if _is_station_pillar(grid, cell, is_mayak, is_d6):
+					_build_pillar(art, pos, is_mayak, is_d6)
 				elif _touches_open(grid, cell):
 					# Cutaway tunnel wall with clean marble/steel inner trim
 					art.box(pos + Vector3(0.0, wall_h * 0.5, 0.0), Vector3(step * 0.99, wall_h, step * 0.99), wall_face_col)
@@ -377,15 +436,20 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 
 	# 5. Station landmarks, Metro train, chandeliers/pipes & Terminals
 	if is_d6:
-		# Secret Metro-2 D-6 laser barrier beams & dark subterranean server monoliths
+		# Secret Metro-2 D-6 armored bulkhead gates, classified server banks & emerald reactor illumination
 		for door: Dictionary in grid.blast_doors:
 			var dc := Vector3(door.center)
-			for lz in [0.85, 1.55, 2.25]:
-				art.part("city_lamp", dc + Vector3(0.0, lz, 0.0), Vector3(7.6, 0.08, 0.08), Color("#58ffa8"))
-		for lx in [19, 24, 29]:
-			var lp: Vector3 = grid.cell_center(Vector2i(lx, 23))
-			art.box(lp + Vector3(0.0, 1.6, 0.0), Vector3(1.1, 3.2, 1.1), Color("#152026"))
-			art.part("city_lamp", lp + Vector3(0.0, 2.2, 0.58), Vector3(0.75, 0.35, 0.08), Color("#4effb8"))
+			art.place_glb("d6_laser_turret_gate", Transform3D(Basis.IDENTITY, dc))
+			_build_hazard_bar(art, dc + Vector3(0.0, 0.025, -1.05), 7.4, false)
+			_build_hazard_bar(art, dc + Vector3(0.0, 0.025, 1.05), 7.4, false)
+			art.part("lamp_pool", dc + Vector3(0.0, 0.04, 0.0), Vector3(6.8, 0.02, 4.6), Color("#58ffa8"))
+		for pc: Vector2i in _d6_prop_cells():
+			var srv_p: Vector3 = grid.cell_center(pc) + Vector3(0.0, 0.0, -0.35)
+			art.place_glb("d6_server_bank", Transform3D(Basis.IDENTITY, srv_p))
+			art.part("lamp_pool", srv_p + Vector3(0.0, 0.04, 0.6), Vector3(3.4, 0.02, 3.0), Color("#4effb8"))
+		for pool_c: Vector2i in [Vector2i(7, 7), Vector2i(24, 19), Vector2i(24, 27), Vector2i(41, 41)]:
+			var lp: Vector3 = grid.cell_center(pool_c)
+			art.part("lamp_pool", lp + Vector3(0.0, 0.04, 0.0), Vector3(7.6, 0.02, 7.6), Color("#58ffa8"))
 	elif is_gost:
 		# Brutalist Soviet mainframe CRT computer banks & central kill-switch pedestal
 		for cx in [18, 22, 26, 30]:
@@ -437,11 +501,15 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		train_anim.name = "District_metro_train_car"
 		parent.add_child(train_anim)
 		train_anim.setup(grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0), -13.55, 13.55)
+	elif mid == "metro_d6":
+		_spawn_vault_laser_gate_at(parent, Vector3(grid.blast_doors[2].center))
 
 	return lithium_lamps
 
 
-static func _is_station_pillar(grid: Node, cell: Vector2i, is_mayak: bool) -> bool:
+static func _is_station_pillar(grid: Node, cell: Vector2i, is_mayak: bool, is_d6: bool = false) -> bool:
+	if is_d6:
+		return cell.x in [21, 28] and cell.y in [19, 23, 27]
 	if not is_mayak:
 		return cell.x in [22, 27] and cell.y in [19, 23, 27]
 	return cell.x in [20, 24, 28] and cell.y in [15, 20]
@@ -458,8 +526,10 @@ static func _touches_open(grid: Node, cell: Vector2i) -> bool:
 	return false
 
 
-static func _build_pillar(art: DistrictArt.Pieces, pos: Vector3, is_mayak: bool) -> void:
-	if not is_mayak:
+static func _build_pillar(art: DistrictArt.Pieces, pos: Vector3, is_mayak: bool, is_d6: bool = false) -> void:
+	if is_d6:
+		art.place_glb("d6_bunker_pillar", Transform3D(Basis.IDENTITY, pos))
+	elif not is_mayak:
 		# Komsomolskaya octagonal white-marble column with gilded Baroque capital & warm sconces
 		art.place_glb("metro_column_koms", Transform3D(Basis.IDENTITY, pos))
 	else:
@@ -811,9 +881,13 @@ static func animate_pow_cage_open(scenery: Node3D) -> void:
 
 
 static func _spawn_vault_laser_gate(parent: Node3D, grid: Node) -> void:
+	_spawn_vault_laser_gate_at(parent, grid.cell_center(Vector2i(40, 35)) + Vector3(1.0, 0.0, 0.0))
+
+
+static func _spawn_vault_laser_gate_at(parent: Node3D, center_pos: Vector3) -> void:
 	var gate := Node3D.new()
 	gate.name = "VaultLaserGate"
-	gate.position = grid.cell_center(Vector2i(40, 35)) + Vector3(1.0, 0.0, 0.0)
+	gate.position = center_pos
 	var post_mat := StandardMaterial3D.new()
 	post_mat.albedo_color = Color("#28323a")
 	post_mat.metallic = 0.72
@@ -958,8 +1032,19 @@ static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void
 			{"cell": Vector2i(39, 25), "y": 2.65, "col": Color("#8ee4ff"), "range": 11.5, "energy": 1.85},
 			{"cell": Vector2i(41, 41), "y": 2.80, "col": Color("#64ffe0"), "range": 13.5, "energy": 2.20}
 		]
+	elif mid == "metro_d6":
+		atten = 1.45
+		specs = [
+			{"cell": Vector2i(7, 7), "y": 3.4, "col": Color("#58ffa8"), "range": 14.0, "energy": 2.0},
+			{"cell": Vector2i(12, 10), "y": 3.2, "col": Color("#4ef2e0"), "range": 11.5, "energy": 1.8},
+			{"cell": Vector2i(7, 25), "y": 3.2, "col": Color("#ffb86c"), "range": 12.0, "energy": 1.75},
+			{"cell": Vector2i(24, 19), "y": 3.6, "col": Color("#58ffa8"), "range": 15.0, "energy": 2.2},
+			{"cell": Vector2i(24, 27), "y": 3.6, "col": Color("#4ef2e0"), "range": 15.0, "energy": 2.1},
+			{"cell": Vector2i(37, 22), "y": 3.3, "col": Color("#58ffa8"), "range": 13.0, "energy": 1.9},
+			{"cell": Vector2i(42, 41), "y": 3.8, "col": Color("#58ffa8"), "range": 16.5, "energy": 2.4}
+		]
 	else:
-		var base_col := Color("#58ffa8") if mid == "metro_d6" else (Color("#80ff6e") if mid == "metro_gost74" else Color("#ffaa5c"))
+		var base_col := Color("#80ff6e") if mid == "metro_gost74" else Color("#ffaa5c")
 		specs = [
 			{"cell": Vector2i(8, 5), "y": 4.0, "col": base_col, "range": 16.0, "energy": 1.9},
 			{"cell": Vector2i(24, 18), "y": 4.5, "col": base_col, "range": 18.0, "energy": 2.2},

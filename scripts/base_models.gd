@@ -387,6 +387,9 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 		"jammer":
 			canonical=Vector2i(2,2)
 			_jammer(root)
+		"proxy_core":
+			canonical=Vector2i(3,3)
+			_proxy_core(root)
 		_:
 			canonical=size
 			_foundation(root,size.x*2.0-0.18,size.y*2.0-0.18,order)
@@ -441,6 +444,34 @@ static func _jammer(n:Node3D)->void:
 	jw.position = Vector3(0.0, 3.20, -0.35)
 	jw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(jw)
+
+
+static func _proxy_core(n:Node3D)->void:
+	var core_glb := _load_glb("res://assets/models/d6_proxy_core.glb", 1, 1)
+	if core_glb != null:
+		n.add_child(core_glb)
+	else:
+		_foundation(n, 5.8, 5.8, true)
+		_box(n, 0.0, 2.4, 0.0, 2.2, 4.4, 2.2, Color("#4effb8"))
+	var beacon := _part(n, "tube", Vector3(0.0, 5.95, 0.0), Vector3(0.45, 0.45, 0.45), Color("#ff3828"), Vector3.ZERO, true)
+	beacon.name = "Beacon"
+	var cw_mesh := TorusMesh.new()
+	cw_mesh.outer_radius = 1.0
+	cw_mesh.inner_radius = 0.89
+	cw_mesh.rings = 32
+	cw_mesh.ring_segments = 6
+	var cw_mat := StandardMaterial3D.new()
+	cw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	cw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	cw_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	cw_mat.albedo_color = Color(0.28, 1.0, 0.56, 0.72)
+	cw_mesh.material = cw_mat
+	var cw := MeshInstance3D.new()
+	cw.name = "JammerWave"
+	cw.mesh = cw_mesh
+	cw.position = Vector3(0.0, 3.60, 0.0)
+	cw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(cw)
 
 static func _foundation(root:Node3D,w:float,d:float,order:bool)->void:
 	_box(root,0,0.10,0,w,0.20,d,CEMENT if order else SLATE)

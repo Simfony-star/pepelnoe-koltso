@@ -720,6 +720,46 @@ func _run_all() -> void:
 	d_z5.queue_free()
 	await process_frame
 
+	# 5f. Z6 (Metro-2 D-6 Raid): No base, 0 lithium, RKN rovers + turrets + Proxy Core, EMP (Q), 4 D-6 GLBs, gate unlock & Proxy Core victory
+	var d_z6 := _spawn_district(0, 2, "z6")
+	await process_frame
+	assert(d_z6.economy.ore_left.is_empty(), "Z6 D-6 must have 0 lithium deposits")
+	assert(d_z6.economy.player_no_base and d_z6.economy.enemy_no_base and d_z6.commander.garrison_mode, "Z6 must run in commando + garrison mode without AI yard")
+	assert(d_z6.troops.rover_enemy_skin and d_z6.panel.rover_enemy_skin, "Z6 must use RKN robot rover visuals")
+	assert(d_z6.combat.can_use_ability(0) and not d_z6.panel.ability_button.disabled, "Z6 must unlock EMP ability (Q)")
+	for glb_d6: String in [
+		"res://assets/models/d6_proxy_core.glb",
+		"res://assets/models/d6_bunker_pillar.glb",
+		"res://assets/models/d6_server_bank.glb",
+		"res://assets/models/d6_laser_turret_gate.glb"
+	]:
+		assert(ResourceLoader.exists(glb_d6), "Missing D-6 GLB: " + glb_d6)
+	for d6_node: String in ["District_d6_bunker_pillar", "District_d6_server_bank", "District_d6_laser_turret_gate"]:
+		assert(d_z6.get_node_or_null("Scenery/" + d6_node) is MultiMeshInstance3D, "Z6 Scenery missing " + d6_node)
+	assert(d_z6.get_node_or_null("Scenery/District_metro_column_koms") == null, "Z6 D-6 must not use Komsomolskaya Baroque columns")
+	assert(d_z6.mission_d6_core_id >= 0 and d_z6.economy.buildings.has(d_z6.mission_d6_core_id) and str(d_z6.economy.buildings[d_z6.mission_d6_core_id].kind) == "proxy_core", "Z6 must spawn destructible proxy_core objective")
+	var start_u_z6 := _team_unit_count(d_z6.combat, 0)
+	d_z6.economy.metro_points[0].owner = 0
+	d_z6._on_metro_captured(0, 0, Vector3(d_z6.economy.metro_points[0].pos))
+	assert(d_z6.grid.blast_doors[0].open and _team_unit_count(d_z6.combat, 0) == start_u_z6 + 2, "Z6 Terminal 0 must open Door 0 and spawn +2 commando reinforcements")
+	d_z6.economy.metro_points[1].owner = 0
+	d_z6._on_metro_captured(1, 0, Vector3(d_z6.economy.metro_points[1].pos))
+	d_z6.economy.metro_points[2].owner = 0
+	d_z6._on_metro_captured(2, 0, Vector3(d_z6.economy.metro_points[2].pos))
+	assert(d_z6.grid.blast_doors[2].open and not d_z6.get_node("Scenery/VaultLaserGate/LaserBeams").visible and bool(d_z6.objectives_done.get("d6_all_terminals", false)), "Z6 capturing all 3 terminals must drop VaultLaserGate and finish d6_all_terminals")
+	var m_z6 := CampaignData.get_mission("z6")
+	for rk_z6: String in ["intro", "act1", "side", "act2", "act3", "on_metro", "on_door", "on_attack"]:
+		assert(m_z6.radio_script.has(rk_z6) and not (m_z6.radio_script[rk_z6] as Array).is_empty(), "Z6 radio_script missing " + rk_z6)
+	_ended_count = 0
+	d_z6.economy.remove_building(d_z6.mission_d6_core_id)
+	d_z6._check_outcome()
+	assert(d_z6.match_ending and d_z6.match_end_won and _ended_count == 0, "Z6 destroying Proxy Core must trigger victory outro")
+	d_z6.advance_match(3.2)
+	assert(_ended_count == 1 and _last_won, "Z6 must emit win after 3s outro delay once Proxy Core is destroyed")
+	d_z6.sound.silence()
+	d_z6.queue_free()
+	await process_frame
+
 	# 5e. F7 (Kremlin Finale): Fortified AI base + Uber-Units + self-repair
 	var d_f7 := _spawn_district(1, 2, "f7")
 	await process_frame

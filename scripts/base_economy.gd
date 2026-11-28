@@ -32,7 +32,8 @@ const DATA := {
 	"turret":{"title":"Турель","size":Vector2i(1,1),"cost":130,"seconds":7.0,"hp":340,"power":-8},
 	"wall":{"title":"Баррикада","size":Vector2i(1,1),"cost":25,"seconds":2.0,"hp":280,"power":0},
 	"mine":{"title":"ПТ-мина","size":Vector2i(1,1),"cost":35,"seconds":1.5,"hp":0,"power":0},
-	"jammer":{"title":"Глушилка связи","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0}
+	"jammer":{"title":"Глушилка связи","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
+	"proxy_core":{"title":"Прокси-ядро Д-6","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1450,"power":0}
 }
 const BUILD_REACH := 7
 const MAX_CRATES := 2
@@ -448,8 +449,9 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 	var is_dc: bool = mid == "moscow_city"
 	var is_mkad: bool = mid == "mkad_highway"
 	var is_ost: bool = mid == "ostankino"
-	var cap_gain_txt := "Вышка 5G захвачена · +5 кр/с и обзор!" if is_5g else ("Дата-центр захвачен · +12 кр/с и обзор!" if is_dc else ("КПП МКАД захвачен · +5 кр/с и обзор!" if is_mkad else ("Ретранслятор захвачен · +5 кр/с и ускорение взлома!" if is_ost else "Станция метро захвачена · +5 кр/с и обзор!")))
-	var cap_lost_txt := "Противник захватил вышку 5G!" if is_5g else ("Противник захватил дата-центр!" if is_dc else ("Противник захватил КПП МКАД!" if is_mkad else ("Противник захватил ретранслятор!" if is_ost else "Противник захватил станцию метро!")))
+	var is_d6: bool = mid == "metro_d6"
+	var cap_gain_txt := "Вышка 5G захвачена · +5 кр/с и обзор!" if is_5g else ("Дата-центр захвачен · +12 кр/с и обзор!" if is_dc else ("КПП МКАД захвачен · +5 кр/с и обзор!" if is_mkad else ("Ретранслятор захвачен · +5 кр/с и ускорение взлома!" if is_ost else ("Узел Д-6 захвачен · шлюз открыт и подкрепление!" if is_d6 else "Станция метро захвачена · +5 кр/с и обзор!"))))
+	var cap_lost_txt := "Противник захватил вышку 5G!" if is_5g else ("Противник захватил дата-центр!" if is_dc else ("Противник захватил КПП МКАД!" if is_mkad else ("Противник захватил ретранслятор!" if is_ost else ("Противник захватил узел Д-6!" if is_d6 else "Противник захватил станцию метро!"))))
 	for m: Dictionary in metro_points:
 		var c0 := 0
 		var c1 := 0

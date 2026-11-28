@@ -878,7 +878,7 @@ const MISSIONS: Array[Dictionary] = [
 		"unlock_hint": "Новое: Дрононосец и Суперспособность Q (ЭМИ) · Рейд",
 		"star_par_seconds": 420.0,
 		"star_max_losses": 4,
-		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "starting_units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier"], "enemy_starting_units": ["survivor", "barista", "apc", "craft"]},
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "enemy_no_base": true, "starting_units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier"], "enemy_starting_units": []},
 		"balance": {"player_credits": 1100, "enemy_credits": 900, "bonus": 0, "first_wave": 110.0, "wave_gap": 88.0, "min_gap": 68.0, "max_wave": 4, "turrets": 1, "harvesters": 1, "raids": false, "allow_ability": false, "commando_cap": 7},
 		"map_id": "metro_d6",
 		"difficulty": 1,
@@ -889,12 +889,28 @@ const MISSIONS: Array[Dictionary] = [
 		"map_pos": Vector2(308, 396),
 		"label_align": "left",
 		"cast": ["alisa", "serega", "rila", "mosadmin"],
-		"summary": "Коридорный рейд без базы в секретные тоннели Метро-2 Д-6. Снимите лазерные барьеры, применяйте ЭМИ-импульс (Q) и прорвитесь к ядру!",
-		"landmarks": "Круглые гермозатворы Д-6, тоннель Неглинки, лазерные барьеры",
-		"gags": "Табличка «НЕ ВЛЕЗАЙ — ОПТИМИЗИРУЕТ», автоматы талонов",
+		"d6_raid": {
+			"core_cell": Vector2i(41, 41),
+			"turrets": [Vector2i(20, 17), Vector2i(29, 25), Vector2i(37, 21), Vector2i(37, 38), Vector2i(44, 38)],
+			"garrison": [
+				["survivor", Vector2i(11, 9)], ["barista", Vector2i(13, 10)],
+				["survivor", Vector2i(7, 25)], ["apc", Vector2i(12, 28)],
+				["survivor", Vector2i(23, 21)], ["barista", Vector2i(26, 22)], ["apc", Vector2i(25, 25)],
+				["barista", Vector2i(35, 22)], ["apc", Vector2i(37, 23)],
+				["apc", Vector2i(39, 39)], ["craft", Vector2i(43, 39)], ["barista", Vector2i(38, 43)]
+			],
+			"crates": [
+				[Vector2i(7, 27), "heal"],
+				[Vector2i(20, 27), "rank"],
+				[Vector2i(36, 39), "heal"]
+			]
+		},
+		"summary": "Тактический рейд без базы на -85 м в Метро-2 Д-6. Отключайте лазерные шлюзы, глушите роботов и турели ЭМИ-импульсом (Q) и уничтожьте Прокси-ядро!",
+		"landmarks": "Прокси-ядро Д-6, лазерные шлюзы, серверные залы Неглинки, терминалы подкрепления",
+		"gags": "Табличка «НЕ ВЛЕЗАЙ — ОПТИМИЗИРУЕТ», «ЛАЗЕРНЫЕ ТУРНИКЕТЫ ВКЛ.»",
 		"objectives": [
-			["metro", "Отключить лазерный узел Д-6 (+150)"],
-			["ruin", "Пробить бункерный завал (+120)"]
+			["metro", "Отключить терминал Д-6 и открыть шлюз (+150)"],
+			["d6_all_terminals", "Взломать все узлы Д-6 (0/3)"]
 		],
 		"briefing": [
 			{
@@ -906,7 +922,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.04, -0.02),
 				"zoom_from": 1.08,
 				"zoom_to": 1.16,
-				"text": "Сорок метров под городом. Внизу вообще нет разницы, сколько тебе лет и есть ли у тебя своя квартира — для алгоритма мы все одинаковые строчки в таблице."
+				"text": "Восемьдесят пять метров под городом. Координаты из Останкино привели прямо сюда — в засекреченную ветку Метро-2 Д-6. Здесь внизу для алгоритма мы вообще не люди, а строчки в таблице."
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_z6_core.jpg",
@@ -917,7 +933,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(-0.02, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.15,
-				"text": "Инспектор Рила, Бюро Контроля. Ваши споры про самокаты мне неинтересны — я охочусь за дефектным прокси-ядром в Д-6. Идём вместе, если хотите выбраться наверх."
+				"text": "Инспектор Рила, Бюро Контроля ИИ. Ваши споры про самокаты мне неинтересны — я охочусь за дефектным Прокси-ядром в Д-6. Идём вместе, если хотите снять блокировку Кремля и выбраться наверх."
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_z6_emp.jpg",
@@ -930,7 +946,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.16,
-				"text": "Ладно, Инспектор, в этот раз играем в одной команде. Включаю ЭМИ-импульс на Q — гасим лазеры, роняем роботов и прорываемся к ядру!"
+				"text": "Ладно, Инспектор, в этот раз бьём в одну точку. Беру Дрононосца и включаю ЭМИ-импульс на Q — гасим турели, роняем роботов и сносим Прокси-ядро Д-6!"
 			}
 		],
 		"epilogue_win": [
@@ -942,7 +958,17 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.14,
-				"text": "Барьеры Д-6 сняты, мы выходим к Кремлю. Теперь у Синдиката и Ордена остался один общий враг."
+				"text": "Прокси-ядро Д-6 разрушено, силовые барьеры под Кремлём рассыпались. Мои ключи уже синхронизированы — дорога на Красную площадь открыта."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_z6_d6.jpg",
+				"speaker": "alisa",
+				"mood": "normal",
+				"pan_from": Vector2(0.02, -0.01),
+				"pan_to": Vector2(-0.02, 0.01),
+				"zoom_from": 1.08,
+				"zoom_to": 1.15,
+				"text": "Макс, Серёга, поднимайтесь наверх! Звоните Игорю — пока Роскомнадзор-тян не перегрузила цитадель, Синдикату и Ордену пора ударить вместе!"
 			}
 		],
 		"epilogue_lose": [
@@ -954,10 +980,40 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(-0.02, 0.0),
 				"zoom_from": 1.08,
 				"zoom_to": 1.12,
-				"text": "Отряд потерян в тоннелях Д-6. Откатываемся на станцию и бережём каждого бойца."
+				"text": "Штурмовая группа потеряна в тоннелях Д-6. Откатываемся на шлюз и бережём каждый Дрононосец и Нейро-танк."
 			}
 		],
-		"radio_script": {}
+		"radio_script": {
+			"intro": [
+				{"speaker": "alisa", "text": "Мы в бункере Д-6, база осталась наверху. Берём терминалы — каждый даст шлюз, ремонт брони и подкрепление.", "mood": "normal"},
+				{"speaker": "serega", "text": "Минус восемьдесят пять метров... Вот тебе и доставочка без лифта. И кто тут впереди с лазерным затвором?", "mood": "normal"}
+			],
+			"act1": [
+				{"speaker": "rila", "text": "Осторожнее в серверном зале: охранные турели прикрывают подходы. Бейте по ним ЭМИ-импульсом на клавишу Q.", "mood": "normal"},
+				{"speaker": "mosadmin", "text": "Посторонние субъекты в контуре Д-6. Пропускная способность снижена до нуля. Начинаю зачистку тоннеля.", "mood": "mosadmin"}
+			],
+			"side": [
+				{"speaker": "serega", "text": "«Не влезай — оптимизирует»... Даже в секретном бункере таблички в стиле ЖЭКа!", "mood": "normal"},
+				{"speaker": "rila", "text": "Отключите западный и центральный узлы — откроете обход через Неглинку и выйдете в тыл охране ядра.", "mood": "normal"}
+			],
+			"act2": [
+				{"speaker": "mosadmin", "text": "Внимание: попытка несанкционированного сближения с Прокси-ядром Д-6. Активированы тяжёлые дроны.", "mood": "mosadmin"},
+				{"speaker": "alisa", "text": "Ещё чуть-чуть! Вскрываем восточный коридор, сбиваем последний щит и бьём прямо в центральный реактор!", "mood": "alarm"}
+			],
+			"act3": [
+				{"speaker": "rila", "text": "Прокси-ядро прямо перед нами! Сосредоточьте огонь всех танков и Дрононосцев — взорвём его, и Кремль откроется!", "mood": "alarm"},
+				{"speaker": "serega", "text": "Не тормозим, ребята — один рывок, и увидим дневной свет!", "mood": "normal"}
+			],
+			"on_metro": [
+				{"speaker": "alisa", "text": "Узел Д-6 наш! Отряду подлатали броню, а из шлюза вышли свежие бойцы!", "mood": "normal"}
+			],
+			"on_door": [
+				{"speaker": "rila", "text": "Гермозатвор разблокирован. Путь в следующий сектор бункера чист — не подставляйте пехоту под турели без ЭМИ.", "mood": "normal"}
+			],
+			"on_attack": [
+				{"speaker": "serega", "text": "Засада из бокового тоннеля! Разворачиваем Нейро-танки и глушим их импульсом!", "mood": "alarm"}
+			]
+		}
 	},
 
 	# ==================== КРАСНАЯ ВЕТКА · ОРДЕН ИПОТЕКИ ====================

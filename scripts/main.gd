@@ -190,6 +190,8 @@ var mission_jammer_ids: Array[int] = []
 var mission_jammer_pos: Dictionary = {}
 var mission_jammers_total := 0
 var mission_towers_total := 0
+var mission_d6_core_id := -1
+var d6_terminals_total := 0
 var mission_scouts_trained := 0
 var mission_scouts_target := 0
 var commando_reinforced_terminals: Dictionary = {}
@@ -326,6 +328,8 @@ func _ready() -> void:
 	mission_jammer_pos.clear()
 	mission_jammers_total = 0
 	mission_towers_total = 0
+	mission_d6_core_id = -1
+	d6_terminals_total = 0
 	mission_scouts_trained = 0
 	mission_scouts_target = 0
 	commando_reinforced_terminals.clear()
@@ -395,6 +399,25 @@ func _ready() -> void:
 				combat._spawn(str(g_entry[0]), 1, combat._nearest_free_cell(g_entry[1]))
 		mission_jammers_total = mission_jammer_ids.size()
 		mission_towers_total = economy.metro_points.size()
+	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("d6_raid"):
+		var d6c: Dictionary = m_cfg.get("d6_raid", {})
+		var ccell: Vector2i = d6c.core_cell
+		var crect := Rect2i(ccell, BaseEconomy.DATA.proxy_core.size)
+		var cid: int = int(economy._next_id)
+		if grid.reserve_footprint(crect, cid):
+			economy._make_building("proxy_core", crect, 1.0, true, 1)
+			mission_d6_core_id = cid
+		for tc_d6: Vector2i in d6c.get("turrets", []):
+			var trect_d6 := Rect2i(tc_d6, BaseEconomy.DATA.turret.size)
+			if grid.is_walkable(tc_d6) and grid.reserve_footprint(trect_d6, economy._next_id):
+				economy._make_building("turret", trect_d6, 1.0, true, 1)
+		economy._refresh_power()
+		for g_d6: Array in d6c.get("garrison", []):
+			combat._spawn(str(g_d6[0]), 1, combat._nearest_free_cell(g_d6[1]))
+		for cr_d6: Array in d6c.get("crates", []):
+			economy.spawn_crate_at(Vector2i(cr_d6[0]), str(cr_d6[1]), true)
+		combat.ability_cd[local_team] = 0.0
+		d6_terminals_total = economy.metro_points.size()
 	combat.unit_ready.connect(_on_unit_ready)
 	combat.attacked.connect(_on_attacked)
 	combat.unit_promoted.connect(_on_unit_promoted)
@@ -479,7 +502,7 @@ func _ready() -> void:
 	var lamp_mi := $Scenery.get_node_or_null("District_lamp") as MultiMeshInstance3D
 	var halo_mi := $Scenery.get_node_or_null("District_ore_halo") as MultiMeshInstance3D
 	base.setup(grid, economy, ranges, lamp_mi.multimesh if lamp_mi != null else null, halo_mi.multimesh if halo_mi != null else null, halo_mi.get_meta("halo_sites", []) if halo_mi != null else [])
-	var is_rkn_robots := campaign_mission_id in ["z5", "m5", "f7"] and not pvp_mode
+	var is_rkn_robots := campaign_mission_id in ["z5", "z6", "m5", "f7"] and not pvp_mode
 	var is_5g_zombies := (campaign_mission_id == "z2") and not pvp_mode
 	troops.rover_enemy_skin = is_rkn_robots
 	troops.zombie_5g_enemy_skin = is_5g_zombies
@@ -501,7 +524,8 @@ func _ready() -> void:
 	hud.group_clicked.connect(_on_hud_group)
 	hud.unit_clicked.connect(_on_hud_unit)
 	if hud != null:
-		hud.add_feed("Связь со штабом потеряна (-42 м) · автономный режим роутера" if mission_spec_op_mode else "Связь установлена · готов к бою", Color("#98d5bd"))
+		var feed_init := "Связь со штабом потеряна (-42 м) · автономный режим роутера" if mission_spec_op_mode else ("Глубина -85 м · Бункер Д-6 · ЭМИ-импульс (Q) заряжен!" if (is_instance_valid(grid) and str(grid.map_id) == "metro_d6") else "Связь установлена · готов к бою")
+		hud.add_feed(feed_init, Color("#98d5bd"))
 	ambient_life = AmbientLife.new()
 	ambient_life.name = "AmbientLife"
 	add_child(ambient_life)
@@ -516,6 +540,9 @@ func _ready() -> void:
 			panel.add_ping(jp, Color("#f5cf47"))
 		for mp: Dictionary in economy.metro_points:
 			panel.add_ping(Vector3(mp.pos), Color("#4ae08a"))
+	elif mission_d6_core_id >= 0 and economy.buildings.has(mission_d6_core_id):
+		var c_rect: Rect2i = economy.buildings[mission_d6_core_id].rect
+		panel.add_ping(base.footprint_center(c_rect), Color("#58ffa8"))
 	panel.map_focused.connect(rig.focus_on)
 	panel.map_ordered.connect(_order_minimap)
 	panel.mute_toggled.connect(_toggle_mute)
@@ -1391,6 +1418,16 @@ func _check_outcome() -> void:
 	if mission_lab_mode and not pvp_mode and secret_lab_captured:
 		_trigger_match_end(true)
 		return
+	if mission_d6_core_id >= 0 and not pvp_mode:
+		if not player:
+			_trigger_match_end(false)
+			return
+		if not economy.buildings.has(mission_d6_core_id):
+			objectives_done["primary_goal"] = true
+			_refresh_objectives()
+			_trigger_match_end(true)
+			return
+		return
 	if campaign_mission_id == "f7" and not pvp_mode:
 		if not player:
 			_trigger_match_end(false)
@@ -1938,7 +1975,7 @@ func _primary_hud_text() -> String:
 	var cm := CampaignData.get_mission(campaign_mission_id)
 	match str(cm.get("mission_type", "skirmish")):
 		"commando":
-			return "Осн.: Прорваться и уничтожить штаб"
+			return "Осн.: Уничтожить Прокси-ядро Д-6" if mission_d6_core_id >= 0 else "Осн.: Прорваться и уничтожить штаб"
 		"timed":
 			return "Осн.: Захватить лабу или снести базу" if mission_lab_mode else "Осн.: Уничтожить базу до конца таймера"
 		"defense":
@@ -2070,6 +2107,8 @@ func _refresh_objectives() -> void:
 			lbl.text = "Доп.: Захватить вышки 5G (%d/%d)" % [_towers_owned_by_local(), mission_towers_total]
 		elif key == "terminals" and mission_spec_op_mode:
 			lbl.text = "Доп.: Взломать гермотерминалы (%d/%d)" % [mini(spec_op_terminals_done, spec_op_terminals_target), spec_op_terminals_target]
+		elif key == "d6_all_terminals" and mission_d6_core_id >= 0:
+			lbl.text = "Доп.: Взломать все узлы Д-6 (%d/%d)" % [_towers_owned_by_local(), d6_terminals_total]
 		if is_primary:
 			lbl.add_theme_color_override("font_color", Color("#d4ba58") if done else Color("#ffe68a"))
 		else:
@@ -2299,10 +2338,11 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	var is_dc: bool = mid_m == "moscow_city"
 	var is_mkad: bool = mid_m == "mkad_highway"
 	var is_ost: bool = mid_m == "ostankino"
+	var is_d6_m: bool = mid_m == "metro_d6"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if not mission_spec_op_mode:
-		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if is_ost else "МЕТРО +5/с")))
-		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if is_ost else "МЕТРО ПОТЕРЯНО")))
+		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if is_ost else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else "МЕТРО +5/с"))))
+		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if is_ost else ("УЗЕЛ Д-6 ПОТЕРЯН" if is_d6_m else "МЕТРО ПОТЕРЯНО"))))
 		tactics.add_popup(pos + Vector3.UP * 1.5, pop_gain if mine else pop_lost, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if is_ost:
 		_update_mission_timer_ui()
@@ -2353,12 +2393,19 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 					campaign_director.on_metro_captured()
 		_refresh_objectives()
 		return
+	if mine and not pvp_mode and mission_d6_core_id >= 0:
+		if _towers_owned_by_local() >= d6_terminals_total and not bool(objectives_done.get("d6_all_terminals", false)):
+			objectives_done["d6_all_terminals"] = true
+			economy.deliver(0, 150, pos)
+			panel.show_message("Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!")
+		_refresh_objectives()
 	if mine and not pvp_mode and not objectives_done.metro:
 		objectives_done.metro = true
 		economy.deliver(0, 150, pos)
-		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else "Задача выполнена: Станция метро захвачена (+150 кр.)!")))
+		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else ("Задача выполнена: Терминал Д-6 отключён (+150 кр.)!" if is_d6_m else "Задача выполнена: Станция метро захвачена (+150 кр.)!"))))
 		if is_instance_valid(campaign_director):
 			campaign_director.on_metro_captured()
+		_refresh_objectives()
 
 
 func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:

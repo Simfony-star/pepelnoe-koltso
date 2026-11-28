@@ -292,18 +292,22 @@ func _draw() -> void:
 		if not fog.entity_visible("building",b.id):
 			continue
 		var highlight: bool = pick_type == "building" and pick_id == b.id
-		var is_jammer: bool = str(b.kind) == "jammer"
+		var bkind_s: String = str(b.kind)
+		var is_jammer: bool = bkind_s in ["jammer", "proxy_core"]
 		if highlight or is_jammer or b.hp < b.max_hp or b.team != int(economy.local_team) or float(b.get("emp_timer", 0.0)) > 0.05:
 			var top: Vector3 = base.footprint_center(b.rect) + Vector3.UP * (float(base.HEIGHT[b.kind])+0.60)
 			_health(top,b,44,highlight)
 			if is_jammer and _font != null and not camera.is_position_behind(top):
 				var jp := camera.unproject_position(top).round()
 				if Rect2(Vector2.ZERO, size).has_point(jp):
-					var jbox := Rect2(jp + Vector2(-55, -24), Vector2(110, 16))
-					draw_rect(jbox, Color(0.11, 0.08, 0.06, 0.90))
+					var is_core: bool = bkind_s == "proxy_core"
+					var bw := 142.0 if is_core else 110.0
+					var jbox := Rect2(jp + Vector2(-bw * 0.5, -24.0), Vector2(bw, 16.0))
+					draw_rect(jbox, Color(0.07, 0.11, 0.08, 0.90) if is_core else Color(0.11, 0.08, 0.06, 0.90))
 					var jpulse := 0.72 + 0.28 * sin(float(Time.get_ticks_msec()) * 0.008)
-					draw_rect(jbox, Color(0.96, 0.81, 0.28, jpulse), false, 1.3)
-					draw_string(_font, jp + Vector2(-52, -12), "ЦЕЛЬ · ГЛУШИЛКА", HORIZONTAL_ALIGNMENT_CENTER, 104, 10, Color("#ffe066"))
+					var bcol := Color(0.35, 1.0, 0.62, jpulse) if is_core else Color(0.96, 0.81, 0.28, jpulse)
+					draw_rect(jbox, bcol, false, 1.3)
+					draw_string(_font, jp + Vector2(-bw * 0.5 + 3.0, -12.0), "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if is_core else "ЦЕЛЬ · ГЛУШИЛКА", HORIZONTAL_ALIGNMENT_CENTER, bw - 6.0, 10, Color("#a8ffd0") if is_core else Color("#ffe066"))
 		if highlight and b.team == int(economy.local_team) and combat.rally_points.has(b.id):
 			var rcell: Vector2i = combat.rally_points[b.id]
 			var from_w: Vector3 = base.footprint_center(b.rect) + Vector3.UP * 0.4
@@ -342,7 +346,8 @@ func _draw() -> void:
 		var is_dc: bool = mid_m == "moscow_city"
 		var is_mkad: bool = mid_m == "mkad_highway"
 		var is_ost: bool = mid_m == "ostankino"
-		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else ("ЭФИР" if is_ost else "M")))
+		var is_d6: bool = mid_m == "metro_d6"
+		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else ("ЭФИР" if is_ost else ("Д-6" if is_d6 else "M"))))
 		var rate_i: int = roundi(economy.metro_income_rate()) if is_instance_valid(economy) else 5
 		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else ("%s  ВРАГ" % prefix if own >= 0 else "%s  НЕЙТР." % prefix)
 		var badge_w := 74.0 if prefix.length() > 3 else 64.0
