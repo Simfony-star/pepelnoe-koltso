@@ -89,3 +89,22 @@
 ### 8. Audacity 4.0.2
 - Путь: `C:\Program Files\Audacity 4\bin\Audacity4.exe`
 - Ручное сведение и нарезка SFX / реплик / музыкальных лупов.
+
+---
+
+## Этап 4 — Отладка графики и WebGL2 (установлены и проверены)
+
+### 9. RenderDoc 1.47.0
+- GUI: `C:\Program Files\RenderDoc\qrenderdoc.exe`
+- CLI: `C:\Program Files\RenderDoc\renderdoccmd.exe`
+- Готовый профиль запуска игры в том же OpenGL ES / WebGL2-совместимом рендерере (`gl_compatibility`): `tools/pepelnoe_koltso.cap`.
+  - Открой `File -> Open Capture Settings` -> выбери `tools/pepelnoe_koltso.cap` -> `Launch`, затем нажми `F12` для захвата полного GPU-кадра с вызовами отрисовки и шейдерами.
+
+### 10. Spector.js 0.9.33 (WebGL2 в браузере)
+- Расширение для Chrome / Edge: [Spector.js (Chrome Web Store)](https://chromewebstore.google.com/detail/spectorjs/denbgaamihkadbghdceggmchnflmhpmk)
+- Или запуск без установки расширения прямо в Console DevTools на `https://amvfeed.com/games/pepelnoe-koltso/` из `tools/spector_webgl_snippet.js`.
+
+### 11. Общая проверка всех 4 этапов
+```powershell
+python tools\check_dev_env.py
+```
