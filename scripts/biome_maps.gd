@@ -267,7 +267,7 @@ static func _build_mkad_highway(grid: Node) -> void:
 
 	grid.landmark_plots = {
 		"mkad_ikea": Rect2i(18, 6, 6, 4),
-		"mkad_warehouse": Rect2i(19, 36, 5, 3)
+		"mkad_secret_lab": Rect2i(19, 36, 5, 3)
 	}
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
@@ -277,7 +277,7 @@ static func _build_mkad_highway(grid: Node) -> void:
 	grid.crate_spots.assign([Vector2i(20, 19), Vector2i(27, 25), Vector2i(17, 27), Vector2i(29, 19), Vector2i(9, 22), Vector2i(38, 22)])
 	_place_ruin_blocks(grid, [
 		Rect2i(4, 20, 3, 3), Rect2i(8, 20, 3, 3), Rect2i(37, 20, 3, 3), Rect2i(41, 20, 3, 3),
-		Rect2i(20, 12, 3, 2), Rect2i(25, 12, 3, 2), Rect2i(20, 33, 3, 2), Rect2i(25, 33, 3, 2),
+		Rect2i(20, 12, 3, 2), Rect2i(25, 12, 3, 2), Rect2i(26, 33, 3, 2), Rect2i(11, 36, 2, 3),
 		Rect2i(26, 5, 3, 3), Rect2i(37, 6, 3, 3), Rect2i(4, 34, 3, 3), Rect2i(8, 36, 3, 3)
 	])
 
@@ -578,6 +578,31 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			var dc_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
 			art.place_glb("city_datacenter_node", Transform3D(Basis.IDENTITY, dc_pos))
 			art.part("lamp_pool", dc_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.8, 1.0, 4.8), Color("#4fe8ff"))
+	elif mid == "mkad_highway":
+		for i in grid.metro_cells.size():
+			var chk_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
+			art.place_glb("mkad_checkpoint_post", Transform3D(Basis.IDENTITY, chk_pos))
+			art.part("lamp_pool", chk_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.4, 1.0, 4.4), Color("#ffc468"))
+		# 4 MKAD overhead motorway gantries across the 4-cell highway arms
+		var gantry_specs: Array = [
+			[15.0, 23.0, 0.0],
+			[32.0, 23.0, 0.0],
+			[23.5, 17.0, PI * 0.5],
+			[23.5, 30.0, PI * 0.5]
+		]
+		for gs: Array in gantry_specs:
+			var gpos := Vector3(float(gs[0]) * step - half, 0.0, float(gs[1]) * step - half)
+			art.place_glb("mkad_highway_gantry", Transform3D(Basis(Vector3.UP, float(gs[2])), gpos))
+		# Parked logistics semi-trucks outside walkable lanes & AI base sites
+		var truck_specs: Array = [
+			[19.5, 4.4, PI * 0.5],
+			[22.4, 4.4, -PI * 0.5],
+			[1.7, 17.0, PI * 0.5],
+			[46.3, 30.0, -PI * 0.5]
+		]
+		for ts: Array in truck_specs:
+			var tpos := Vector3(float(ts[0]) * step - half, 0.0, float(ts[1]) * step - half)
+			art.place_glb("mkad_semi_truck", Transform3D(Basis(Vector3.UP, float(ts[2])), tpos))
 	else:
 		for i in grid.metro_cells.size():
 			DistrictArt._metro(art, grid, i)
@@ -691,10 +716,14 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.box(c + Vector3(-2.6, 10.6, 0), Vector3(2.4, 1.1, 1.3), Color("#63666b"))
 			"zil_hall":
 				DistrictArt._factory_hall(art, 7.2, 5.2, 17)
-			"mkad_ikea", "mkad_warehouse":
-				# Giant blue-and-yellow industrial logistics hangars + tanker trucks
-				var is_blue := lname == "mkad_ikea"
-				art.box(c + Vector3(0, 2.4, 0), Vector3(10.8, 4.8, 6.8), Color("#1b5ca8") if is_blue else Color("#4a5866"))
+			"mkad_ikea":
+				art.place_glb("mkad_ikea_hangar", Transform3D(Basis.IDENTITY, c))
+			"mkad_secret_lab":
+				art.place_glb("mkad_secret_lab", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(13.8, 1.0, 9.6), Color("#52ff9a"))
+			"mkad_warehouse":
+				# Fallback generic warehouse hangar
+				art.box(c + Vector3(0, 2.4, 0), Vector3(10.8, 4.8, 6.8), Color("#4a5866"))
 				art.box(c + Vector3(0, 4.2, 0), Vector3(11.0, 0.8, 7.0), Color("#f2c629"))
 				art.part("city_lamp", c + Vector3(0, 2.8, 3.45), Vector3(5.2, 0.65, 0.1), Color("#ffe169"))
 			"vdnh_arch":

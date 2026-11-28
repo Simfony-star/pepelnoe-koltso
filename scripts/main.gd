@@ -103,6 +103,13 @@ var mission_timer_left := -1.0
 var mission_timer_mode := ""
 var mission_timer_box: Panel
 var mission_timer_label: Label
+var mission_lab_mode := false
+var secret_lab_pos := Vector3.ZERO
+var secret_lab_cell := Vector2i(-1, -1)
+var secret_lab_progress := 0.0
+var secret_lab_captured := false
+var _secret_lab_notified := false
+const SECRET_LAB_CAPTURE_S := 6.0
 var pvp_mode := false
 var pvp_is_host := true
 var local_team := 0
@@ -360,6 +367,17 @@ func _ready() -> void:
 				break
 	if not m_cfg.is_empty() and not pvp_mode:
 		mission_scouts_target = int(m_cfg.get("scouts_target", 0))
+	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("secret_lab"):
+		mission_lab_mode = true
+		var lcfg: Dictionary = m_cfg.get("secret_lab", {})
+		if grid.landmark_plots.has("mkad_secret_lab"):
+			var lp: Rect2i = grid.landmark_plots["mkad_secret_lab"]
+			secret_lab_pos = grid.cell_center(lp.position) + Vector3(lp.size.x - 1, 0, lp.size.y - 1) * (DistrictGrid.STEP * 0.5)
+		else:
+			secret_lab_pos = grid.cell_center(Vector2i(lcfg.get("cell", Vector2i(21, 37))))
+		secret_lab_cell = grid.world_to_cell(secret_lab_pos)
+		for g_entry: Array in lcfg.get("guards", []):
+			combat._spawn(str(g_entry[0]), 1, combat._nearest_free_cell(g_entry[1]))
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("jammers"):
 		mission_sabotage_mode = true
 		for jcfg: Dictionary in m_cfg.get("jammers", []):
@@ -1154,6 +1172,8 @@ func advance_match(delta: float) -> void:
 		ambient_life.advance(delta)
 	if mission_spec_op_mode and not pvp_mode:
 		_advance_spec_op(delta)
+	if mission_lab_mode and not pvp_mode:
+		_advance_secret_lab(delta)
 	_check_outcome()
 
 func _report_contact() -> void:
@@ -1193,6 +1213,9 @@ func _sync_spec_op_markers() -> void:
 		tactics.spec_op_pow_pos = spec_op_pow_pos
 		tactics.spec_op_vault_active = mission_spec_op_mode and not spec_op_vault_found
 		tactics.spec_op_vault_pos = spec_op_vault_pos
+		tactics.secret_lab_active = mission_lab_mode and not secret_lab_captured
+		tactics.secret_lab_pos = secret_lab_pos
+		tactics.secret_lab_progress = secret_lab_progress
 	if is_instance_valid(panel) and is_instance_valid(panel.radar):
 		var mk: Array[Dictionary] = []
 		if mission_spec_op_mode:
@@ -1200,8 +1223,53 @@ func _sync_spec_op_markers() -> void:
 				mk.append({"pos": spec_op_pow_pos, "color": Color("#4ae08a"), "pulse": false})
 			if not spec_op_vault_found:
 				mk.append({"pos": spec_op_vault_pos, "color": Color("#ffd95e"), "pulse": true})
+		elif mission_lab_mode and not secret_lab_captured:
+			mk.append({"pos": secret_lab_pos, "color": Color("#52ff9a"), "pulse": true})
 		panel.radar.spec_op_markers = mk
 		panel.radar.queue_redraw()
+
+
+func _advance_secret_lab(delta: float) -> void:
+	if secret_lab_captured or not is_instance_valid(combat):
+		return
+	var f_cnt := 0
+	var e_cnt := 0
+	for u: Dictionary in combat.units.values():
+		var d: float = Vector3(u.pos).distance_to(secret_lab_pos)
+		if int(u.team) == local_team:
+			if d <= 9.2:
+				f_cnt += 1
+		elif d <= 10.5:
+			e_cnt += 1
+	if f_cnt > 0 and e_cnt == 0:
+		if not _secret_lab_notified:
+			_secret_lab_notified = true
+			if is_instance_valid(panel):
+				panel.show_message("Начат захват секретной лаборатории БД-14! Удержите периметр 6 с!")
+		secret_lab_progress = minf(1.0, secret_lab_progress + delta / SECRET_LAB_CAPTURE_S)
+		if secret_lab_progress >= 1.0 - 0.0001:
+			secret_lab_captured = true
+			objectives_done["primary_goal"] = true
+			if is_instance_valid(troops) and is_instance_valid(troops.effects):
+				troops.effects.spawn_crate_pickup(secret_lab_pos, "rank")
+				troops.effects.spawn_emp_dome(secret_lab_pos, 6.5)
+			if is_instance_valid(tactics):
+				tactics.add_popup(secret_lab_pos + Vector3.UP * 2.4, "СЕКРЕТНАЯ ЛАБА ЗАХВАЧЕНА!", Color("#52ff9a"))
+			if is_instance_valid(hud):
+				hud.add_feed("Секретная лаборатория БД-14 захвачена! Флешка расшифрована!", Color("#52ff9a"), "uber")
+			if is_instance_valid(sound):
+				sound.play("ready", -4.0)
+			_sync_spec_op_markers()
+			_refresh_objectives()
+			_trigger_match_end(true)
+			return
+	elif f_cnt == 0:
+		secret_lab_progress = maxf(0.0, secret_lab_progress - delta * 0.14)
+		if secret_lab_progress <= 0.01:
+			_secret_lab_notified = false
+	if is_instance_valid(tactics):
+		tactics.secret_lab_progress = secret_lab_progress
+		tactics.secret_lab_contested = (f_cnt > 0 and e_cnt > 0)
 
 
 func _advance_spec_op(delta: float) -> void:
@@ -1319,6 +1387,9 @@ func _check_outcome() -> void:
 			return
 		if _all_primary_objectives_done():
 			_trigger_match_end(true)
+		return
+	if mission_lab_mode and not pvp_mode and secret_lab_captured:
+		_trigger_match_end(true)
 		return
 	if campaign_mission_id == "f7" and not pvp_mode:
 		if not player:
@@ -1833,6 +1904,10 @@ func _update_mission_timer_ui() -> void:
 		var ss := total_s % 60
 		if mission_timer_mode == "defense":
 			mission_timer_label.text = "ОБОРОНА ПОЗИЦИЙ · %02d:%02d" % [mm, ss]
+		elif mission_lab_mode:
+			mission_timer_label.text = "ЗАЧИСТКА ЛАБЫ · %02d:%02d" % [mm, ss]
+			if total_s <= 60:
+				mission_timer_label.add_theme_color_override("font_color", Color("#ff7966"))
 		else:
 			mission_timer_label.text = "ДЕДЛАЙН МИССИИ · %02d:%02d" % [mm, ss]
 			if total_s <= 60:
@@ -1846,7 +1921,7 @@ func _primary_hud_text() -> String:
 		"commando":
 			return "Осн.: Прорваться и уничтожить штаб"
 		"timed":
-			return "Осн.: Уничтожить базу до конца таймера"
+			return "Осн.: Захватить лабу или снести базу" if mission_lab_mode else "Осн.: Уничтожить базу до конца таймера"
 		"defense":
 			return "Осн.: Удержать позиции до конца таймера"
 		"finale":
@@ -2203,10 +2278,11 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	var mid_m: String = str(grid.map_id) if is_instance_valid(grid) else ""
 	var is_5g: bool = mid_m == "patriki"
 	var is_dc: bool = mid_m == "moscow_city"
+	var is_mkad: bool = mid_m == "mkad_highway"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if not mission_spec_op_mode:
-		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else "МЕТРО +5/с")
-		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else "МЕТРО ПОТЕРЯНО")
+		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else "МЕТРО +5/с"))
+		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else "МЕТРО ПОТЕРЯНО"))
 		tactics.add_popup(pos + Vector3.UP * 1.5, pop_gain if mine else pop_lost, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if is_instance_valid(sound): sound.play("ready" if mine else "alert", -6.0)
 	if grid.is_underground:
@@ -2258,7 +2334,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if mine and not pvp_mode and not objectives_done.metro:
 		objectives_done.metro = true
 		economy.deliver(0, 150, pos)
-		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else "Задача выполнена: Станция метро захвачена (+150 кр.)!")
+		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else "Задача выполнена: Станция метро захвачена (+150 кр.)!"))
 		if is_instance_valid(campaign_director):
 			campaign_director.on_metro_captured()
 
@@ -2717,6 +2793,7 @@ func choose_cell(cell: Vector2i) -> void:
 			"zil_crane": "Башенный кран ЗИЛа · поднимает цены на стройматериалы",
 			"zil_hall": "Цех ЗИЛа · внутри чинят каршеринги синей изолентой",
 			"mkad_ikea": "Гипермаркет у МКАДа · выход только через отдел штор",
+			"mkad_secret_lab": "Секретная лаборатория БД-14 · сервер расшифровки флешки учёного",
 			"mkad_warehouse": "Склад-терминал МКАДа · всё на палетах и накладных",
 			"vdnh_arch": "Арка ВДНХ · вход по QR-коду с прошлого года",
 			"vdnh_fountain": "Фонтан «Дружба тарифов» · бьёт прямо по кошельку",

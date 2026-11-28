@@ -587,10 +587,30 @@ func _run_all() -> void:
 	d_z3.queue_free()
 	await process_frame
 
-	# 5d. Z4 (MKAD Timed): Timer expiration ends in defeat + MapEvents + Radio offset + Destructible biome sign + Landmark click
+	# 5d. Z4 (MKAD Timed + Secret Lab Dual Victory): Timer expiration ends in defeat, Secret Lab capture OR Enemy Base wipe wins, 5 MKAD GLBs, Alisa return + radio script
 	var d_z4 := _spawn_district(0, 1, "z4")
 	await process_frame
 	assert(d_z4.mission_timer_mode == "timed" and d_z4.mission_timer_left > 475.0 and d_z4.mission_timer_left <= 480.0, "Z4 must init 480s timed clock")
+	assert(d_z4.mission_lab_mode and d_z4.tactics.secret_lab_active, "Z4 must enable Secret Lab capture objective")
+	for glb_mkad: String in [
+		"res://assets/models/mkad_secret_lab.glb",
+		"res://assets/models/mkad_ikea_hangar.glb",
+		"res://assets/models/mkad_highway_gantry.glb",
+		"res://assets/models/mkad_semi_truck.glb",
+		"res://assets/models/mkad_checkpoint_post.glb"
+	]:
+		assert(ResourceLoader.exists(glb_mkad), "Missing MKAD GLB: " + glb_mkad)
+	for mkad_node: String in [
+		"District_mkad_secret_lab",
+		"District_mkad_ikea_hangar",
+		"District_mkad_highway_gantry",
+		"District_mkad_semi_truck",
+		"District_mkad_checkpoint_post"
+	]:
+		assert(d_z4.get_node_or_null("Scenery/" + mkad_node) is MultiMeshInstance3D, "Z4 Scenery missing MultiMeshInstance3D " + mkad_node)
+	assert(d_z4.get_node_or_null("Scenery/District_moscow_metro") == null, "Z4 MKAD must replace metro pavilions with checkpoint posts")
+	var m_z4 := CampaignData.get_mission("z4")
+	assert("alisa" in m_z4.cast and m_z4.radio_script.has("intro") and m_z4.radio_script.has("act3") and m_z4.radio_script.has("on_factory"), "Z4 must return Alisa to cast and define full radio_script")
 	assert(is_instance_valid(d_z4.campaign_radio) and is_equal_approx(d_z4.campaign_radio.top_offset, 64.0), "Timed mission radio must offset below timer panel")
 	var ikea_cell: Vector2i = d_z4.grid.landmark_plots["mkad_ikea"].position
 	d_z4.fog.add_reveal(d_z4.grid.cell_center(ikea_cell), 3, 5.0)
@@ -608,7 +628,45 @@ func _run_all() -> void:
 	assert(d_z4.match_ending and not d_z4.match_end_won and _ended_count == 0, "Z4 defeat must wait 3s outro delay")
 	d_z4.advance_match(3.2)
 	assert(_ended_count == 1 and not _last_won, "Z4 timer expiration must end in defeat")
+	d_z4.sound.silence()
 	d_z4.queue_free()
+	await process_frame
+
+	# Z4 Dual Victory A: Capturing Secret Lab wins before timer expires
+	var d_z4_lab := _spawn_district(0, 1, "z4")
+	await process_frame
+	for eid_z4 in d_z4_lab.combat.units.keys():
+		var eu_z4: Dictionary = d_z4_lab.combat.units[eid_z4]
+		if int(eu_z4.team) == 1 and Vector3(eu_z4.pos).distance_to(d_z4_lab.secret_lab_pos) <= 15.0:
+			d_z4_lab.combat.units.erase(eid_z4)
+	for uid_z4 in d_z4_lab.combat.units.keys():
+		var pu_z4: Dictionary = d_z4_lab.combat.units[uid_z4]
+		if int(pu_z4.team) == 0:
+			pu_z4.pos = d_z4_lab.secret_lab_pos + Vector3(0.0, 0.0, -5.0)
+			pu_z4.order = "hold"
+			pu_z4.job = "idle"
+			break
+	_ended_count = 0
+	for _lstep in 14:
+		d_z4_lab.advance_match(0.5)
+	assert(d_z4_lab.secret_lab_captured and d_z4_lab.match_ending and d_z4_lab.match_end_won and _ended_count == 0, "Z4 capturing Secret Lab must start victory outro")
+	d_z4_lab.advance_match(3.2)
+	assert(_ended_count == 1 and _last_won, "Z4 capturing Secret Lab must win after 3s outro delay")
+	d_z4_lab.sound.silence()
+	d_z4_lab.queue_free()
+	await process_frame
+
+	# Z4 Dual Victory B: Destroying Enemy Base also wins before timer expires
+	var d_z4_base := _spawn_district(0, 1, "z4")
+	await process_frame
+	for bid_z4 in d_z4_base.economy.buildings.keys():
+		if int(d_z4_base.economy.buildings[bid_z4].team) == 1:
+			d_z4_base.economy.remove_building(bid_z4)
+	_ended_count = 0
+	d_z4_base._check_outcome()
+	assert(d_z4_base.match_ending and d_z4_base.match_end_won, "Z4 destroying enemy base must also trigger victory")
+	d_z4_base.sound.silence()
+	d_z4_base.queue_free()
 	await process_frame
 
 	# 5d. Z5 (Ostankino Defense): Rain storm + defense mode + timer survival victory

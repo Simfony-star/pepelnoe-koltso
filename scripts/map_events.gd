@@ -33,7 +33,8 @@ func setup(map: Node, econ: Node, sim: Node) -> void:
 	next_event_at = 95.0
 	event_seq = 0
 	_clear_convoy()
-	convoy_scene = load("res://assets/models/moscow_electrobus.glb") as PackedScene
+	var is_mkad := is_instance_valid(grid) and str(grid.get("map_id")) == "mkad_highway"
+	convoy_scene = load("res://assets/models/mkad_semi_truck.glb" if is_mkad else "res://assets/models/moscow_electrobus.glb") as PackedScene
 
 
 func advance(dt: float) -> void:
@@ -96,8 +97,9 @@ func _trigger_next_event() -> void:
 func _spawn_convoy() -> void:
 	_clear_convoy()
 	var is_patriki := is_instance_valid(grid) and str(grid.get("map_id")) == "patriki"
-	var start_c := _open_near(Vector2i(43, 12) if is_patriki else Vector2i(44, 14))
-	var end_c := _open_near(Vector2i(4, 12) if is_patriki else Vector2i(4, 15))
+	var is_mkad := is_instance_valid(grid) and str(grid.get("map_id")) == "mkad_highway"
+	var start_c := _open_near(Vector2i(43, 12) if is_patriki else (Vector2i(43, 16) if is_mkad else Vector2i(44, 14)))
+	var end_c := _open_near(Vector2i(4, 12) if is_patriki else (Vector2i(4, 16) if is_mkad else Vector2i(4, 15)))
 	convoy_path = grid.find_path(grid.cell_center(start_c), grid.cell_center(end_c))
 	if convoy_path.size() < 2:
 		var fb_spot: Vector2i = (grid.crate_spots[0] if is_instance_valid(grid) and not (grid.crate_spots as Array).is_empty() else Vector2i(14, 14))
@@ -110,7 +112,7 @@ func _spawn_convoy() -> void:
 	convoy_node.name = "LithiumConvoy"
 	if convoy_scene != null:
 		var m := convoy_scene.instantiate() as Node3D
-		m.position.y = 0.36
+		m.position.y = 0.0 if is_mkad else 0.36
 		convoy_node.add_child(m)
 	var beacon := MeshInstance3D.new()
 	var sphere := SphereMesh.new()
@@ -121,11 +123,11 @@ func _spawn_convoy() -> void:
 	mat.albedo_color = Color("#ffd95e")
 	sphere.material = mat
 	beacon.mesh = sphere
-	beacon.position.y = 2.05
+	beacon.position.y = 3.05 if is_mkad else 2.05
 	convoy_node.add_child(beacon)
 	convoy_node.position = convoy_pos
 	add_child(convoy_node)
-	var title := "КУРЬЕРСКИЙ ФУРГОН ПРОРВАЛСЯ НА БРОННУЮ · Перехватите (+300 кр.)!" if is_patriki else "ЭЛЕКТРОБУС М1 СБИЛСЯ С МАРШРУТА · Перехватите груз лития (+300 кр.)!"
+	var title := "КУРЬЕРСКИЙ ФУРГОН ПРОРВАЛСЯ НА БРОННУЮ · Перехватите (+300 кр.)!" if is_patriki else ("ФУРА С ЛИТИЕМ ПРОРВАЛАСЬ НА МКАД · Перехватите (+300 кр.)!" if is_mkad else "ЭЛЕКТРОБУС М1 СБИЛСЯ С МАРШРУТА · Перехватите груз лития (+300 кр.)!")
 	event_started.emit(title, convoy_pos, Color("#ffd95e"))
 
 

@@ -33,6 +33,10 @@ var spec_op_pow_active := false
 var spec_op_vault_pos := Vector3.ZERO
 var spec_op_vault_active := false
 var spec_op_terminals_mode := false
+var secret_lab_active := false
+var secret_lab_pos := Vector3.ZERO
+var secret_lab_progress := 0.0
+var secret_lab_contested := false
 
 func _ready() -> void:
 	_dmg_rng.seed = 918273
@@ -336,7 +340,8 @@ func _draw() -> void:
 		var mid_m: String = str(economy.grid.map_id) if (is_instance_valid(economy) and is_instance_valid(economy.grid)) else ""
 		var is_5g: bool = mid_m == "patriki"
 		var is_dc: bool = mid_m == "moscow_city"
-		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else "M")
+		var is_mkad: bool = mid_m == "mkad_highway"
+		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else "M"))
 		var rate_i: int = roundi(economy.metro_income_rate()) if is_instance_valid(economy) else 5
 		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else ("%s  ВРАГ" % prefix if own >= 0 else "%s  НЕЙТР." % prefix)
 		draw_rect(Rect2(mp - Vector2(32, 12), Vector2(64, 16)), Color(0.08, 0.13, 0.15, 0.86))
@@ -486,15 +491,31 @@ func _draw() -> void:
 					draw_rect(vbox, Color(0.11, 0.09, 0.05, 0.92))
 					draw_rect(vbox, Color(1.0, 0.82, 0.30, vpulse), false, 1.3)
 					draw_string(_font, vpx + Vector2(-75, -2), "УЧЁНЫЙ · ФЛЕШКА «ЕВА-015»", HORIZONTAL_ALIGNMENT_CENTER, 150, 9, Color("#ffe68a"))
+		if secret_lab_active:
+			var lw := secret_lab_pos + Vector3.UP * 5.2
+			if not camera.is_position_behind(lw):
+				var lpx := camera.unproject_position(lw).round()
+				if Rect2(Vector2.ZERO, size).has_point(lpx):
+					var lpulse := 0.74 + 0.26 * sin(float(Time.get_ticks_msec()) * 0.007)
+					var lcol := Color("#ff7966") if secret_lab_contested else Color(0.32, 1.0, 0.60, lpulse)
+					var ltxt := "БОЙ У ЛАБЫ · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ЗАХВАТ ЛАБЫ · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · СЕКРЕТНАЯ ЛАБА БД-14")
+					var lbox := Rect2(lpx + Vector2(-88, -15), Vector2(176, 17))
+					draw_rect(lbox, Color(0.05, 0.11, 0.09, 0.92))
+					draw_rect(lbox, lcol, false, 1.3)
+					draw_string(_font, lpx + Vector2(-85, -2), ltxt, HORIZONTAL_ALIGNMENT_CENTER, 170, 9, Color("#b8ffd8") if not secret_lab_contested else Color("#ffd2c8"))
+					if secret_lab_progress > 0.01:
+						draw_rect(Rect2(lpx + Vector2(-88, 5), Vector2(176, 3)), BACK)
+						draw_rect(Rect2(lpx + Vector2(-88, 5), Vector2(176.0 * clampf(secret_lab_progress, 0.0, 1.0), 3)), Color("#52ff9a"))
 	# Active Lithium Convoy badge
 	if is_instance_valid(events) and bool(events.convoy_active):
 		var cp: Vector3 = Vector3(events.convoy_pos) + Vector3.UP * 2.5
 		if not camera.is_position_behind(cp):
 			var cpx := camera.unproject_position(cp).round()
 			if Rect2(Vector2.ZERO, size).has_point(cpx) and _font != null:
+				var is_mkad_c := is_instance_valid(economy) and is_instance_valid(economy.grid) and str(economy.grid.map_id) == "mkad_highway"
 				draw_rect(Rect2(cpx - Vector2(50, 10), Vector2(100, 17)), Color(0.10, 0.12, 0.08, 0.90))
 				draw_rect(Rect2(cpx - Vector2(50, 10), Vector2(100, 17)), Color("#ffd95e"), false, 1.3)
-				draw_string(_font, cpx + Vector2(-48, 2), "ЭЛЕКТРОБУС +300", HORIZONTAL_ALIGNMENT_CENTER, 96, 10, Color("#ffd95e"))
+				draw_string(_font, cpx + Vector2(-48, 2), "ФУРА +300" if is_mkad_c else "ЭЛЕКТРОБУС +300", HORIZONTAL_ALIGNMENT_CENTER, 96, 10, Color("#ffd95e"))
 	for pop: Dictionary in popups:
 		var t := clampf(float(pop.age) / float(pop.life), 0.0, 1.0)
 		var wp: Vector3 = Vector3(pop.pos) + Vector3.UP * (t * float(pop.get("rise", 1.45)))
