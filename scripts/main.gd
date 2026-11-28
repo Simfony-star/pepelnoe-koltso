@@ -970,7 +970,7 @@ func _select_box(rect: Rect2, extend: bool) -> void:
 func _selection_changed() -> void:
 	pick_type = "unit" if not selected.is_empty() else ""
 	pick_id = selected[0] if not selected.is_empty() else -1
-	if pick_id >= 0 and pick_id != _last_voiced_id and is_instance_valid(sound) and is_instance_valid(combat):
+	if pick_id >= 0 and pick_id != _last_voiced_id and _poke_count < 3 and is_instance_valid(sound) and is_instance_valid(combat):
 		var sel_u: Dictionary = combat.units.get(pick_id, {})
 		if not sel_u.is_empty():
 			sound.play_unit_voice("select", int(sel_u.faction))
@@ -1557,6 +1557,8 @@ func _inspect(hit: Dictionary, extend: bool) -> void:
 					var acol := Color("#6ec8ff") if int(actor.get("faction", 0)) == 0 else Color("#ffd28a")
 					tactics.add_popup(Vector3(actor.pos) + Vector3.UP * 0.6, aphrase, acol)
 					troops.emote_unit(id, "angry")
+					if is_instance_valid(sound):
+						sound.play_unit_voice("poke", int(actor.get("faction", 0)))
 		if is_instance_valid(sound): sound.play("click", -8.0)
 		_selection_changed()
 	else:

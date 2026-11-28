@@ -256,7 +256,9 @@ func play_unit_voice(category: String, faction: int = 0) -> void:
 	if muted or sfx_volume <= 0.01 or not is_instance_valid(voice_player) or voice_streams.is_empty():
 		return
 	var now := Time.get_ticks_msec() * 0.001
-	if now < float(cooldowns.get("voice_unit", 0.0)) or now < float(cooldowns.get("voice_alert", 0.0)):
+	if now < float(cooldowns.get("voice_alert", 0.0)):
+		return
+	if category != "poke" and now < float(cooldowns.get("voice_unit", 0.0)):
 		return
 	var pool: Array[String] = []
 	if faction == 0:
@@ -265,12 +267,14 @@ func play_unit_voice(category: String, faction: int = 0) -> void:
 			"move": pool = ["syn_move_1", "syn_move_2", "syn_move_3"]
 			"attack": pool = ["syn_atk_1", "syn_atk_2"]
 			"ready": pool = ["syn_ready"]
+			"poke": pool = ["syn_poke_1", "syn_poke_2"]
 	else:
 		match category:
 			"select": pool = ["ord_sel_1", "ord_sel_2"]
 			"move": pool = ["ord_move_1", "ord_move_2"]
 			"attack": pool = ["ord_atk_1", "ord_atk_2"]
 			"ready": pool = ["ord_ready"]
+			"poke": pool = ["ord_poke_1", "ord_poke_2"]
 	var avail: Array[String] = []
 	for k: String in pool:
 		if voice_streams.has(k):
@@ -278,9 +282,9 @@ func play_unit_voice(category: String, faction: int = 0) -> void:
 	if avail.is_empty():
 		return
 	var pick := avail[_rng.randi_range(0, avail.size() - 1)]
-	cooldowns["voice_unit"] = now + 2.4
+	cooldowns["voice_unit"] = now + (2.0 if category == "poke" else 2.4)
 	voice_player.stream = voice_streams[pick]
-	voice_player.volume_db = -5.5 + linear_to_db(sfx_volume)
+	voice_player.volume_db = (-4.5 if category == "poke" else -5.5) + linear_to_db(sfx_volume)
 	voice_player.pitch_scale = 1.0
 	voice_player.play()
 
@@ -303,8 +307,8 @@ func play_alert_voice(key: String) -> void:
 func _build_streams() -> void:
 	voice_streams.clear()
 	for vk: String in [
-		"syn_sel_1", "syn_sel_2", "syn_sel_3", "syn_move_1", "syn_move_2", "syn_move_3", "syn_atk_1", "syn_atk_2", "syn_ready",
-		"ord_sel_1", "ord_sel_2", "ord_move_1", "ord_move_2", "ord_atk_1", "ord_atk_2", "ord_ready",
+		"syn_sel_1", "syn_sel_2", "syn_sel_3", "syn_move_1", "syn_move_2", "syn_move_3", "syn_atk_1", "syn_atk_2", "syn_ready", "syn_poke_1", "syn_poke_2",
+		"ord_sel_1", "ord_sel_2", "ord_move_1", "ord_move_2", "ord_atk_1", "ord_atk_2", "ord_ready", "ord_poke_1", "ord_poke_2",
 		"alert_attack", "alert_building", "alert_lowpower", "alert_crate"
 	]:
 		var vp := "res://assets/audio/voices/%s.ogg" % vk

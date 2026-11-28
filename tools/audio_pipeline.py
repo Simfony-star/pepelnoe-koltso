@@ -102,17 +102,50 @@ def cmd_to_ogg(inp: str, out: str, bitrate: str) -> int:
     return 0
 
 
-def cmd_voice_radio(inp: str, out: str) -> int:
-    ffmpeg = resolve_tool("ffmpeg")
-    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    af = (
+VOICE_STYLES = {
+    "clean": (
         "silenceremove=start_periods=1:start_threshold=-45dB,"
         "highpass=f=110,lowpass=f=6800,"
         "equalizer=f=2200:t=q:w=1.2:g=2.5,"
         "acompressor=threshold=-18dB:ratio=2.4:attack=10:release=80,"
         "loudnorm=I=-17:TP=-1.5,"
         "apad=pad_dur=0.06"
-    )
+    ),
+    "zoomer": (
+        "silenceremove=start_periods=1:start_threshold=-45dB,"
+        "rubberband=pitch=1.18:tempo=1.02:formant=shifted:pitchq=quality,"
+        "highpass=f=140,lowpass=f=7200,"
+        "equalizer=f=2600:t=q:w=1.1:g=3.0,"
+        "acompressor=threshold=-18dB:ratio=2.6:attack=8:release=70,"
+        "loudnorm=I=-17:TP=-1.5,"
+        "apad=pad_dur=0.06"
+    ),
+    "streamer": (
+        "silenceremove=start_periods=1:start_threshold=-45dB,"
+        "rubberband=pitch=1.10:tempo=1.02:formant=shifted:pitchq=quality,"
+        "highpass=f=130,lowpass=f=7200,"
+        "equalizer=f=2500:t=q:w=1.2:g=2.8,"
+        "acompressor=threshold=-18dB:ratio=2.5:attack=8:release=70,"
+        "loudnorm=I=-17:TP=-1.5,"
+        "apad=pad_dur=0.06"
+    ),
+    "zhek": (
+        "silenceremove=start_periods=1:start_threshold=-45dB,"
+        "rubberband=pitch=0.83:tempo=0.98:formant=shifted:pitchq=quality,"
+        "highpass=f=90,lowpass=f=5800,"
+        "equalizer=f=170:t=q:w=1.0:g=3.5,"
+        "equalizer=f=1800:t=q:w=1.3:g=2.0,"
+        "acompressor=threshold=-18dB:ratio=2.8:attack=10:release=80,"
+        "loudnorm=I=-17:TP=-1.5,"
+        "apad=pad_dur=0.06"
+    ),
+}
+
+
+def cmd_voice_radio(inp: str, out: str, style: str = "clean") -> int:
+    ffmpeg = resolve_tool("ffmpeg")
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    af = VOICE_STYLES.get(style, VOICE_STYLES["clean"])
     cmd = [
         ffmpeg,
         "-y",
@@ -141,14 +174,15 @@ def main() -> int:
     ap.add_argument("--audit", action="store_true", help="Audit all audio under assets/ without modifying files")
     ap.add_argument("--to-ogg", nargs=2, metavar=("INPUT", "OUTPUT"), help="Convert + loudnorm audio to OGG Vorbis")
     ap.add_argument("--bitrate", default="96k", help="Target OGG bitrate (default: 96k)")
-    ap.add_argument("--voice-radio", nargs=2, metavar=("INPUT", "OUTPUT"), help="Apply military radio EQ + loudnorm to OGG")
+    ap.add_argument("--voice-radio", nargs=2, metavar=("INPUT", "OUTPUT"), help="Apply character EQ + loudnorm to OGG")
+    ap.add_argument("--style", choices=sorted(VOICE_STYLES.keys()), default="clean", help="Voice character EQ preset")
     args = ap.parse_args()
     if args.audit:
         return cmd_audit(ASSETS_DIR)
     if args.to_ogg:
         return cmd_to_ogg(args.to_ogg[0], args.to_ogg[1], args.bitrate)
     if args.voice_radio:
-        return cmd_voice_radio(args.voice_radio[0], args.voice_radio[1])
+        return cmd_voice_radio(args.voice_radio[0], args.voice_radio[1], style=args.style)
     ap.print_help()
     return 1
 
