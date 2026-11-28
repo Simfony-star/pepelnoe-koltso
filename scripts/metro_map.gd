@@ -318,14 +318,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		_build_metro_train(art, grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0))
 		for lz in [19, 23, 27]:
 			var lp: Vector3 = grid.cell_center(Vector2i(24, lz))
-			art.part("city_lamp", lp + Vector3(0.0, 3.1, 0.0), Vector3(0.85, 0.24, 0.85), Color("#ffe19c"))
 			art.part("lamp_pool", lp + Vector3(0.0, 0.05, 0.0), Vector3(7.5, 1.0, 7.5), Color("#ffc468"))
-			# Ornate multi-globe bronze Komsomolskaya chandelier fixture
-			art.box(lp + Vector3(0.0, 3.25, 0.0), Vector3(1.65, 0.12, 1.65), Color("#6e5328"))
-			for ci in 6:
-				var ang := float(ci) * TAU / 6.0
-				var gp := lp + Vector3(cos(ang) * 0.72, 3.05, sin(ang) * 0.72)
-				art.part("city_lamp", gp, Vector3(0.24, 0.24, 0.24), Color("#fff0b8"))
 		# Classic oak-and-iron Moscow Metro platform benches against marble columns
 		for b_cell: Vector2i in [Vector2i(22, 19), Vector2i(27, 19), Vector2i(22, 27), Vector2i(27, 27)]:
 			var bz := 0.72 if b_cell.y == 19 else -0.72
@@ -413,42 +406,67 @@ static func _build_metro_train(art: DistrictArt.Pieces, center: Vector3) -> void
 
 
 static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: Node) -> void:
-	# 1. Grand entry escalator & controller booth ("stakan") in NW lobby
-	art.place_glb("metro_escalator", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(5, 1)) + Vector3(0.0, 0.0, -0.25)))
-	art.place_glb("metro_controller_booth", Transform3D(Basis(Vector3.UP, -0.35), grid.cell_center(Vector2i(8, 2)) + Vector3(0.4, 0.0, -0.30)))
-	art.place_glb("metro_controller_booth", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(21, 17)) + Vector3(-0.35, 0.0, -0.35)))
+	# Zone 1 - Functional Entry Vestibule (1..13, 1..12):
+	#   1 escalator, 1 controller booth ("stakan") tucked tightly beside the foot,
+	#   2 wall-to-wall turnstile checkpoints with side guardrails, and 1 SW vent grille.
+	art.place_glb("metro_escalator", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(5, 1)) + Vector3(0.0, 0.0, -0.15)))
+	art.place_glb("metro_controller_booth", Transform3D(Basis(Vector3.UP, -0.55), grid.cell_center(Vector2i(7, 2)) + Vector3(0.25, 0.0, -0.55)))
 
-	# 2. Automatic turnstile checkpoints (keeping walkable corridor gaps clear)
-	for tz: int in [4, 5, 7]:
-		art.place_glb("metro_turnstile_gate", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(Vector2i(13, tz)) + Vector3(0.70, 0.0, 0.0)))
-	for tx: int in [5, 6, 8]:
-		art.place_glb("metro_turnstile_gate", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(tx, 12)) + Vector3(0.0, 0.0, 0.70)))
+	# East passage continuous wall-to-wall turnstile line (x=13, z=4..7, 6 units + guardrails)
+	var east_mid: Vector3 = grid.cell_center(Vector2i(13, 5)) + Vector3(0.65, 0.0, 1.0)
+	for ti in 6:
+		var z_off := -3.1 + float(ti) * 1.24
+		art.place_glb("metro_turnstile_gate", Transform3D(Basis(Vector3.UP, PI * 0.5), east_mid + Vector3(0.0, 0.0, z_off)))
+	for gr_z: float in [-3.85, 3.85]:
+		art.box(east_mid + Vector3(0.0, 0.55, gr_z), Vector3(0.10, 0.92, 0.45), Color("#5c6872"))
 
-	# 3. Novoslobodskaya-inspired backlit stained-glass panels flush on North and West walls
-	for nsg: Vector2i in [Vector2i(10, 0), Vector2i(12, 0), Vector2i(22, 16), Vector2i(25, 16), Vector2i(28, 16), Vector2i(37, 34), Vector2i(41, 34), Vector2i(45, 34)]:
+	# South-West passage continuous wall-to-wall turnstile line (x=5..8, z=12, 6 units + guardrails)
+	var sw_mid: Vector3 = grid.cell_center(Vector2i(6, 12)) + Vector3(1.0, 0.0, 0.65)
+	for ti in 6:
+		var x_off := -3.1 + float(ti) * 1.24
+		art.place_glb("metro_turnstile_gate", Transform3D(Basis.IDENTITY, sw_mid + Vector3(x_off, 0.0, 0.0)))
+	for gr_x: float in [-3.85, 3.85]:
+		art.box(sw_mid + Vector3(gr_x, 0.55, 0.0), Vector3(0.45, 0.92, 0.10), Color("#5c6872"))
+
+	# Terminal #1 floor power/control cable conduit anchored cleanly to the East wall
+	var t0_p: Vector3 = grid.cell_center(Vector2i(11, 10))
+	art.box(t0_p + Vector3(2.8, 0.03, 0.0), Vector3(4.2, 0.06, 0.24), Color("#1d262d"))
+	art.box(t0_p + Vector3(2.8, 0.065, 0.0), Vector3(4.1, 0.02, 0.08), Color("#e0a628"))
+
+	# SW vestibule technical ventilation grille
+	art.place_glb("metro_vent_grille", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(Vector2i(0, 10)) + Vector3(1.03, 0.65, 0.0)))
+
+	# Zone 2 - West Service Corridor (5..8, 13..31): pure engineering vents
+	for wv: Vector2i in [Vector2i(4, 15), Vector2i(4, 19), Vector2i(4, 26)]:
+		art.place_glb("metro_vent_grille", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(wv) + Vector3(1.03, 0.65, 0.0)))
+
+	# Zone 3 - Central Grand Hall "Komsomolskaya" (17..31, 17..30):
+	#   Symmetric North end-wall art gallery only (3 stained-glass bays + 2 colonnade-aligned sculptures)
+	for nsg: Vector2i in [Vector2i(20, 16), Vector2i(24, 16), Vector2i(29, 16)]:
 		var sp: Vector3 = grid.cell_center(nsg) + Vector3(0.0, 0.35, 1.03)
 		art.place_glb("metro_stained_glass", Transform3D(Basis.IDENTITY, sp))
 		art.part("lamp_pool", sp + Vector3(0.0, -0.31, 0.85), Vector3(2.8, 0.02, 2.8), Color("#80d8ff"))
-	for wsg: Vector2i in [Vector2i(0, 4), Vector2i(0, 8), Vector2i(16, 18), Vector2i(16, 24), Vector2i(16, 29)]:
-		var wp: Vector3 = grid.cell_center(wsg) + Vector3(1.03, 0.35, 0.0)
-		art.place_glb("metro_stained_glass", Transform3D(Basis(Vector3.UP, PI * 0.5), wp))
-		art.part("lamp_pool", wp + Vector3(0.85, -0.31, 0.0), Vector3(2.8, 0.02, 2.8), Color("#ffd278"))
+	for sc_x: int in [22, 27]:
+		art.place_glb("metro_sculpture_art", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(sc_x, 17)) + Vector3(0.0, 0.0, -0.55)))
 
-	# 4. Ploshchad Revolyutsii / Komsomolskaya bronze scout & dog sculptures + smalt mosaic niches
-	art.place_glb("metro_sculpture_art", Transform3D(Basis(Vector3.UP, -0.30), grid.cell_center(Vector2i(12, 2)) + Vector3(0.0, 0.0, -0.40)))
-	for sc_x: int in [23, 26]:
-		art.place_glb("metro_sculpture_art", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(sc_x, 17)) + Vector3(0.50, 0.0, -0.45)))
-
-	# 5. Cast-iron tunnel ventilation grilles + recessed floor vent grates
-	for nv: Vector2i in [Vector2i(15, 3), Vector2i(34, 19), Vector2i(38, 19)]:
+	# Zone 4 - East Service Tunnel & Secret Lab Bunker (32..47, 20..47):
+	for nv: Vector2i in [Vector2i(34, 19), Vector2i(38, 19)]:
 		art.place_glb("metro_vent_grille", Transform3D(Basis.IDENTITY, grid.cell_center(nv) + Vector3(0.0, 0.65, 1.03)))
-	for wv: Vector2i in [Vector2i(0, 11), Vector2i(4, 15), Vector2i(4, 19), Vector2i(4, 26), Vector2i(16, 10), Vector2i(16, 14), Vector2i(38, 26), Vector2i(33, 37)]:
-		art.place_glb("metro_vent_grille", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(wv) + Vector3(1.03, 0.65, 0.0)))
-	for fg: Vector2i in [Vector2i(15, 5), Vector2i(7, 16), Vector2i(35, 21)]:
+	for b_wv: Vector2i in [Vector2i(38, 26), Vector2i(33, 37), Vector2i(33, 41)]:
+		art.place_glb("metro_vent_grille", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(b_wv) + Vector3(1.03, 0.65, 0.0)))
+	for fg: Vector2i in [Vector2i(6, 17), Vector2i(35, 21)]:
 		var gp: Vector3 = grid.cell_center(fg)
 		art.box(gp + Vector3(0.0, 0.015, 0.0), Vector3(1.55, 0.03, 1.55), Color("#181e24"))
 		for gi in range(-2, 3):
 			art.box(gp + Vector3(0.0, 0.035, float(gi) * 0.28), Vector3(1.42, 0.02, 0.08), Color("#36404a"))
+
+	# Industrial Server Racks tucked against North Bunker wall (replacing decorative art in lab)
+	for sx: int in [36, 38, 44, 46]:
+		var rp: Vector3 = grid.cell_center(Vector2i(sx, 35)) + Vector3(0.0, 0.0, -0.45)
+		art.box(rp + Vector3(0.0, 1.05, 0.0), Vector3(1.15, 2.10, 0.72), Color("#182228"))
+		art.box(rp + Vector3(0.0, 1.05, 0.37), Vector3(0.95, 1.85, 0.04), Color("#10171c"))
+		art.part("city_lamp", rp + Vector3(-0.22, 1.65, 0.40), Vector3(0.32, 0.08, 0.04), Color("#4ef2e0"))
+		art.part("city_lamp", rp + Vector3(0.24, 1.45, 0.40), Vector3(0.26, 0.08, 0.04), Color("#ffd95e"))
 
 
 static func _build_tunnel_barricade(art: DistrictArt.Pieces, center: Vector3, extent: Vector2) -> void:
@@ -743,11 +761,12 @@ static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:
 		]
 	else:
 		signs = [
-			{"cell": Vector2i(11, 8), "yaw": 0.0, "txt": "ТРОЙКА НЕ ПРОШЛА\nПОПОЛНИТЕ БАЛАНС", "bg": Color("#132338"), "bd": Color("#4bb8ff"), "tc": Color("#f6eed9")},
-			{"cell": Vector2i(21, 16), "yaw": 0.0, "txt": "ПОЕЗД ДО ДЕДЛАЙНА\nОЖИДАНИЕ: 99 МИН", "bg": Color("#1d1614"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
-			{"cell": Vector2i(29, 16), "yaw": -0.35, "txt": "СЛУЖЕБНЫЙ СЕКТОР\nПРОХОД ПО ПРОПУСКАМ", "bg": Color("#14222a"), "bd": Color("#4ef2e0"), "tc": Color("#dff8ff")},
-			{"cell": Vector2i(36, 34), "yaw": 0.4, "txt": "НЕ ПРИСЛОНЯТЬСЯ!\nЗАВАРЕНО ОРДЕНОМ", "bg": Color("#181f24"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")}
+			{"cell": Vector2i(10, 0), "off": Vector3(0.0, 2.95, 0.92), "yaw": 0.0, "txt": "КОМСОМОЛЬСКАЯ\nК ПОЕЗДАМ И ПЕРЕХОДУ", "bg": Color("#132338"), "bd": Color("#4bb8ff"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(18, 16), "off": Vector3(0.0, 2.95, 0.92), "yaw": 0.0, "txt": "ПОЕЗД ДО ДЕДЛАЙНА\nОЖИДАНИЕ: 99 МИН", "bg": Color("#1d1614"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(36, 19), "off": Vector3(0.0, 2.95, 0.92), "yaw": 0.0, "txt": "СЛУЖЕБНЫЙ СЕКТОР\nПРОХОД ПО ПРОПУСКАМ", "bg": Color("#14222a"), "bd": Color("#4ef2e0"), "tc": Color("#dff8ff")},
+			{"cell": Vector2i(37, 34), "off": Vector3(0.0, 2.95, 0.92), "yaw": 0.0, "txt": "ЛАБОРАТОРИЯ ЕВА-015\nДОСТУП ЗАКРЫТ", "bg": Color("#181f24"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")}
 		]
 	for s: Dictionary in signs:
-		var pos: Vector3 = grid.cell_center(s.cell) + Vector3(0.0, 2.85, 0.0)
+		var off: Vector3 = s.get("off", Vector3(0.0, 2.85, 0.0))
+		var pos: Vector3 = grid.cell_center(s.cell) + off
 		HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, 3.2, 1.35, 64, 0.15)
