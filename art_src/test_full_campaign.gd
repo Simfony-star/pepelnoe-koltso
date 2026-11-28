@@ -419,7 +419,7 @@ func _run_all() -> void:
 	assert(is_equal_approx(float(d_z2.god_rays_mat.get_shader_parameter("ray_intensity")), 0.0), "Underground metro must keep God Rays off")
 	assert(d_z2.day_night.sun.light_energy <= 0.35, "Z2 must use dim artificial underground lighting instead of daylight sun")
 	var metro_lights := d_z2.get_node_or_null("Scenery/MetroLights")
-	assert(is_instance_valid(metro_lights) and metro_lights.get_child_count() == 8, "Z2 must place 8 zone-themed MetroLights OmniLight3D nodes")
+	assert(is_instance_valid(metro_lights) and metro_lights.get_child_count() == 5, "Z2 must place 5 WebGL2-budgeted zone-themed MetroLights OmniLight3D nodes")
 	var wall_posters := d_z2.get_node_or_null("Scenery/MetroWallPosters")
 	assert(is_instance_valid(wall_posters) and wall_posters.get_child_count() >= 7, "Z2 must mount wall posters and track station plaques")
 	var floor_marks := d_z2.get_node_or_null("Scenery/MetroFloorMarkings")

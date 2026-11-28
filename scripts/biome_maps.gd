@@ -274,7 +274,7 @@ static func _build_mkad_highway(grid: Node) -> void:
 
 	grid.metro_cells.assign([Vector2i(14, 12), Vector2i(24, 23), Vector2i(32, 33)])
 	grid.corridor_waypoints.assign([Vector2i(15, 22), Vector2i(23, 23), Vector2i(31, 22)])
-	grid.crate_spots.assign([Vector2i(20, 19), Vector2i(27, 25), Vector2i(17, 27), Vector2i(29, 19), Vector2i(9, 22), Vector2i(38, 22)])
+	grid.crate_spots.assign([Vector2i(20, 19), Vector2i(27, 25), Vector2i(17, 27), Vector2i(29, 19), Vector2i(9, 24), Vector2i(38, 24)])
 	_place_ruin_blocks(grid, [
 		Rect2i(4, 20, 3, 3), Rect2i(8, 20, 3, 3), Rect2i(37, 20, 3, 3), Rect2i(41, 20, 3, 3),
 		Rect2i(20, 12, 3, 2), Rect2i(25, 12, 3, 2), Rect2i(26, 33, 3, 2), Rect2i(11, 36, 2, 3),

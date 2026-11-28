@@ -1021,27 +1021,22 @@ static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void
 	var specs: Array = []
 	var atten := 1.15
 	if mid == "metro_komsomolskaya":
-		atten = 1.65
-		specs = [
-			{"cell": Vector2i(8, 5), "y": 2.75, "col": Color("#ffd48a"), "range": 12.5, "energy": 2.0},
-			{"cell": Vector2i(11, 10), "y": 2.55, "col": Color("#5ef2e6"), "range": 10.5, "energy": 1.8},
-			{"cell": Vector2i(10, 28), "y": 2.60, "col": Color("#ffb878"), "range": 11.5, "energy": 1.75},
-			{"cell": Vector2i(25, 18), "y": 2.90, "col": Color("#ffda96"), "range": 13.5, "energy": 2.25},
-			{"cell": Vector2i(20, 24), "y": 2.85, "col": Color("#ffe7b8"), "range": 13.0, "energy": 2.15},
-			{"cell": Vector2i(25, 26), "y": 2.85, "col": Color("#ffd180"), "range": 13.0, "energy": 2.0},
-			{"cell": Vector2i(39, 25), "y": 2.65, "col": Color("#8ee4ff"), "range": 11.5, "energy": 1.85},
-			{"cell": Vector2i(41, 41), "y": 2.80, "col": Color("#64ffe0"), "range": 13.5, "energy": 2.20}
-		]
-	elif mid == "metro_d6":
 		atten = 1.45
 		specs = [
-			{"cell": Vector2i(7, 7), "y": 3.4, "col": Color("#58ffa8"), "range": 14.0, "energy": 2.0},
-			{"cell": Vector2i(12, 10), "y": 3.2, "col": Color("#4ef2e0"), "range": 11.5, "energy": 1.8},
-			{"cell": Vector2i(7, 25), "y": 3.2, "col": Color("#ffb86c"), "range": 12.0, "energy": 1.75},
-			{"cell": Vector2i(24, 19), "y": 3.6, "col": Color("#58ffa8"), "range": 15.0, "energy": 2.2},
-			{"cell": Vector2i(24, 27), "y": 3.6, "col": Color("#4ef2e0"), "range": 15.0, "energy": 2.1},
-			{"cell": Vector2i(37, 22), "y": 3.3, "col": Color("#58ffa8"), "range": 13.0, "energy": 1.9},
-			{"cell": Vector2i(42, 41), "y": 3.8, "col": Color("#58ffa8"), "range": 16.5, "energy": 2.4}
+			{"cell": Vector2i(9, 7), "y": 2.85, "col": Color("#ffd48a"), "range": 16.5, "energy": 2.15},
+			{"cell": Vector2i(10, 28), "y": 2.75, "col": Color("#ffb878"), "range": 15.5, "energy": 1.9},
+			{"cell": Vector2i(23, 21), "y": 3.05, "col": Color("#ffe2a8"), "range": 18.5, "energy": 2.35},
+			{"cell": Vector2i(38, 25), "y": 2.80, "col": Color("#8ee4ff"), "range": 16.0, "energy": 2.0},
+			{"cell": Vector2i(41, 41), "y": 2.90, "col": Color("#64ffe0"), "range": 17.0, "energy": 2.25}
+		]
+	elif mid == "metro_d6":
+		atten = 1.35
+		specs = [
+			{"cell": Vector2i(9, 8), "y": 3.4, "col": Color("#58ffa8"), "range": 17.0, "energy": 2.1},
+			{"cell": Vector2i(7, 25), "y": 3.3, "col": Color("#ffb86c"), "range": 15.5, "energy": 1.9},
+			{"cell": Vector2i(24, 23), "y": 3.7, "col": Color("#58ffa8"), "range": 19.0, "energy": 2.35},
+			{"cell": Vector2i(37, 22), "y": 3.4, "col": Color("#4ef2e0"), "range": 16.5, "energy": 2.0},
+			{"cell": Vector2i(42, 41), "y": 3.8, "col": Color("#58ffa8"), "range": 18.0, "energy": 2.4}
 		]
 	else:
 		var base_col := Color("#80ff6e") if mid == "metro_gost74" else Color("#ffaa5c")
