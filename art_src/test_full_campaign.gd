@@ -854,16 +854,25 @@ func _run_all() -> void:
 	d_f7.queue_free()
 	await process_frame
 
-	# 5e-bis. Remaining 8 missions live scene + balance curve smoke verification
+	# 5e-bis. Remaining 8 missions live scene + balance curve + M5/M6 signature checks
 	for rem_id: String in ["z3", "z6", "m1", "m2", "m3", "m4", "m5", "m6"]:
 		var rm: Dictionary = CampaignData.get_mission(rem_id)
 		var rm_fac: int = int(rm.faction)
-		var rm_foe: int = 2 if rem_id == "m5" else (1 - rm_fac)
+		var rm_foe: int = 2 if rem_id in ["m5", "m6"] else (1 - rm_fac)
 		var d_rm := _spawn_district(rm_fac, rm_foe, rem_id)
 		await process_frame
 		var rm_bal: Dictionary = rm.get("balance", {})
 		assert(d_rm.economy.balances[0] == int(rm_bal.get("player_credits", 1100)), "Mission %s starting credits mismatch (%d)" % [rem_id, d_rm.economy.balances[0]])
 		assert(_team_unit_count(d_rm.combat, 0) >= 3, "Mission %s must spawn >= 3 starting player units" % rem_id)
+		if rem_id == "m5":
+			d_rm.economy.metro_points[0].owner = 0
+			d_rm.economy.metro_points[1].owner = 0
+			assert(is_equal_approx(d_rm._ostankino_hack_rate(), 1.45), "M5 MSU holding 2 beacons must boost timer to 1.45x")
+			d_rm._update_mission_timer_ui()
+			assert("999" in d_rm.mission_timer_label.text, "M5 timer label must show 999 TRLN gag")
+		elif rem_id == "m6":
+			assert(d_rm.mission_d6_core_id >= 0 and str(d_rm.economy.buildings[d_rm.mission_d6_core_id].kind) == "gost_breaker", "M6 must spawn destructible gost_breaker objective")
+			assert(float(d_rm.combat.ability_cd[0]) <= 0.01, "M6 must start with Artillery Strike Q ready")
 		d_rm.advance_match(0.5)
 		d_rm.sound.silence()
 		d_rm.queue_free()

@@ -346,11 +346,15 @@ func _draw() -> void:
 		var is_dc: bool = mid_m == "moscow_city"
 		var is_mkad: bool = mid_m == "mkad_highway"
 		var is_ost: bool = mid_m == "ostankino"
+		var is_msu: bool = mid_m == "msu_hills"
 		var is_d6: bool = mid_m == "metro_d6"
-		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else ("ЭФИР" if is_ost else ("Д-6" if is_d6 else "M"))))
+		var is_gost: bool = mid_m == "metro_gost74"
+		var is_mayak: bool = mid_m == "metro_mayakovskaya"
+		var is_krem: bool = mid_m == "kremlin_finale"
+		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else ("ЭФИР" if is_ost else ("МГУ" if is_msu else ("Д-6" if is_d6 else ("ГОСТ" if is_gost else ("ЩИТ" if is_mayak else ("МАЯК" if is_krem else "M"))))))))
 		var rate_i: int = roundi(economy.metro_income_rate()) if is_instance_valid(economy) else 5
 		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else ("%s  ВРАГ" % prefix if own >= 0 else "%s  НЕЙТР." % prefix)
-		var badge_w := 74.0 if prefix.length() > 3 else 64.0
+		var badge_w := 80.0 if prefix.length() >= 4 else (72.0 if prefix.length() == 3 else 64.0)
 		var half_bw := badge_w * 0.5
 		draw_rect(Rect2(mp - Vector2(half_bw, 12.0), Vector2(badge_w, 16.0)), Color(0.08, 0.13, 0.15, 0.86))
 		draw_rect(Rect2(mp - Vector2(half_bw, 12.0), Vector2(badge_w, 16.0)), col, false, 1.2)
@@ -361,6 +365,11 @@ func _draw() -> void:
 			var cap_c := ALLY if int(m.capturing_team) == int(economy.local_team) else FOE
 			draw_rect(Rect2(mp + Vector2(-half_bw, 6.0), Vector2(badge_w, 3.0)), BACK)
 			draw_rect(Rect2(mp + Vector2(-half_bw, 6.0), Vector2(badge_w * cap_p, 3.0)), cap_c)
+			var g_pos := Vector3(m.pos) + Vector3.UP * 0.25
+			if not camera.is_position_behind(g_pos):
+				var gp := camera.unproject_position(g_pos)
+				draw_arc(gp, 22.0, -PI * 0.5, -PI * 0.5 + TAU, 24, Color(0.05, 0.09, 0.12, 0.55), 3.0, true)
+				draw_arc(gp, 22.0, -PI * 0.5, -PI * 0.5 + TAU * cap_p, 24, cap_c, 3.2, true)
 	# Remaining harvest stock counters above explored resource deposit clusters
 	if is_instance_valid(economy) and is_instance_valid(economy.grid):
 		for cl: Dictionary in get_ore_clusters():

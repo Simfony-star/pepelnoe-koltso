@@ -170,6 +170,7 @@ var _touch_panning := false
 var touch_bar: Panel
 var touch_box_btn: Button
 var touch_ability_btn: Button
+var touch_mute_btn: Button
 
 var down_at := Vector2.ZERO
 var additive := false
@@ -1116,6 +1117,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			_handle_army_hotkey(event.keycode)
 			get_viewport().set_input_as_handled()
 			return
+		if event.keycode == KEY_M:
+			_toggle_master_mute()
+			get_viewport().set_input_as_handled()
+			return
 	if event.is_action_pressed("base_home"):
 		go_home()
 		get_viewport().set_input_as_handled()
@@ -1788,7 +1793,20 @@ func _enable_touch_mode() -> void:
 	var obj_p := $SurveyUI.get_node_or_null("ObjectivesPanel") as Control
 	if is_instance_valid(obj_p):
 		obj_p.scale = Vector2(0.86, 0.86)
+	# Mobile WebGL2 60fps boost: disable heavy post-FX god rays & tighten shadow range
+	if god_rays_mat != null:
+		god_rays_mat.set_shader_parameter("ray_intensity", 0.0)
+	if is_instance_valid($Sun):
+		$Sun.directional_shadow_max_distance = 52.0
 	_refresh_touch_bar()
+
+func _toggle_master_mute() -> void:
+	var muted := not AudioServer.is_bus_mute(0)
+	AudioServer.set_bus_mute(0, muted)
+	if is_instance_valid(touch_mute_btn):
+		touch_mute_btn.text = "ТИХО" if muted else "ЗВУК"
+		touch_mute_btn.modulate = Color("#ff8a65") if muted else Color.WHITE
+	_set_status("Звук выключен (M — вернуть)" if muted else "Звук включён", Color("#a8b8b4"))
 
 func _set_touch_box_mode(active: bool) -> void:
 	touch_box_mode = active
@@ -1812,7 +1830,7 @@ func _build_touch_bar() -> void:
 	touch_bar.anchor_top = 1.0
 	touch_bar.anchor_bottom = 1.0
 	touch_bar.offset_left = 12.0
-	touch_bar.offset_right = 548.0
+	touch_bar.offset_right = 610.0
 	touch_bar.offset_top = -90.0
 	touch_bar.offset_bottom = -42.0
 	var st := StyleBoxFlat.new()
@@ -1838,6 +1856,7 @@ func _build_touch_bar() -> void:
 		["СТОП", _touch_stop],
 		["ЭМИ", _begin_ability],
 		["СТРОЙКА", func() -> void: if is_instance_valid(panel): panel.visible = not panel.visible],
+		["ЗВУК", _toggle_master_mute],
 		["ДОМОЙ", go_home],
 		["МЕНЮ", func() -> void: _set_paused(not match_paused)]
 	]
@@ -1852,6 +1871,8 @@ func _build_touch_bar() -> void:
 			touch_box_btn = b
 		elif str(sp[0]) == "ЭМИ":
 			touch_ability_btn = b
+		elif str(sp[0]) == "ЗВУК":
+			touch_mute_btn = b
 
 	touch_bar.hide()
 	$SurveyUI.add_child(touch_bar)
