@@ -13,6 +13,7 @@ var rig_node: Node
 
 var current_energy := Vector4.ZERO
 var boss_phase := false
+var overdrive := false
 
 var _rings: Array[MeshInstance3D] = []
 var _ring_mats: Array[StandardMaterial3D] = []
@@ -101,6 +102,17 @@ func setup(env: WorldEnvironment, sun: DirectionalLight3D, bounce: DirectionalLi
 
 func set_boss_phase(active: bool) -> void:
 	boss_phase = active
+	if not active:
+		overdrive = false
+
+
+func set_overdrive(active: bool) -> void:
+	overdrive = active
+	if active and is_instance_valid(_lightning):
+		_lightning.light_color = Color("#ff88c8")
+		_flash = 1.0
+	elif is_instance_valid(_lightning):
+		_lightning.light_color = Color("#c8f0ff")
 
 
 func _refresh_spectrum_instance() -> void:
@@ -167,9 +179,9 @@ func _process(delta: float) -> void:
 		_beat = 1.0
 	_prev_bass = lerpf(_prev_bass, bass, clampf(delta * 10.0, 0.0, 1.0))
 
-	if high > 0.72 and _flash_cd <= 0.0:
+	if high > (0.58 if overdrive else 0.72) and _flash_cd <= 0.0:
 		_flash = 1.0
-		_flash_cd = 1.4 if boss_phase else 3.8
+		_flash_cd = 0.75 if overdrive else (1.4 if boss_phase else 3.8)
 
 	current_energy = Vector4(
 		lerpf(current_energy.x, clampf(bass, 0.0, 1.2), clampf(delta * 14.0, 0.0, 1.0)),
@@ -181,16 +193,17 @@ func _process(delta: float) -> void:
 	if is_instance_valid(troops_node) and troops_node.has_method("set_boss_audio_energy"):
 		troops_node.set_boss_audio_energy(current_energy)
 
-	var react := 1.0 if boss_phase else 0.55
-	var base_col := Color("#ff3558").lerp(Color("#34f5d8"), 0.45 + 0.35 * sin(_time * 1.4)) if boss_phase else Color("#34f5d8")
+	var react := 1.45 if overdrive else (1.0 if boss_phase else 0.55)
+	var base_col := Color("#ff1e42").lerp(Color("#d926ff"), 0.45 + 0.45 * sin(_time * 3.6)) if overdrive else (Color("#ff3558").lerp(Color("#34f5d8"), 0.45 + 0.35 * sin(_time * 1.4)) if boss_phase else Color("#34f5d8"))
 
 	for i in _rings.size():
 		var ring: MeshInstance3D = _rings[i]
 		var mat: StandardMaterial3D = _ring_mats[i]
 		var band := current_energy.x if i == 0 else (current_energy.y if i == 1 else current_energy.z)
-		var sc := 1.0 + band * (0.09 if boss_phase else 0.04) + _beat * 0.045
+		var sc := 1.0 + band * (0.12 if overdrive else (0.09 if boss_phase else 0.04)) + _beat * 0.055
 		ring.scale = Vector3(sc, 1.0, sc)
-		ring.rotation.y = _time * (0.25 if i % 2 == 0 else -0.32)
+		var spin_s := (0.65 if i % 2 == 0 else -0.82) if overdrive else (0.25 if i % 2 == 0 else -0.32)
+		ring.rotation.y = _time * spin_s
 		mat.emission = base_col
 		mat.emission_energy_multiplier = 1.1 + band * 2.8 * react + _beat * 1.2
 

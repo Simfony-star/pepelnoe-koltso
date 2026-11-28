@@ -43,8 +43,11 @@ var fxaa_mat: ShaderMaterial
 var god_rays_mat: ShaderMaterial
 var f7_boss_phase := 0
 var f7_boss_id := -1
+var f7_overdrive := false
+var f7_allied_beacons := {}
 var _last_enemy_bldg_pos := Vector3.ZERO
 var boss_hud_panel: Panel
+var boss_title_label: Label
 var boss_hp_fill: ColorRect
 var boss_hp_label: Label
 var boss_hud_style: StyleBoxFlat
@@ -1194,6 +1197,8 @@ func advance_match(delta: float) -> void:
 	if f7_boss_phase == 1 and combat.units.has(f7_boss_id):
 		var bu: Dictionary = combat.units[f7_boss_id]
 		fog.add_reveal(Vector3(bu.pos), 9, 0.5)
+		if not f7_overdrive and float(bu.hp) <= float(bu.max_hp) * 0.5:
+			_trigger_f7_overdrive(bu)
 		_update_boss_hud(float(bu.hp), float(bu.max_hp))
 	if is_instance_valid(ambient_life):
 		ambient_life.advance(delta)
@@ -1441,14 +1446,22 @@ func _check_outcome() -> void:
 			if combat.units.has(f7_boss_id):
 				return
 			f7_boss_phase = 2
+			f7_overdrive = false
 			objectives_done["boss"] = true
 			if is_instance_valid(boss_hud_panel):
 				boss_hud_panel.hide()
 			if is_instance_valid(audio_arena):
+				audio_arena.set_overdrive(false)
 				audio_arena.set_boss_phase(false)
+			if is_instance_valid(weather_rain):
+				weather_rain.forced_rain = 0.0
+				weather_rain.rain_amount = 0.0
+			if is_instance_valid(day_night):
+				day_night.trigger_golden_dawn()
 			_refresh_objectives()
 			if is_instance_valid(campaign_radio):
-				campaign_radio.enqueue("max" if local_team == 0 else "igor", "Роскомнадзор-тян повержена! Протокол блокировки рассыпался — город свободен!", 5.5, "normal")
+				campaign_radio.enqueue("mosadmin", "ОШИБКА 404… КОНТРОЛЬ НЕ НАЙДЕН… ПРОТОКОЛ КАПРЕМОНТА… ОТМЕНЁН…", 4.5, "mosadmin")
+				campaign_radio.enqueue("max" if local_team == 0 else "igor", "Роскомнадзор-тян повержена! Тучи разошлись — над Москвой снова рассвет!", 5.5, "normal")
 			_trigger_match_end(true)
 			return
 	if player and opponent:
@@ -1655,15 +1668,15 @@ func _build_boss_hud() -> void:
 	boss_hud_style.shadow_size = 6
 	boss_hud_panel.add_theme_stylebox_override("panel", boss_hud_style)
 
-	var title := Label.new()
-	title.position = Vector2(12, 6)
-	title.size = Vector2(436, 18)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.text = "РОСКОМНАДЗОР-ТЯН · ФИНАЛЬНЫЙ БОСС"
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	title.add_theme_font_size_override("font_size", 12)
-	title.add_theme_color_override("font_color", Color("#ff8ca6"))
-	boss_hud_panel.add_child(title)
+	boss_title_label = Label.new()
+	boss_title_label.position = Vector2(12, 6)
+	boss_title_label.size = Vector2(436, 18)
+	boss_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boss_title_label.text = "РОСКОМНАДЗОР-ТЯН · ФИНАЛЬНЫЙ БОСС"
+	boss_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	boss_title_label.add_theme_font_size_override("font_size", 12)
+	boss_title_label.add_theme_color_override("font_color", Color("#ff8ca6"))
+	boss_hud_panel.add_child(boss_title_label)
 
 	var track := ColorRect.new()
 	track.position = Vector2(12, 28)
@@ -1779,6 +1792,46 @@ func _start_f7_boss_phase() -> void:
 	if is_instance_valid(audio_arena):
 		audio_arena.set_boss_phase(true)
 	boss_phase_started.emit()
+
+func _trigger_f7_overdrive(bu: Dictionary) -> void:
+	if f7_overdrive:
+		return
+	f7_overdrive = true
+	var bpos := Vector3(bu.pos)
+	if is_instance_valid(audio_arena):
+		audio_arena.set_overdrive(true)
+	if is_instance_valid(boss_title_label):
+		boss_title_label.text = "РОСКОМНАДЗОР-ТЯН · ОВЕРДРАЙВ 451!"
+		boss_title_label.add_theme_color_override("font_color", Color("#ff52a8"))
+	rig.shake(1.1)
+	troops.effects.burst(bpos, true)
+	troops.effects.spawn_emp_sparks(bpos + Vector3.UP * 2.5)
+	if is_instance_valid(sound):
+		sound.play("thunder", -2.0, 0.72)
+		sound.play("uber_deploy", -2.0, 0.85)
+	# Allied Final Reserve Drop: Syndicate EVA-015 + Order Mammoth-ZHEK + instant EMP!
+	var drop_anchor := Vector2i(13, 24)
+	for b: Dictionary in economy.buildings.values():
+		if int(b.team) == local_team and str(b.kind) == "yard":
+			drop_anchor = Vector2i(b.rect.end) + Vector2i(1, 1)
+			break
+	for uk: String in ["eva_mech", "mammoth_zhek"]:
+		var sc: Vector2i = combat._nearest_free_cell(drop_anchor)
+		if grid.is_walkable(sc):
+			var au: Dictionary = combat._spawn(uk, local_team, sc)
+			if not au.is_empty():
+				troops.effects.spawn_emp_sparks(Vector3(au.pos) + Vector3.UP * 1.2)
+		drop_anchor += Vector2i(2, 0)
+	if local_team >= 0 and local_team < combat.ability_cd.size():
+		combat.ability_cd[local_team] = 0.0
+	troops.sync(selected)
+	if is_instance_valid(hud):
+		hud.add_feed("ОВЕРДРАЙВ БОССА (50%)! Союзный резерв ЕВА-015 + Мамонт-ЖЭК и EMP готовы!", Color("#ff52a8"), "uber")
+		hud.show_toast("ОВЕРДРАЙВ 451! СОЮЗНЫЙ РЕЗЕРВ ПРИБЫЛ!", Color("#ff52a8"))
+	panel.show_message("Босс в овердрайве! Прибыли ЕВА-015 и Мамонт-ЖЭК, EMP (Q) перезаряжен!")
+	if is_instance_valid(campaign_radio):
+		campaign_radio.enqueue("mosadmin", "КРИТИЧЕСКИЙ ИЗНОС 50%! ВКЛЮЧАЮ РЕЖИМ: ПОЛНЫЙ КАПРЕМОНТ! БЛОКИРУЮ САМ КИСЛОРОД!", 6.0, "mosadmin")
+		campaign_radio.enqueue("rila", "Макс, Игорь — сбрасываю финальный резерв! ЕВА-015 и Мамонт-ЖЭК на площади, ЭМИ перезаряжен!", 6.2, "normal")
 
 func _finish_match(won: bool) -> void:
 	if match_over:
@@ -2339,10 +2392,11 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	var is_mkad: bool = mid_m == "mkad_highway"
 	var is_ost: bool = mid_m == "ostankino"
 	var is_d6_m: bool = mid_m == "metro_d6"
+	var is_krem: bool = mid_m == "kremlin_finale"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if not mission_spec_op_mode:
-		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if is_ost else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else "МЕТРО +5/с"))))
-		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if is_ost else ("УЗЕЛ Д-6 ПОТЕРЯН" if is_d6_m else "МЕТРО ПОТЕРЯНО"))))
+		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if is_ost else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else ("МАЯК КРЕМЛЯ +5/с · СОЮЗ!" if is_krem else "МЕТРО +5/с")))))
+		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if is_ost else ("УЗЕЛ Д-6 ПОТЕРЯН" if is_d6_m else ("МАЯК КРЕМЛЯ ПОТЕРЯН" if is_krem else "МЕТРО ПОТЕРЯНО")))))
 		tactics.add_popup(pos + Vector3.UP * 1.5, pop_gain if mine else pop_lost, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if is_ost:
 		_update_mission_timer_ui()
@@ -2399,10 +2453,51 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 			economy.deliver(0, 150, pos)
 			panel.show_message("Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!")
 		_refresh_objectives()
+	if mine and campaign_mission_id == "f7" and not pvp_mode and not f7_allied_beacons.has(idx):
+		f7_allied_beacons[idx] = true
+		var bcnt := f7_allied_beacons.size()
+		var mc_f7: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
+		if bcnt == 1:
+			for uk_1: String in ["apc", "craft"]:
+				var sc_1: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_1 == "apc" else Vector2i(-1, 0)))
+				combat._spawn(uk_1, local_team, sc_1)
+			tactics.add_popup(pos + Vector3.UP * 2.5, "КОЛОННА ОРДЕНА ПРИБЫЛА!", Color("#ffb347"))
+			panel.show_message("Маяк 1/3 взят! Колонна Ордена (Игорь и Геннадий) вышла на подмогу!")
+			if is_instance_valid(campaign_radio):
+				campaign_radio.enqueue("igor", "Маяк чист! Вывожу бронегруппу Ордена на Красную площадь — держим строй, Синдикат!", 5.5, "normal")
+			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.0)
+		elif bcnt == 2:
+			for uk_2: String in ["buggy", "neuro"]:
+				var sc_2: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_2 == "buggy" else Vector2i(-1, 0)))
+				combat._spawn(uk_2, local_team, sc_2)
+			if local_team >= 0 and local_team < combat.ability_cd.size():
+				combat.ability_cd[local_team] = 0.0
+			tactics.add_popup(pos + Vector3.UP * 2.5, "УДАРНАЯ ГРУППА + EMP ГОТОВ!", Color("#4ef2e0"))
+			panel.show_message("Маяк 2/3 взят! Ударная группа Алисы и Серёги прибыла, EMP (Q) перезаряжен!")
+			if is_instance_valid(campaign_radio):
+				campaign_radio.enqueue("alisa", "Глушилка снята! Серёга уже на точке, а я перезарядила ЭМИ — бей по Q!", 5.5, "normal")
+			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.08)
+		else:
+			economy.deliver(local_team, 500, pos)
+			if local_team >= 0 and local_team < combat.ability_cd.size():
+				combat.ability_cd[local_team] = 0.0
+			for eb_id in economy.buildings.keys():
+				var eb: Dictionary = economy.buildings[eb_id]
+				if int(eb.team) != local_team:
+					eb.hp = maxf(1.0, float(eb.hp) * 0.75)
+			if f7_boss_phase == 1 and combat.units.has(f7_boss_id):
+				var bu3: Dictionary = combat.units[f7_boss_id]
+				bu3.hp = maxf(1.0, float(bu3.hp) - 450.0)
+			tactics.add_popup(pos + Vector3.UP * 2.6, "СВОБОДНЫЙ ЭФИР · +500 КР!", Color("#ffd84d"))
+			panel.show_message("Все 3 маяка взяты! Протокол «Свободный Эфир»: +500 кр. и сбой щитов РКН!")
+			if is_instance_valid(campaign_radio):
+				campaign_radio.enqueue("lena", "Все три маяка наши! Костя перенаправил питание Кремля — +500 кредитов и удар по щитам Цитадели!", 5.8, "normal")
+			if is_instance_valid(sound): sound.play("emp", -2.0, 0.92)
+		troops.sync(selected)
 	if mine and not pvp_mode and not objectives_done.metro:
 		objectives_done.metro = true
 		economy.deliver(0, 150, pos)
-		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else ("Задача выполнена: Терминал Д-6 отключён (+150 кр.)!" if is_d6_m else "Задача выполнена: Станция метро захвачена (+150 кр.)!"))))
+		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else ("Задача выполнена: Терминал Д-6 отключён (+150 кр.)!" if is_d6_m else ("Задача выполнена: Маяк Красной площади захвачен (+150 кр.)!" if is_krem else "Задача выполнена: Станция метро захвачена (+150 кр.)!")))))
 		if is_instance_valid(campaign_director):
 			campaign_director.on_metro_captured()
 		_refresh_objectives()

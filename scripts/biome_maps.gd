@@ -557,9 +557,42 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 						art.box(bpos + Vector3(sx, 1.35, sz), Vector3(0.10, 2.15, 0.10), Color("#232c35"))
 						art.part("city_lamp", bpos + Vector3(sx * 0.93, 2.42, sz), Vector3(0.36, 0.12, 0.16), Color("#5effa8"))
 						art.part("lamp_pool", bpos + Vector3(sx * 0.60, 0.07, sz), Vector3(3.4, 1.0, 3.4), Color("#5effa8"))
+			elif mid == "kremlin_finale":
+				var span_z_kr := wh * step + 2.0
+				art.box(bpos + Vector3(0.0, -0.14, 0.0), Vector3(9.4, 0.36, span_z_kr), Color("#2c3138"))
+				for sx: float in [-4.25, 4.25]:
+					for sz: float in [-2.6, 2.6]:
+						art.box(bpos + Vector3(sx, -0.58, sz), Vector3(0.82, 1.24, 1.50), Color("#6e5c52"))
+				for sx: float in [-4.50, 4.50]:
+					art.box(bpos + Vector3(sx, 0.30, 0.0), Vector3(0.36, 0.48, span_z_kr), Color("#7d2e26"))
+					art.part("city_lamp", bpos + Vector3(sx * 0.94, 0.56, 0.0), Vector3(0.09, 0.06, span_z_kr - 0.6), Color("#ffcf66"))
+					for sz: float in [-3.4, 3.4]:
+						art.box(bpos + Vector3(sx, 1.50, sz), Vector3(0.12, 2.40, 0.12), Color("#262224"))
+						art.part("city_lamp", bpos + Vector3(sx * 0.92, 2.68, sz), Vector3(0.38, 0.16, 0.18), Color("#ffcf66"))
+						art.part("lamp_pool", bpos + Vector3(sx * 0.60, 0.07, sz), Vector3(3.6, 1.0, 3.6), Color("#ffcf66"))
 			else:
 				var bw := 6.2
 				art.box(bpos + Vector3(0.0, 0.05, 0.0), Vector3(bw, 0.24, wh * step + 1.4), Color("#3b444f"))
+
+		# Kremlin granite embankments & red-brick merlon wall along Moskva River banks
+		if mid == "kremlin_finale":
+			var z_north_kr := wz * step - half - 0.14
+			var z_south_kr := (wz + wh) * step - half + 0.14
+			for span: Vector2i in [Vector2i(0, 11), Vector2i(15, 22), Vector2i(27, 33), Vector2i(37, 48)]:
+				var cx_k := (float(span.x + span.y) * 0.5) * step - half
+				var slen_k := float(span.y - span.x) * step
+				for bz_k: float in [z_north_kr, z_south_kr]:
+					var is_nk: bool = bz_k < (wz + wh * 0.5) * step - half
+					art.box(Vector3(cx_k, -0.34, bz_k + (0.28 if is_nk else -0.28)), Vector3(slen_k, 0.96, 0.66), Color("#5c4f48"))
+					art.box(Vector3(cx_k, 0.24, bz_k), Vector3(slen_k, 0.44, 0.34), Color("#852e26") if is_nk else Color("#6e625a"))
+					art.part("city_lamp", Vector3(cx_k, 0.49, bz_k), Vector3(slen_k - 0.3, 0.06, 0.08), Color("#ffcf66") if is_nk else Color("#34f5d8"))
+				# Kremlin wall merlons along the north bank facing the river
+				var mx_k := float(span.x) * step - half + 1.2
+				var mx_end := float(span.y) * step - half - 1.0
+				while mx_k <= mx_end:
+					art.box(Vector3(mx_k, 0.66, z_north_kr), Vector3(0.68, 0.42, 0.34), Color("#8f2f25"))
+					art.box(Vector3(mx_k, 0.90, z_north_kr), Vector3(0.74, 0.09, 0.38), Color("#ded4c3"))
+					mx_k += 1.65
 
 		# Granite & emerald pond embankments along open Ostankino Pond basins (x = 16..22 & 26..32)
 		if mid == "ostankino":
@@ -641,6 +674,11 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			var rel_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
 			art.place_glb("ostankino_relay_dish", Transform3D(Basis.IDENTITY, rel_pos))
 			art.part("lamp_pool", rel_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.6, 1.0, 4.6), Color("#5effa8"))
+	elif mid == "kremlin_finale":
+		for i in grid.metro_cells.size():
+			var kr_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
+			art.place_glb("kremlin_banner_node", Transform3D(Basis.IDENTITY, kr_pos))
+			art.part("lamp_pool", kr_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.8, 1.0, 4.8), Color("#ffcf66"))
 	else:
 		for i in grid.metro_cells.size():
 			DistrictArt._metro(art, grid, i)
@@ -799,24 +837,14 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				for bx in [-2.2, -1.1, 0.0, 1.1, 2.2]:
 					art.box(c + Vector3(bx, 1.15, 0.7), Vector3(0.32, 0.65, 0.32), Color("#cfc4b4"))
 			"kremlin_spasskaya":
-				# Red-brick Kremlin tower with clock face and ruby star
-				art.box(c + Vector3(0, 2.4, 0), Vector3(4.6, 4.8, 4.6), Color("#913329"))
-				art.box(c + Vector3(0, 5.8, 0), Vector3(3.2, 2.6, 3.2), Color("#ebe1cc"))
-				art.part("shard", c + Vector3(0, 8.9, 0), Vector3(2.6, 3.8, 2.6), Color("#266b4e"))
-				art.part("city_lamp", c + Vector3(0, 11.1, 0), Vector3(0.6, 0.6, 0.25), Color("#ff3b30"))
+				art.place_glb("kremlin_spasskaya", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(8.2, 1.0, 8.2), Color("#ffcf66"))
 			"kremlin_basil":
-				# St. Basil's Cathedral colorful onion spires
-				art.box(c + Vector3(0, 1.6, 0), Vector3(4.6, 3.2, 4.6), Color("#d45e45"))
-				art.part("shard", c + Vector3(0, 5.2, 0), Vector3(1.8, 4.2, 1.8), Color("#e8b844"))
-				for sx in [-1.5, 1.5]:
-					for sz in [-1.5, 1.5]:
-						art.part("round", c + Vector3(sx, 3.8, sz), Vector3(1.25, 1.6, 1.25), Color("#347dc4") if sx * sz > 0 else Color("#409c68"))
+				art.place_glb("kremlin_basil", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(8.4, 1.0, 8.4), Color("#ffbe5c"))
 			"ai_citadel":
-				# Colossal emerald-lit MOS-ADMIN SEELE monolith complex
-				art.box(c + Vector3(0, 2.2, 0), Vector3(6.8, 4.4, 6.8), Color("#151e24"))
-				for mx in [-2.4, 0.0, 2.4]:
-					art.box(c + Vector3(mx, 6.6, -1.6 if mx != 0 else 1.4), Vector3(1.4, 6.8, 0.65), Color("#0e151a"))
-					art.part("city_lamp", c + Vector3(mx, 7.6, -1.25 if mx != 0 else 1.75), Vector3(1.1, 0.35, 0.08), Color("#6eff9c"))
+				art.place_glb("kremlin_ai_citadel", Transform3D(Basis.IDENTITY, c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(11.6, 1.0, 11.6), Color("#34f5d8"))
 
 	# Bonus biome atmosphere: floating SEELE cyber monoliths above Ostankino & Kremlin Finale
 	if mid in ["ostankino", "kremlin_finale"]:

@@ -288,6 +288,15 @@ func apply_biome_preset(map_id: String) -> void:
 		_apply(hour)
 
 
+func trigger_golden_dawn() -> void:
+	if underground_mode:
+		return
+	_rain_amount = 0.0
+	hour = 6.25
+	_last_sky_hour = -99.0
+	_apply(hour)
+
+
 func advance_phase() -> void:
 	if underground_mode:
 		return

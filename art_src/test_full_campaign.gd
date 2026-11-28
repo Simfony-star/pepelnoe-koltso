@@ -806,6 +806,24 @@ func _run_all() -> void:
 		assert(str(ag_f7.kind) != "peace_rover", "F7 must not mix peaceful rovers with enemy RKN rovers")
 	assert(is_instance_valid(d_f7.audio_arena), "F7 must instantiate AudioReactiveArena")
 	assert(ResourceLoader.exists("res://assets/models/rkn_boss.glb"), "Missing rkn_boss.glb model")
+	for kr_glb: String in ["kremlin_spasskaya.glb", "kremlin_basil.glb", "kremlin_ai_citadel.glb", "kremlin_banner_node.glb"]:
+		assert(ResourceLoader.exists("res://assets/models/" + kr_glb), "Missing Kremlin finale model: " + kr_glb)
+	var m_f7 := CampaignData.get_mission("f7")
+	for rk_f7: String in ["intro", "act1", "side", "act2", "act3", "on_metro", "on_factory", "on_attack", "on_ruin"]:
+		assert(m_f7.radio_script.has(rk_f7) and not (m_f7.radio_script[rk_f7] as Array).is_empty(), "F7 radio_script missing " + rk_f7)
+	# Verify Allied Truce Beacon reinforcements (1st = Order, 2nd = Syndicate + EMP, 3rd = +500 cr)
+	var pre_beacon_u := _team_unit_count(d_f7.combat, 0)
+	d_f7.economy.metro_points[0].owner = 0
+	d_f7._on_metro_captured(0, 0, Vector3(d_f7.economy.metro_points[0].pos))
+	assert(_team_unit_count(d_f7.combat, 0) >= pre_beacon_u + 2, "F7 Beacon 1 must spawn Order allied reinforcements")
+	d_f7.combat.ability_cd[0] = 40.0
+	d_f7.economy.metro_points[1].owner = 0
+	d_f7._on_metro_captured(1, 0, Vector3(d_f7.economy.metro_points[1].pos))
+	assert(float(d_f7.combat.ability_cd[0]) <= 0.01, "F7 Beacon 2 must recharge EMP")
+	var pre_b3_bal: int = int(d_f7.economy.balances[0])
+	d_f7.economy.metro_points[2].owner = 0
+	d_f7._on_metro_captured(2, 0, Vector3(d_f7.economy.metro_points[2].pos))
+	assert(int(d_f7.economy.balances[0]) >= pre_b3_bal + 500, "F7 Beacon 3 must award +500 credits")
 	_ended_count = 0
 	for bid_f7 in d_f7.economy.buildings.keys():
 		if int(d_f7.economy.buildings[bid_f7].team) == 1:
@@ -818,11 +836,18 @@ func _run_all() -> void:
 	assert(is_instance_valid(d_f7.boss_hud_panel) and d_f7.boss_hud_panel.visible, "Phase 2 must display Boss HUD bar")
 	d_f7.troops.sync([])
 	assert(not bool(d_f7.troops.views[d_f7.f7_boss_id].get("is_rover", true)), "Final boss must use giant Roskomnadzor-chan 3D model, not rover skin")
+	# Verify Phase 2.5 Overdrive at <= 50% HP + Allied Hero Drop + Golden Dawn on defeat
+	var pre_od_u := _team_unit_count(d_f7.combat, 0)
+	d_f7.combat.ability_cd[0] = 50.0
+	d_f7.combat.units[d_f7.f7_boss_id].hp = 1800.0
 	d_f7.audio_arena._process(0.1)
 	d_f7.advance_match(0.1)
+	assert(d_f7.f7_overdrive and d_f7.audio_arena.overdrive, "F7 boss <=50% HP must trigger Overdrive mode")
+	assert(_team_unit_count(d_f7.combat, 0) >= pre_od_u + 2 and float(d_f7.combat.ability_cd[0]) <= 0.01, "F7 Overdrive must drop EVA-015 + Mammoth-ZHEK and recharge EMP")
 	d_f7.combat.units.erase(d_f7.f7_boss_id)
 	d_f7._check_outcome()
 	assert(d_f7.f7_boss_phase == 2 and d_f7.match_ending and d_f7.match_end_won, "Defeating rkn_boss must win F7 finale")
+	assert(d_f7.weather_rain.forced_rain == 0.0 and d_f7.day_night.hour >= 6.0 and d_f7.day_night.hour <= 6.5, "Defeating F7 boss must clear rain and trigger golden dawn")
 	d_f7.advance_match(3.2)
 	assert(_ended_count == 1 and _last_won, "F7 must emit win after 3s outro delay once boss is defeated")
 	d_f7.sound.silence()

@@ -1090,23 +1090,25 @@ func command_stop(ids: Array, team: int = 0) -> void:
 
 
 func _advance_boss(u: Dictionary, dt: float) -> void:
+	var is_overdrive: bool = float(u.hp) <= float(u.max_hp) * 0.5
 	var pulse_cd: float = float(u.get("boss_pulse_cd", 10.0)) - dt
 	if pulse_cd <= 0.0:
-		var pulse_r := 9.5
+		var pulse_r := 11.2 if is_overdrive else 9.5
+		var pulse_dmg := 68.0 if is_overdrive else 55.0
 		var near_foe := false
 		for oe: Dictionary in units.values():
 			if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= 14.0:
 				near_foe = true
 				break
 		if near_foe:
-			u["boss_pulse_cd"] = 18.0
+			u["boss_pulse_cd"] = 12.0 if is_overdrive else 18.0
 			for oid in units.keys():
 				var ou: Dictionary = units.get(oid, {})
 				if ou.is_empty() or int(ou.team) == int(u.team):
 					continue
 				if Vector3(ou.pos).distance_to(Vector3(u.pos)) <= pulse_r:
-					ou["emp_timer"] = maxf(float(ou.get("emp_timer", 0.0)), 1.8)
-					_damage("unit", ou, 55.0, int(u.id))
+					ou["emp_timer"] = maxf(float(ou.get("emp_timer", 0.0)), 2.2 if is_overdrive else 1.8)
+					_damage("unit", ou, pulse_dmg, int(u.id))
 			boss_pulse.emit(Vector3(u.pos), pulse_r)
 			exploded.emit(Vector3(u.pos), true)
 		else:
@@ -1116,15 +1118,17 @@ func _advance_boss(u: Dictionary, dt: float) -> void:
 
 	var sum_cd: float = float(u.get("boss_summon_cd", 20.0)) - dt
 	if sum_cd <= 0.0:
-		u["boss_summon_cd"] = 26.0
+		u["boss_summon_cd"] = 18.0 if is_overdrive else 26.0
 		var team_cnt := 0
 		for tu: Dictionary in units.values():
 			if int(tu.team) == int(u.team):
 				team_cnt += 1
-		if team_cnt < 8:
+		if team_cnt < (10 if is_overdrive else 8):
 			var bcell: Vector2i = grid.world_to_cell(Vector3(u.pos))
-			for sk: String in ["scout", "buggy"]:
-				var off := Vector2i(2 if sk == "scout" else -2, 2)
+			var summon_list: Array = ["buggy", "neuro"] if is_overdrive else ["scout", "buggy"]
+			for sk_i in summon_list.size():
+				var sk: String = str(summon_list[sk_i])
+				var off := Vector2i(2 if sk_i == 0 else -2, 2)
 				var sc: Vector2i = _nearest_free_cell(bcell + off)
 				if grid.is_walkable(sc):
 					var esc: Dictionary = _spawn(sk, int(u.team), sc)
