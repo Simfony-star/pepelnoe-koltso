@@ -503,6 +503,34 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		train_anim.setup(grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0), -13.55, 13.55)
 	elif mid == "metro_d6":
 		_spawn_vault_laser_gate_at(parent, Vector3(grid.blast_doors[2].center))
+	elif mid == "metro_gost74" and grid.blast_doors.size() > 2:
+		_spawn_vault_laser_gate_at(parent, Vector3(grid.blast_doors[2].center))
+	elif mid == "metro_mayakovskaya":
+		var steam_root := Node3D.new()
+		steam_root.name = "MayakSteamVents"
+		parent.add_child(steam_root)
+		var smat := StandardMaterial3D.new()
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.albedo_color = Color(0.84, 0.92, 0.98, 0.24)
+		var sph := SphereMesh.new()
+		sph.radius = 0.72
+		sph.height = 1.44
+		sph.radial_segments = 10
+		sph.rings = 6
+		for si in mini(3, grid.metro_cells.size()):
+			var vent := Node3D.new()
+			vent.name = "Steam_%d" % si
+			vent.position = grid.cell_center(grid.metro_cells[si])
+			for k in 3:
+				var puff := MeshInstance3D.new()
+				puff.mesh = sph
+				puff.material_override = smat
+				puff.position = Vector3(float(k - 1) * 0.35, 0.9 + float(k) * 0.65, 0.15 * float(k))
+				puff.scale = Vector3(0.75 + float(k) * 0.28, 0.55 + float(k) * 0.22, 0.75 + float(k) * 0.28)
+				puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				vent.add_child(puff)
+			steam_root.add_child(vent)
 
 	return lithium_lamps
 

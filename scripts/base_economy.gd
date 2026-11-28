@@ -33,7 +33,8 @@ const DATA := {
 	"wall":{"title":"Баррикада","size":Vector2i(1,1),"cost":25,"seconds":2.0,"hp":280,"power":0},
 	"mine":{"title":"ПТ-мина","size":Vector2i(1,1),"cost":35,"seconds":1.5,"hp":0,"power":0},
 	"jammer":{"title":"Глушилка связи","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
-	"proxy_core":{"title":"Прокси-ядро Д-6","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1450,"power":0}
+	"proxy_core":{"title":"Прокси-ядро Д-6","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1450,"power":0},
+	"gost_breaker":{"title":"Рубильник ГОСТ-74","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1450,"power":0}
 }
 const BUILD_REACH := 7
 const MAX_CRATES := 2

@@ -680,6 +680,27 @@ func show_campaign_result(summary: Dictionary) -> void:
 		label(content, stat_vals[si], Vector2(sx - 1, 410), 144, 34, 24, accent, "headline")
 	stripe(content, Vector2(70, 454), Vector2(590, 1), Color("#64756d"))
 
+	if won and code == "F7":
+		var prog := preload("res://scripts/campaign_store.gd").load_progress()
+		var comp_dict: Dictionary = prog.get("completed", {})
+		var stars_dict: Dictionary = prog.get("stars", {})
+		var total_stars := 0
+		for sv in stars_dict.values():
+			total_stars += int(sv)
+		var fin_banner := Panel.new()
+		fin_banner.name = "CampaignCompleteBanner"
+		fin_banner.position = Vector2(70, 536)
+		fin_banner.size = Vector2(590, 52)
+		fin_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fst := StyleBoxFlat.new()
+		fst.bg_color = Color(0.08, 0.14, 0.12, 0.94)
+		fst.border_width_left = 4
+		fst.border_color = gold
+		fin_banner.add_theme_stylebox_override("panel", fst)
+		content.add_child(fin_banner)
+		label(fin_banner, "КАМПАНИЯ «ПЕПЕЛЬНОЕ КОЛЬЦО» ПРОЙДЕНА!", Vector2(14, 6), 560, 20, 14, gold, "mono")
+		label(fin_banner, "Пройдено миссий: %d / 13   ·   Собрано звёзд: %d / 39   ·   Москва свободна!" % [comp_dict.size(), total_stars], Vector2(14, 27), 560, 20, 13, PAPER, "body")
+
 	var next_id := str(summary.get("next_id", ""))
 	if won and not next_id.is_empty():
 		var nxt := choice("NextMission", Vector2(70, 472), 232, 54, Color("#58e0b0"), func(): campaign_next_requested.emit(next_id))

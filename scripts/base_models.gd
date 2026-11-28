@@ -390,6 +390,9 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 		"proxy_core":
 			canonical=Vector2i(3,3)
 			_proxy_core(root)
+		"gost_breaker":
+			canonical=Vector2i(3,3)
+			_gost_breaker(root)
 		_:
 			canonical=size
 			_foundation(root,size.x*2.0-0.18,size.y*2.0-0.18,order)
@@ -453,6 +456,15 @@ static func _proxy_core(n:Node3D)->void:
 	else:
 		_foundation(n, 5.8, 5.8, true)
 		_box(n, 0.0, 2.4, 0.0, 2.2, 4.4, 2.2, Color("#4effb8"))
+
+
+static func _gost_breaker(n:Node3D)->void:
+	var brk_glb := _load_glb("res://assets/models/gost_analog_breaker.glb", 1, 1)
+	if brk_glb != null:
+		n.add_child(brk_glb)
+	else:
+		_foundation(n, 5.8, 5.8, true)
+		_box(n, 0.0, 2.4, 0.0, 2.4, 4.0, 2.4, Color("#80ff6e"))
 	var beacon := _part(n, "tube", Vector3(0.0, 5.95, 0.0), Vector3(0.45, 0.45, 0.45), Color("#ff3828"), Vector3.ZERO, true)
 	beacon.name = "Beacon"
 	var cw_mesh := TorusMesh.new()

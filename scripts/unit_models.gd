@@ -124,6 +124,26 @@ static func make(kind:String,faction:int,color_slot:int=-1)->Node3D:
 			var inst:=scene.instantiate() as Node3D
 			var src_f:int=0 if (kind in ["scout","drone","streamer","buggy","neuro","carrier","eva_mech","alisa_hero"]) else 1
 			_polish_glb(inst, src_f, cslot)
+			if kind in ["eva_mech", "mammoth_zhek"]:
+				var halo_t := TorusMesh.new()
+				halo_t.inner_radius = 1.28 if kind == "mammoth_zhek" else 1.05
+				halo_t.outer_radius = halo_t.inner_radius + 0.12
+				halo_t.rings = 24
+				halo_t.ring_segments = 6
+				var hmat := StandardMaterial3D.new()
+				var hcol := Color("#34f5d8") if kind == "eva_mech" else Color("#ffbe42")
+				hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				hmat.albedo_color = hcol
+				hmat.emission_enabled = true
+				hmat.emission = hcol
+				hmat.emission_energy_multiplier = 1.6
+				var hmi := MeshInstance3D.new()
+				hmi.name = "UberHaloRing"
+				hmi.mesh = halo_t
+				hmi.material_override = hmat
+				hmi.position = Vector3(0.0, 0.08, 0.0)
+				hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				inst.add_child(hmi)
 			inst.name="Model"
 			return inst
 	if kind=="eva_mech":

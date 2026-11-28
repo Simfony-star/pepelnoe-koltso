@@ -1684,8 +1684,23 @@ const MISSIONS: Array[Dictionary] = [
 		"unlock_hint": "Новое: Осадный ЖЭК и Суперспособность Q · Рейд",
 		"star_par_seconds": 420.0,
 		"star_max_losses": 4,
-		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "starting_units": ["survivor", "barista", "engineer", "apc", "craft", "howitzer"], "enemy_starting_units": ["scout", "streamer", "buggy", "neuro"]},
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "enemy_no_base": true, "starting_units": ["survivor", "barista", "engineer", "apc", "craft", "howitzer"], "enemy_starting_units": ["scout", "streamer", "buggy", "neuro"]},
 		"balance": {"player_credits": 1100, "enemy_credits": 900, "bonus": 0, "first_wave": 110.0, "wave_gap": 88.0, "min_gap": 68.0, "max_wave": 4, "turrets": 1, "harvesters": 1, "raids": false, "allow_ability": false, "commando_cap": 7},
+		"d6_raid": {
+			"core_kind": "gost_breaker",
+			"core_cell": Vector2i(41, 41),
+			"turrets": [Vector2i(16, 17), Vector2i(24, 17), Vector2i(36, 36), Vector2i(38, 41)],
+			"garrison": [
+				["scout", Vector2i(14, 18)], ["streamer", Vector2i(21, 18)],
+				["buggy", Vector2i(26, 20)], ["neuro", Vector2i(37, 38)],
+				["buggy", Vector2i(39, 39)], ["neuro", Vector2i(38, 43)]
+			],
+			"crates": [
+				[Vector2i(20, 17), "heal"],
+				[Vector2i(26, 21), "rank"],
+				[Vector2i(28, 31), "heal"]
+			]
+		},
 		"map_id": "metro_gost74",
 		"difficulty": 1,
 		"is_metro": true,
@@ -1700,7 +1715,7 @@ const MISSIONS: Array[Dictionary] = [
 		"gags": "«ЖАЛОБЫ НА ШУМ 1967–2025», «БЕЗ СИНЕНЬКОЙ ПЕЧАТИ НЕ СТРЕЛЯТЬ»",
 		"objectives": [
 			["metro", "Взять пульт ГОСТ-74 (+150)"],
-			["ruin", "Снести бетонную перемычку (+120)"]
+			["d6_all_terminals", "Взломать все пульты ГОСТ-74 (0/3)"]
 		],
 		"briefing": [
 			{

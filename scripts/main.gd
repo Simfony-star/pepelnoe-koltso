@@ -414,11 +414,12 @@ func _ready() -> void:
 		mission_towers_total = economy.metro_points.size()
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("d6_raid"):
 		var d6c: Dictionary = m_cfg.get("d6_raid", {})
+		var ckind: String = str(d6c.get("core_kind", "proxy_core"))
 		var ccell: Vector2i = d6c.core_cell
-		var crect := Rect2i(ccell, BaseEconomy.DATA.proxy_core.size)
+		var crect := Rect2i(ccell, BaseEconomy.DATA[ckind].size)
 		var cid: int = int(economy._next_id)
 		if grid.reserve_footprint(crect, cid):
-			economy._make_building("proxy_core", crect, 1.0, true, 1)
+			economy._make_building(ckind, crect, 1.0, true, 1)
 			mission_d6_core_id = cid
 		for tc_d6: Vector2i in d6c.get("turrets", []):
 			var trect_d6 := Rect2i(tc_d6, BaseEconomy.DATA.turret.size)
@@ -1784,6 +1785,9 @@ func _enable_touch_mode() -> void:
 	touch_mode = true
 	if is_instance_valid(touch_bar):
 		touch_bar.show()
+	var obj_p := $SurveyUI.get_node_or_null("ObjectivesPanel") as Control
+	if is_instance_valid(obj_p):
+		obj_p.scale = Vector2(0.86, 0.86)
 	_refresh_touch_bar()
 
 func _set_touch_box_mode(active: bool) -> void:
@@ -1808,8 +1812,8 @@ func _build_touch_bar() -> void:
 	touch_bar.anchor_top = 1.0
 	touch_bar.anchor_bottom = 1.0
 	touch_bar.offset_left = 12.0
-	touch_bar.offset_right = 472.0
-	touch_bar.offset_top = -86.0
+	touch_bar.offset_right = 548.0
+	touch_bar.offset_top = -90.0
 	touch_bar.offset_bottom = -42.0
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0.05, 0.08, 0.11, 0.88)
@@ -1833,6 +1837,7 @@ func _build_touch_bar() -> void:
 		["АТАКА", _touch_attack_move],
 		["СТОП", _touch_stop],
 		["ЭМИ", _begin_ability],
+		["СТРОЙКА", func() -> void: if is_instance_valid(panel): panel.visible = not panel.visible],
 		["ДОМОЙ", go_home],
 		["МЕНЮ", func() -> void: _set_paused(not match_paused)]
 	]
@@ -2163,7 +2168,7 @@ func _build_mission_timer_panel() -> void:
 	_update_mission_timer_ui()
 
 func _ostankino_hack_rate() -> float:
-	if mission_timer_mode != "defense" or not is_instance_valid(grid) or str(grid.map_id) != "ostankino" or not is_instance_valid(economy):
+	if mission_timer_mode != "defense" or not is_instance_valid(grid) or not (str(grid.map_id) in ["ostankino", "msu_hills"]) or not is_instance_valid(economy):
 		return 1.0
 	var owned := 0
 	for m: Dictionary in economy.metro_points:
@@ -2189,6 +2194,10 @@ func _update_mission_timer_ui() -> void:
 				var hrate := _ostankino_hack_rate()
 				mission_timer_label.text = ("ВЗЛОМ ЭФИРА · %02d:%02d (×%.2f)" % [mm, ss, hrate]) if hrate > 1.01 else ("ВЗЛОМ ЭФИРА · %02d:%02d" % [mm, ss])
 				mission_timer_label.add_theme_color_override("font_color", Color("#72ffa8") if hrate > 1.01 else Color("#f6eed9"))
+			elif is_instance_valid(grid) and str(grid.map_id) == "msu_hills":
+				var mrate := _ostankino_hack_rate()
+				mission_timer_label.text = ("МГУ · 999 ТРЛН · %02d:%02d (×%.2f)" % [mm, ss, mrate]) if mrate > 1.01 else ("МГУ · 999 ТРЛН · %02d:%02d" % [mm, ss])
+				mission_timer_label.add_theme_color_override("font_color", Color("#ffd873") if mrate > 1.01 else Color("#f6eed9"))
 			else:
 				mission_timer_label.text = "ОБОРОНА ПОЗИЦИЙ · %02d:%02d" % [mm, ss]
 		elif mission_lab_mode:
@@ -2206,7 +2215,9 @@ func _primary_hud_text() -> String:
 	var cm := CampaignData.get_mission(campaign_mission_id)
 	match str(cm.get("mission_type", "skirmish")):
 		"commando":
-			return "Осн.: Уничтожить Прокси-ядро Д-6" if mission_d6_core_id >= 0 else "Осн.: Прорваться и уничтожить штаб"
+			if mission_d6_core_id >= 0:
+				return "Осн.: Снять защиту Рубильника ГОСТ-74" if campaign_mission_id == "m6" else "Осн.: Уничтожить Прокси-ядро Д-6"
+			return "Осн.: Прорваться и уничтожить штаб"
 		"timed":
 			return "Осн.: Захватить лабу или снести базу" if mission_lab_mode else "Осн.: Уничтожить базу до конца таймера"
 		"defense":
@@ -2339,7 +2350,8 @@ func _refresh_objectives() -> void:
 		elif key == "terminals" and mission_spec_op_mode:
 			lbl.text = "Доп.: Взломать гермотерминалы (%d/%d)" % [mini(spec_op_terminals_done, spec_op_terminals_target), spec_op_terminals_target]
 		elif key == "d6_all_terminals" and mission_d6_core_id >= 0:
-			lbl.text = "Доп.: Взломать все узлы Д-6 (%d/%d)" % [_towers_owned_by_local(), d6_terminals_total]
+			var t_lbl := "Доп.: Взломать все пульты ГОСТ-74 (%d/%d)" if campaign_mission_id == "m6" else "Доп.: Взломать все узлы Д-6 (%d/%d)"
+			lbl.text = t_lbl % [_towers_owned_by_local(), d6_terminals_total]
 		if is_primary:
 			lbl.add_theme_color_override("font_color", Color("#d4ba58") if done else Color("#ffe68a"))
 		else:
@@ -2569,15 +2581,21 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	var is_dc: bool = mid_m == "moscow_city"
 	var is_mkad: bool = mid_m == "mkad_highway"
 	var is_ost: bool = mid_m == "ostankino"
+	var is_msu: bool = mid_m == "msu_hills"
 	var is_d6_m: bool = mid_m == "metro_d6"
+	var is_gost_m: bool = mid_m == "metro_gost74"
 	var is_krem: bool = mid_m == "kremlin_finale"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if not mission_spec_op_mode:
-		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if is_ost else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else ("МАЯК КРЕМЛЯ +5/с · СОЮЗ!" if is_krem else "МЕТРО +5/с")))))
-		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if is_ost else ("УЗЕЛ Д-6 ПОТЕРЯН" if is_d6_m else ("МАЯК КРЕМЛЯ ПОТЕРЯН" if is_krem else "МЕТРО ПОТЕРЯНО")))))
+		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if (is_ost or is_msu) else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else ("ПУЛЬТ ГОСТ-74 · ШЛЮЗ ОТКРЫТ" if is_gost_m else ("МАЯК КРЕМЛЯ +5/с · СОЮЗ!" if is_krem else "МЕТРО +5/с"))))))
+		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if (is_ost or is_msu) else ("УЗЕЛ Д-6 ПОТЕРЯН" if is_d6_m else ("ПУЛЬТ ГОСТ-74 ПОТЕРЯН" if is_gost_m else ("МАЯК КРЕМЛЯ ПОТЕРЯН" if is_krem else "МЕТРО ПОТЕРЯНО"))))))
 		tactics.add_popup(pos + Vector3.UP * 1.5, pop_gain if mine else pop_lost, Color("#89e7c2") if mine else Color("#ff8a65"))
-	if is_ost:
+	if is_ost or is_msu:
 		_update_mission_timer_ui()
+	if mid_m == "metro_mayakovskaya" and mine:
+		var steam_n := $Scenery.get_node_or_null("MayakSteamVents/Steam_%d" % idx)
+		if is_instance_valid(steam_n):
+			steam_n.visible = false
 	if is_instance_valid(sound): sound.play("ready" if mine else "alert", -6.0)
 	if grid.is_underground:
 		grid.unlock_doors_for_terminal(idx)
