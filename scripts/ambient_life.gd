@@ -189,7 +189,9 @@ func setup(grid_node: Node, combat_node: Node, fog_node: Node, tactics_node: Con
 		return
 
 	var plan_kinds: Array[String] = []
-	if bool(grid.is_underground):
+	if str(grid.map_id) == "metro_komsomolskaya":
+		plan_kinds = ["rat", "rat", "rat", "rat"]
+	elif bool(grid.is_underground):
 		plan_kinds = ["metro_worker", "metro_worker", "rat", "rat"]
 	elif is_rkn_robots:
 		plan_kinds = ["babushka", "hipster", "janitor", "babushka", "pigeons"]
@@ -1051,10 +1053,11 @@ func _emit_flee_line(ag: Dictionary, force: bool) -> void:
 		_say(ag.pos, line, Color("#ffe07d"), force)
 	else:
 		var line: String
-		if _rng.randf() < 0.38:
+		var no_police: bool = kind == "metro_worker" or (is_instance_valid(grid) and bool(grid.get("is_underground")))
+		if not no_police and _rng.randf() < 0.38:
 			line = POLICE_LINE
 		else:
-			var pool: Array = CIV_FLEE_LINES.get(kind, [POLICE_LINE])
+			var pool: Array = CIV_FLEE_LINES.get(kind, CIV_FLEE_LINES["metro_worker"] if no_police else [POLICE_LINE])
 			line = str(pool[_rng.randi() % pool.size()])
 		_say(ag.pos, line, Color("#ffcf87"), force)
 
@@ -1088,7 +1091,9 @@ func _blast_civilian(ag: Dictionary, src_pos: Vector3, heavy: bool) -> void:
 	if is_instance_valid(sound):
 		sound.play_infantry_scream(p)
 	if _is_visible(p):
-		var line := POLICE_LINE if _rng.randf() < 0.55 else "Вы за это ответите!"
+		var kind := str(ag.kind)
+		var is_under := is_instance_valid(grid) and bool(grid.get("is_underground"))
+		var line := "Осторожнее на перегоне!" if (is_under or kind == "metro_worker") else (POLICE_LINE if _rng.randf() < 0.55 else "Вы за это ответите!")
 		_say(p, line, Color("#ff9d82"), true)
 	ag.respawn_cd = 40.0
 	(ag.root as Node3D).visible = false
@@ -1227,6 +1232,8 @@ func try_click(world_pos: Vector3) -> bool:
 			sound.play("alert", -7.0)
 		if kind == "peace_rover":
 			_say(best.pos, "5 кликов! С вас 500 руб. за ложный вызов!", Color("#ffd85e"), true)
+		elif kind == "metro_worker" or (is_instance_valid(grid) and bool(grid.get("is_underground"))):
+			_say(best.pos, "Закрытая зона! Освободите тоннель!", Color("#ff9d82"), true)
 		else:
 			_say(best.pos, "ВСЁ! Я сейчас реально полицию вызову!", Color("#ff9d82"), true)
 		return true
@@ -1238,10 +1245,11 @@ func try_click(world_pos: Vector3) -> bool:
 		var txt: String = pool[(streak - 1 + _rng.randi()) % pool.size()]
 		_say(best.pos, txt, Color("#ffe8a3"), true)
 	else:
-		if streak >= 3:
+		var no_police := kind == "metro_worker" or (is_instance_valid(grid) and bool(grid.get("is_underground")))
+		if not no_police and streak >= 3:
 			_say(best.pos, POLICE_LINE, Color("#ffd494"), true)
 		else:
-			var pool: Array = CIV_CALM_LINES.get(kind, [POLICE_LINE])
+			var pool: Array = CIV_CALM_LINES.get(kind, CIV_CALM_LINES["metro_worker"] if no_police else [POLICE_LINE])
 			var txt: String = str(pool[(streak - 1 + _rng.randi()) % pool.size()])
 			_say(best.pos, txt, Color("#e6ecea"), true)
 	return true

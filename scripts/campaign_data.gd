@@ -305,21 +305,21 @@ const MISSIONS: Array[Dictionary] = [
 		"spec_op": {
 			"hero_kind": "alisa_hero",
 			"terminals_target": 3,
-			"pow_cell": Vector2i(11, 29),
+			"pow_cell": Vector2i(11, 28),
 			"pow_units": ["scout", "streamer", "streamer"],
-			"pow_guards": [["survivor", Vector2i(10, 28)], ["barista", Vector2i(13, 29)]],
+			"pow_guards": [["survivor", Vector2i(9, 28)], ["barista", Vector2i(12, 29)]],
 			"vault_cell": Vector2i(42, 42),
-			"med_crates": [Vector2i(16, 13), Vector2i(26, 25), Vector2i(36, 22)],
+			"med_crates": [Vector2i(21, 13), Vector2i(26, 25), Vector2i(36, 22)],
 			"garrison": [
-				["survivor", Vector2i(11, 9)], ["survivor", Vector2i(12, 11)],
-				["survivor", Vector2i(18, 12)], ["survivor", Vector2i(19, 15)],
+				["survivor", Vector2i(11, 8)], ["survivor", Vector2i(12, 11)],
+				["survivor", Vector2i(21, 11)], ["survivor", Vector2i(21, 15)],
 				["survivor", Vector2i(21, 21)], ["barista", Vector2i(25, 22)],
 				["survivor", Vector2i(28, 25)],
-				["survivor", Vector2i(39, 36)], ["barista", Vector2i(41, 38)],
+				["survivor", Vector2i(40, 37)], ["barista", Vector2i(42, 38)],
 				["survivor", Vector2i(40, 41)], ["barista", Vector2i(43, 40)]
 			]
 		},
-		"balance": {"player_credits": 1100, "enemy_credits": 0, "bonus": 0},
+		"balance": {"player_credits": 0, "enemy_credits": 0, "bonus": 0},
 		"map_id": "metro_komsomolskaya",
 		"difficulty": 0,
 		"is_metro": true,

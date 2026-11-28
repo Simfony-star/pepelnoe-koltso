@@ -9,6 +9,7 @@ const HumorProps := preload("res://scripts/moscow_humor_props.gd")
 const MetroFloorShader := preload("res://scripts/metro_floor.gdshader")
 const WaterShader := preload("res://scripts/moskva_water.gdshader")
 const TrainAnimator := preload("res://scripts/metro_train_animator.gd")
+const UnitModels := preload("res://scripts/unit_models.gd")
 
 
 const TILE_ASH := 0
@@ -18,15 +19,33 @@ const TILE_LITHIUM := 4
 const TILE_WATER := 5
 
 
+static func _komsomolskaya_prop_cells() -> Dictionary:
+	var p := {}
+	for c: Vector2i in [
+		Vector2i(5, 1), Vector2i(6, 1), Vector2i(7, 1),
+		Vector2i(5, 2), Vector2i(6, 2), Vector2i(7, 2),
+		Vector2i(9, 2),
+		Vector2i(13, 4), Vector2i(13, 5), Vector2i(13, 7),
+		Vector2i(5, 12), Vector2i(6, 12), Vector2i(8, 12),
+		Vector2i(26, 17), Vector2i(28, 17),
+		Vector2i(11, 28),
+		Vector2i(36, 36), Vector2i(37, 36), Vector2i(44, 36), Vector2i(45, 36),
+		Vector2i(42, 42)
+	]:
+		p[c] = true
+	return p
+
+
 static func build_grid(grid: Node, map_id: String) -> void:
 	var cells: int = grid.CELLS
 	grid._tiles.fill(TILE_RUBBLE)
 
-	# 1. Carve Player NW Base Hall (supports yard 2,2 and units 5..8,4..7) & AI SE Base Hall (supports all Commander SITES up to 47,47)
-	_carve_rect(grid, Rect2i(1, 1, 13, 12), TILE_ASH)
-	_carve_rect(grid, Rect2i(34, 35, 14, 13), TILE_ASH)
-	_carve_rect(grid, Rect2i(30, 39, 4, 5), TILE_ASH)
-	_carve_rect(grid, Rect2i(40, 31, 5, 4), TILE_ASH)
+	if map_id != "metro_komsomolskaya":
+		# 1. Carve Player NW Base Hall (supports yard 2,2 and units 5..8,4..7) & AI SE Base Hall (supports all Commander SITES up to 47,47)
+		_carve_rect(grid, Rect2i(1, 1, 13, 12), TILE_ASH)
+		_carve_rect(grid, Rect2i(34, 35, 14, 13), TILE_ASH)
+		_carve_rect(grid, Rect2i(30, 39, 4, 5), TILE_ASH)
+		_carve_rect(grid, Rect2i(40, 31, 5, 4), TILE_ASH)
 
 	var is_mayak := map_id == "metro_mayakovskaya"
 	if map_id == "metro_d6":
@@ -37,10 +56,10 @@ static func build_grid(grid: Node, map_id: String) -> void:
 		_build_mayakovskaya_grid(grid)
 		grid.blast_doors[0].name = "Бронедверь Архива №1"
 		grid.blast_doors[1].name = "Гермозал ГОСТ-74"
+	elif map_id == "metro_komsomolskaya":
+		_build_komsomolskaya_spec_op_grid(grid)
 	elif not is_mayak:
 		_build_komsomolskaya_grid(grid)
-		if map_id == "metro_komsomolskaya":
-			grid.metro_cells[2] = Vector2i(39, 33)
 	else:
 		_build_mayakovskaya_grid(grid)
 
@@ -70,6 +89,60 @@ static func build_grid(grid: Node, map_id: String) -> void:
 	for door: Dictionary in grid.blast_doors:
 		for c: Vector2i in door.cells:
 			grid._tiles[c.y * cells + c.x] = TILE_RUBBLE
+
+	# Lock solid Z2 architectural props so units never walk through turnstiles, escalator, cage or vault
+	if map_id == "metro_komsomolskaya":
+		for pc: Vector2i in _komsomolskaya_prop_cells():
+			grid._tiles[pc.y * cells + pc.x] = TILE_RUBBLE
+
+
+static func _build_komsomolskaya_spec_op_grid(grid: Node) -> void:
+	# Zone 1 - Functional Entry Vestibule (x=3..13, z=1..12)
+	_carve_rect(grid, Rect2i(3, 1, 11, 12), TILE_ASH)
+
+	# Feeder from Vestibule east to Grand Hall north entrance (STRICTLY east of train tracks!)
+	_carve_rect(grid, Rect2i(14, 4, 10, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(20, 7, 4, 10), TILE_ROAD)
+
+	# Zone 2 - West Service Corridor & 100% SEALED POW Wing behind Door #0 (no east breakout!)
+	_carve_rect(grid, Rect2i(5, 13, 4, 18), TILE_ROAD)
+	_carve_rect(grid, Rect2i(9, 26, 6, 5), TILE_ROAD)
+
+	# Zone 3 - Grand Komsomolskaya Central Station Hall
+	_carve_rect(grid, Rect2i(17, 17, 15, 14), TILE_ASH)
+	# Full-length sunken track pit (ALL 14 rows RUBBLE so units never clip train or tunnel portals)
+	_carve_rect(grid, Rect2i(17, 17, 2, 14), TILE_RUBBLE)
+	for pz in [19, 23, 27]:
+		for px in [22, 27]:
+			grid._tiles[pz * grid.CELLS + px] = TILE_RUBBLE
+
+	# Zone 4 - East Service Corridor -> SEALED Secret Lab Bunker (zero south bypass!)
+	_carve_rect(grid, Rect2i(32, 20, 10, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(39, 24, 4, 12), TILE_ROAD)
+	_carve_rect(grid, Rect2i(37, 31, 2, 3), TILE_ROAD)
+	_carve_rect(grid, Rect2i(35, 36, 12, 10), TILE_ASH)
+
+	grid.metro_cells.assign([Vector2i(11, 10), Vector2i(24, 23), Vector2i(38, 32)])
+	grid.blast_doors.assign([
+		{
+			"idx": 0, "name": "Гермозатвор «Карцер-Запад»", "terminal_idx": 0, "open": false,
+			"horizontal": true, "cells": [Vector2i(5, 22), Vector2i(6, 22), Vector2i(7, 22), Vector2i(8, 22)],
+			"center": grid.cell_center(Vector2i(6, 22)) + Vector3(1.0, 0.0, 0.0)
+		},
+		{
+			"idx": 1, "name": "Гермозатвор «Южный Узел»", "terminal_idx": 1, "open": false,
+			"horizontal": true, "cells": [Vector2i(39, 28), Vector2i(40, 28), Vector2i(41, 28), Vector2i(42, 28)],
+			"center": grid.cell_center(Vector2i(40, 28)) + Vector3(1.0, 0.0, 0.0)
+		},
+		{
+			"idx": 2, "name": "Шлюз «Лаборатория ЕВА-015»", "terminal_idx": 2, "open": false, "is_laser": true,
+			"horizontal": true, "cells": [Vector2i(39, 35), Vector2i(40, 35), Vector2i(41, 35), Vector2i(42, 35)],
+			"center": grid.cell_center(Vector2i(40, 35)) + Vector3(1.0, 0.0, 0.0)
+		}
+	])
+
+	grid.corridor_waypoints.assign([Vector2i(21, 12), Vector2i(24, 21), Vector2i(7, 27)])
+	grid.crate_spots.assign([Vector2i(21, 21), Vector2i(29, 21), Vector2i(25, 26), Vector2i(36, 22)])
 
 
 static func _build_komsomolskaya_grid(grid: Node) -> void:
@@ -240,8 +313,11 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	var metro_set := {}
 	for mc: Vector2i in grid.metro_cells:
 		metro_set[mc] = true
-	var train_rect := Rect2i(17, 19, 2, 10) if not is_mayak else Rect2i()
+	var is_koms_spec_op := (mid == "metro_komsomolskaya")
+	var prop_cells: Dictionary = _komsomolskaya_prop_cells() if is_koms_spec_op else {}
+	var train_rect := Rect2i(17, 17, 2, 14) if is_koms_spec_op else (Rect2i(17, 19, 2, 10) if not is_mayak else Rect2i())
 
+	var wall_h := 3.35 if is_koms_spec_op else 2.84
 	var wall_top_col := Color("#161d24")
 	var wall_face_col := Color("#c7bca6") if (not is_mayak and not is_d6) else (Color("#3b4f54") if is_d6 else (Color("#697568") if is_gost else Color("#79848f")))
 	var trim_col := Color("#8d795a") if (not is_mayak and not is_d6) else (Color("#2cb89e") if is_d6 else (Color("#82b86e") if is_gost else Color("#8f3e34")))
@@ -257,25 +333,26 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				DistrictArt._salvage(art, pos, step)
 				lithium_lamps[cell] = Vector2i(first, art.transforms["lamp"].size() - first)
 			elif k == grid.Tile.RUBBLE:
-				if ruin_cells.has(cell) or door_cells.has(cell) or metro_set.has(cell):
+				if ruin_cells.has(cell) or door_cells.has(cell) or metro_set.has(cell) or prop_cells.has(cell):
 					continue
 				if train_rect.has_point(cell):
 					continue
 				if _is_station_pillar(grid, cell, is_mayak):
 					_build_pillar(art, pos, is_mayak)
 				elif _touches_open(grid, cell):
-					# Cutaway tunnel wall (2.85m high with clean marble/steel inner trim)
-					art.box(pos + Vector3(0.0, 1.42, 0.0), Vector3(step * 0.99, 2.84, step * 0.99), wall_face_col)
-					art.box(pos + Vector3(0.0, 2.88, 0.0), Vector3(step * 1.01, 0.14, step * 1.01), wall_top_col)
+					# Cutaway tunnel wall with clean marble/steel inner trim
+					art.box(pos + Vector3(0.0, wall_h * 0.5, 0.0), Vector3(step * 0.99, wall_h, step * 0.99), wall_face_col)
+					art.box(pos + Vector3(0.0, wall_h + 0.06, 0.0), Vector3(step * 1.01, 0.14, step * 1.01), wall_top_col)
 					art.box(pos + Vector3(0.0, 0.24, 0.0), Vector3(step * 1.02, 0.48, step * 1.02), trim_col)
 					if ((x + z) % 4) == 0:
 						var sconce_col: Color = Color("#ffd68c") if not is_mayak else Color("#ff9852")
-						art.box(pos + Vector3(0.0, 2.10, 0.0), Vector3(0.24, 0.14, 0.24), Color("#7d6232"))
-						art.part("city_lamp", pos + Vector3(0.0, 2.25, 0.0), Vector3(0.36, 0.18, 0.36), sconce_col)
+						var sc_y := 2.35 if is_koms_spec_op else 2.10
+						art.box(pos + Vector3(0.0, sc_y, 0.0), Vector3(0.24, 0.14, 0.24), Color("#7d6232"))
+						art.part("city_lamp", pos + Vector3(0.0, sc_y + 0.15, 0.0), Vector3(0.36, 0.18, 0.36), sconce_col)
 						art.part("lamp_pool", pos + Vector3(0.0, 0.04, 0.0), Vector3(2.8, 0.02, 2.8), sconce_col)
 				else:
 					# Outer dark rock/concrete ceiling cap
-					art.box(pos + Vector3(0.0, 1.42, 0.0), Vector3(step * 1.02, 2.84, step * 1.02), wall_top_col)
+					art.box(pos + Vector3(0.0, wall_h * 0.5, 0.0), Vector3(step * 1.02, wall_h, step * 1.02), wall_top_col)
 			elif is_mayak and z >= 24 and z <= 27 and k == grid.Tile.ROAD:
 				# Steel grate bridge deck over flooded canal
 				art.box(pos + Vector3(0.0, 0.06, 0.0), Vector3(step * 0.98, 0.12, step * 0.98), Color("#4c5661"))
@@ -323,14 +400,14 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		for lz in [19, 23, 27]:
 			var lp: Vector3 = grid.cell_center(Vector2i(24, lz))
 			art.part("lamp_pool", lp + Vector3(0.0, 0.05, 0.0), Vector3(7.5, 1.0, 7.5), Color("#ffc468"))
-		# Classic oak-and-iron Moscow Metro platform benches against marble columns
+		# Classic human-scale oak-and-iron Moscow Metro platform benches against marble columns
 		for b_cell: Vector2i in [Vector2i(22, 19), Vector2i(27, 19), Vector2i(22, 27), Vector2i(27, 27)]:
-			var bz := 0.72 if b_cell.y == 19 else -0.72
+			var bz := 0.86 if b_cell.y == 19 else -0.86
 			var bp: Vector3 = grid.cell_center(b_cell) + Vector3(0.0, 0.0, bz)
-			art.box(bp + Vector3(0.0, 0.28, 0.0), Vector3(1.18, 0.10, 0.42), Color("#7d4f2d"))
-			art.box(bp + Vector3(0.0, 0.56, -0.16 * signf(bz)), Vector3(1.18, 0.36, 0.08), Color("#6e4325"))
-			art.box(bp + Vector3(-0.46, 0.14, 0.0), Vector3(0.10, 0.28, 0.36), Color("#262e33"))
-			art.box(bp + Vector3(0.46, 0.14, 0.0), Vector3(0.10, 0.28, 0.36), Color("#262e33"))
+			art.box(bp + Vector3(0.0, 0.46, 0.0), Vector3(1.75, 0.12, 0.52), Color("#7d4f2d"))
+			art.box(bp + Vector3(0.0, 0.84, -0.20 * signf(bz)), Vector3(1.75, 0.44, 0.09), Color("#6e4325"))
+			art.box(bp + Vector3(-0.72, 0.22, 0.0), Vector3(0.12, 0.44, 0.44), Color("#262e33"))
+			art.box(bp + Vector3(0.72, 0.22, 0.0), Vector3(0.12, 0.44, 0.44), Color("#262e33"))
 		_populate_komsomolskaya_architecture(art, grid)
 	else:
 		# Red utility steam pipes along Mayakovskaya hall walls
@@ -402,62 +479,68 @@ static func _build_metro_train(art: DistrictArt.Pieces, center: Vector3) -> void
 		art.box(center + Vector3(rx, 0.10, 0.0), Vector3(0.10, 0.10, 27.6), Color("#9eaab4"))
 	# High-voltage shielded contact third rail along west track wall
 	art.box(center + Vector3(-1.38, 0.17, 0.0), Vector3(0.18, 0.18, 27.0), Color("#e6b622"))
-	# North & South tunnel portals with deep dark tunnel mouths (animated cars clip cleanly inside)
+	# North & South tunnel portals with tall dark mouths fitting full-scale cars cleanly
 	for pz: float in [-13.4, 13.4]:
-		art.box(center + Vector3(-1.65, 1.45, pz), Vector3(0.55, 2.90, 0.90), Color("#1d242b"))
-		art.box(center + Vector3(1.65, 1.45, pz), Vector3(0.55, 2.90, 0.90), Color("#1d242b"))
-		art.box(center + Vector3(0.0, 2.75, pz), Vector3(3.85, 0.55, 0.92), Color("#252d36"))
-		art.box(center + Vector3(0.0, 1.35, pz + (-0.28 if pz < 0.0 else 0.28)), Vector3(3.2, 2.6, 0.12), Color("#06090d"))
+		art.box(center + Vector3(-1.65, 1.70, pz), Vector3(0.55, 3.40, 0.90), Color("#1d242b"))
+		art.box(center + Vector3(1.65, 1.70, pz), Vector3(0.55, 3.40, 0.90), Color("#1d242b"))
+		art.box(center + Vector3(0.0, 3.22, pz), Vector3(3.85, 0.50, 0.92), Color("#252d36"))
+		art.box(center + Vector3(0.0, 1.62, pz + (-0.28 if pz < 0.0 else 0.28)), Vector3(3.2, 3.18, 0.12), Color("#06090d"))
 
 
 static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: Node) -> void:
-	# Zone 1 - Functional Entry Vestibule (1..13, 1..12):
-	#   1 escalator, 1 controller booth ("stakan") tucked tightly beside the foot,
-	#   2 wall-to-wall turnstile checkpoints with side guardrails, and 1 SW vent grille.
-	art.place_glb("metro_escalator", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(5, 1)) + Vector3(0.0, 0.0, -0.15)))
-	art.place_glb("metro_controller_booth", Transform3D(Basis(Vector3.UP, -0.55), grid.cell_center(Vector2i(7, 2)) + Vector3(0.25, 0.0, -0.55)))
+	# Zone 1 - Functional Entry Vestibule (x=3..13, z=1..12):
+	#   Blocked escalator flush against North wall, controller booth beside it,
+	#   turnstile lines with 1 real walkable open aisle each, and West wall stained-glass + vent.
+	art.place_glb("metro_escalator", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(6, 2)) + Vector3(0.0, 0.0, -0.70)))
+	art.place_glb("metro_controller_booth", Transform3D(Basis(Vector3.UP, -0.55), grid.cell_center(Vector2i(9, 2))))
 
-	# East passage continuous wall-to-wall turnstile line (x=13, z=4..7, 6 units + guardrails)
-	var east_mid: Vector3 = grid.cell_center(Vector2i(13, 5)) + Vector3(0.65, 0.0, 1.0)
-	for ti in 6:
-		var z_off := -3.1 + float(ti) * 1.24
-		art.place_glb("metro_turnstile_gate", Transform3D(Basis(Vector3.UP, PI * 0.5), east_mid + Vector3(0.0, 0.0, z_off)))
-	for gr_z: float in [-3.85, 3.85]:
-		art.box(east_mid + Vector3(0.0, 0.55, gr_z), Vector3(0.10, 0.92, 0.45), Color("#5c6872"))
+	# East passage turnstile checkpoint (x=13, solid cells z=4,5,7; OPEN walkable gate at z=6)
+	for tz: int in [4, 5, 7]:
+		var tc: Vector3 = grid.cell_center(Vector2i(13, tz))
+		art.place_glb("metro_turnstile_gate", Transform3D(Basis(Vector3.UP, PI * 0.5), tc + Vector3(0.0, 0.0, -0.46)))
+		art.place_glb("metro_turnstile_gate", Transform3D(Basis(Vector3.UP, PI * 0.5), tc + Vector3(0.0, 0.0, 0.46)))
+		art.part("city_lamp", tc + Vector3(0.0, 0.88, 0.0), Vector3(0.18, 0.06, 1.72), Color("#46ffe8"))
+	var east_gate: Vector3 = grid.cell_center(Vector2i(13, 6))
+	art.box(east_gate + Vector3(0.0, 0.022, 0.0), Vector3(1.65, 0.026, 1.55), Color("#184e42"))
+	art.part("lamp_pool", east_gate + Vector3(0.0, 0.04, 0.0), Vector3(2.2, 0.02, 2.2), Color("#46ffe8"))
 
-	# South-West passage continuous wall-to-wall turnstile line (x=5..8, z=12, 6 units + guardrails)
-	var sw_mid: Vector3 = grid.cell_center(Vector2i(6, 12)) + Vector3(1.0, 0.0, 0.65)
-	for ti in 6:
-		var x_off := -3.1 + float(ti) * 1.24
-		art.place_glb("metro_turnstile_gate", Transform3D(Basis.IDENTITY, sw_mid + Vector3(x_off, 0.0, 0.0)))
-	for gr_x: float in [-3.85, 3.85]:
-		art.box(sw_mid + Vector3(gr_x, 0.55, 0.0), Vector3(0.45, 0.92, 0.10), Color("#5c6872"))
+	# South-West passage turnstile checkpoint (z=12, solid cells x=5,6,8; OPEN walkable gate at x=7)
+	for tx: int in [5, 6, 8]:
+		var tc: Vector3 = grid.cell_center(Vector2i(tx, 12))
+		art.place_glb("metro_turnstile_gate", Transform3D(Basis.IDENTITY, tc + Vector3(-0.46, 0.0, 0.0)))
+		art.place_glb("metro_turnstile_gate", Transform3D(Basis.IDENTITY, tc + Vector3(0.46, 0.0, 0.0)))
+		art.part("city_lamp", tc + Vector3(0.0, 0.88, 0.0), Vector3(1.72, 0.06, 0.18), Color("#46ffe8"))
+	var sw_gate: Vector3 = grid.cell_center(Vector2i(7, 12))
+	art.box(sw_gate + Vector3(0.0, 0.022, 0.0), Vector3(1.55, 0.026, 1.65), Color("#184e42"))
+	art.part("lamp_pool", sw_gate + Vector3(0.0, 0.04, 0.0), Vector3(2.2, 0.02, 2.2), Color("#46ffe8"))
 
-	# Terminal #1 floor power/control cable conduit anchored cleanly to the East wall
+	# Terminal #0 floor power/control cable conduit anchored cleanly to the East wall
 	var t0_p: Vector3 = grid.cell_center(Vector2i(11, 10))
 	art.box(t0_p + Vector3(2.8, 0.03, 0.0), Vector3(4.2, 0.06, 0.24), Color("#1d262d"))
 	art.box(t0_p + Vector3(2.8, 0.065, 0.0), Vector3(4.1, 0.02, 0.08), Color("#e0a628"))
 
-	# SW vestibule technical ventilation grille
-	art.place_glb("metro_vent_grille", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(Vector2i(0, 10)) + Vector3(1.03, 0.65, 0.0)))
+	# Vestibule West wall stained glass & ventilation grille
+	var v_sg: Vector3 = grid.cell_center(Vector2i(2, 6)) + Vector3(1.03, 0.40, 0.0)
+	art.place_glb("metro_stained_glass", Transform3D(Basis(Vector3.UP, PI * 0.5), v_sg))
+	art.part("lamp_pool", v_sg + Vector3(0.85, -0.36, 0.0), Vector3(2.8, 0.02, 2.8), Color("#80d8ff"))
+	art.place_glb("metro_vent_grille", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(Vector2i(2, 10)) + Vector3(1.03, 0.65, 0.0)))
 
-	# Zone 2 - West Service Corridor (5..8, 13..31): pure engineering vents
+	# Zone 2 - West Service Corridor (5..8, 13..30): pure engineering vents
 	for wv: Vector2i in [Vector2i(4, 15), Vector2i(4, 19), Vector2i(4, 26)]:
 		art.place_glb("metro_vent_grille", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(wv) + Vector3(1.03, 0.65, 0.0)))
 
-	# Zone 3 - Central Grand Hall "Komsomolskaya" (17..31, 17..30):
-	#   Symmetric North end-wall art gallery only (3 stained-glass bays + 2 colonnade-aligned sculptures)
-	for nsg: Vector2i in [Vector2i(20, 16), Vector2i(24, 16), Vector2i(29, 16)]:
-		var sp: Vector3 = grid.cell_center(nsg) + Vector3(0.0, 0.35, 1.03)
+	# Zone 3 - Central Grand Hall "Komsomolskaya": North end-wall stained-glass gallery & sculptures on REAL # wall z=16
+	for nsg: Vector2i in [Vector2i(25, 16), Vector2i(29, 16)]:
+		var sp: Vector3 = grid.cell_center(nsg) + Vector3(0.0, 0.40, 1.03)
 		art.place_glb("metro_stained_glass", Transform3D(Basis.IDENTITY, sp))
-		art.part("lamp_pool", sp + Vector3(0.0, -0.31, 0.85), Vector3(2.8, 0.02, 2.8), Color("#80d8ff"))
-	for sc_x: int in [22, 27]:
-		art.place_glb("metro_sculpture_art", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(sc_x, 17)) + Vector3(0.0, 0.0, -0.55)))
+		art.part("lamp_pool", sp + Vector3(0.0, -0.36, 0.85), Vector3(2.8, 0.02, 2.8), Color("#80d8ff"))
+	for sc_x: int in [26, 28]:
+		art.place_glb("metro_sculpture_art", Transform3D(Basis.IDENTITY, grid.cell_center(Vector2i(sc_x, 17)) + Vector3(0.0, 0.0, -0.40)))
 
-	# Zone 4 - East Service Tunnel & Secret Lab Bunker (32..47, 20..47):
+	# Zone 4 - East Service Tunnel & Sealed Secret Lab Bunker:
 	for nv: Vector2i in [Vector2i(34, 19), Vector2i(38, 19)]:
 		art.place_glb("metro_vent_grille", Transform3D(Basis.IDENTITY, grid.cell_center(nv) + Vector3(0.0, 0.65, 1.03)))
-	for b_wv: Vector2i in [Vector2i(38, 26), Vector2i(33, 37), Vector2i(33, 41)]:
+	for b_wv: Vector2i in [Vector2i(38, 26), Vector2i(34, 38), Vector2i(34, 42)]:
 		art.place_glb("metro_vent_grille", Transform3D(Basis(Vector3.UP, PI * 0.5), grid.cell_center(b_wv) + Vector3(1.03, 0.65, 0.0)))
 	for fg: Vector2i in [Vector2i(6, 17), Vector2i(35, 21)]:
 		var gp: Vector3 = grid.cell_center(fg)
@@ -465,26 +548,18 @@ static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: 
 		for gi in range(-2, 3):
 			art.box(gp + Vector3(0.0, 0.035, float(gi) * 0.28), Vector3(1.42, 0.02, 0.08), Color("#36404a"))
 
-	# Industrial Server Racks tucked against North Bunker wall (replacing decorative art in lab)
-	for sx: int in [36, 38, 44, 46]:
-		var rp: Vector3 = grid.cell_center(Vector2i(sx, 35)) + Vector3(0.0, 0.0, -0.45)
+	# Industrial Server Racks flush against verified solid North Bunker wall (z=35, x=[36,37,44,45])
+	for sx: int in [36, 37, 44, 45]:
+		var rp: Vector3 = grid.cell_center(Vector2i(sx, 36)) + Vector3(0.0, 0.0, -0.52)
 		art.box(rp + Vector3(0.0, 1.05, 0.0), Vector3(1.15, 2.10, 0.72), Color("#182228"))
 		art.box(rp + Vector3(0.0, 1.05, 0.37), Vector3(0.95, 1.85, 0.04), Color("#10171c"))
 		art.part("city_lamp", rp + Vector3(-0.22, 1.65, 0.40), Vector3(0.32, 0.08, 0.04), Color("#4ef2e0"))
 		art.part("city_lamp", rp + Vector3(0.24, 1.45, 0.40), Vector3(0.26, 0.08, 0.04), Color("#ffd95e"))
 
-	# Architectural North gallery amber cove uplight strips
-	for cove_x: int in [19, 22, 27, 30]:
-		var cp: Vector3 = grid.cell_center(Vector2i(cove_x, 16)) + Vector3(0.0, 2.74, 1.02)
-		art.part("city_lamp", cp, Vector3(3.4, 0.09, 0.14), Color("#ffd68c"))
-
-	# Turnstile cyan LED threshold strips & green/cyan entry floor stripes
-	for t_x: int in range(5):
-		var z_o := -2.6 + float(t_x) * 1.3
-		art.part("city_lamp", east_mid + Vector3(0.0, 0.94, z_o), Vector3(0.18, 0.06, 0.72), Color("#46ffe8"))
-		art.box(east_mid + Vector3(-0.78, 0.022, z_o), Vector3(0.55, 0.025, 0.42), Color("#26c89a"))
-		art.part("city_lamp", sw_mid + Vector3(z_o, 0.94, 0.0), Vector3(0.72, 0.06, 0.18), Color("#46ffe8"))
-		art.box(sw_mid + Vector3(z_o, 0.022, -0.78), Vector3(0.42, 0.025, 0.55), Color("#26c89a"))
+	# Architectural North gallery amber cove uplight strips on verified solid wall z=16
+	for cove_x: int in [25, 27, 29]:
+		var cp: Vector3 = grid.cell_center(Vector2i(cove_x, 16)) + Vector3(0.0, 3.16, 1.02)
+		art.part("city_lamp", cp, Vector3(2.8, 0.09, 0.14), Color("#ffd68c"))
 
 	# Tactile yellow platform safety stripe ("СТОЙТЕ ЗА ЛИНИЕЙ") along track pit edge
 	var track_c: Vector3 = grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0)
@@ -496,8 +571,8 @@ static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: 
 		art.box(Vector3(line_x, 0.036, st_z), Vector3(0.16, 0.012, 0.16), Color("#ffd954"))
 
 	# Black-and-yellow hazard boundary bars at Escalator landing, Door #0, Door #1 & VaultLaserGate
-	var esc_land: Vector3 = grid.cell_center(Vector2i(5, 1)) + Vector3(0.0, 0.025, 2.35)
-	_build_hazard_bar(art, esc_land, 3.6, false)
+	var esc_land: Vector3 = grid.cell_center(Vector2i(6, 3)) + Vector3(0.0, 0.025, -0.55)
+	_build_hazard_bar(art, esc_land, 4.4, false)
 	var d0_c: Vector3 = grid.cell_center(Vector2i(6, 22)) + Vector3(1.0, 0.025, 0.0)
 	var d1_c: Vector3 = grid.cell_center(Vector2i(40, 28)) + Vector3(1.0, 0.025, 0.0)
 	var vg_c: Vector3 = grid.cell_center(Vector2i(40, 35)) + Vector3(1.0, 0.025, 0.0)
@@ -505,8 +580,8 @@ static func _populate_komsomolskaya_architecture(art: DistrictArt.Pieces, grid: 
 		_build_hazard_bar(art, dc + Vector3(0.0, 0.0, -1.05), 7.2, false)
 		_build_hazard_bar(art, dc + Vector3(0.0, 0.0, 1.05), 7.2, false)
 		# Red doorway safety beacons on side jambs
-		art.part("city_lamp", dc + Vector3(-3.85, 2.50, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
-		art.part("city_lamp", dc + Vector3(3.85, 2.50, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
+		art.part("city_lamp", dc + Vector3(-3.85, 2.85, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
+		art.part("city_lamp", dc + Vector3(3.85, 2.85, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
 
 
 static func _build_hazard_bar(art: DistrictArt.Pieces, center: Vector3, span: float, along_z: bool) -> void:
@@ -552,6 +627,8 @@ static func _build_metro_terminal(art: DistrictArt.Pieces, grid: Node, idx: int,
 
 
 static func _spawn_blast_door(parent: Node3D, door: Dictionary) -> void:
+	if bool(door.get("is_laser", false)):
+		return
 	var root := Node3D.new()
 	root.name = "MetroBlastDoor_%d" % int(door.idx)
 	root.position = Vector3(door.center)
@@ -636,7 +713,7 @@ static func animate_door_open(scenery: Node3D, idx: int) -> void:
 static func _spawn_pow_cage(parent: Node3D, grid: Node) -> void:
 	var cage := Node3D.new()
 	cage.name = "PowCage"
-	cage.position = grid.cell_center(Vector2i(11, 29))
+	cage.position = grid.cell_center(Vector2i(11, 28))
 	var post_mat := StandardMaterial3D.new()
 	post_mat.albedo_color = Color("#2f3942")
 	post_mat.metallic = 0.65
@@ -667,6 +744,19 @@ static func _spawn_pow_cage(parent: Node3D, grid: Node) -> void:
 			bar.position = Vector3(0.0, by, sz)
 			bars.add_child(bar)
 	cage.add_child(bars)
+	var captives := Node3D.new()
+	captives.name = "Captives"
+	var cap_specs := [
+		["scout", Vector3(-0.55, 0.0, -0.20), 0.2],
+		["streamer", Vector3(0.55, 0.0, -0.15), -0.25],
+		["streamer", Vector3(0.0, 0.0, 0.45), 0.05]
+	]
+	for cs: Array in cap_specs:
+		var mdl := UnitModels.make(str(cs[0]), 0, 0)
+		mdl.position = Vector3(cs[1])
+		mdl.rotation.y = float(cs[2])
+		captives.add_child(mdl)
+	cage.add_child(captives)
 	var beacon := MeshInstance3D.new()
 	beacon.name = "CageBeacon"
 	var bcm := BoxMesh.new()
@@ -687,6 +777,9 @@ static func animate_pow_cage_open(scenery: Node3D) -> void:
 	var bars := cage.get_node_or_null("LaserBars") as Node3D
 	if bars != null:
 		bars.hide()
+	var captives := cage.get_node_or_null("Captives") as Node3D
+	if captives != null:
+		captives.hide()
 	var beacon := cage.get_node_or_null("CageBeacon") as MeshInstance3D
 	if beacon != null:
 		var gm := StandardMaterial3D.new()
@@ -811,15 +904,19 @@ static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:
 		]
 	else:
 		signs = [
-			{"cell": Vector2i(10, 0), "off": Vector3(0.0, 2.95, 0.92), "yaw": 0.0, "txt": "КОМСОМОЛЬСКАЯ\nК ПОЕЗДАМ И ПЕРЕХОДУ", "bg": Color("#132338"), "bd": Color("#4bb8ff"), "tc": Color("#f6eed9")},
-			{"cell": Vector2i(18, 16), "off": Vector3(0.0, 2.95, 0.92), "yaw": 0.0, "txt": "ПОЕЗД ДО ДЕДЛАЙНА\nОЖИДАНИЕ: 99 МИН", "bg": Color("#1d1614"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
-			{"cell": Vector2i(36, 19), "off": Vector3(0.0, 2.95, 0.92), "yaw": 0.0, "txt": "СЛУЖЕБНЫЙ СЕКТОР\nПРОХОД ПО ПРОПУСКАМ", "bg": Color("#14222a"), "bd": Color("#4ef2e0"), "tc": Color("#dff8ff")},
-			{"cell": Vector2i(37, 34), "off": Vector3(0.0, 2.95, 0.92), "yaw": 0.0, "txt": "ЛАБОРАТОРИЯ ЕВА-015\nДОСТУП ЗАКРЫТ", "bg": Color("#181f24"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")}
+			{"cell": Vector2i(11, 0), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "КОМСОМОЛЬСКАЯ\nК ПОЕЗДАМ И ПЕРЕХОДУ", "bg": Color("#132338"), "bd": Color("#4bb8ff"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(27, 16), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "ПОЕЗД ДО ДЕДЛАЙНА\nОЖИДАНИЕ: 99 МИН", "bg": Color("#1d1614"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(36, 19), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "СЛУЖЕБНЫЙ СЕКТОР\nПРОХОД ПО ПРОПУСКАМ", "bg": Color("#14222a"), "bd": Color("#4ef2e0"), "tc": Color("#dff8ff")},
+			{"cell": Vector2i(36, 35), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "ЛАБОРАТОРИЯ ЕВА-015\nДОСТУП ЗАКРЫТ", "bg": Color("#181f24"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")}
 		]
+	var is_koms := (mid == "metro_komsomolskaya")
 	for s: Dictionary in signs:
 		var off: Vector3 = s.get("off", Vector3(0.0, 2.85, 0.0))
 		var pos: Vector3 = grid.cell_center(s.cell) + off
-		HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, 3.2, 1.35, 64, 0.15)
+		if is_koms:
+			HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, 3.0, 1.10, 60, 0.0)
+		else:
+			HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, 3.2, 1.35, 64, 0.15)
 
 
 static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void:
@@ -828,16 +925,18 @@ static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void
 	parent.add_child(root)
 
 	var specs: Array = []
+	var atten := 1.15
 	if mid == "metro_komsomolskaya":
+		atten = 1.65
 		specs = [
-			{"cell": Vector2i(7, 3), "y": 4.2, "col": Color("#ffd48a"), "range": 16.0, "energy": 2.1},
-			{"cell": Vector2i(11, 10), "y": 3.6, "col": Color("#5ef2e6"), "range": 12.5, "energy": 1.8},
-			{"cell": Vector2i(8, 28), "y": 3.8, "col": Color("#ffb878"), "range": 14.5, "energy": 1.75},
-			{"cell": Vector2i(24, 18), "y": 4.6, "col": Color("#ffda96"), "range": 18.0, "energy": 2.35},
-			{"cell": Vector2i(20, 24), "y": 4.4, "col": Color("#ffe7b8"), "range": 17.0, "energy": 2.2},
-			{"cell": Vector2i(25, 25), "y": 4.5, "col": Color("#ffd180"), "range": 16.0, "energy": 2.0},
-			{"cell": Vector2i(39, 25), "y": 3.8, "col": Color("#8ee4ff"), "range": 15.0, "energy": 1.9},
-			{"cell": Vector2i(39, 41), "y": 4.2, "col": Color("#64ffe0"), "range": 18.0, "energy": 2.25}
+			{"cell": Vector2i(8, 5), "y": 2.75, "col": Color("#ffd48a"), "range": 12.5, "energy": 2.0},
+			{"cell": Vector2i(11, 10), "y": 2.55, "col": Color("#5ef2e6"), "range": 10.5, "energy": 1.8},
+			{"cell": Vector2i(10, 28), "y": 2.60, "col": Color("#ffb878"), "range": 11.5, "energy": 1.75},
+			{"cell": Vector2i(25, 18), "y": 2.90, "col": Color("#ffda96"), "range": 13.5, "energy": 2.25},
+			{"cell": Vector2i(20, 24), "y": 2.85, "col": Color("#ffe7b8"), "range": 13.0, "energy": 2.15},
+			{"cell": Vector2i(25, 26), "y": 2.85, "col": Color("#ffd180"), "range": 13.0, "energy": 2.0},
+			{"cell": Vector2i(39, 25), "y": 2.65, "col": Color("#8ee4ff"), "range": 11.5, "energy": 1.85},
+			{"cell": Vector2i(41, 41), "y": 2.80, "col": Color("#64ffe0"), "range": 13.5, "energy": 2.20}
 		]
 	else:
 		var base_col := Color("#58ffa8") if mid == "metro_d6" else (Color("#80ff6e") if mid == "metro_gost74" else Color("#ffaa5c"))
@@ -857,7 +956,7 @@ static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void
 		l.light_color = sp.col
 		l.light_energy = float(sp.energy)
 		l.omni_range = float(sp.range)
-		l.omni_attenuation = 1.15
+		l.omni_attenuation = atten
 		l.shadow_enabled = false
 		root.add_child(l)
 
@@ -867,15 +966,16 @@ static func _spawn_metro_wall_posters(parent: Node3D, grid: Node) -> void:
 	root.name = "MetroWallPosters"
 	parent.add_child(root)
 
+	# All mounted on verified solid North (# facing +Z) or West (# facing +X) walls so they face the camera cleanly inside 3.35m height
 	var posters: Array = [
-		{"cell": Vector2i(16, 21), "off": Vector3(1.06, 1.75, 0.0), "yaw": PI * 0.5, "w": 3.0, "h": 0.95, "px": 54, "txt": "КОМСОМОЛЬСКАЯ\nКОЛЬЦЕВАЯ ЛИНИЯ", "bg": Color("#142336"), "bd": Color("#f5d068"), "tc": Color("#fff5d8")},
-		{"cell": Vector2i(16, 27), "off": Vector3(1.06, 1.75, 0.0), "yaw": PI * 0.5, "w": 3.0, "h": 0.95, "px": 54, "txt": "КОМСОМОЛЬСКАЯ\nГЛУБИНА -42 М", "bg": Color("#142336"), "bd": Color("#f5d068"), "tc": Color("#fff5d8")},
-		{"cell": Vector2i(16, 3), "off": Vector3(0.0, 1.85, 1.06), "yaw": 0.0, "w": 2.5, "h": 1.35, "px": 50, "txt": "КАРТА «ТРОЙКА»\nБЕЗЛИМИТ НА БУНКЕР", "bg": Color("#112634"), "bd": Color("#4ef2e0"), "tc": Color("#e8feff")},
-		{"cell": Vector2i(9, 17), "off": Vector3(-1.06, 1.85, 0.0), "yaw": -PI * 0.5, "w": 2.5, "h": 1.35, "px": 50, "txt": "КОФЕ «БУНКЕР-РАФ»\nНА АТОМНОМ МОЛОКЕ", "bg": Color("#2a1b14"), "bd": Color("#ffb648"), "tc": Color("#fff2d6")},
-		{"cell": Vector2i(32, 26), "off": Vector3(-1.06, 1.85, 0.0), "yaw": -PI * 0.5, "w": 2.6, "h": 1.40, "px": 48, "txt": "СДАЧА КВАРТИРЫ В МЕТРО\nДО РЕМОНТА 2 МИН ПЕШКОМ", "bg": Color("#182028"), "bd": Color("#ffd166"), "tc": Color("#fff5d8")},
-		{"cell": Vector2i(28, 31), "off": Vector3(0.0, 1.85, -1.06), "yaw": PI, "w": 2.7, "h": 1.35, "px": 48, "txt": "КУРСЫ «НЕ БУДЬ КАПЧЕЙ»\nДЛЯ МОЛОДЫХ НЕЙРОСЕТЕЙ", "bg": Color("#1c182c"), "bd": Color("#ff6f91"), "tc": Color("#f9ecff")},
-		{"cell": Vector2i(35, 24), "off": Vector3(0.0, 1.85, -1.06), "yaw": PI, "w": 2.7, "h": 1.35, "px": 48, "txt": "ТУР НА ПОВЕРХНОСТЬ\nСВЕЖИЙ ПЕПЕЛ И ВИД НА МКАД", "bg": Color("#201c16"), "bd": Color("#ff9852"), "tc": Color("#fff0dc")},
-		{"cell": Vector2i(38, 31), "off": Vector3(1.06, 1.85, 0.0), "yaw": PI * 0.5, "w": 2.6, "h": 1.35, "px": 46, "txt": "ТРЕБУЕТСЯ СИСАДМИН\nСВОЙ ГАЕЧНЫЙ КЛЮЧ", "bg": Color("#122422"), "bd": Color("#58ffa8"), "tc": Color("#e4fff0")}
+		{"cell": Vector2i(16, 21), "off": Vector3(1.06, 1.60, 0.0), "yaw": PI * 0.5, "w": 2.8, "h": 0.85, "px": 54, "txt": "КОМСОМОЛЬСКАЯ\nКОЛЬЦЕВАЯ ЛИНИЯ", "bg": Color("#142336"), "bd": Color("#f5d068"), "tc": Color("#fff5d8")},
+		{"cell": Vector2i(16, 27), "off": Vector3(1.06, 1.60, 0.0), "yaw": PI * 0.5, "w": 2.8, "h": 0.85, "px": 54, "txt": "КОМСОМОЛЬСКАЯ\nГЛУБИНА -42 М", "bg": Color("#142336"), "bd": Color("#f5d068"), "tc": Color("#fff5d8")},
+		{"cell": Vector2i(15, 3), "off": Vector3(0.0, 1.25, 1.06), "yaw": 0.0, "w": 2.4, "h": 1.25, "px": 48, "txt": "КАРТА «ТРОЙКА»\nБЕЗЛИМИТ НА БУНКЕР", "bg": Color("#112634"), "bd": Color("#4ef2e0"), "tc": Color("#e8feff")},
+		{"cell": Vector2i(19, 3), "off": Vector3(0.0, 1.25, 1.06), "yaw": 0.0, "w": 2.4, "h": 1.25, "px": 48, "txt": "КОФЕ «БУНКЕР-РАФ»\nНА АТОМНОМ МОЛОКЕ", "bg": Color("#2a1b14"), "bd": Color("#ffb648"), "tc": Color("#fff2d6")},
+		{"cell": Vector2i(19, 12), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "СДАЧА КВАРТИРЫ В МЕТРО\nДО РЕМОНТА 2 МИН ПЕШКОМ", "bg": Color("#182028"), "bd": Color("#ffd166"), "tc": Color("#fff5d8")},
+		{"cell": Vector2i(4, 17), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "ТУР НА ПОВЕРХНОСТЬ\nСВЕЖИЙ ПЕПЕЛ И ВИД НА МКАД", "bg": Color("#201c16"), "bd": Color("#ff9852"), "tc": Color("#fff0dc")},
+		{"cell": Vector2i(38, 30), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "ТРЕБУЕТСЯ СИСАДМИН\nСВОЙ ГАЕЧНЫЙ КЛЮЧ", "bg": Color("#122422"), "bd": Color("#58ffa8"), "tc": Color("#e4fff0")},
+		{"cell": Vector2i(34, 40), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "КУРСЫ «НЕ БУДЬ КАПЧЕЙ»\nДЛЯ МОЛОДЫХ НЕЙРОСЕТЕЙ", "bg": Color("#1c182c"), "bd": Color("#ff6f91"), "tc": Color("#f9ecff")}
 	]
 	for p: Dictionary in posters:
 		var pos: Vector3 = grid.cell_center(p.cell) + Vector3(p.off)
@@ -889,12 +989,12 @@ static func _spawn_metro_floor_markings(parent: Node3D, grid: Node) -> void:
 
 	var track_c: Vector3 = grid.cell_center(Vector2i(17, 24)) + Vector3(1.0, 0.0, -1.0)
 	var marks: Array = [
-		{"pos": grid.cell_center(Vector2i(6, 5)) + Vector3(0.0, 0.04, 0.0), "yaw": 0.0, "txt": "ВЫХОД В ГОРОД ЗАВАЛЕН", "col": Color("#ffd166"), "px": 46},
-		{"pos": grid.cell_center(Vector2i(18, 9)) + Vector3(0.0, 0.04, 0.0), "yaw": 90.0, "txt": "К ПОЕЗДАМ ->", "col": Color("#64e8ff"), "px": 54},
+		{"pos": grid.cell_center(Vector2i(6, 4)) + Vector3(0.0, 0.04, 0.0), "yaw": 0.0, "txt": "ВЫХОД В ГОРОД ЗАВАЛЕН", "col": Color("#ffd166"), "px": 44},
+		{"pos": grid.cell_center(Vector2i(21, 11)) + Vector3(0.0, 0.04, 0.0), "yaw": -90.0, "txt": "К ПОЕЗДАМ ->", "col": Color("#64e8ff"), "px": 54},
 		{"pos": Vector3(track_c.x + 2.85, 0.04, track_c.z - 2.5), "yaw": -90.0, "txt": "СТОЙТЕ ЗА ЛИНИЕЙ", "col": Color("#eab924"), "px": 50},
 		{"pos": grid.cell_center(Vector2i(35, 21)) + Vector3(0.0, 0.04, 0.0), "yaw": 0.0, "txt": "СЛУЖЕБНЫЙ ТОННЕЛЬ ->", "col": Color("#58ffa8"), "px": 48},
-		{"pos": grid.cell_center(Vector2i(40, 32)) + Vector3(0.0, 0.04, 0.0), "yaw": 90.0, "txt": "ОПАСНО: ЛАБОРАТОРИЯ ЕВА", "col": Color("#ff6858"), "px": 48},
-		{"pos": grid.cell_center(Vector2i(7, 25)) + Vector3(0.0, 0.04, 0.0), "yaw": 90.0, "txt": "КАРЦЕР-ЗАПАД", "col": Color("#ffb648"), "px": 48}
+		{"pos": grid.cell_center(Vector2i(6, 17)) + Vector3(0.0, 0.04, 0.0), "yaw": -90.0, "txt": "КАРЦЕР-ЗАПАД ->", "col": Color("#ffb648"), "px": 48},
+		{"pos": grid.cell_center(Vector2i(40, 31)) + Vector3(0.0, 0.04, 0.0), "yaw": -90.0, "txt": "ОПАСНО: ЛАБОРАТОРИЯ ЕВА ->", "col": Color("#ff6858"), "px": 44}
 	]
 	var font: Font = HumorProps._get_font()
 	for i in marks.size():

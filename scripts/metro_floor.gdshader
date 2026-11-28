@@ -29,8 +29,8 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = world_pos.xz;
-	vec2 tile_uv = fract(uv * 0.5);
-	vec2 tile_id = floor(uv * 0.5);
+	vec2 tile_uv = fract(uv * 1.35);
+	vec2 tile_id = floor(uv * 1.35);
 	float checker = mod(tile_id.x + tile_id.y, 2.0);
 	float seam = smoothstep(0.03, 0.0, min(min(tile_uv.x, 1.0 - tile_uv.x), min(tile_uv.y, 1.0 - tile_uv.y)));
 
@@ -45,12 +45,6 @@ void fragment() {
 		col = mix(col, vec3(0.32, 0.19, 0.18), border_ring * 0.28);
 	}
 	col += vec3(vein * 0.065 - grit);
-
-	// Subtle yellow platform safety stripe near Komsomolskaya track edge
-	float edge_line = smoothstep(0.16, 0.04, abs(abs(world_pos.x) - 13.8));
-	if (abs(world_pos.z) < 16.0) {
-		col = mix(col, vec3(0.84, 0.66, 0.18), edge_line * 0.52);
-	}
 
 	col = mix(col, vec3(0.08, 0.09, 0.10), seam * 0.65);
 

@@ -123,34 +123,49 @@ def build_escalator():
     brass = make_mat("EscBrass", (0.80, 0.62, 0.26, 1.0), metallic=0.82, roughness=0.28)
     globe = make_mat("EscGlobe", (1.0, 0.92, 0.72, 1.0), metallic=0.0, roughness=0.20, emission=(1.0, 0.88, 0.60), em_strength=2.4)
     granite = make_mat("EscGranite", (0.38, 0.30, 0.28, 1.0), metallic=0.05, roughness=0.35)
+    concrete = make_mat("EscRubbleConcrete", (0.42, 0.43, 0.44, 1.0), metallic=0.10, roughness=0.82)
+    rebar = make_mat("EscRebar", (0.28, 0.20, 0.16, 1.0), metallic=0.72, roughness=0.55)
 
-    # Landing steel comb plate + marble archway lintel at top
-    add_box(parts, "CombPlate", (0.0, -1.42, 0.03), (5.2, 0.64, 0.06), steel)
-    add_box(parts, "TopArchBack", (0.0, 1.55, 1.50), (5.3, 0.36, 3.00), granite)
-    add_box(parts, "TopArchHeader", (0.0, 1.38, 2.75), (5.4, 0.68, 0.42), mahogany)
+    # Deeper comb plate + taller marble archway lintel at top
+    add_box(parts, "CombPlate", (0.0, -1.92, 0.03), (5.2, 0.72, 0.06), steel)
+    add_box(parts, "TopArchBack", (0.0, 2.02, 1.57), (5.3, 0.42, 3.14), granite)
+    add_box(parts, "TopArchHeader", (0.0, 1.80, 2.94), (5.4, 0.86, 0.42), mahogany)
 
-    # 3 descending step lanes (slope rises toward +Y)
+    # Collapsed concrete slab, rubble chunks & bent rebar sealing the upper exit to the city
+    add_box(parts, "CollapsedSlabL", (-0.82, 1.56, 2.18), (2.75, 1.08, 0.42), concrete, rot=(0.36, -0.22, 0.16))
+    add_box(parts, "CollapsedSlabR", (0.94, 1.62, 2.10), (2.55, 0.96, 0.38), concrete, rot=(-0.28, 0.26, -0.14))
+    add_box(parts, "RubbleBlockA", (-1.55, 1.38, 1.82), (1.15, 0.84, 0.66), granite, rot=(0.18, 0.12, -0.24))
+    add_box(parts, "RubbleBlockB", (0.05, 1.46, 1.88), (1.36, 0.92, 0.62), concrete, rot=(-0.16, -0.14, 0.28))
+    add_box(parts, "RubbleBlockC", (1.62, 1.34, 1.76), (1.08, 0.80, 0.58), granite, rot=(0.24, -0.18, 0.15))
+    for ri, (rx, ry, rz, rrot) in enumerate([
+        (-1.25, 1.18, 2.12, (0.55, 0.20, 0.18)),
+        (-0.42, 1.24, 2.38, (0.40, -0.24, -0.15)),
+        (0.38, 1.22, 2.28, (0.62, 0.15, 0.22)),
+        (1.18, 1.16, 2.02, (0.48, -0.18, -0.20)),
+    ]):
+        add_cyl(parts, f"Rebar_{ri}", (rx, ry, rz), 0.032, 0.028, 1.05, rebar, rot=rrot, segs=8)
+
+    # 3 descending step lanes (13 steps, slope rises toward +Y)
     lane_xs = [-1.62, 0.0, 1.62]
-    slope = math.radians(-30.0)
+    slope = math.radians(-28.0)
     for li, lx in enumerate(lane_xs):
-        add_box(parts, f"TrackBase_{li}", (lx, 0.25, 0.76), (1.10, 2.70, 0.18), dark_steel, rot=(slope, 0.0, 0.0))
-        for si in range(9):
-            t = si / 8.0
-            sy = -0.82 + t * 2.15
-            sz = 0.08 + t * 1.24
-            add_box(parts, f"Step_{li}_{si}", (lx, sy, sz), (1.02, 0.24, 0.10), dark_steel)
-            add_box(parts, f"StepLip_{li}_{si}", (lx, sy - 0.11, sz + 0.045), (1.02, 0.03, 0.025), brass)
+        add_box(parts, f"TrackBase_{li}", (lx, 0.10, 1.08), (1.10, 4.10, 0.20), dark_steel, rot=(slope, 0.0, 0.0))
+        for si in range(13):
+            t = si / 12.0
+            sy = -1.45 + t * 3.15
+            sz = 0.08 + t * 2.17
+            add_box(parts, f"Step_{li}_{si}", (lx, sy, sz), (1.02, 0.26, 0.10), dark_steel)
+            add_box(parts, f"StepLip_{li}_{si}", (lx, sy - 0.12, sz + 0.045), (1.02, 0.03, 0.025), brass)
 
-    # 4 mahogany balustrades + black handrails + 8 classic globe lamps (torshery)
+    # 4 mahogany balustrades + black handrails + 12 classic globe lamps (torshery)
     bal_xs = [-2.40, -0.81, 0.81, 2.40]
     for bi, bx in enumerate(bal_xs):
-        add_box(parts, f"BalFoot_{bi}", (bx, -1.25, 0.46), (0.32, 0.64, 0.92), mahogany)
-        add_box(parts, f"BalSlope_{bi}", (bx, 0.25, 1.22), (0.28, 2.75, 0.92), mahogany, rot=(slope, 0.0, 0.0))
-        add_box(parts, f"BalTrim_{bi}", (bx, 0.25, 1.70), (0.32, 2.82, 0.08), steel, rot=(slope, 0.0, 0.0))
-        add_box(parts, f"Rail_{bi}", (bx, 0.25, 1.76), (0.22, 2.86, 0.09), rubber, rot=(slope, 0.0, 0.0))
-        add_cyl(parts, f"RailNose_{bi}", (bx, -1.22, 0.96), 0.11, 0.11, 0.24, rubber, rot=(math.pi * 0.5, 0.0, 0.0), segs=10)
-        # Mushroom globe lamps on balustrade top
-        for lj, (ly, lz) in enumerate([(-1.05, 1.08), (0.55, 2.02)]):
+        add_box(parts, f"BalFoot_{bi}", (bx, -1.78, 0.46), (0.32, 0.70, 0.92), mahogany)
+        add_box(parts, f"BalSlope_{bi}", (bx, 0.10, 1.52), (0.28, 4.10, 0.92), mahogany, rot=(slope, 0.0, 0.0))
+        add_box(parts, f"BalTrim_{bi}", (bx, 0.10, 2.00), (0.32, 4.16, 0.08), steel, rot=(slope, 0.0, 0.0))
+        add_box(parts, f"Rail_{bi}", (bx, 0.10, 2.06), (0.22, 4.20, 0.09), rubber, rot=(slope, 0.0, 0.0))
+        add_cyl(parts, f"RailNose_{bi}", (bx, -1.80, 0.96), 0.11, 0.11, 0.26, rubber, rot=(math.pi * 0.5, 0.0, 0.0), segs=10)
+        for lj, (ly, lz) in enumerate([(-1.45, 1.15), (-0.15, 1.85), (1.05, 2.50)]):
             add_cyl(parts, f"LampStem_{bi}_{lj}", (bx, ly, lz + 0.14), 0.045, 0.035, 0.28, brass, segs=10)
             add_sphere(parts, f"LampGlobe_{bi}_{lj}", (bx, ly, lz + 0.34), 0.14, globe, scale=(1.15, 1.15, 0.85), segs=12, rings=8)
 
@@ -200,15 +215,15 @@ def build_turnstile_gate():
     wing_glass = make_mat("TurnWing", (0.38, 0.86, 0.95, 1.0), metallic=0.1, roughness=0.12, emission=(0.22, 0.68, 0.82), em_strength=0.9)
 
     add_box(parts, "BasePlate", (0.0, 0.0, 0.03), (0.36, 1.12, 0.06), dark)
-    add_box(parts, "Body", (0.0, 0.0, 0.51), (0.26, 0.98, 0.90), steel)
-    add_box(parts, "TopBevel", (0.0, 0.0, 0.99), (0.30, 1.04, 0.08), dark)
+    add_box(parts, "Body", (0.0, 0.0, 0.44), (0.26, 0.96, 0.76), steel)
+    add_box(parts, "TopBevel", (0.0, 0.0, 0.85), (0.30, 1.02, 0.06), dark)
     # Troika reader pad on -Y front slope & green arrow indicator
-    add_box(parts, "ReaderPad", (0.0, -0.34, 1.035), (0.18, 0.20, 0.03), troika_yellow)
-    add_box(parts, "StatusFront", (0.0, -0.50, 0.84), (0.16, 0.04, 0.12), green_led)
-    add_box(parts, "StatusBack", (0.0, 0.50, 0.84), (0.16, 0.04, 0.12), green_led)
+    add_box(parts, "ReaderPad", (0.0, -0.34, 0.895), (0.18, 0.20, 0.03), troika_yellow)
+    add_box(parts, "StatusFront", (0.0, -0.49, 0.72), (0.16, 0.04, 0.10), green_led)
+    add_box(parts, "StatusBack", (0.0, 0.49, 0.72), (0.16, 0.04, 0.10), green_led)
     # Swinging glass barrier wing protruding right (+X)
-    add_box(parts, "WingBracket", (0.16, 0.0, 0.55), (0.08, 0.14, 0.55), steel)
-    add_box(parts, "GlassWing", (0.42, 0.0, 0.55), (0.44, 0.04, 0.50), wing_glass)
+    add_box(parts, "WingBracket", (0.16, 0.0, 0.48), (0.08, 0.14, 0.48), steel)
+    add_box(parts, "GlassWing", (0.42, 0.0, 0.48), (0.44, 0.04, 0.44), wing_glass)
 
     export_parts(parts, "metro_turnstile_gate.glb")
 
@@ -343,37 +358,40 @@ def build_train_car():
     headlight = make_mat("TrainHeadlight", (1.0, 0.94, 0.74, 1.0), metallic=0.0, roughness=0.12, emission=(1.0, 0.92, 0.68), em_strength=2.8)
     taillight = make_mat("TrainTail", (1.0, 0.18, 0.16, 1.0), metallic=0.0, roughness=0.20, emission=(1.0, 0.18, 0.16), em_strength=2.2)
 
-    # Undercarriage & 2 dual-axle rail bogies touching Z=0
-    add_box(parts, "Underframe", (0.0, 0.0, 0.28), (2.34, 4.24, 0.22), chassis)
-    for by in [-1.35, 1.35]:
-        add_box(parts, f"Bogie_{by}", (0.0, by, 0.18), (2.10, 0.96, 0.24), chassis)
+    # Full-length ~9.20m carriage underframe & 2 dual-axle rail bogies touching Z=0
+    add_box(parts, "Underframe", (0.0, 0.0, 0.30), (2.40, 8.85, 0.24), chassis)
+    for by in [-2.85, 2.85]:
+        add_box(parts, f"Bogie_{by}", (0.0, by, 0.19), (2.14, 1.35, 0.26), chassis)
         for wx in [-0.76, 0.76]:
-            for wy in [by - 0.34, by + 0.34]:
-                add_cyl(parts, f"Wheel_{wx:.1f}_{wy:.1f}", (wx, wy, 0.16), 0.16, 0.16, 0.10, roof_grey, rot=(0.0, math.pi * 0.5, 0.0), segs=12)
+            for wy in [by - 0.45, by + 0.45]:
+                add_cyl(parts, f"Wheel_{wx:.1f}_{wy:.1f}", (wx, wy, 0.18), 0.18, 0.18, 0.11, roof_grey, rot=(0.0, math.pi * 0.5, 0.0), segs=12)
 
-    # Main carriage shell (2.52m W x 4.34m L) + classic Nomeroy white belt & roof vents
-    add_box(parts, "Shell", (0.0, 0.0, 1.24), (2.52, 4.34, 1.72), body_blue)
-    add_box(parts, "WaistStripe", (0.0, 0.0, 1.16), (2.56, 4.38, 0.12), stripe_w)
-    add_box(parts, "Roof", (0.0, 0.0, 2.18), (2.30, 4.24, 0.20), roof_grey)
-    add_cyl(parts, "RoofDome", (0.0, 0.0, 2.28), 0.95, 0.85, 0.14, roof_grey, segs=12)
-    for vy in [-1.4, -0.5, 0.5, 1.4]:
-        add_box(parts, f"Vent_{vy}", (0.0, vy, 2.34), (0.72, 0.36, 0.10), chassis)
+    # Main carriage shell (2.64m W x 8.95m L x 3.08m total height) + Nomeroy belt & roof vents
+    add_box(parts, "Shell", (0.0, 0.0, 1.56), (2.64, 8.95, 2.28), body_blue)
+    add_box(parts, "WaistStripe", (0.0, 0.0, 1.38), (2.68, 8.99, 0.14), stripe_w)
+    add_box(parts, "Roof", (0.0, 0.0, 2.78), (2.42, 8.85, 0.22), roof_grey)
+    add_cyl(parts, "RoofDome", (0.0, 0.0, 2.92), 1.02, 0.90, 0.18, roof_grey, segs=12)
+    for vy in [-3.4, -2.0, -0.7, 0.7, 2.0, 3.4]:
+        add_box(parts, f"Vent_{vy}", (0.0, vy, 3.00), (0.76, 0.42, 0.11), chassis)
 
-    # Lit side windows & sliding doors
-    for wy in [-1.45, -0.52, 0.52, 1.45]:
-        add_box(parts, f"SideWin_{wy}", (0.0, wy, 1.54), (2.56, 0.64, 0.44), win_glow)
-    for dy in [-0.98, 0.98]:
-        add_box(parts, f"DoorSeam_{dy}", (0.0, dy, 1.24), (2.55, 0.48, 1.52), roof_grey)
+    # 4 wide lit passenger windows & 3 recessed sliding door pairs per side
+    for wy in [-3.65, -1.30, 1.30, 3.65]:
+        add_box(parts, f"SideWin_{wy}", (0.0, wy, 1.94), (2.68, 1.12, 0.72), win_glow)
+    for dy in [-2.48, 0.0, 2.48]:
+        add_box(parts, f"DoorLeaf_{dy}", (0.0, dy, 1.48), (2.66, 0.96, 1.96), roof_grey)
+        add_box(parts, f"DoorSeam_{dy}", (0.0, dy, 1.48), (2.68, 0.04, 1.92), chassis)
+        add_box(parts, f"DoorWin_{dy}", (0.0, dy, 1.96), (2.68, 0.68, 0.62), win_glow)
 
-    # Classic "Nomeroy" front nose (-Y face): white X/V chevron, windshield, 4 bottom headlights + red tail marker
-    add_box(parts, "NoseWinL", (-0.54, -2.18, 1.58), (0.64, 0.06, 0.44), win_glow)
-    add_box(parts, "NoseWinR", (0.54, -2.18, 1.58), (0.64, 0.06, 0.44), win_glow)
-    add_box(parts, "ChevronL", (-0.52, -2.19, 1.06), (0.88, 0.05, 0.11), stripe_w, rot=(0.0, 0.36, 0.0))
-    add_box(parts, "ChevronR", (0.52, -2.19, 1.06), (0.88, 0.05, 0.11), stripe_w, rot=(0.0, -0.36, 0.0))
-    for hx in [-0.82, -0.58, 0.58, 0.82]:
-        add_cyl(parts, f"Headlight_{hx}", (hx, -2.19, 0.82), 0.09, 0.09, 0.06, headlight, rot=(math.pi * 0.5, 0.0, 0.0), segs=10)
-    add_cyl(parts, "TailCenter", (0.0, -2.19, 2.02), 0.08, 0.08, 0.06, taillight, rot=(math.pi * 0.5, 0.0, 0.0), segs=8)
-    add_box(parts, "Coupler", (0.0, -2.30, 0.40), (0.34, 0.32, 0.18), chassis)
+    # Classic "Nomeroy" front nose (-Y face): white V-chevron, cab windshields, 4 headlights + red tail marker
+    add_box(parts, "NoseWinL", (-0.56, -4.49, 2.02), (0.68, 0.06, 0.62), win_glow)
+    add_box(parts, "NoseWinR", (0.56, -4.49, 2.02), (0.68, 0.06, 0.62), win_glow)
+    add_box(parts, "ChevronL", (-0.54, -4.50, 1.24), (0.94, 0.05, 0.13), stripe_w, rot=(0.0, 0.36, 0.0))
+    add_box(parts, "ChevronR", (0.54, -4.50, 1.24), (0.94, 0.05, 0.13), stripe_w, rot=(0.0, -0.36, 0.0))
+    for hx in [-0.84, -0.58, 0.58, 0.84]:
+        add_cyl(parts, f"Headlight_{hx}", (hx, -4.50, 0.94), 0.10, 0.10, 0.06, headlight, rot=(math.pi * 0.5, 0.0, 0.0), segs=10)
+    add_cyl(parts, "TailCenter", (0.0, -4.50, 2.58), 0.09, 0.09, 0.06, taillight, rot=(math.pi * 0.5, 0.0, 0.0), segs=8)
+    add_box(parts, "CouplerFront", (0.0, -4.64, 0.44), (0.36, 0.34, 0.18), chassis)
+    add_box(parts, "CouplerBack", (0.0, 4.64, 0.44), (0.36, 0.34, 0.18), chassis)
 
     export_parts(parts, "metro_train_car.glb")
 

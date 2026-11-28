@@ -428,6 +428,16 @@ func _run_all() -> void:
 	assert(vl_script.SPECS.has("alisa_hero") and vl_script.SPECS.has("survivor"), "Infantry flashlights must be registered in VehicleLights.SPECS")
 	var start_p_cnt := _team_unit_count(d_z2.combat, 0)
 	assert(start_p_cnt == 1 and d_z2.spec_op_hero_id >= 0 and str(d_z2.combat.units[d_z2.spec_op_hero_id].kind) == "alisa_hero", "Z2 must start solo with 1 Alisa hero unit")
+	# Strict progression, solid prop collision & train pit lock checks
+	assert(not d_z2.grid.is_walkable(Vector2i(6, 2)) and not d_z2.grid.is_walkable(Vector2i(13, 5)) and d_z2.grid.is_walkable(Vector2i(13, 6)), "Z2 escalator & turnstile wing must block while open turnstile aisle remains walkable")
+	assert(not d_z2.grid.is_walkable(Vector2i(17, 17)) and not d_z2.grid.is_walkable(Vector2i(17, 30)), "Z2 full train track pit must block at portals")
+	assert(not d_z2.grid.is_walkable(Vector2i(40, 35)) and not d_z2.grid.is_walkable(Vector2i(42, 42)), "VaultLaserGate & ScientistVault must block initially")
+	var pow_captives := d_z2.get_node_or_null("Scenery/PowCage/Captives") as Node3D
+	assert(is_instance_valid(pow_captives) and pow_captives.visible and pow_captives.get_child_count() == 3, "PowCage must render 3 captive models inside before rescue")
+	assert(not d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(11, 9))).is_empty(), "Z2 must path through Vestibule turnstiles to Terminal 0")
+	assert(not d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(24, 22))).is_empty(), "Z2 must path through open East aisle to Terminal 1")
+	assert(d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(10, 28))).is_empty(), "POW wing must remain sealed before Door 0 opens")
+	assert(d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(41, 42))).is_empty(), "Bunker & Vault must remain sealed (zero bypass) at mission start")
 	# Move Alisa slightly and verify continuous sub-cell fog smoothing updates cleanly without NaN
 	d_z2.combat.units[d_z2.spec_op_hero_id].pos += Vector3(0.9, 0.0, 0.4)
 	d_z2.fog._process(0.05)
@@ -456,6 +466,8 @@ func _run_all() -> void:
 	d_z2.terminal_hack_modal.toggle_human_checkbox()
 	assert(d_z2.terminal_hack_modal.submit_captcha(true) and d_z2.terminal_hack_modal.ai_reaction_shown, "Solving traffic-light CAPTCHA must trigger Evil-AI panic reaction")
 	assert(not d_z2.hack_modal_open and d_z2.grid.blast_doors[0].open and d_z2.spec_op_terminals_done == 1, "Solving Terminal 0 CAPTCHA must open blast door 0 and increment hacked terminals")
+	assert(not d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(10, 28))).is_empty(), "Opening Door 0 must unlock path to POW cage")
+	assert(d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(41, 42))).is_empty(), "Vault must stay sealed before Door 1 & LaserGate open")
 	assert(_team_unit_count(d_z2.combat, 0) == 1, "Z2 spec-op terminal hack must NOT spawn generic commando units")
 	d_z2._open_terminal_hack(1)
 	assert(d_z2.terminal_hack_modal.puzzle_mode == "circuit", "Terminal 1 must use relay circuit puzzle")
@@ -463,11 +475,14 @@ func _run_all() -> void:
 	assert(d_z2.terminal_hack_modal.moves == 1, "Move count must increment on rotate_tile")
 	d_z2.terminal_hack_modal.solve_for_test(true)
 	assert(d_z2.grid.blast_doors[1].open and d_z2.spec_op_terminals_done == 2, "Solving Terminal 1 puzzle must open blast door 1")
+	assert(not d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(38, 31))).is_empty(), "Opening Door 1 must unlock path to Terminal 2")
+	assert(d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(41, 42))).is_empty(), "VaultLaserGate must physically block Bunker until Terminal 2 is smashed")
 	d_z2._open_terminal_hack(2)
 	assert(d_z2.terminal_hack_modal.puzzle_mode == "impossible", "Terminal 2 must use impossible Evil-AI 11D riddle")
 	d_z2.terminal_hack_modal.submit_impossible_answer(2, true)
 	assert(not d_z2.hack_modal_open and d_z2.terminal_hack_modal.wrench_smashed and d_z2.spec_op_terminals_done == 3 and bool(d_z2.objectives_done.get("terminals", false)), "Picking any answer on Terminal 2 must smash it with Alisa's wrench and complete 3/3 terminals")
 	assert(not d_z2.get_node("Scenery/VaultLaserGate/LaserBeams").visible and d_z2.campaign_director.fired.has("on_terminal_2"), "Smashing Terminal 2 must drop VaultLaserGate and fire on_terminal_2 radio beat")
+	assert(d_z2.grid.blast_doors[2].open and d_z2.grid.is_walkable(Vector2i(40, 35)) and not d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(41, 42))).is_empty(), "Smashing Terminal 2 must unlock VaultLaserGate in AStar and reveal path to Scientist Vault")
 	d_z2._on_metro_captured(0, 0, t0_pos)
 	assert(d_z2.spec_op_terminals_done == 3, "Z2 recapturing same terminal must not double-count")
 	assert(d_z2.campaign_director.fired.has("on_door_0"), "Opening blast door 0 must fire on_door_0 radio beat")
@@ -478,6 +493,7 @@ func _run_all() -> void:
 	d_z2.combat.units[d_z2.spec_op_hero_id].pos = d_z2.spec_op_pow_pos
 	d_z2.advance_match(0.2)
 	assert(d_z2.spec_op_pow_rescued and bool(d_z2.objectives_done.get("pows", false)), "Reaching cleared POW cage must rescue Syndicate POWs")
+	assert(not pow_captives.visible, "PowCage Captives visual models must hide upon rescue")
 	assert(_team_unit_count(d_z2.combat, 0) == 4, "Rescuing POWs must join 3 allies alongside Alisa (got %d)" % _team_unit_count(d_z2.combat, 0))
 	assert(d_z2.campaign_director.fired.has("on_pow_rescued"), "POW rescue must fire on_pow_rescued radio beat")
 	# Kill Alisa even while rescued POWs remain alive -> mission fails!

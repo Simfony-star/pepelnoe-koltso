@@ -5,7 +5,7 @@ const DUR_ARRIVE := 4.6
 const DUR_DWELL := 5.5
 const DUR_DEPART := 4.5
 const DUR_WAIT := 3.2
-const Z_START := -23.0
+const Z_START := -23.5
 const Z_END := 23.5
 
 var paused := false
@@ -35,15 +35,15 @@ func setup(track_center: Vector3, clip_z_min: float, clip_z_max: float) -> void:
 
 	var car_mesh := _build_clipped_car_mesh()
 	if car_mesh != null:
-		for i in 4:
-			var cz := (float(i) - 1.5) * 4.55
+		for i in 2:
+			var cz := (float(i) - 0.5) * 9.55
 			var mi := MeshInstance3D.new()
 			mi.name = "Car_%d" % i
 			mi.mesh = car_mesh
 			mi.position = Vector3(0.0, 0.14, cz)
 			if i == 0:
 				mi.rotation.y = PI
-			mi.extra_cull_margin = 4.0
+			mi.extra_cull_margin = 6.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_train_root.add_child(mi)
 
@@ -64,12 +64,12 @@ func setup(track_center: Vector3, clip_z_min: float, clip_z_max: float) -> void:
 		var b_inst := MeshInstance3D.new()
 		b_inst.name = "HeadlightBeam_%.1f" % lx
 		b_inst.mesh = bm
-		b_inst.position = Vector3(lx, 0.12, 1.5 * 4.55 + 3.2)
+		b_inst.position = Vector3(lx, 0.12, 0.5 * 9.55 + 5.75)
 		b_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_train_root.add_child(b_inst)
 
-	_north_sem_mat = _spawn_semaphore("NorthSemaphore", Vector3(1.52, 2.05, -13.90), Color("#4eff98"))
-	_south_sem_mat = _spawn_semaphore("SouthSemaphore", Vector3(1.52, 2.05, 13.90), Color("#ff4238"))
+	_north_sem_mat = _spawn_semaphore("NorthSemaphore", Vector3(1.52, 2.55, -13.90), Color("#4eff98"))
+	_south_sem_mat = _spawn_semaphore("SouthSemaphore", Vector3(1.52, 2.55, 13.90), Color("#ff4238"))
 
 	# Start mid-arrival so the player immediately sees active motion entering the hall
 	state = "arrive"

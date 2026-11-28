@@ -1119,7 +1119,7 @@ func advance_match(delta: float) -> void:
 	economy.advance(delta)
 	commander.advance(delta)
 	combat.advance(delta)
-	if is_instance_valid(map_events):
+	if is_instance_valid(map_events) and not mission_spec_op_mode:
 		map_events.advance(delta)
 	if is_instance_valid(campaign_director):
 		campaign_director.advance(delta)
@@ -2199,7 +2199,8 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	var mine: bool = owner == local_team
 	var is_5g: bool = is_instance_valid(grid) and str(grid.map_id) == "patriki"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
-	tactics.add_popup(pos + Vector3.UP * 1.5, ("ВЫШКА 5G +5/с" if is_5g else "МЕТРО +5/с") if mine else ("ВЫШКА 5G ПОТЕРЯНА" if is_5g else "МЕТРО ПОТЕРЯНО"), Color("#89e7c2") if mine else Color("#ff8a65"))
+	if not mission_spec_op_mode:
+		tactics.add_popup(pos + Vector3.UP * 1.5, ("ВЫШКА 5G +5/с" if is_5g else "МЕТРО +5/с") if mine else ("ВЫШКА 5G ПОТЕРЯНА" if is_5g else "МЕТРО ПОТЕРЯНО"), Color("#89e7c2") if mine else Color("#ff8a65"))
 	if is_instance_valid(sound): sound.play("ready" if mine else "alert", -6.0)
 	if grid.is_underground:
 		grid.unlock_doors_for_terminal(idx)
@@ -2256,14 +2257,18 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 
 
 func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
-	MetroMap.animate_door_open($Scenery, idx)
+	var is_laser: bool = is_instance_valid(grid) and idx >= 0 and idx < grid.blast_doors.size() and bool(grid.blast_doors[idx].get("is_laser", false))
+	if is_laser:
+		MetroMap.animate_vault_gate_open($Scenery)
+	else:
+		MetroMap.animate_door_open($Scenery, idx)
 	last_event_pos = center
 	panel.add_ping(center, Color("#6ef0ba"))
-	tactics.add_popup(center + Vector3.UP * 2.0, "ГЕРМОДВЕРЬ ОТКРЫТА!", Color("#6ef0ba"))
-	panel.show_message("%s открыта! Проход по тоннелю свободен." % title)
+	tactics.add_popup(center + Vector3.UP * 2.0, "ЛАЗЕРНЫЙ ШЛЮЗ ОТКРЫТ!" if is_laser else "ГЕРМОДВЕРЬ ОТКРЫТА!", Color("#6ef0ba"))
+	panel.show_message(("%s открыт! Проход к лаборатории свободен." % title) if is_laser else ("%s открыта! Проход по тоннелю свободен." % title))
 	if is_instance_valid(rig): rig.shake(0.75, center)
 	if is_instance_valid(sound): sound.play("build", -4.0)
-	if is_instance_valid(campaign_director):
+	if not is_laser and is_instance_valid(campaign_director):
 		campaign_director.on_door_opened_idx(idx)
 
 func _on_unit_promoted(unit_id: int, rank: int, pos: Vector3) -> void:

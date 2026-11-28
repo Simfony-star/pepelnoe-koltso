@@ -171,8 +171,8 @@ func _init() -> void:
 			for tc_k: Vector2i in Commander.TURRET_SITES:
 				assert(grid.is_walkable(tc_k), "AI turret site blocked in %s" % mp_name)
 		if grid.is_underground:
-			grid.open_blast_door(0)
-			grid.open_blast_door(1)
+			for di in grid.blast_doors.size():
+				grid.open_blast_door(di)
 		var p_m := grid.find_path(grid.cell_center(Vector2i(5, 5)), grid.cell_center(Vector2i(40, 40)))
 		assert(p_m.size() >= 20, "A* path failed for %s: %d" % [mp_name, p_m.size()])
 		var sc_m := Node3D.new()
