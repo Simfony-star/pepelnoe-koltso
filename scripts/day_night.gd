@@ -402,6 +402,13 @@ func _apply(h: float) -> void:
 		env.glow_intensity = clampf(float(s.glow), 0.36, 0.62)
 		env.adjustment_contrast = 1.05
 		env.adjustment_saturation = clampf(float(s.sat), 1.05, 1.13)
+		env.fog_enabled = true
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_light_color = Color(s.sky_hor).lerp(Color(s.amb_col), 0.35)
+		env.fog_light_energy = lerpf(0.95, 0.65, nf)
+		env.fog_depth_begin = lerpf(56.0, 44.0, _rain_amount)
+		env.fog_depth_end = lerpf(162.0, 118.0, _rain_amount)
+		env.fog_density = clampf(lerpf(0.24, 0.36, nf) + _rain_amount * 0.20, 0.18, 0.58)
 
 	var sun_vec := Basis.from_euler(Vector3(float(s.pitch), float(s.yaw), 0.0)).z.normalized()
 	var cloud_str := lerpf(1.0, 0.16, nf) * (1.0 - _rain_amount * 0.55)

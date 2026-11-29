@@ -93,6 +93,8 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(w_nrm, 0.0)).xyz);
 
 	ALBEDO = col;
+	float ember_pulse = 0.68 + 0.32 * sin(TIME * 3.4 + seed);
+	EMISSION = vec3(1.15, 0.30, 0.04) * pit * clamp(crack * 1.4 + (1.0 - r_w * 2.2) * 0.35, 0.0, 1.0) * 0.42 * ember_pulse;
 	ROUGHNESS = mix(0.96, 0.84, rim);
 	SPECULAR = 0.14;
 	ALPHA = alpha;

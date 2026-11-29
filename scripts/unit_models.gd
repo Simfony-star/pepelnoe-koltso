@@ -106,15 +106,21 @@ static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void
 				var smat:StandardMaterial3D=mesh.surface_get_material(s) as StandardMaterial3D
 				if smat==null:continue
 				if smat.emission_enabled:
-					smat.emission_energy_multiplier=maxf(smat.emission_energy_multiplier,2.15)
+					smat.emission_energy_multiplier=maxf(smat.emission_energy_multiplier,2.45)
 				elif smat.albedo_color.b>smat.albedo_color.r*1.15 and smat.albedo_color.get_luminance()<0.28:
-					smat.roughness=0.12
-					smat.metallic=0.52
-					smat.metallic_specular=0.88
+					smat.roughness=0.09
+					smat.metallic=0.58
+					smat.metallic_specular=0.92
+					smat.rim_enabled=true
+					smat.rim=0.28
+					smat.rim_tint=0.45
 				else:
-					smat.roughness=clampf(smat.roughness*0.76,0.24,0.62)
-					smat.metallic=maxf(smat.metallic,0.32)
-					smat.metallic_specular=0.72
+					smat.roughness=clampf(smat.roughness*0.72,0.22,0.58)
+					smat.metallic=maxf(smat.metallic,0.38)
+					smat.metallic_specular=0.82
+					smat.rim_enabled=true
+					smat.rim=0.34
+					smat.rim_tint=0.55
 
 
 static func make(kind:String,faction:int,color_slot:int=-1)->Node3D:

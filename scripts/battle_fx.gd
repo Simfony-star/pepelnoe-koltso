@@ -1099,8 +1099,27 @@ func spawn_wreck(pos:Vector3,yaw:float,heavy:bool=true)->void:
 	hull.scale=Vector3(1.45,0.44,1.95) if heavy else Vector3(1.1,0.34,1.5)
 	hull.position.y=0.22
 	root.add_child(hull)
+	if heavy:
+		for sx:float in [-0.74, 0.74]:
+			var tr:=MeshInstance3D.new()
+			tr.mesh=_mesh("box")
+			tr.material_override=mat
+			tr.scale=Vector3(0.24,0.34,1.88)
+			tr.position=Vector3(sx,0.17,0.0)
+			root.add_child(tr)
+	var em_mat:=StandardMaterial3D.new()
+	em_mat.albedo_color=Color("#2a0e05")
+	em_mat.emission_enabled=true
+	em_mat.emission=Color("#ff5a14")
+	em_mat.emission_energy_multiplier=2.6
+	var ember:=MeshInstance3D.new()
+	ember.mesh=_mesh("box")
+	ember.material_override=em_mat
+	ember.scale=Vector3(0.76,0.22,0.88) if heavy else Vector3(0.55,0.16,0.62)
+	ember.position=Vector3(0.0,0.42,0.0)
+	root.add_child(ember)
 	add_child(root)
-	wrecks.append({"node":root,"age":0.0,"life":20.0,"smoke_cd":0.1})
+	wrecks.append({"node":root,"age":0.0,"life":20.0,"smoke_cd":0.1,"ember_mat":em_mat})
 	# Physical pop-top cook-off: blow the tank's turret off as a real RigidBody3D spinning through the air!
 	if heavy and _camera_near(pos, pos+Vector3.UP*2.0):
 		if debris.size()>=DEBRIS_LIMIT:
@@ -1190,11 +1209,17 @@ func _process(dt:float)->void:
 			wrecks.remove_at(i)
 			continue
 		if is_instance_valid(w.node):
+			var em:StandardMaterial3D=w.get("ember_mat")
+			if em!=null:
+				var heat:float=clampf(1.0-float(w.age)/12.5,0.0,1.0)
+				em.emission_energy_multiplier=heat*(1.8+0.9*sin(float(w.age)*7.5+float(i)))
 			if float(w.age)>float(w.life)-2.5:
 				w.node.position.y-=dt*0.35
 			elif float(w.smoke_cd)<=0.0:
-				damage_smoke(w.node.position+Vector3.UP*0.55,float(w.age)<7.0)
-				w.smoke_cd=0.48
+				damage_smoke(w.node.position+Vector3.UP*0.55,float(w.age)<8.5)
+				if float(w.age)<7.5 and rng.randf()<0.45:
+					_sparks(w.node.position+Vector3.UP*0.42,3,false)
+				w.smoke_cd=0.46
 	for entry in blast_lights:
 		if float(entry.left)>0.0:
 			entry.left=maxf(0.0,float(entry.left)-dt)

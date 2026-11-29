@@ -30,13 +30,19 @@ void fragment() {
 
 	float mottling = sin(world_pos.x * 10.5 + world_pos.z * 6.8) * sin(world_pos.z * 9.2 - world_pos.y * 7.5);
 	float rim = pow(1.0 - clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.4);
+	// Warm backlit sun translucency (SSS) through upper leaves
+	vec3 view_w = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
+	vec3 sun_w = normalize(vec3(0.48, 0.68, 0.54));
+	float sss = pow(clamp(dot(-view_w, sun_w), 0.0, 1.0), 2.6) * smoothstep(0.25, 0.95, card_ao);
 	// Deep cool shade inside lower crown, warm golden sun-soaked translucency on upper leaves
-	vec3 shade_col = leaf_tone * tex.rgb * vec3(0.60, 0.66, 0.60);
-	vec3 lit_col = leaf_tone * tex.rgb * vec3(1.25, 1.18, 0.92);
+	vec3 shade_col = leaf_tone * tex.rgb * vec3(0.56, 0.63, 0.60);
+	vec3 lit_col = leaf_tone * tex.rgb * vec3(1.28, 1.20, 0.90);
 	vec3 foliage = mix(shade_col, lit_col, smoothstep(0.10, 0.92, card_ao));
-	foliage *= (1.0 + 0.06 * mottling);
-	foliage += leaf_tone * tex.rgb * vec3(0.38, 0.30, 0.12) * rim * card_ao;
+	foliage *= (1.0 + 0.07 * mottling);
+	foliage += leaf_tone * tex.rgb * vec3(0.42, 0.34, 0.12) * rim * card_ao;
+	foliage += leaf_tone * vec3(0.46, 0.42, 0.14) * sss * 0.65;
 	ALBEDO = foliage;
-	ROUGHNESS = 0.78 - 0.10 * card_ao;
-	SPECULAR = 0.24;
+	EMISSION = leaf_tone * vec3(0.24, 0.22, 0.06) * sss * 0.32;
+	ROUGHNESS = 0.76 - 0.12 * card_ao;
+	SPECULAR = 0.28;
 }

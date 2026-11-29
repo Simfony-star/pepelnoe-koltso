@@ -117,18 +117,18 @@ static func _polish_glb(node: Node3D, src_faction: int = 1, color_slot: int = -1
 				if smat == null:
 					continue
 				if smat.emission_enabled:
-					smat.emission_energy_multiplier = maxf(smat.emission_energy_multiplier, 2.35)
+					smat.emission_energy_multiplier = maxf(smat.emission_energy_multiplier, 2.60)
 				elif smat.albedo_color.b > smat.albedo_color.r * 1.15 and smat.albedo_color.get_luminance() < 0.28:
-					smat.roughness = 0.12
-					smat.metallic = 0.52
-					smat.metallic_specular = 0.88
+					smat.roughness = 0.10
+					smat.metallic = 0.56
+					smat.metallic_specular = 0.90
 				else:
-					smat.roughness = clampf(smat.roughness * 0.68, 0.24, 0.48)
-					smat.metallic = maxf(smat.metallic, 0.34)
-					smat.metallic_specular = 0.84
+					smat.roughness = clampf(smat.roughness * 0.66, 0.22, 0.46)
+					smat.metallic = maxf(smat.metallic, 0.36)
+					smat.metallic_specular = 0.88
 					smat.rim_enabled = true
-					smat.rim = 0.26
-					smat.rim_tint = 0.42
+					smat.rim = 0.30
+					smat.rim_tint = 0.46
 
 
 static func _add_chimney_smoke(root: Node3D, at: Vector3, warm_tint: Color) -> void:
