@@ -18,7 +18,7 @@ signal boss_pulse(pos: Vector3, radius: float)
 const Motion := preload("res://scripts/combat_motion.gd")
 const DATA := {
 	"scout":{"title":"Самокатчик-разведчик","faction":0,"facility":"barracks","cost":55,"seconds":4.0,"hp":88,"range":2.6,"damage":11,"speed":6.8,"cooldown":0.72,"weapon":"blade"},
-	"drone":{"title":"Дронщик","faction":0,"facility":"barracks","cost":105,"seconds":7.0,"hp":85,"range":11.0,"damage":19,"speed":3.8,"cooldown":1.32,"weapon":"pulse"},
+	"drone":{"title":"Дронщик","faction":0,"facility":"barracks","cost":95,"seconds":6.5,"hp":92,"range":11.2,"damage":23,"speed":3.9,"cooldown":1.32,"weapon":"pulse"},
 	"streamer":{"title":"Стример","faction":0,"facility":"barracks","cost":72,"seconds":5.0,"hp":90,"range":5.7,"damage":10,"speed":6.2,"cooldown":0.66,"weapon":"rifle"},
 	"buggy":{"title":"Кибер-багги","faction":0,"facility":"factory","cost":155,"seconds":8.0,"hp":200,"range":7.4,"damage":17,"speed":6.4,"cooldown":0.82,"weapon":"rifle"},
 	"neuro":{"title":"Нейро-танк","faction":0,"facility":"factory","cost":260,"seconds":13.0,"hp":345,"range":10.2,"damage":42,"speed":3.2,"cooldown":1.70,"weapon":"beam"},
@@ -30,11 +30,11 @@ const DATA := {
 	"engineer":{"title":"Сеньор-инженер","faction":1,"facility":"barracks","cost":105,"seconds":7.0,"hp":100,"range":2.5,"damage":0,"speed":4.3,"cooldown":0.44,"weapon":"repair"},
 	"apc":{"title":"Офисный БТР","faction":1,"facility":"factory","cost":175,"seconds":9.0,"hp":240,"range":7.8,"damage":23,"speed":4.5,"cooldown":1.15,"weapon":"shell"},
 	"craft":{"title":"Тяжёлый крафт-танк","faction":1,"facility":"factory","cost":290,"seconds":15.0,"hp":410,"range":9.6,"damage":50,"speed":2.8,"cooldown":2.05,"weapon":"shell"},
-	"howitzer":{"title":"Осадный ЖЭК","faction":1,"facility":"factory","cost":470,"seconds":19.0,"hp":520,"range":14.5,"damage":72,"speed":2.4,"cooldown":2.65,"weapon":"shell","splash":3.8},
+	"howitzer":{"title":"Осадный ЖЭК","faction":1,"facility":"factory","cost":470,"seconds":19.0,"hp":540,"range":14.5,"damage":84,"speed":2.4,"cooldown":2.65,"weapon":"shell","splash":3.8},
 	"mammoth_zhek":{"title":"Сверхтанк «Мамонт-ЖЭК»","faction":1,"facility":"factory","cost":900,"seconds":28.0,"hp":1450,"range":12.2,"damage":108,"speed":2.5,"cooldown":1.85,"weapon":"shell","splash":3.4,"uber":true},
 	"rkn_rover":{"title":"Ровер-Коллектор","faction":2,"facility":"barracks","cost":65,"seconds":4.5,"hp":105,"range":4.2,"damage":12,"speed":6.0,"cooldown":0.74,"weapon":"pulse"},
 	"rkn_censor":{"title":"Цензор-Дрон","faction":2,"facility":"barracks","cost":100,"seconds":6.5,"hp":95,"range":10.5,"damage":18,"speed":4.2,"cooldown":1.18,"weapon":"beam"},
-	"rkn_enforcer":{"title":"Бот-Блокировщик","faction":2,"facility":"barracks","cost":95,"seconds":6.0,"hp":155,"range":5.2,"damage":14,"speed":4.4,"cooldown":0.68,"weapon":"rifle"},
+	"rkn_enforcer":{"title":"Бот-Блокировщик","faction":2,"facility":"barracks","cost":95,"seconds":6.0,"hp":150,"range":5.2,"damage":12,"speed":4.4,"cooldown":0.68,"weapon":"rifle"},
 	"rkn_firewall":{"title":"Броневик «Файрвол»","faction":2,"facility":"factory","cost":185,"seconds":9.0,"hp":265,"range":8.2,"damage":25,"speed":5.0,"cooldown":1.05,"weapon":"beam"},
 	"rkn_obelisk":{"title":"Танк «Банхаммер»","faction":2,"facility":"factory","cost":330,"seconds":15.0,"hp":470,"range":11.2,"damage":56,"speed":3.0,"cooldown":1.90,"weapon":"beam","splash":2.2},
 	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":3800,"range":15.5,"damage":112,"speed":2.35,"cooldown":1.75,"weapon":"beam","splash":3.4,"uber":true,"boss":true}

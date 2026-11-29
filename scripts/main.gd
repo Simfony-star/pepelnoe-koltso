@@ -183,6 +183,7 @@ var f7_ally_building_ids: Array[int] = []
 var f7_ally_anchor := Vector2i(14, 11)
 var f7_ally_spawn_cd := 52.0
 var f7_ally_think_cd := 3.5
+var f7_ally_push_announced := false
 var reported_attackers := {}
 var last_contact_alert := -60.0
 var last_attack_alert := -60.0
@@ -2054,6 +2055,18 @@ func _start_f7_boss_phase() -> void:
 	panel.show_message("База уничтожена — на арену выходит гигантская Роскомнадзор-тян!")
 	if is_instance_valid(campaign_radio):
 		campaign_radio.enqueue("mosadmin", "Думали, снос робо-парковок вас спасёт? Активирую протокол: ГИГА-БЛОКИРОВКА! Приятного капремонта!", 6.8, "mosadmin")
+		var ally_spk := "igor" if faction == 0 else "max"
+		var ally_line := "Вот она, громадина! Мужики, все стволы на центр площади — прикроем Синдикат!" if faction == 0 else "Ого, вот это масштаб! Ребята, всё внимание на центр — держим её вместе с Орденом!"
+		campaign_radio.enqueue(ally_spk, ally_line, 5.8, "alarm")
+	# Redirect all autonomous allied combat units immediately onto the boss
+	var boss_cell := grid.world_to_cell(boss_pos)
+	var rally_allies: Array[int] = []
+	for uid in combat.units:
+		var au: Dictionary = combat.units[uid]
+		if int(au.team) == local_team and bool(au.get("ally", false)) and str(au.kind) != "engineer" and not selected.has(int(uid)):
+			rally_allies.append(int(uid))
+	if not rally_allies.is_empty():
+		combat.command_attack_move(rally_allies, boss_cell, false, local_team)
 	if is_instance_valid(audio_arena):
 		audio_arena.set_boss_phase(true)
 	boss_phase_started.emit()
@@ -2126,6 +2139,7 @@ func _setup_f7_ally_wing() -> void:
 	f7_ally_building_ids.clear()
 	f7_ally_spawn_cd = 52.0
 	f7_ally_think_cd = 3.5
+	f7_ally_push_announced = false
 	var ally_f: int = 1 - faction
 	var base_anchor := Vector2i(14, 10)
 	f7_ally_anchor = base_anchor
@@ -2213,6 +2227,24 @@ func _step_f7_ally_wing(delta: float) -> void:
 			continue
 		var au: Dictionary = combat.units[aid]
 		if str(au.order) == "guard" and str(au.job) == "idle":
+			# Allied engineers stay back and repair damaged friendly buildings/vehicles instead of charging
+			if str(au.kind) == "engineer":
+				var rep_t := ""
+				var rep_id := -1
+				for b: Dictionary in economy.buildings.values():
+					if int(b.team) == local_team and float(b.hp) < float(b.max_hp) * 0.90:
+						rep_t = "building"
+						rep_id = int(b.id)
+						break
+				if rep_id < 0:
+					for fv: Dictionary in combat.units.values():
+						if int(fv.team) == local_team and int(fv.id) != aid and str(combat.DATA[fv.kind].facility) == "factory" and float(fv.hp) < float(fv.max_hp) * 0.85:
+							rep_t = "unit"
+							rep_id = int(fv.id)
+							break
+				if rep_id >= 0:
+					combat.command_target([aid], rep_t, rep_id, local_team)
+				continue
 			idle_allies.append(aid)
 	if idle_allies.is_empty():
 		return
@@ -2243,6 +2275,12 @@ func _step_f7_ally_wing(delta: float) -> void:
 				break
 	if goal_cell.x >= 0:
 		combat.command_attack_move(idle_allies, goal_cell, false, local_team)
+		if not f7_ally_push_announced and commander.elapsed > 15.0:
+			f7_ally_push_announced = true
+			if is_instance_valid(campaign_radio):
+				var spk := "dimon" if faction == 0 else "serega"
+				var txt := "Выдвигаемся на фланг! Вы берите центр, а мы прижмём их у маяка!" if faction == 0 else "Стримеры и багги на фланге! Заходим к маяку, Орден — прикрывайте!"
+				campaign_radio.enqueue(spk, txt, 5.2, "normal")
 
 func _finish_match(won: bool) -> void:
 	if match_over:

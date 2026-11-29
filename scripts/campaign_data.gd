@@ -456,7 +456,7 @@ const MISSIONS: Array[Dictionary] = [
 		"star_par_seconds": 450.0,
 		"star_max_losses": 8,
 		"tech": {"buildings": ["slab", "generator", "barracks", "wall", "turret"], "units": ["scout", "streamer", "drone", "survivor", "barista", "engineer"], "upgrades": ["speed", "armor"], "ability": false, "no_base": false, "starting_units": ["scout", "scout", "streamer", "streamer", "drone"]},
-		"balance": {"player_credits": 1350, "enemy_credits": 1200, "bonus": 45, "first_wave": 82.0, "wave_gap": 68.0, "min_gap": 52.0, "turrets": 2, "refineries": 0, "max_wave": 6},
+		"balance": {"player_credits": 1350, "enemy_credits": 1200, "bonus": 45, "first_wave": 92.0, "wave_gap": 68.0, "min_gap": 52.0, "turrets": 2, "refineries": 0, "max_wave": 6},
 		"map_id": "moscow_city",
 		"difficulty": 1,
 		"is_metro": false,
