@@ -63,6 +63,7 @@ var surfaces:={}
 var debris_phys_mat:PhysicsMaterial
 var rng:=RandomNumberGenerator.new()
 var on_shake:=Callable()
+var _is_web:bool=OS.has_feature("web")
 
 func _ready()->void:
 	rng.seed=3854792
@@ -79,26 +80,31 @@ func _ready()->void:
 		f.node.visible=false
 		add_child(f.node)
 		available.append(f)
-	# Pre-allocate blast OmniLight3D pool so ANGLE/WebGL2 compiles USE_OMNI_LIGHTS during loading.
-	for i in 3:
-		var l:=OmniLight3D.new()
-		l.name="BlastLight_%d"%i
-		l.light_color=Color("#ffa454")
-		l.omni_attenuation=1.55
-		l.omni_range=3.0
-		l.light_energy=0.01
-		l.position=Vector3(0.0, 2.0, 0.0)
-		l.visible=false
-		add_child(l)
-		blast_lights.append({"light":l,"left":0.0,"max":0.06,"energy":0.01})
+	# Pre-allocate blast OmniLight3D pool on desktop only; on WebGL2/ANGLE dynamic OmniLight3D
+	# forces synchronous USE_OMNI_LIGHTS shader variant compilation on every touched material!
+	if not _is_web:
+		for i in 3:
+			var l:=OmniLight3D.new()
+			l.name="BlastLight_%d"%i
+			l.light_color=Color("#ffa454")
+			l.omni_attenuation=1.55
+			l.omni_range=3.0
+			l.light_energy=0.01
+			l.position=Vector3(0.0, 2.0, 0.0)
+			l.visible=false
+			add_child(l)
+			blast_lights.append({"light":l,"left":0.0,"max":0.06,"energy":0.01})
 
 func prewarm_shaders(center:Vector3)->void:
 	# Render 1 tiny frame of all RA3 shader modes (fireball, shockwave, EMP dome, starburst, molten, lit smoke),
-	# StandardMaterial3D variants, and OmniLight3D behind the loading screen for zero in-combat hitch.
-	_flash_light(center + Vector3.UP * 2.0, 0.02, 4.0, 0.05)
+	# StandardMaterial3D opaque+alpha variants behind the loading screen for zero in-combat hitch.
+	if not _is_web:
+		_flash_light(center + Vector3.UP * 2.0, 0.02, 4.0, 0.05)
 	var specs := [
 		["orb", HOT, true, 12],
+		["orb", HOT, true, 6],
 		["box", COAL, false, 12],
+		["box", COAL, false, 6],
 	]
 	for idx in specs.size():
 		var sp: Array = specs[idx]
@@ -127,12 +133,13 @@ func prewarm_shaders(center:Vector3)->void:
 	var fs := _spawn("smoke", "orb", center + Vector3(0.0, 0.7, -0.25), SMOKE, false, 0.05, 0.08)
 	if fs:
 		fs.node.material_override = _ra3_smoke(1, SMOKE, 1.0)
-	for hs_mode in 2:
-		var hf := _spawn("refract_shock" if hs_mode == 0 else "heat_haze", "quad", center + Vector3(float(hs_mode) * 0.25, 0.6, -0.4), HOT, true, 0.05, 0.12)
-		if hf:
-			hf.glow = 0.028 if hs_mode == 0 else 0.012
-			hf.end = Vector3(HOT.r, HOT.g, HOT.b)
-			hf.node.material_override = _heat_shock_mat(hs_mode, 2, hf.glow, HOT)
+	if not _is_web:
+		for hs_mode in 2:
+			var hf := _spawn("refract_shock" if hs_mode == 0 else "heat_haze", "quad", center + Vector3(float(hs_mode) * 0.25, 0.6, -0.4), HOT, true, 0.05, 0.12)
+			if hf:
+				hf.glow = 0.028 if hs_mode == 0 else 0.012
+				hf.end = Vector3(HOT.r, HOT.g, HOT.b)
+				hf.node.material_override = _heat_shock_mat(hs_mode, 2, hf.glow, HOT)
 
 func _mesh(form:String)->PrimitiveMesh:
 	if meshes.has(form):return meshes[form]
@@ -494,6 +501,8 @@ func _spawn(mode:String,form:String,p:Vector3,tint:Color,lit:bool,life:float,siz
 	return f
 
 func _flash_light(pos:Vector3, energy:float, radius:float, duration:float, tint:Color = Color("#ffa454"))->void:
+	if _is_web:
+		return
 	var slot:Dictionary={}
 	for entry in blast_lights:
 		if float(entry.left)<=0.0:
@@ -539,6 +548,15 @@ func _spawn_scorch(p:Vector3, diameter:float)->void:
 	scorches.append(mark)
 
 func _spawn_debris(origin:Vector3, count:int, heavy:bool)->void:
+	if _is_web:
+		var web_cnt := mini(count, 6 if heavy else 3)
+		for i in web_cnt:
+			var c:Color = Color("#f5c618") if (heavy and i == 0) else ([COAL, CINDER, Color("#5c4b3f"), Color("#495553")][i % 4])
+			var ch := _spawn("chip", "chip", origin + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.2, 0.7), rng.randf_range(-0.6, 0.6)), c, false, rng.randf_range(0.65, 1.15), rng.randf_range(0.20, 0.36) if heavy else rng.randf_range(0.14, 0.24))
+			if ch:
+				var dir := Vector3(rng.randf_range(-1, 1), 0.0, rng.randf_range(-1, 1)).normalized()
+				ch.v = dir * rng.randf_range(2.5, 6.2 if heavy else 4.0) + Vector3.UP * rng.randf_range(3.2, 6.8 if heavy else 4.8)
+		return
 	for i in count:
 		if debris.size()>=DEBRIS_LIMIT:
 			var oldest:DebrisPiece=debris.pop_front()
@@ -603,6 +621,17 @@ func shockwave_impulse(origin:Vector3, radius:float, strength:float)->void:
 
 func spawn_building_collapse(center:Vector3, extent:Vector2, tint:Color=Color("#9b7862"))->void:
 	if not _camera_near(center,center+Vector3.UP*3.0):return
+	if _is_web:
+		var hw:=maxf(1.2, extent.x*0.42)
+		var hd:=maxf(1.2, extent.y*0.42)
+		for i in 8:
+			var px:=rng.randf_range(-hw,hw)
+			var pz:=rng.randf_range(-hd,hd)
+			var c:Color=[tint,tint.darkened(0.25),CINDER,COAL][i%4]
+			var ch:=_spawn("chip","box" if i%2==0 else "chip",center+Vector3(px,rng.randf_range(0.6,2.2),pz),c,false,rng.randf_range(0.8,1.3),rng.randf_range(0.32,0.58))
+			if ch:
+				ch.v=Vector3(px,0.0,pz).normalized()*rng.randf_range(2.0,5.2)+Vector3.UP*rng.randf_range(2.5,5.5)
+		return
 	var chunks:=clampi(roundi(extent.x*extent.y*0.42), 7, 11)
 	var hw:=maxf(1.2, extent.x*0.42)
 	var hd:=maxf(1.2, extent.y*0.42)
@@ -684,6 +713,14 @@ func spawn_artillery_shell(target:Vector3)->void:
 func spawn_infantry_tumble(pos:Vector3, blast_dir:Vector3, faction:int)->void:
 	spawn_blood(pos, blast_dir, true)
 	if not _camera_near(pos,pos+Vector3.UP):return
+	if _is_web:
+		var push:=blast_dir.normalized() if blast_dir.length_squared()>0.01 else Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1)).normalized()
+		var fcol:=Color("#ff1f5a") if faction==2 else (Color("#2f82ff") if faction==0 else Color("#eb9338"))
+		for j in 2:
+			var ch:=_spawn("chip","chip",pos+Vector3.UP*0.65,fcol if j==0 else Color("#34444a"),false,0.75,0.18 if j==0 else 0.14)
+			if ch:
+				ch.v=push*rng.randf_range(2.0,4.4)+Vector3(rng.randf_range(-1.4,1.4),rng.randf_range(3.0,5.6),rng.randf_range(-1.4,1.4))
+		return
 	if debris.size()>=DEBRIS_LIMIT:
 		var oldest:DebrisPiece=debris.pop_front()
 		if is_instance_valid(oldest.body):oldest.body.queue_free()
@@ -860,6 +897,8 @@ func _shockwave(pos:Vector3, diameter:float, core:Color, edge:Color, life:float)
 		f.node.material_override = _ra3_add(1, 0, core, edge, 2.2)
 
 func _refract_shock(pos:Vector3, diameter:float, life:float, strength:float=0.036, tint:Color=Color("#ffe6b3"))->void:
+	if _is_web:
+		return
 	var f:=_spawn("refract_shock", "quad", Vector3(pos.x, 0.35, pos.z), tint, true, life, diameter)
 	if f:
 		f.glow = strength
@@ -868,6 +907,8 @@ func _refract_shock(pos:Vector3, diameter:float, life:float, strength:float=0.03
 		f.node.material_override = _heat_shock_mat(0, 0, strength, tint)
 
 func _heat_haze(pos:Vector3, size_:float, life:float, strength:float=0.014)->void:
+	if _is_web:
+		return
 	var f:=_spawn("heat_haze", "quad", pos, Color("#ffdfab"), true, life, size_)
 	if f:
 		f.glow = strength
@@ -1131,8 +1172,8 @@ func spawn_wreck(pos:Vector3,yaw:float,heavy:bool=true)->void:
 	root.add_child(ember)
 	add_child(root)
 	wrecks.append({"node":root,"age":0.0,"life":20.0,"smoke_cd":0.1,"ember_node":ember,"ember_step":4})
-	# Physical pop-top cook-off: blow the tank's turret off as a real RigidBody3D spinning through the air!
-	if heavy and _camera_near(pos, pos+Vector3.UP*2.0):
+	# Physical pop-top cook-off: blow the tank's turret off as a real RigidBody3D on desktop!
+	if not _is_web and heavy and _camera_near(pos, pos+Vector3.UP*2.0):
 		if debris.size()>=DEBRIS_LIMIT:
 			var oldest:DebrisPiece=debris.pop_front()
 			if is_instance_valid(oldest.body):oldest.body.queue_free()

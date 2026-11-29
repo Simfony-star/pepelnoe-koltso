@@ -181,6 +181,8 @@ static func _add_chimney_smoke(root: Node3D, at: Vector3, warm_tint: Color) -> v
 	emitter.draw_pass_1 = _smoke_mesh
 	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(emitter)
+	if _is_web:
+		return
 	if _chimney_heat_mesh == null:
 		_chimney_heat_mesh = PlaneMesh.new()
 		_chimney_heat_mesh.size = Vector2(1.4, 1.4)
