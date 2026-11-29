@@ -214,9 +214,15 @@ func _pop_next() -> void:
 	speaker_lbl.add_theme_color_override("font_color", accent)
 	role_lbl.text = str(_current.get("role_override", ch.get("role", "ЭФИР"))).to_upper()
 
-	var p_path := str(ch.get("portrait", ""))
-	portrait_rect.texture = _get_portrait(p_path)
-	portrait_rect.modulate = Color(0.14, 0.24, 0.16, 1.0) if bool(_current.get("silhouette", false)) else Color.WHITE
+	var is_anon := bool(_current.get("silhouette", false))
+	if is_anon:
+		portrait_rect.texture = null
+		portrait_rect.visible = false
+	else:
+		var p_path := str(ch.get("portrait", ""))
+		portrait_rect.texture = _get_portrait(p_path)
+		portrait_rect.modulate = Color.WHITE
+		portrait_rect.visible = true
 
 	_full_text = str(_current.get("text", ""))
 	_shown_chars = 0.0
@@ -292,6 +298,17 @@ func _draw_scanlines() -> void:
 		return
 	var w := scanline_overlay.size.x
 	var h := scanline_overlay.size.y
+	if bool(_current.get("silhouette", false)):
+		scanline_overlay.draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), Color(0.03, 0.06, 0.05, 0.96), true)
+		var typing := int(_shown_chars) < _full_text.length()
+		var pts := PackedVector2Array()
+		for i in range(21):
+			var t := float(i) / 20.0
+			var amp := (18.0 if typing else 4.0) * sin(t * PI)
+			var wy := h * 0.5 + sin(_anim_t * 18.0 + t * 14.0) * amp
+			pts.append(Vector2(4.0 + t * (w - 8.0), wy))
+		scanline_overlay.draw_polyline(pts, Color("#58ffa8"), 2.0, true)
+		scanline_overlay.draw_circle(Vector2(10.0, 10.0), 3.2, Color(1.0, 0.22, 0.30, 0.5 + 0.5 * absf(sin(_anim_t * 5.0))))
 	var y := fmod(_anim_t * 28.0, 8.0)
 	while y < h:
 		scanline_overlay.draw_line(Vector2(0, y), Vector2(w, y), Color(0.0, 0.0, 0.0, 0.14), 1.0)

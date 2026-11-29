@@ -31,7 +31,9 @@ var skip_btn: Button
 var portrait_card: Panel
 var portrait_stripe: ColorRect
 var portrait_rect: TextureRect
+var portrait_anon_ctrl: Control
 var portrait_wave: Control
+var _anon_speaker := false
 var dialog_panel: Panel
 var speaker_lbl: Label
 var role_lbl: Label
@@ -253,6 +255,14 @@ func _build_ui() -> void:
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_card.add_child(portrait_rect)
 
+	portrait_anon_ctrl = Control.new()
+	portrait_anon_ctrl.position = Vector2(4, 5)
+	portrait_anon_ctrl.size = Vector2(188, 169)
+	portrait_anon_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	portrait_anon_ctrl.draw.connect(_draw_anon_portrait)
+	portrait_anon_ctrl.hide()
+	portrait_card.add_child(portrait_anon_ctrl)
+
 	portrait_wave = Control.new()
 	portrait_wave.name = "PortraitWave"
 	portrait_wave.position = Vector2(4, 174)
@@ -431,8 +441,19 @@ func _load_frame(idx: int) -> void:
 	if p_st != null:
 		p_st.border_color = accent
 	portrait_stripe.color = accent
-	portrait_rect.texture = _get_tex(str(ch.get("portrait", "")))
-	portrait_rect.modulate = Color(0.14, 0.24, 0.16, 1.0) if bool(fr.get("silhouette", false)) else Color.WHITE
+	_anon_speaker = bool(fr.get("silhouette", false))
+	if _anon_speaker:
+		portrait_rect.texture = null
+		portrait_rect.visible = false
+		if is_instance_valid(portrait_anon_ctrl):
+			portrait_anon_ctrl.visible = true
+			portrait_anon_ctrl.queue_redraw()
+	else:
+		portrait_rect.texture = _get_tex(str(ch.get("portrait", "")))
+		portrait_rect.modulate = Color.WHITE
+		portrait_rect.visible = true
+		if is_instance_valid(portrait_anon_ctrl):
+			portrait_anon_ctrl.visible = false
 
 	var d_st := dialog_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	if d_st != null:
@@ -755,7 +776,41 @@ func _draw_fg_fx() -> void:
 	_draw_fx_particle_set(fg_fx_layer, _fg_particles, 4.2, true)
 
 
+func _draw_anon_portrait() -> void:
+	if not is_instance_valid(portrait_anon_ctrl):
+		return
+	var w := portrait_anon_ctrl.size.x
+	var h := portrait_anon_ctrl.size.y
+	portrait_anon_ctrl.draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), Color(0.03, 0.06, 0.05, 1.0), true)
+	# Subtle CRT grid
+	for gx in range(20, int(w), 24):
+		portrait_anon_ctrl.draw_line(Vector2(gx, 0), Vector2(gx, h), Color(0.16, 0.45, 0.28, 0.22), 1.0)
+	for gy in range(20, int(h), 24):
+		portrait_anon_ctrl.draw_line(Vector2(0, gy), Vector2(w, gy), Color(0.16, 0.45, 0.28, 0.22), 1.0)
+	# Live oscilloscope waveform (zero villain face reveal!)
+	var speaking := int(_shown_chars) < _full_text.length()
+	var pts := PackedVector2Array()
+	var segs := 36
+	for i in range(segs + 1):
+		var t := float(i) / float(segs)
+		var env := sin(t * PI)
+		var amp := (34.0 if speaking else 8.0) * env
+		var wy := h * 0.5 + (sin(_anim_t * 16.0 + t * 18.0) * 0.6 + sin(_anim_t * 29.0 - t * 31.0) * 0.4) * amp
+		pts.append(Vector2(6.0 + t * (w - 12.0), wy))
+	portrait_anon_ctrl.draw_polyline(pts, Color("#58ffa8"), 2.4, true)
+	# Pulsing REC indicator
+	var rec_a := 0.45 + 0.55 * absf(sin(_anim_t * 5.0))
+	portrait_anon_ctrl.draw_circle(Vector2(18.0, 18.0), 5.0, Color(1.0, 0.22, 0.30, rec_a))
+	# Scanlines
+	var sy := fmod(_anim_t * 24.0, 6.0)
+	while sy < h:
+		portrait_anon_ctrl.draw_line(Vector2(0, sy), Vector2(w, sy), Color(0.0, 0.0, 0.0, 0.24), 1.0)
+		sy += 4.0
+
+
 func _draw_portrait_wave() -> void:
+	if _anon_speaker and is_instance_valid(portrait_anon_ctrl):
+		portrait_anon_ctrl.queue_redraw()
 	if not is_instance_valid(portrait_wave):
 		return
 	var w := portrait_wave.size.x
