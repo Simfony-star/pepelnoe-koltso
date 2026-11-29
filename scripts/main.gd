@@ -764,12 +764,22 @@ func _bark(attack: bool) -> void:
 func _on_attacked(team: int, pos: Vector3) -> void:
 	if team != local_team:
 		return
+	var near_base := false
+	if not economy.player_no_base:
+		for b: Dictionary in economy.buildings.values():
+			if int(b.team) == local_team:
+				var bp: Vector3 = base.footprint_center(b.rect)
+				if bp.distance_to(pos) <= 16.0:
+					near_base = true
+					break
 	last_event_pos = pos
 	tactics.add_edge_alert(pos, Color("#ff5a45"), "!")
 	if commander.elapsed - last_attack_ping >= 2.0:
 		last_attack_ping = commander.elapsed
 		panel.add_ping(pos, Color("#ff6f52"))
-	if commander.elapsed - last_attack_alert >= 9.0:
+	if not near_base and not economy.player_no_base:
+		return
+	if commander.elapsed - last_attack_alert >= 14.0:
 		last_attack_alert = commander.elapsed
 		var apool := SPEC_OP_ALERTS if mission_spec_op_mode else ATTACK_ALERTS
 		var alert_idx := int(commander.elapsed) % apool.size()
@@ -779,8 +789,9 @@ func _on_attacked(team: int, pos: Vector3) -> void:
 		if is_instance_valid(campaign_director):
 			campaign_director.on_base_attacked()
 		if is_instance_valid(sound):
-			sound.play("alert", -6.0)
-			sound.play_alert_voice("attack")
+			sound.play("alert", -7.0)
+			if near_base:
+				sound.play_alert_voice("attack")
 
 func _order_minimap(point: Vector3) -> void:
 	if selected.is_empty():
