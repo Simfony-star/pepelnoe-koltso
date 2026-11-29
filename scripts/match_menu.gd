@@ -13,6 +13,7 @@ signal pvp_join_requested(code: String, faction: int)
 signal pvp_cancel_requested()
 
 const StatsStore := preload("res://scripts/stats_store.gd")
+const CampaignStore := preload("res://scripts/campaign_store.gd")
 
 const INK := Color("#0e1518")
 const PAPER := Color("#f6eed9")
@@ -313,13 +314,31 @@ func show_start() -> void:
 			"Роверы, лазеры и протокол «Блокировка 451»"
 		]
 		var btn_names := ["SyndicateStart", "OrderStart", "RknStart"]
+		var rkn_unlocked := CampaignStore.is_rkn_unlocked()
 		for i in 3:
-			var accent: Color = MINT if i == 0 else (COPPER if i == 1 else RKN_PINK)
-			var btn := choice(btn_names[i],Vector2(70,508+i*50),460,45,accent,func(): start_requested.emit(i, selected_difficulty, selected_survival))
-			btn.tooltip_text = "Начать матч за фракцию «%s»" % SIDES[i]
-			label(btn,SIDES[i],Vector2(16,2),390,23,19,PAPER,"headline")
-			label(btn,descriptions[i],Vector2(17,24),390,18,12,MUTED,"body")
-			label(btn,"›",Vector2(424,2),26,38,30,accent,"headline")
+			var is_locked := (i == 2 and not rkn_unlocked)
+			var accent: Color = Color("#5a3b48") if is_locked else (MINT if i == 0 else (COPPER if i == 1 else RKN_PINK))
+			var btn := choice(btn_names[i],Vector2(70,508+i*50),460,45,accent,func():
+				if not is_locked:
+					start_requested.emit(i, selected_difficulty, selected_survival))
+			if is_locked:
+				btn.disabled = true
+				btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+				var dstyle := StyleBoxFlat.new()
+				dstyle.bg_color = Color("#181e20e8")
+				dstyle.border_width_left = 3
+				dstyle.border_color = accent
+				dstyle.set_content_margin_all(0)
+				btn.add_theme_stylebox_override("disabled", dstyle)
+				btn.tooltip_text = "Пройдите финальную миссию кампании (F7), чтобы открыть 3-ю фракцию"
+				label(btn, "%s · ЗАКРЫТО" % SIDES[i], Vector2(16, 2), 390, 23, 18, MUTED.darkened(0.25), "headline")
+				label(btn, "Откроется после прохождения кампании (финал F7)", Vector2(17, 24), 400, 18, 12, MUTED.darkened(0.35), "body")
+				label(btn, "×", Vector2(424, 2), 26, 38, 24, accent, "headline")
+			else:
+				btn.tooltip_text = "Начать матч за фракцию «%s»" % SIDES[i]
+				label(btn,SIDES[i],Vector2(16,2),390,23,19,PAPER,"headline")
+				label(btn,descriptions[i],Vector2(17,24),390,18,12,MUTED,"body")
+				label(btn,"›",Vector2(424,2),26,38,30,accent,"headline")
 			faction_buttons.append(btn)
 	var st := StatsStore.load_stats()
 	var best_t := "—" if int(st.best_time_s) <= 0 else ("%d:%02d" % [int(st.best_time_s) / 60, int(st.best_time_s) % 60])
@@ -716,7 +735,7 @@ func show_campaign_result(summary: Dictionary) -> void:
 	stripe(content, Vector2(70, 454), Vector2(590, 1), Color("#64756d"))
 
 	if won and code == "F7":
-		var prog := preload("res://scripts/campaign_store.gd").load_progress()
+		var prog := CampaignStore.load_progress()
 		var comp_dict: Dictionary = prog.get("completed", {})
 		var stars_dict: Dictionary = prog.get("stars", {})
 		var total_stars := 0
@@ -725,7 +744,7 @@ func show_campaign_result(summary: Dictionary) -> void:
 		var fin_banner := Panel.new()
 		fin_banner.name = "CampaignCompleteBanner"
 		fin_banner.position = Vector2(70, 536)
-		fin_banner.size = Vector2(590, 52)
+		fin_banner.size = Vector2(590, 74)
 		fin_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var fst := StyleBoxFlat.new()
 		fst.bg_color = Color(0.08, 0.14, 0.12, 0.94)
@@ -735,6 +754,7 @@ func show_campaign_result(summary: Dictionary) -> void:
 		content.add_child(fin_banner)
 		label(fin_banner, "КАМПАНИЯ «ПЕПЕЛЬНОЕ КОЛЬЦО» ПРОЙДЕНА!", Vector2(14, 6), 560, 20, 14, gold, "mono")
 		label(fin_banner, "Пройдено миссий: %d / 13   ·   Собрано звёзд: %d / 39   ·   Москва свободна!" % [comp_dict.size(), total_stars], Vector2(14, 27), 560, 20, 13, PAPER, "body")
+		label(fin_banner, "ОТКРЫТО: 3-я фракция «Роскомнадзор-тян» в режимах Схватка и Выживание!", Vector2(14, 49), 560, 20, 13, RKN_PINK.lightened(0.18), "headline")
 
 	var next_id := str(summary.get("next_id", ""))
 	if won and not next_id.is_empty():

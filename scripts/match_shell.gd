@@ -368,6 +368,8 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	loading = true
 	in_menu = false
 	faction = clampi(side, 0, 2)
+	if faction == 2 and (pvp_active or (campaign_mission_id.is_empty() and not CampaignStore.is_rkn_unlocked())):
+		faction = 0
 	difficulty = clampi(level, 0, 2)
 	survival_mode = survival
 	battle_muted = false

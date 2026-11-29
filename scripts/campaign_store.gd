@@ -49,6 +49,10 @@ static func is_completed(mission_id: String, progress: Dictionary = {}) -> bool:
 	return bool(comp.get(mission_id, false))
 
 
+static func is_rkn_unlocked(progress: Dictionary = {}) -> bool:
+	return is_completed("f7", progress)
+
+
 static func is_unlocked(mission_id: String, faction: int, index: int, progress: Dictionary = {}) -> bool:
 	var d: Dictionary = progress if not progress.is_empty() else load_progress()
 	if mission_id == "f7" or faction == 2:
