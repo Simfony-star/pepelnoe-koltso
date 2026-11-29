@@ -54,6 +54,8 @@ var music_muted := false
 var music_volume := 0.72
 var battle_muted := false
 var music_context := "menu"
+var _default_campaign_stream: AudioStream
+var _campaign_track_path := ""
 var _radio_duck := false
 var _pending_campaign_result: Dictionary = {}
 var in_menu := true
@@ -74,6 +76,7 @@ func _ready() -> void:
 	menu.menu_requested.connect(open_menu)
 	menu.campaign_next_requested.connect(func(next_id: String) -> void:
 		menu.hide()
+		_set_campaign_music_for(next_id, "briefing")
 		music_context = "briefing"
 		_apply_music(true)
 		campaign_briefing.set_muted(music_muted)
@@ -123,6 +126,8 @@ func _setup_music() -> void:
 	var cstream: AudioStream = load("res://assets/campaign_theme.mp3")
 	if cstream is AudioStreamMP3:
 		(cstream as AudioStreamMP3).loop = true
+		_default_campaign_stream = cstream
+		_campaign_track_path = "res://assets/campaign_theme.mp3"
 		campaign_music_player = AudioStreamPlayer.new()
 		campaign_music_player.name = "CampaignMusic"
 		campaign_music_player.bus = &"Master"
@@ -157,6 +162,7 @@ func _setup_campaign_ui() -> void:
 		menu.show_start())
 	campaign_map.briefing_requested.connect(func(mid: String, launch_after: bool) -> void:
 		campaign_map.hide()
+		_set_campaign_music_for(mid, "briefing")
 		music_context = "briefing"
 		_apply_music(true)
 		campaign_briefing.set_muted(music_muted)
@@ -191,12 +197,31 @@ func _setup_campaign_ui() -> void:
 		else:
 			_open_campaign_map())
 
+func _set_campaign_music_for(mid: String, mode: String) -> void:
+	if not is_instance_valid(campaign_music_player):
+		return
+	var want_f7 := (mid == "f7" and mode == "briefing" and ResourceLoader.exists(F7_BOSS_TRACK))
+	var target_path := F7_BOSS_TRACK if want_f7 else "res://assets/campaign_theme.mp3"
+	if _campaign_track_path == target_path:
+		return
+	_campaign_track_path = target_path
+	campaign_music_player.stop()
+	if want_f7:
+		var s: AudioStream = load(F7_BOSS_TRACK)
+		if s is AudioStreamMP3:
+			(s as AudioStreamMP3).loop = true
+		campaign_music_player.stream = s
+	else:
+		campaign_music_player.stream = _default_campaign_stream
+
+
 func _open_campaign_map() -> void:
 	menu.hide()
 	if is_instance_valid(campaign_briefing):
 		campaign_briefing.hide()
 	battle_muted = false
 	_radio_duck = false
+	_set_campaign_music_for("", "map")
 	music_context = "campaign_map"
 	_apply_music(true)
 	if is_instance_valid(campaign_map):
@@ -276,7 +301,7 @@ func _apply_music(smooth: bool = true) -> void:
 	var base_db := -8.0 + linear_to_db(clampf(music_volume / 0.72, 0.01, 1.5))
 	var menu_active := audible and (music_context == "menu")
 	var camp_active := audible and (music_context == "campaign_map" or music_context == "briefing")
-	var camp_db := base_db - (3.0 if music_context == "briefing" else 0.0)
+	var camp_db := base_db - (1.2 if _campaign_track_path == F7_BOSS_TRACK else (3.0 if music_context == "briefing" else 0.0))
 	var battle_audible := audible and (not battle_muted)
 	var battle_active := battle_audible and (music_context == "battle") and is_instance_valid(battle_music_player) and battle_music_player.stream != null
 	var boss_boost := 2.0 if (_battle_playlist.size() == 1 and _battle_playlist[0] == F7_BOSS_TRACK) else 0.0
@@ -480,6 +505,7 @@ func _on_match_ended(won: bool) -> void:
 		_clear_match()
 		battle_muted = false
 		_radio_duck = false
+		_set_campaign_music_for(mid, "epilogue")
 		music_context = "briefing"
 		_apply_music(true)
 		campaign_briefing.set_muted(music_muted)
