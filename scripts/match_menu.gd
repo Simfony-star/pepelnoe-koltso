@@ -317,7 +317,7 @@ func show_start() -> void:
 		var rkn_unlocked := CampaignStore.is_rkn_unlocked()
 		for i in 3:
 			var is_locked := (i == 2 and not rkn_unlocked)
-			var accent: Color = Color("#5a3b48") if is_locked else (MINT if i == 0 else (COPPER if i == 1 else RKN_PINK))
+			var accent: Color = Color("#4a5864") if is_locked else (MINT if i == 0 else (COPPER if i == 1 else RKN_PINK))
 			var btn := choice(btn_names[i],Vector2(70,508+i*50),460,45,accent,func():
 				if not is_locked:
 					start_requested.emit(i, selected_difficulty, selected_survival))
@@ -325,15 +325,15 @@ func show_start() -> void:
 				btn.disabled = true
 				btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
 				var dstyle := StyleBoxFlat.new()
-				dstyle.bg_color = Color("#181e20e8")
+				dstyle.bg_color = Color("#161d22e8")
 				dstyle.border_width_left = 3
 				dstyle.border_color = accent
 				dstyle.set_content_margin_all(0)
 				btn.add_theme_stylebox_override("disabled", dstyle)
-				btn.tooltip_text = "Пройдите финальную миссию кампании (F7), чтобы открыть 3-ю фракцию"
-				label(btn, "%s · ЗАКРЫТО" % SIDES[i], Vector2(16, 2), 390, 23, 18, MUTED.darkened(0.25), "headline")
-				label(btn, "Откроется после прохождения кампании (финал F7)", Vector2(17, 24), 400, 18, 12, MUTED.darkened(0.35), "body")
-				label(btn, "×", Vector2(424, 2), 26, 38, 24, accent, "headline")
+				btn.tooltip_text = "Пройдите сюжетную кампанию, чтобы открыть секретную фракцию"
+				label(btn, "??? · ЗАСЕКРЕЧЕНО", Vector2(16, 2), 390, 23, 18, MUTED.darkened(0.22), "headline")
+				label(btn, "Откроется после прохождения кампании", Vector2(17, 24), 400, 18, 12, MUTED.darkened(0.35), "body")
+				label(btn, "?", Vector2(424, 2), 26, 38, 24, accent, "headline")
 			else:
 				btn.tooltip_text = "Начать матч за фракцию «%s»" % SIDES[i]
 				label(btn,SIDES[i],Vector2(16,2),390,23,19,PAPER,"headline")
