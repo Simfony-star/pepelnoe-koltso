@@ -23,6 +23,9 @@ var _emitters:Array[Vector4i]=[]
 var _pixels:=PackedByteArray()
 var _tgt_vis:=PackedFloat32Array()
 var _tgt_exp:=PackedFloat32Array()
+var _prev_tgt_vis:=PackedFloat32Array()
+var _blend_parity:=0
+var _blend_idle:=0
 var _cur_vis:=PackedFloat32Array()
 var _cur_exp:=PackedFloat32Array()
 var _visual_sample_cd:=0.0
@@ -238,6 +241,7 @@ func _process(delta:float)->void:
 func _sample_visual_targets()->void:
 	if _mask_size<=0 or not is_instance_valid(grid) or not is_instance_valid(economy) or not is_instance_valid(combat):
 		return
+	_prev_tgt_vis=_tgt_vis.duplicate()
 	_tgt_vis.fill(0.0)
 	var step:float=float(grid.STEP)
 	var span:float=step*float(_width)
@@ -278,6 +282,8 @@ func _sample_visual_targets()->void:
 		var fx:float=(rp.x+half)*world_to_tex-0.5
 		var fz:float=(rp.z+half)*world_to_tex-0.5
 		_stamp_circle_soft(fx,fz,(float(rev.radius)+0.55)*cell_to_tex)
+	if _tgt_vis==_prev_tgt_vis:
+		return
 	for i in _tgt_vis.size():
 		if _tgt_vis[i]>_tgt_exp[i]:
 			_tgt_exp[i]=_tgt_vis[i]
@@ -348,32 +354,40 @@ func _snap_visual()->void:
 	_visual_dirty=false
 
 func _blend_visual(dt:float)->void:
-	var a_open:=1.0-exp(-6.8*dt)
-	var a_close:=1.0-exp(-2.4*dt)
-	var a_exp:=1.0-exp(-5.8*dt)
+	# Interlaced: each call blends every other row (with doubled dt), so the cost per call is halved.
+	var h:=dt*2.0
+	var a_open:=1.0-exp(-6.8*h)
+	var a_close:=1.0-exp(-2.4*h)
+	var a_exp:=1.0-exp(-5.8*h)
 	var any_moving:=false
-	var total:=_mask_size*_mask_size
-	for i in total:
-		var tv:=_tgt_vis[i]
-		var cv:=_cur_vis[i]
-		if absf(tv-cv)>0.0025:
-			cv=lerpf(cv,tv,a_open if tv>cv else a_close)
-			any_moving=true
-		else:
-			cv=tv
-		_cur_vis[i]=cv
-		var te:=_tgt_exp[i]
-		var ce:=_cur_exp[i]
-		if absf(te-ce)>0.0025:
-			ce=lerpf(ce,te,a_exp)
-			any_moving=true
-		else:
-			ce=te
-		_cur_exp[i]=ce
-		_pixels[i*2]=clampi(roundi(cv*255.0),0,255)
-		_pixels[i*2+1]=clampi(roundi(ce*255.0),0,255)
+	for z in range(_blend_parity,_mask_size,2):
+		var row:=z*_mask_size
+		for x in _mask_size:
+			var i:=row+x
+			var tv:=_tgt_vis[i]
+			var cv:=_cur_vis[i]
+			if tv==cv and _tgt_exp[i]==_cur_exp[i]:
+				continue
+			if absf(tv-cv)>0.0025:
+				cv=lerpf(cv,tv,a_open if tv>cv else a_close)
+				any_moving=true
+			else:
+				cv=tv
+			_cur_vis[i]=cv
+			var te:=_tgt_exp[i]
+			var ce:=_cur_exp[i]
+			if absf(te-ce)>0.0025:
+				ce=lerpf(ce,te,a_exp)
+				any_moving=true
+			else:
+				ce=te
+			_cur_exp[i]=ce
+			_pixels[i*2]=clampi(roundi(cv*255.0),0,255)
+			_pixels[i*2+1]=clampi(roundi(ce*255.0),0,255)
+	_blend_parity=1-_blend_parity
+	_blend_idle=0 if any_moving else _blend_idle+1
 	_upload_mask()
-	if not any_moving:
+	if _blend_idle>=2:
 		_visual_dirty=false
 
 func _upload_mask()->void:

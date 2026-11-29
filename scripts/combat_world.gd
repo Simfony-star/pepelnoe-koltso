@@ -429,6 +429,8 @@ func _process(dt:float)->void:
 			et=maxf(0.0,et-dt)
 			view.emote_t=et
 		var em_prog:=et/maxf(0.01,float(view.get("emote_max",0.5)))
+		if not view.body.visible:
+			continue
 		var is_veh:bool=view.kind in Models.VEHICLES
 		var is_rover:bool=bool(view.get("is_rover",false))
 		if is_rover:

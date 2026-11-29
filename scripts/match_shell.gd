@@ -69,6 +69,8 @@ var pvp_active := false
 var pvp_info: Dictionary = {}
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		Engine.max_physics_steps_per_frame = 3
 	menu.campaign_requested.connect(_open_campaign_map)
 	menu.start_requested.connect(func(side: int, level: int, survival: bool) -> void:
 		campaign_mission_id = ""

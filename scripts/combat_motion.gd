@@ -21,13 +21,42 @@ static func radius(kind: String) -> float:
 		return 0.60
 	return 0.54
 
+const HASH_CELL := 4.0
+var _hash: Dictionary = {}
+var _hash_ok := false
+
+
+func _hkey(cx: int, cz: int) -> int:
+	return (cx + 512) * 2048 + (cz + 512)
+
+
+func rebuild_hash() -> void:
+	_hash.clear()
+	for u: Dictionary in units.values():
+		var p: Vector3 = u.pos
+		var k := _hkey(floori(p.x / HASH_CELL), floori(p.z / HASH_CELL))
+		if _hash.has(k):
+			(_hash[k] as Array).append(u)
+		else:
+			_hash[k] = [u]
+	_hash_ok = true
+
+
 func _near_other(u: Dictionary, point: Vector3, max_dist_sq: float) -> bool:
-	for other: Dictionary in units.values():
-		if int(other.id) != int(u.id):
-			var delta := Vector3(other.pos) - point
-			delta.y = 0.0
-			if delta.length_squared() < max_dist_sq:
-				return true
+	if not _hash_ok:
+		rebuild_hash()
+	var cx := floori(point.x / HASH_CELL)
+	var cz := floori(point.z / HASH_CELL)
+	var uid := int(u.id)
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var bucket: Array = _hash.get(_hkey(cx + dx, cz + dz), [])
+			for other: Dictionary in bucket:
+				if int(other.id) != uid:
+					var ddx: float = float(other.pos.x) - point.x
+					var ddz: float = float(other.pos.z) - point.z
+					if ddx * ddx + ddz * ddz < max_dist_sq:
+						return true
 	for hv: Dictionary in _harvesters.values():
 		var hd := Vector3(hv.pos) - point
 		hd.y = 0.0
@@ -55,13 +84,37 @@ func resolve_overlaps(dt: float, harvesters: Dictionary) -> void:
 	if n_units == 0:
 		return
 	var max_step := 7.0 * dt
+	var radii := PackedFloat32Array()
+	radii.resize(n_units)
+	for ri in n_units:
+		radii[ri] = radius(str((ulist[ri] as Dictionary).kind))
 	for _iter in 3:
+		var buckets: Dictionary = {}
+		for bi in n_units:
+			var bp: Vector3 = (ulist[bi] as Dictionary).pos
+			var bk := _hkey(floori(bp.x / HASH_CELL), floori(bp.z / HASH_CELL))
+			if buckets.has(bk):
+				(buckets[bk] as PackedInt32Array).append(bi)
+			else:
+				buckets[bk] = PackedInt32Array([bi])
 		for i in n_units:
 			var a: Dictionary = ulist[i]
-			var ra := radius(str(a.kind))
-			for j in range(i + 1, n_units):
+			var ra: float = radii[i]
+			var apos: Vector3 = a.pos
+			var acx := floori(apos.x / HASH_CELL)
+			var acz := floori(apos.z / HASH_CELL)
+			var cand := PackedInt32Array()
+			for ox in range(-1, 2):
+				for oz in range(-1, 2):
+					var bkt: Variant = buckets.get(_hkey(acx + ox, acz + oz))
+					if bkt != null:
+						for jj in (bkt as PackedInt32Array):
+							if jj > i:
+								cand.append(jj)
+			cand.sort()
+			for j in cand:
 				var b: Dictionary = ulist[j]
-				var rb := radius(str(b.kind))
+				var rb: float = radii[j]
 				var dx: float = float(a.pos.x) - float(b.pos.x)
 				var dz: float = float(a.pos.z) - float(b.pos.z)
 				var min_d := ra + rb

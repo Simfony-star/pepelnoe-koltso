@@ -476,6 +476,7 @@ func _step(dt: float) -> void:
 	grid.advance_bridges(dt, units)
 	_check_mines()
 	_produce(dt)
+	_motion.rebuild_hash()
 	for id in units.keys():
 		var u: Dictionary = units.get(id,{})
 		if u.is_empty(): continue
