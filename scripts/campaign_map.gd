@@ -104,7 +104,7 @@ func _build_shell() -> void:
 	_make_label(top, "СХЕМА МОСКОВСКОГО МЕТРО   /   СЮЖЕТНАЯ КАМПАНИЯ", Vector2(20, 6), Vector2(620, 20), 12, BLUE_LINE, "mono")
 	_make_label(top, "ВЫБОР ОПЕРАЦИИ", Vector2(20, 24), Vector2(360, 32), 24, PAPER, "headline")
 
-	var f_names := ["Все ветки", "Синяя · Самокат", "Красная · Скоро"]
+	var f_names := ["Все ветки", "Синяя · Самокат", "Красная · Орден"]
 	var f_vals := [-1, 0, 1]
 	filter_buttons.clear()
 	for i in 3:
@@ -153,7 +153,7 @@ func _build_shell() -> void:
 	footer.color = Color("#091117")
 	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	map_frame.add_child(footer)
-	_make_label(footer, "ЛИНИЯ 1: СИНДИКАТ (Z1–Z6)   ·   ЛИНИЯ 2: ОРДЕН (ЗАКРЫТО НА РЕМОНТ)   ·   ФИНАЛ: КРЕМЛЬ (F7)", Vector2(18, 6), Vector2(744, 22), 11, MUTED, "mono")
+	_make_label(footer, "ЛИНИЯ 1: СИНДИКАТ (Z1–Z6)   ·   ЛИНИЯ 2: ОРДЕН (M1–M6)   ·   ФИНАЛ: КРЕМЛЬ (F7)", Vector2(18, 6), Vector2(744, 22), 11, MUTED, "mono")
 
 	# Right dossier panel (428 x 594)
 	dossier_panel = Panel.new()
@@ -386,22 +386,23 @@ static func _build_metro_svg_tex(filter_mode: int = -1) -> ImageTexture:
 			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#040a0f" stroke-opacity="0.78" stroke-width="8.2" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x - 13.0, sp.y])
 			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#2ca4ff" stroke-width="4.8" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x - 13.0, sp.y])
 
-	# Muted closed Line 2 (Order — inactive / under renovation)
+	# Active Lebedev-style Line 2 (Red — Order M1-M6)
 	if filter_mode != 0:
 		var d2 := "M 564,44 L 564,268 Q 564,289.85 549.7,306.4 L 524,336 L 472,396 L 406,462"
-		s.append('<path d="%s" fill="none" stroke="#040a0f" stroke-opacity="0.55" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>' % d2)
-		s.append('<path d="%s" fill="none" stroke="#694644" stroke-opacity="0.58" stroke-width="5.2" stroke-dasharray="7 6" stroke-linecap="round" stroke-linejoin="round"/>' % d2)
-		s.append('<circle cx="564" cy="34" r="14.0" fill="#040a0f" fill-opacity="0.65"/>')
-		s.append('<circle cx="564" cy="34" r="11.5" fill="#5a3d3c"/>')
+		s.append('<path d="%s" fill="none" stroke="#040a0f" stroke-opacity="0.78" stroke-width="11.0" stroke-linecap="round" stroke-linejoin="round"/>' % d2)
+		s.append('<path d="%s" fill="none" stroke="#f05442" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>' % d2)
+		s.append('<circle cx="564" cy="34" r="14.5" fill="#040a0f" fill-opacity="0.78"/>')
+		s.append('<circle cx="564" cy="34" r="12" fill="#f05442"/>')
 		for sp: Vector2 in [Vector2(564, 76), Vector2(564, 140), Vector2(564, 204), Vector2(564, 268), Vector2(524, 336), Vector2(472, 396)]:
-			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#694644" stroke-opacity="0.58" stroke-width="4.2" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x + 12.0, sp.y])
+			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#040a0f" stroke-opacity="0.78" stroke-width="8.2" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x + 13.0, sp.y])
+			s.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="#f05442" stroke-width="4.8" stroke-linecap="round"/>' % [sp.x, sp.y, sp.x + 13.0, sp.y])
 
 	# Iconic Lebedev Twin-Circle Interchange Capsule at F7 (390, 462)
 	s.append('<rect x="355" y="443" width="70" height="38" rx="19" fill="#040a0f" fill-opacity="0.82"/>')
 	s.append('<rect x="358" y="446" width="64" height="32" rx="16" fill="#0e1b24" stroke="#ffd166" stroke-width="2.2"/>')
 	s.append('<line x1="374" y1="462" x2="406" y2="462" stroke="#ffd166" stroke-width="2.6"/>')
 	s.append('<circle cx="374" cy="462" r="8.5" fill="#0b141b" stroke="#2ca4ff" stroke-width="3.4"/>')
-	s.append('<circle cx="406" cy="462" r="8.5" fill="#0b141b" stroke="#694644" stroke-width="3.0"/>')
+	s.append('<circle cx="406" cy="462" r="8.5" fill="#0b141b" stroke="#f05442" stroke-width="3.4"/>')
 	s.append('</svg>')
 
 	var img := Image.new()
@@ -444,8 +445,9 @@ func _draw_metro_map() -> void:
 		_draw_route_train(0, BLUE_LINE)
 	if line_filter != 0:
 		map_canvas.draw_string(bold, Vector2(560, 39), "2", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#091318"))
-		map_canvas.draw_string(mono, Vector2(584, 38) + sh_off, "ОРДЕН ИПОТЕКИ · В РАЗРАБОТКЕ", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, sh_col)
-		map_canvas.draw_string(mono, Vector2(584, 38), "ОРДЕН ИПОТЕКИ · В РАЗРАБОТКЕ", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#8f7876"))
+		map_canvas.draw_string(mono, Vector2(584, 38) + sh_off, "ОРДЕН ИПОТЕКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, sh_col)
+		map_canvas.draw_string(mono, Vector2(584, 38), "ОРДЕН ИПОТЕКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RED_LINE)
+		_draw_route_train(1, RED_LINE)
 
 	# Airy borderless 2-line Lebedev station typography with subtle shadow for crisp contrast
 	for m: Dictionary in CampaignData.MISSIONS:
@@ -712,7 +714,7 @@ func _rebuild_dossier() -> void:
 		_make_label(clr, "УСЛОВИЕ ДОПУСКА", Vector2(38, 14), Vector2(336, 18), 11, GOLD_UI, "mono")
 		_make_label(clr, "Пройдите финальную станцию любой из веток:", Vector2(14, 42), Vector2(364, 22), 12, PAPER, "body")
 		_make_label(clr, "Z6 · Метро-2 · Д-6 (Синяя ветка)", Vector2(14, 70), Vector2(364, 18), 11, BLUE_LINE, "mono")
-		_make_label(clr, "M6 · Метро-2 · Архив (в разработке)", Vector2(14, 90), Vector2(364, 18), 11, MUTED, "mono")
+		_make_label(clr, "M6 · Метро-2 · Архив (Красная ветка)", Vector2(14, 90), Vector2(364, 18), 11, RED_LINE, "mono")
 		var note_lbl := _make_label(clr, "После разблокировки откроются брифинг, состав командиров и цели операции.", Vector2(14, 118), Vector2(364, 38), 11, MUTED, "body")
 		note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
