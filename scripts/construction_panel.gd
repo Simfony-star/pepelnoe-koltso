@@ -286,7 +286,8 @@ func bar(parent: Control, x: float, y: float, width: float, height: float, tint:
 	return item
 
 func icon(parent: Control, kind: String, color: Color, x: float, y: float, scale_px: float) -> Control:
-	var item := Symbol.new(kind,color)
+	var side := economy.faction if economy != null else 0
+	var item := Symbol.new(kind, color, side)
 	parent.add_child(item)
 	place(item,x,y,scale_px,scale_px)
 	return item
@@ -469,7 +470,7 @@ func sync_catalog() -> void:
 		var spec: Dictionary = combat.DATA[kind]
 		var row := control_button(troops_section,12,199+idx*34,301,32,order_unit.bind(kind))
 		row.name = "Train_" + kind
-		icon(row,kind,MINT,7,5,21)
+		icon(row,kind,MINT,5,3,26)
 		var title := text(row,"",36,0,204,17,14,PAPER,"display")
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var title_size := 14
@@ -514,6 +515,9 @@ func _refresh_building_labels() -> void:
 		var spec: Dictionary = economy.DATA[kind]
 		var card: Dictionary = cards[kind]
 		var title_str: String = Economy.building_title(kind, economy.faction)
+		if card.has("glyph") and card.glyph is Symbol:
+			(card.glyph as Symbol).faction = clampi(economy.faction, 0, 1)
+			(card.glyph as Symbol).queue_redraw()
 		if card.has("title"):
 			(card.title as Label).text = title_str
 		var flavor: String = str(BUILDING_FLAVOR.get(kind, ""))
@@ -554,7 +558,15 @@ func update_production() -> void:
 		card.caption.text = basic if note.is_empty() else basic+" · "+note
 		card.price.add_theme_color_override("font_color",ALERT if economy.credits < spec.cost else COPPER)
 		var u_flavor := str(UNIT_FLAVOR.get(kind, ""))
-		card.button.tooltip_text = "%s · %d кр.\n%s\n%s%s" % [spec.title,int(spec.cost),basic,"Готов к заказу" if allowed else reason,("" if u_flavor.is_empty() else "\n" + u_flavor)]
+		var wtype := str(spec.get("weapon", ""))
+		var role_str := ""
+		match wtype:
+			"flame", "rifle": role_str = "Роль: против пехоты (+35%)"
+			"beam", "shell": role_str = "Роль: бронебойный по технике и зданиям (+30%)"
+			"pulse": role_str = "Роль: ЭМИ по технике (+25%)"
+			"repair": role_str = "Роль: ремонт и захват зданий"
+			"blade": role_str = "Роль: быстрая разведка и ближний бой"
+		card.button.tooltip_text = "%s · %d кр.\n%s%s\n%s%s" % [spec.title,int(spec.cost),basic,("" if role_str.is_empty() else "\n" + role_str),"Готов к заказу" if allowed else reason,("" if u_flavor.is_empty() else "\n" + u_flavor)]
 	for facility in queue_rows:
 		var row: Dictionary = queue_rows[facility]
 		if economy.player_no_base:

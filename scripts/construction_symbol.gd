@@ -28,15 +28,43 @@ const SHAPES := {
 	"home": [[[2,12],[12,4],[22,12]], [[6,11],[6,20],[18,20],[18,11]], [[10,20],[10,15],[14,15],[14,20]]]
 }
 
+static var _icon_cache: Dictionary = {}
+
 var kind: String
 var ink: Color
+var faction: int = 0
 
-func _init(symbol: String = "yard", color: Color = Color.WHITE) -> void:
+func _init(symbol: String = "yard", color: Color = Color.WHITE, side: int = 0) -> void:
 	kind = symbol
 	ink = color
+	faction = clampi(side, 0, 1)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+static func _load_icon(k: String, f: int) -> Texture2D:
+	var cache_key := "%s_%d" % [k, f]
+	if _icon_cache.has(cache_key):
+		return _icon_cache[cache_key]
+	var tex: Texture2D = null
+	for p: String in [
+		"res://assets/icons/units/%s_%d.png" % [k, f],
+		"res://assets/icons/units/%s.png" % k
+	]:
+		if ResourceLoader.exists(p):
+			tex = load(p) as Texture2D
+			if tex != null:
+				break
+	_icon_cache[cache_key] = tex
+	return tex
+
 func _draw() -> void:
+	var tex := _load_icon(kind, faction)
+	if tex != null:
+		var rect := Rect2(Vector2.ZERO, size)
+		draw_rect(rect, Color(0.05, 0.08, 0.11, 0.84), true)
+		var mod := Color.WHITE if ink.get_luminance() > 0.35 else Color(0.72, 0.76, 0.80, 0.82)
+		draw_texture_rect(tex, rect.grow(-1.0), false, mod)
+		draw_rect(rect, Color(ink.r, ink.g, ink.b, 0.48), false, 1.0)
+		return
 	var scale_factor := minf(size.x,size.y) / 24.0
 	draw_set_transform((size - Vector2.ONE * scale_factor * 24.0) / 2.0,0.0,Vector2.ONE * scale_factor)
 	for line in SHAPES.get(kind, []):

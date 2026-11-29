@@ -1287,14 +1287,29 @@ func command_ai_retreat(unit_id: int, safe_cell: Vector2i) -> bool:
 	return false
 
 
+func _counter_mult(weapon: String, target_type: String, is_infantry: bool) -> float:
+	match weapon:
+		"flame", "rifle":
+			return 1.35 if is_infantry else (0.82 if target_type == "unit" else 0.90)
+		"beam", "shell":
+			return 0.85 if is_infantry else 1.30
+		"pulse":
+			return 1.25 if (target_type == "unit" and not is_infantry) else 1.0
+		_:
+			return 1.0
+
+
 func _damage(type: String,t: Dictionary,amount: float,attacker_id: int = -1) -> void:
 	var hit_pos := _motion.target_position(t)
 	var v_team: int = int(t.get("team", 0))
 	var hit_dir := Vector3.ZERO
-	if attacker_id >= 0 and units.has(attacker_id):
-		hit_dir = hit_pos - Vector3(units[attacker_id].pos)
-		hit_dir.y = 0.0
 	var is_infantry := type == "unit" and (str(DATA[t.kind].facility) == "barracks" or bool(DATA[t.kind].get("hero", false)))
+	if attacker_id >= 0 and units.has(attacker_id):
+		var atk_u: Dictionary = units[attacker_id]
+		hit_dir = hit_pos - Vector3(atk_u.pos)
+		hit_dir.y = 0.0
+		var weap := str(DATA[atk_u.kind].get("weapon", ""))
+		amount *= _counter_mult(weap, type, is_infantry)
 	t["hit_flash_ms"] = Time.get_ticks_msec()
 	t.hp = maxf(0,t.hp-amount)
 	var killed: bool = t.hp <= 0.0
