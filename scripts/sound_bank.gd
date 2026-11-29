@@ -258,7 +258,11 @@ func play_unit_voice(category: String, faction: int = 0) -> void:
 	var now := Time.get_ticks_msec() * 0.001
 	if now < float(cooldowns.get("voice_alert", 0.0)):
 		return
+	if voice_player.playing and category != "poke":
+		return
 	if category != "poke" and now < float(cooldowns.get("voice_unit", 0.0)):
+		return
+	if category in ["select", "ready"] and _rng.randf() > 0.35:
 		return
 	var pool: Array[String] = []
 	if faction == 0:
@@ -282,9 +286,10 @@ func play_unit_voice(category: String, faction: int = 0) -> void:
 	if avail.is_empty():
 		return
 	var pick := avail[_rng.randi_range(0, avail.size() - 1)]
-	cooldowns["voice_unit"] = now + (2.0 if category == "poke" else 2.4)
+	var cd := 4.5 if category == "poke" else (16.0 if category in ["select", "ready"] else 11.0)
+	cooldowns["voice_unit"] = now + cd
 	voice_player.stream = voice_streams[pick]
-	voice_player.volume_db = (-4.5 if category == "poke" else -5.5) + linear_to_db(sfx_volume)
+	voice_player.volume_db = (-7.0 if category == "poke" else -8.5) + linear_to_db(sfx_volume)
 	voice_player.pitch_scale = 1.0
 	voice_player.play()
 

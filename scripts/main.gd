@@ -745,9 +745,10 @@ func _on_unit_ready(team: int, kind: String) -> void:
 func _bark(attack: bool) -> void:
 	if selected.is_empty(): return
 	var now := Time.get_ticks_msec()
-	if now - _last_bark_ms < 1500: return
+	if now - _last_bark_ms < 10000: return
 	var u: Dictionary = combat.units.get(selected[0], {})
 	if u.is_empty(): return
+	if ((now / 17 + int(u.id)) % 10) >= 5: return
 	_last_bark_ms = now
 	var kind_key := str(u.get("kind", ""))
 	var by_kind: Dictionary = UNIT_BARKS.get(kind_key, {})
@@ -2344,7 +2345,7 @@ func _inspect(hit: Dictionary, extend: bool) -> void:
 		pick_id = id
 		if kind == "harvester" and actor.get("team", 0) == local_team:
 			var now_h := Time.get_ticks_msec()
-			if now_h - _last_bark_ms >= 1500:
+			if now_h - _last_bark_ms >= 10000:
 				_last_bark_ms = now_h
 				var hphrase: String = str(HARVESTER_QUIPS[int(id + now_h / 100) % HARVESTER_QUIPS.size()])
 				tactics.add_popup(Vector3(actor.pos) + Vector3.UP * 0.5, hphrase, Color("#ffe38a"))
