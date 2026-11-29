@@ -299,13 +299,17 @@ func play_alert_voice(key: String) -> void:
 	var full_key := key if voice_streams.has(key) else ("alert_" + key)
 	if not voice_streams.has(full_key):
 		return
-	var now := Time.get_ticks_msec() * 0.001
-	if now < float(cooldowns.get("voice_alert", 0.0)):
+	if voice_player.playing:
 		return
-	cooldowns["voice_alert"] = now + 4.5
-	cooldowns["voice_unit"] = maxf(float(cooldowns.get("voice_unit", 0.0)), now + 2.2)
+	var now := Time.get_ticks_msec() * 0.001
+	var key_cd := "voice_alert_" + full_key
+	if now < float(cooldowns.get("voice_alert", 0.0)) or now < float(cooldowns.get(key_cd, 0.0)):
+		return
+	cooldowns["voice_alert"] = now + 14.0
+	cooldowns[key_cd] = now + 28.0
+	cooldowns["voice_unit"] = maxf(float(cooldowns.get("voice_unit", 0.0)), now + 6.0)
 	voice_player.stream = voice_streams[full_key]
-	voice_player.volume_db = -4.0 + linear_to_db(sfx_volume)
+	voice_player.volume_db = -8.0 + linear_to_db(sfx_volume)
 	voice_player.pitch_scale = 1.0
 	voice_player.play()
 
