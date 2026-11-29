@@ -11,6 +11,7 @@ uniform vec3 sun_dir = vec3(0.56, 0.55, 0.62);
 uniform vec3 sun_tint = vec3(1.0, 0.94, 0.82);
 uniform float cloud_strength : hint_range(0.0, 1.0) = 1.0;
 uniform float sheen_strength : hint_range(0.0, 1.0) = 1.0;
+uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
 varying vec3 world_pos;
 varying vec3 face;
 varying vec3 base_tone;
@@ -102,6 +103,9 @@ void fragment() {
 		ALBEDO *= 1.0 - 0.24 * foot;
 		// Subtle sunlit roof highlight & grime contrast
 		ALBEDO *= mix(1.0, 0.94 + 0.12 * stain, roof);
+		// Warm nocturnal streetlamp & storefront uplighting along lower Moscow facades
+		float street_bounce = (1.0 - smoothstep(0.2, 4.6, world_pos.y)) * is_wall * night_factor;
+		EMISSION += vec3(0.19, 0.115, 0.048) * street_bounce * (0.65 + 0.35 * stain);
 	} else if (surface == 1) {
 		float silt = (grit - 0.5) * 0.14 + (grain_detail - 0.5) * 0.08;
 		ALBEDO = base * (patina + silt);

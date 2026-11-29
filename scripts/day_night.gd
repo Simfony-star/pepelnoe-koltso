@@ -409,12 +409,14 @@ func _apply(h: float) -> void:
 	var sc: Color = s.sun_col
 	if paving_mat != null:
 		paving_mat.set_shader_parameter("cloud_strength", cloud_str)
+		paving_mat.set_shader_parameter("night_factor", nf)
 	for wm: ShaderMaterial in weathered_mats:
 		if wm != null:
 			wm.set_shader_parameter("sun_dir", sun_vec)
 			wm.set_shader_parameter("sun_tint", Vector3(sc.r, sc.g, sc.b))
 			wm.set_shader_parameter("cloud_strength", cloud_str)
 			wm.set_shader_parameter("sheen_strength", sheen_str)
+			wm.set_shader_parameter("night_factor", nf)
 	for dm: ShaderMaterial in decal_mats:
 		if dm != null:
 			dm.set_shader_parameter("cloud_strength", cloud_str)

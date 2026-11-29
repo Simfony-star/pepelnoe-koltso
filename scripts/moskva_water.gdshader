@@ -38,15 +38,23 @@ void fragment() {
 
 	// Animated subtle shoreline foam lapping against the granite embankments
 	float foam_band = (1.0 - smoothstep(0.0, 0.095, bank_dist)) * smoothstep(0.15, 0.85, 0.5 + 0.5 * sin(p.x * 3.6 + TIME * 1.6 + sweep * 1.8));
-	vec3 foam_col = mix(vec3(0.76, 0.84, 0.86), vec3(0.28, 0.42, 0.54), night_factor);
+	vec3 foam_col = mix(vec3(0.78, 0.86, 0.90), vec3(0.28, 0.42, 0.54), night_factor);
 
-	// Warm golden embankment lantern reflections at dusk & night
-	float quay_shimmer = (1.0 - smoothstep(0.0, 0.55, bank_dist)) * (0.55 + 0.45 * sin(phase * 0.72));
-	vec3 lamp_refl = vec3(0.55, 0.30, 0.09) * quay_shimmer * night_factor;
+	// Shallow-water sunlit caustics shimmering along the granite banks in daylight
+	float c1 = sin(p.x * 4.2 + p.y * 3.1 + TIME * 1.45);
+	float c2 = sin(p.x * 3.3 - p.y * 4.7 - TIME * 1.18);
+	float caustics = pow(clamp(0.5 + 0.5 * c1 * c2, 0.0, 1.0), 4.0) * (1.0 - smoothstep(0.04, 0.42, bank_dist)) * (1.0 - night_factor * 0.85);
+	vec3 caustic_col = vec3(0.55, 0.86, 0.92) * caustics * 0.28;
 
-	ALBEDO = mix(body, foam_col, foam_band * 0.40) + sun_glint_color * (glint * 0.92 + sparkle * 0.72) * mix(0.35, 1.25, open) + lamp_refl;
-	EMISSION = lamp_refl * 0.50 + sun_glint_color * (glint * 0.22 + sparkle * 0.36) * open * (0.20 + 0.28 * night_factor);
-	ROUGHNESS = mix(0.34, 0.10, open) + foam_band * 0.45;
-	SPECULAR = 0.82;
-	METALLIC = 0.14 * open;
+	// Warm golden embankment lantern + subtle cyan/magenta Moscow skyline shimmer at dusk & night
+	float quay_shimmer = (1.0 - smoothstep(0.0, 0.58, bank_dist)) * (0.55 + 0.45 * sin(phase * 0.72));
+	float neon_band = smoothstep(0.55, 0.98, 0.5 + 0.5 * sin(p.x * 0.35 + TIME * 0.35)) * open * (0.4 + 0.6 * fresnel);
+	vec3 lamp_refl = vec3(0.62, 0.34, 0.10) * quay_shimmer * night_factor
+		+ mix(vec3(0.14, 0.48, 0.72), vec3(0.52, 0.16, 0.42), 0.5 + 0.5 * sin(p.x * 0.18)) * neon_band * night_factor * 0.38;
+
+	ALBEDO = mix(body, foam_col, foam_band * 0.42) + caustic_col + sun_glint_color * (glint * 0.95 + sparkle * 0.76) * mix(0.35, 1.28, open) + lamp_refl;
+	EMISSION = lamp_refl * 0.55 + caustic_col * 0.25 + sun_glint_color * (glint * 0.24 + sparkle * 0.38) * open * (0.22 + 0.30 * night_factor);
+	ROUGHNESS = mix(0.32, 0.09, open) + foam_band * 0.45;
+	SPECULAR = 0.86;
+	METALLIC = 0.16 * open;
 }

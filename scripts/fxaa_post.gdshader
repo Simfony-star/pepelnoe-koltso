@@ -8,6 +8,8 @@ uniform float subpixel_quality : hint_range(0.0, 1.0) = 0.85;
 uniform float bloom_intensity : hint_range(0.0, 1.0) = 0.42;
 uniform float bloom_threshold : hint_range(0.3, 1.0) = 0.70;
 uniform vec3 bloom_tint = vec3(1.04, 1.00, 0.94);
+uniform float sharpen_strength : hint_range(0.0, 0.6) = 0.24;
+uniform float vignette_strength : hint_range(0.0, 0.35) = 0.13;
 
 float fxaa_luma(vec3 rgb) {
 	return dot(rgb, vec3(0.299, 0.587, 0.114));
@@ -81,7 +83,22 @@ void fragment() {
 	bloom += sample_bloom(uv, vec2(-r_diag, -r_diag) * inv_vp) * 0.75;
 	bloom /= 10.0;
 
+	// Zero-extra-tap Contrast-Adaptive Sharpening (CAS) reusing the 4 FXAA neighbor samples
+	vec3 avg_n = (rgbNW + rgbNE + rgbSW + rgbSE) * 0.25;
+	float cas_w = sharpen_strength * (1.0 - smoothstep(0.18, 0.52, lumaRange));
+	aa_col = clamp(aa_col + (aa_col - avg_n) * cas_w, vec3(0.0), vec3(1.0));
+
 	vec3 glow = min(bloom * bloom_tint * bloom_intensity, vec3(0.45));
 	vec3 out_col = 1.0 - (1.0 - aa_col) * (1.0 - glow);
+
+	// Subtle Filmic S-curve contrast + warm highlight / cool deep shadow split + gentle vignette
+	vec3 s_curve = out_col * out_col * (3.0 - 2.0 * out_col);
+	out_col = mix(out_col, s_curve, 0.14);
+	float lum_out = fxaa_luma(out_col);
+	vec3 split_tint = mix(vec3(0.975, 0.992, 1.028), vec3(1.022, 1.006, 0.985), smoothstep(0.18, 0.78, lum_out));
+	out_col *= split_tint;
+	vec2 v_pos = uv * 2.0 - 1.0;
+	float vig = 1.0 - dot(v_pos * vec2(0.85, 0.95), v_pos * vec2(0.85, 0.95)) * vignette_strength;
+	out_col = clamp(out_col * clamp(vig, 0.75, 1.0), vec3(0.0), vec3(1.0));
 	COLOR = vec4(out_col, 1.0);
 }

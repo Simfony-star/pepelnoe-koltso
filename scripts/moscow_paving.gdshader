@@ -7,6 +7,7 @@ uniform sampler2D cobble_orm : hint_default_white, repeat_enable, filter_linear_
 uniform sampler2D asphalt_nrm : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D asphalt_orm : hint_default_white, repeat_enable, filter_linear_mipmap;
 uniform float wetness : hint_range(0.0, 1.0) = 0.0;
+uniform float night_factor : hint_range(0.0, 1.0) = 0.0;
 uniform float square_enabled = 1.0;
 uniform float cloud_strength : hint_range(0.0, 1.0) = 1.0;
 varying vec2 world_xz;
@@ -15,6 +16,18 @@ float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
 	p3 += dot(p3, p3.yzx + 33.33);
 	return fract((p3.x + p3.y) * p3.z);
+}
+
+vec2 rain_ripple_layer(vec2 uv, float t) {
+	vec2 cell_id = floor(uv);
+	vec2 local = fract(uv) - 0.5;
+	float rnd = hash12(cell_id);
+	vec2 center = (vec2(rnd, fract(rnd * 17.3)) - 0.5) * 0.52;
+	float phase = fract(t * 0.85 + rnd * 6.2831);
+	vec2 d = local - center;
+	float dist = length(d) + 0.0001;
+	float ring = sin((dist - phase * 0.48) * 38.0) * exp(-abs(dist - phase * 0.48) * 18.0) * (1.0 - phase);
+	return (d / dist) * ring;
 }
 
 float vnoise(vec2 p) {
@@ -143,6 +156,13 @@ void fragment() {
 	float ground_nz = mix(mix(pave_nz, dirt_nz, is_soil), grass_nz, is_grass);
 	float nx = mix(ground_nx, road_nx, surf_road) * (1.0 - wet_mask * 0.80);
 	float nz = mix(ground_nz, road_nz, surf_road) * (1.0 - wet_mask * 0.80);
+	float puddle_mirror = smoothstep(0.32, 0.78, wet_mask) * (1.0 - is_grass * 0.85);
+	if (wetness > 0.08 && puddle_mirror > 0.02) {
+		vec2 rip = rain_ripple_layer(world_xz * 0.85, TIME) + rain_ripple_layer(world_xz * 1.35 + vec2(4.7, 9.2), TIME * 1.18 + 0.37);
+		float rip_str = puddle_mirror * wetness * 0.24 * grain_fade;
+		nx += rip.x * rip_str;
+		nz += rip.y * rip_str;
+	}
 	vec3 w_nrm = normalize(vec3(nx, 1.0, nz));
 	NORMAL = normalize((VIEW_MATRIX * vec4(w_nrm, 0.0)).xyz);
 
@@ -188,8 +208,16 @@ void fragment() {
 	spec_dry = mix(spec_dry, 0.50, is_asphalt);
 	spec_dry = mix(spec_dry, 0.32, is_paint);
 
-	ALBEDO = base_col;
-	ROUGHNESS = clamp(mix(rough_dry, 0.14, wet_mask), 0.10, 0.96);
-	SPECULAR = mix(spec_dry * (1.0 - cloud_mask * 0.65), 0.85, wet_mask);
-	METALLIC = wet_mask * 0.12;
+	// Wet puddle sky & nocturnal city-light Fresnel reflection
+	float p_fresnel = pow(1.0 - clamp(abs(dot(NORMAL, normalize(VIEW))), 0.0, 1.0), 2.6);
+	vec3 day_refl = vec3(0.46, 0.62, 0.84) * (1.0 - cloud_mask * 0.45);
+	float city_pat = 0.5 + 0.5 * sin(world_xz.x * 0.42 + world_xz.y * 0.31 + w_nrm.x * 5.0);
+	vec3 night_refl = mix(vec3(0.95, 0.62, 0.24), vec3(0.28, 0.74, 0.98), smoothstep(0.35, 0.80, city_pat));
+	vec3 puddle_refl = mix(day_refl, night_refl, night_factor) * puddle_mirror * (0.16 + 0.52 * p_fresnel);
+
+	ALBEDO = base_col + puddle_refl * 0.45;
+	EMISSION = puddle_refl * (0.28 + 0.65 * night_factor);
+	ROUGHNESS = clamp(mix(rough_dry, 0.11, wet_mask), 0.08, 0.96);
+	SPECULAR = mix(spec_dry * (1.0 - cloud_mask * 0.65), 0.92, wet_mask);
+	METALLIC = wet_mask * 0.16;
 }
