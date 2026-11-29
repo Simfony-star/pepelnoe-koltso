@@ -234,6 +234,7 @@ var _last_group_ms := 0
 var _last_unit_click_id := -1
 var _last_unit_click_ms := 0
 var _last_bark_ms := 0
+var _last_counter_pop_ms := 0
 var _poke_unit_id := -1
 var _poke_count := 0
 var _poke_ms := 0
@@ -2970,7 +2971,13 @@ func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amoun
 	elif target_type == "harvester" and is_instance_valid(base):
 		base.trigger_harvester_hit(target_id, clampf(amount / 40.0, 0.4, 1.0))
 	if fog == null or fog.world_visible(pos):
-		tactics.add_damage_popup(pos, amount, amount >= 45.0 or killed, team == local_team)
+		tactics.add_damage_popup(pos, amount, amount >= 45.0 or killed or combat.last_counter_mult >= 1.25, team == local_team)
+		if team != local_team and combat.last_counter_mult >= 1.25:
+			var now_cp := Time.get_ticks_msec()
+			if now_cp - _last_counter_pop_ms >= 2600:
+				_last_counter_pop_ms = now_cp
+				var c_lbl := "ПРОБИТИЕ!" if (target_type == "building" or not _is_infantry) else "КОНТР!"
+				tactics.add_popup(pos + Vector3.UP * 1.45, c_lbl, Color("#ffdf5a"))
 	if team == local_team and (target_type == "building" or amount >= 22.0 or killed):
 		tactics.flash_vignette(0.72 if target_type == "building" else 0.42)
 	if killed:

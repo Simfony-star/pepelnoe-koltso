@@ -56,6 +56,7 @@ var ability_cd: Array[float] = [15.0, 45.0]
 var pending_strikes: Array[Dictionary] = []
 var match_stats := {"kills_0": 0, "losses_0": 0, "kills_1": 0, "losses_1": 0}
 var local_team: int = 0
+var last_counter_mult: float = 1.0
 var pvp_mode: bool = false
 var grid: Node
 var economy: Node
@@ -1304,12 +1305,14 @@ func _damage(type: String,t: Dictionary,amount: float,attacker_id: int = -1) -> 
 	var v_team: int = int(t.get("team", 0))
 	var hit_dir := Vector3.ZERO
 	var is_infantry := type == "unit" and (str(DATA[t.kind].facility) == "barracks" or bool(DATA[t.kind].get("hero", false)))
+	last_counter_mult = 1.0
 	if attacker_id >= 0 and units.has(attacker_id):
 		var atk_u: Dictionary = units[attacker_id]
 		hit_dir = hit_pos - Vector3(atk_u.pos)
 		hit_dir.y = 0.0
 		var weap := str(DATA[atk_u.kind].get("weapon", ""))
-		amount *= _counter_mult(weap, type, is_infantry)
+		last_counter_mult = _counter_mult(weap, type, is_infantry)
+		amount *= last_counter_mult
 	t["hit_flash_ms"] = Time.get_ticks_msec()
 	t.hp = maxf(0,t.hp-amount)
 	var killed: bool = t.hp <= 0.0
