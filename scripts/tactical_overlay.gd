@@ -18,6 +18,10 @@ var pick_type := ""
 var pick_id := -1
 var boxing := false
 var box := Rect2()
+var circle_selecting := false
+var circle_center := Vector2.ZERO
+var circle_radius := 0.0
+var circle_count := 0
 var _font: Font
 var _redraw_cd := 0.0
 var damage_vignette := 0.0
@@ -645,6 +649,15 @@ func _draw() -> void:
 	if boxing:
 		draw_rect(box,Color(0.35,0.93,0.75,0.13))
 		draw_rect(box,ALLY,false,1.5)
+	if circle_selecting and circle_radius > 4.0:
+		draw_circle(circle_center, circle_radius, Color(0.28, 0.82, 1.0, 0.14))
+		draw_arc(circle_center, circle_radius, 0.0, TAU, 48, ALLY, 2.4, true)
+		if circle_radius > 22.0:
+			draw_arc(circle_center, circle_radius * 0.82, 0.0, TAU, 40, Color(ALLY.r, ALLY.g, ALLY.b, 0.32), 1.2, true)
+		draw_circle(circle_center, 4.0, ALLY)
+		if _font != null and circle_count > 0:
+			var badge_y := maxf(24.0, circle_center.y - circle_radius - 10.0)
+			draw_string(_font, Vector2(circle_center.x - 60.0, badge_y), "ВЫБРАНО: %d" % circle_count, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12, Color("#dff6ff"))
 
 func _health(world_pos: Vector3, actor: Dictionary, width: int, highlighted: bool, group_num: int = 0) -> void:
 	if camera.is_position_behind(world_pos):

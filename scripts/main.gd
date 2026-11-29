@@ -167,6 +167,16 @@ var _touch_primary_id := -1
 var _touch_start_pos := Vector2.ZERO
 var _touch_last_pos := Vector2.ZERO
 var _touch_panning := false
+var _touch_hold_time := 0.0
+var _touch_circle_active := false
+var _touch_circle_center := Vector2.ZERO
+var _touch_circle_radius := 0.0
+var _last_touch_unit_id := -1
+var _last_touch_unit_kind := ""
+var _last_touch_unit_ms := 0
+const TOUCH_HOLD_DELAY := 0.24
+const TOUCH_CIRCLE_START_R := 26.0
+const TOUCH_CIRCLE_GROW_SPEED := 220.0
 var touch_bar: Panel
 var touch_box_btn: Button
 var touch_ability_btn: Button
@@ -869,18 +879,22 @@ func _input(event: InputEvent) -> void:
 			if _touch_points.size() >= 2:
 				_touch_primary_id = -1
 				_touch_panning = false
+				_cancel_touch_circle()
 				_end_gesture()
 		else:
 			_touch_points.erase(st.index)
 			if st.index == _touch_primary_id:
 				var end_pos := st.position
-				if touch_box_mode and down_at.distance_to(end_pos) >= DRAG_DISTANCE:
+				if _touch_circle_active:
+					_finish_touch_circle()
+				elif touch_box_mode and down_at.distance_to(end_pos) >= DRAG_DISTANCE:
 					_select_box(Rect2(down_at, end_pos - down_at).abs(), false)
 					_set_touch_box_mode(false)
 				elif not _touch_panning and _touch_start_pos.distance_to(end_pos) < 16.0:
 					_smart_touch_tap(end_pos)
 				_touch_primary_id = -1
 				_touch_panning = false
+				_touch_hold_time = 0.0
 				_end_gesture()
 				get_viewport().set_input_as_handled()
 		return
@@ -892,12 +906,18 @@ func _input(event: InputEvent) -> void:
 			pointer = sd.position
 			if is_instance_valid(tactics):
 				tactics.pointer_pos = pointer
-			if touch_box_mode:
+			if _touch_circle_active:
+				_touch_circle_center = sd.position
+				if is_instance_valid(tactics):
+					tactics.circle_center = _touch_circle_center
+					tactics.queue_redraw()
+			elif touch_box_mode:
 				tactics.boxing = down_at.distance_to(pointer) >= DRAG_DISTANCE
 				tactics.box = Rect2(down_at, pointer - down_at).abs()
 			else:
 				if not _touch_panning and _touch_start_pos.distance_to(sd.position) >= 14.0:
 					_touch_panning = true
+					_touch_hold_time = 0.0
 				if _touch_panning:
 					rig.touch_pan_delta(_touch_last_pos, sd.position)
 			_touch_last_pos = sd.position
@@ -1085,6 +1105,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_touch_start_pos = st.position
 			_touch_last_pos = st.position
 			_touch_panning = false
+			_touch_hold_time = 0.0
+			_cancel_touch_circle()
 			pointer = st.position
 			if touch_box_mode:
 				down_at = st.position
@@ -1241,6 +1263,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if not queries.is_empty() and (pvp_mode or (not match_paused and not hack_modal_open)):
 		_handle_clicks()
+	if touch_mode:
+		_update_touch_circle(delta)
 	base.show_pick(pick_type, pick_id)
 	if economy.notice_seq != last_notice:
 		panel.show_message(economy.notice)
@@ -1950,6 +1974,113 @@ func _touch_stop() -> void:
 		_cmd_stop(selected)
 		_set_status("Отряд остановлен")
 
+func _cancel_touch_circle() -> void:
+	_touch_circle_active = false
+	_touch_circle_radius = 0.0
+	_touch_hold_time = 0.0
+	if is_instance_valid(tactics):
+		tactics.circle_selecting = false
+		tactics.circle_radius = 0.0
+		tactics.circle_count = 0
+		tactics.queue_redraw()
+
+func _finish_touch_circle() -> void:
+	_touch_circle_active = false
+	_touch_circle_radius = 0.0
+	_touch_hold_time = 0.0
+	if is_instance_valid(tactics):
+		tactics.circle_selecting = false
+		tactics.circle_radius = 0.0
+		tactics.circle_count = 0
+		tactics.queue_redraw()
+	_selection_changed()
+
+func _select_circle(center: Vector2, radius: float) -> bool:
+	var added := false
+	var r2 := radius * radius
+	var panel_rect := panel.get_global_rect() if is_instance_valid(panel) else Rect2()
+	for u: Dictionary in combat.units.values():
+		if int(u.team) != local_team:
+			continue
+		var uid := int(u.id)
+		if selected.has(uid):
+			continue
+		var wp: Vector3 = Vector3(u.pos) + Vector3.UP * 0.65
+		if rig.camera.is_position_behind(wp):
+			continue
+		var scr := rig.camera.unproject_position(wp)
+		if scr.distance_squared_to(center) <= r2 and not panel_rect.has_point(scr):
+			selected.append(uid)
+			added = true
+	return added
+
+func _update_touch_circle(delta: float) -> void:
+	var can_hold := _touch_primary_id >= 0 and _touch_points.size() == 1 and not _touch_panning and not touch_box_mode and tool.is_empty() and command_mode.is_empty() and not match_paused and not hack_modal_open
+	if not can_hold:
+		if _touch_circle_active:
+			_cancel_touch_circle()
+		return
+	_touch_hold_time += delta
+	if _touch_hold_time < TOUCH_HOLD_DELAY:
+		return
+	var vp := get_viewport().get_visible_rect().size
+	var max_r := maxf(140.0, minf(vp.x, vp.y) * 0.48)
+	if not _touch_circle_active:
+		_touch_circle_active = true
+		_touch_circle_center = _touch_last_pos
+		_touch_circle_radius = TOUCH_CIRCLE_START_R
+		reset_route()
+		selected.clear()
+		if is_instance_valid(sound):
+			sound.play("click", -10.0)
+	_touch_circle_radius = minf(_touch_circle_radius + TOUCH_CIRCLE_GROW_SPEED * delta, max_r)
+	if _select_circle(_touch_circle_center, _touch_circle_radius):
+		pick_type = "unit"
+		pick_id = selected[0]
+		if is_instance_valid(sound):
+			sound.play("click", -11.0, 1.12, 0.09)
+		status.text = "Выделение областью: %d юн." % selected.size()
+	if is_instance_valid(tactics):
+		tactics.circle_selecting = true
+		tactics.circle_center = _touch_circle_center
+		tactics.circle_radius = _touch_circle_radius
+		tactics.circle_count = selected.size()
+		tactics.queue_redraw()
+
+func _select_same_kind_on_screen(unit_kind: String) -> void:
+	reset_route()
+	selected.clear()
+	var rect := get_viewport().get_visible_rect()
+	var panel_rect := panel.get_global_rect() if is_instance_valid(panel) else Rect2()
+	for u: Dictionary in combat.units.values():
+		if int(u.team) == local_team and str(u.kind) == unit_kind:
+			var center: Vector3 = Vector3(u.pos) + Vector3.UP * 0.65
+			if not rig.camera.is_position_behind(center):
+				var scr := rig.camera.unproject_position(center)
+				if rect.has_point(scr) and not panel_rect.has_point(scr) and not selected.has(int(u.id)):
+					selected.append(int(u.id))
+	if is_instance_valid(sound):
+		sound.play("click", -7.0, 1.15)
+	_selection_changed()
+	if not selected.is_empty():
+		var title := str(combat.DATA.get(unit_kind, {}).get("title", unit_kind))
+		status.text = "Выбраны все «%s» на экране (%d)" % [title, selected.size()]
+
+func _find_friendly_unit_at_screen(pos: Vector2, tolerance_px: float = 38.0) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d := tolerance_px
+	for u: Dictionary in combat.units.values():
+		if int(u.team) != local_team:
+			continue
+		var wp := Vector3(u.pos) + Vector3.UP * 0.65
+		if rig.camera.is_position_behind(wp):
+			continue
+		var d := rig.camera.unproject_position(wp).distance_to(pos)
+		if d <= best_d:
+			best_d = d
+			best = u
+	return best
+
 func _smart_touch_tap(pos: Vector2) -> void:
 	if not command_mode.is_empty():
 		_queue_ray("order", pos)
@@ -1957,18 +2088,27 @@ func _smart_touch_tap(pos: Vector2) -> void:
 	if not tool.is_empty():
 		_queue_ray("place", pos)
 		return
+	var tapped_u := _find_friendly_unit_at_screen(pos, 38.0)
+	if not tapped_u.is_empty():
+		var uid := int(tapped_u.id)
+		var ukind := str(tapped_u.kind)
+		var now := Time.get_ticks_msec()
+		var is_dbl := (now - _last_touch_unit_ms) < 420 and (_last_touch_unit_id == uid or _last_touch_unit_kind == ukind)
+		_last_touch_unit_id = uid
+		_last_touch_unit_kind = ukind
+		_last_touch_unit_ms = now
+		if is_dbl:
+			_select_same_kind_on_screen(ukind)
+			return
+		reset_route()
+		selected.clear()
+		selected.append(uid)
+		if is_instance_valid(sound):
+			sound.play("click", -8.0)
+		_selection_changed()
+		return
 	if not selected.is_empty():
-		# Check if player tapped directly on one of their own units (28px touch tolerance)
-		for u: Dictionary in combat.units.values():
-			if int(u.team) != local_team:
-				continue
-			var wp := Vector3(u.pos) + Vector3.UP * 0.65
-			if rig.camera.is_position_behind(wp):
-				continue
-			if rig.camera.unproject_position(wp).distance_to(pos) <= 28.0:
-				_queue_ray("inspect", pos, false)
-				return
-		# Otherwise 1-tap orders the selected squad to move/attack/capture!
+		# 1-tap orders the selected squad to move/attack/capture!
 		_queue_ray("order", pos, false)
 		return
 	_queue_ray("inspect", pos, false)
