@@ -20,6 +20,7 @@ var _ring_mats: Array[StandardMaterial3D] = []
 var _pylons: Array[MeshInstance3D] = []
 var _pylon_mats: Array[StandardMaterial3D] = []
 var _lightning: OmniLight3D
+var _city_lamp_mat: ShaderMaterial
 
 var _spectrum: AudioEffectSpectrumAnalyzerInstance
 var _spec_idx := -1
@@ -98,6 +99,19 @@ func setup(env: WorldEnvironment, sun: DirectionalLight3D, bounce: DirectionalLi
 	add_child(_lightning)
 
 	_refresh_spectrum_instance()
+	_bind_city_windows()
+
+
+func _bind_city_windows() -> void:
+	if _city_lamp_mat != null:
+		return
+	var p := get_parent()
+	if not is_instance_valid(p):
+		return
+	var lm := p.get_node_or_null("Scenery/District_city_lamp") as MultiMeshInstance3D
+	if lm != null and lm.material_override is ShaderMaterial:
+		_city_lamp_mat = lm.material_override as ShaderMaterial
+		_city_lamp_mat.set_shader_parameter("audio_origin", position)
 
 
 func set_boss_phase(active: bool) -> void:
@@ -136,6 +150,11 @@ func _refresh_spectrum_instance() -> void:
 
 
 func _exit_tree() -> void:
+	if _city_lamp_mat != null:
+		_city_lamp_mat.set_shader_parameter("audio_react", 0.0)
+		_city_lamp_mat.set_shader_parameter("audio_spectrum", Vector4.ZERO)
+		_city_lamp_mat.set_shader_parameter("audio_overdrive", 0.0)
+		_city_lamp_mat = null
 	_spectrum = null
 	if _added_spec and _spec_idx >= 0 and _spec_idx < AudioServer.get_bus_effect_count(0):
 		if AudioServer.get_bus_effect(0, _spec_idx) is AudioEffectSpectrumAnalyzer:
@@ -192,6 +211,12 @@ func _process(delta: float) -> void:
 
 	if is_instance_valid(troops_node) and troops_node.has_method("set_boss_audio_energy"):
 		troops_node.set_boss_audio_energy(current_energy)
+	if _city_lamp_mat == null:
+		_bind_city_windows()
+	if _city_lamp_mat != null:
+		_city_lamp_mat.set_shader_parameter("audio_spectrum", current_energy)
+		_city_lamp_mat.set_shader_parameter("audio_react", 1.5 if overdrive else (1.0 if boss_phase else 0.45))
+		_city_lamp_mat.set_shader_parameter("audio_overdrive", 1.0 if overdrive else 0.0)
 
 	var react := 1.45 if overdrive else (1.0 if boss_phase else 0.55)
 	var base_col := Color("#ff1e42").lerp(Color("#d926ff"), 0.45 + 0.45 * sin(_time * 3.6)) if overdrive else (Color("#ff3558").lerp(Color("#34f5d8"), 0.45 + 0.35 * sin(_time * 1.4)) if boss_phase else Color("#34f5d8"))
