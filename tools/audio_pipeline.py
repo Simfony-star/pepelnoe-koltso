@@ -139,6 +139,17 @@ VOICE_STYLES = {
         "loudnorm=I=-17:TP=-1.5,"
         "apad=pad_dur=0.06"
     ),
+    "alisa_speaker": (
+        "silenceremove=start_periods=1:start_threshold=-45dB,"
+        "rubberband=pitch=0.96:tempo=1.02:formant=preserved:pitchq=quality,"
+        "highpass=f=100,lowpass=f=8800,"
+        "equalizer=f=240:t=q:w=1.1:g=2.2,"
+        "equalizer=f=3100:t=q:w=1.4:g=2.4,"
+        "equalizer=f=6200:t=q:w=1.2:g=1.4,"
+        "acompressor=threshold=-16dB:ratio=2.2:attack=12:release=90,"
+        "loudnorm=I=-16:TP=-1.5,"
+        "apad=pad_dur=0.06"
+    ),
 }
 
 
