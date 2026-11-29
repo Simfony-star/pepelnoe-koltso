@@ -824,12 +824,31 @@ func _run_all() -> void:
 	d_f7.economy.metro_points[2].owner = 0
 	d_f7._on_metro_captured(2, 0, Vector3(d_f7.economy.metro_points[2].pos))
 	assert(int(d_f7.economy.balances[0]) >= pre_b3_bal + 500, "F7 Beacon 3 must award +500 credits")
+	# Verify touch bar + ability_unlocked sync does not error on F7 or standard missions
+	d_f7._build_touch_bar()
+	d_f7._enable_touch_mode()
+	d_f7._refresh_touch_bar()
+	assert(is_instance_valid(d_f7.touch_ability_btn) and d_f7.touch_ability_btn.visible == d_f7.combat.ability_unlocked, "Touch ability button must sync with combat.ability_unlocked")
 	_ended_count = 0
+	# Removing enemy yard alone keeps Phase 0 and reveals remaining core buildings
+	for bid_y in d_f7.economy.buildings.keys():
+		var by: Dictionary = d_f7.economy.buildings[bid_y]
+		if int(by.team) == 1 and str(by.kind) == "yard":
+			d_f7.economy.remove_building(bid_y)
+	d_f7._check_outcome()
+	assert(d_f7.f7_boss_phase == 0 and d_f7.fog.reveal_enemy_buildings, "Destroying F7 enemy yard while factories/barracks remain must reveal remaining enemy buildings")
+	# Removing remaining core structures (leaving turrets/generators) must auto-collapse perimeter and trigger Phase-2 Boss
 	for bid_f7 in d_f7.economy.buildings.keys():
-		if int(d_f7.economy.buildings[bid_f7].team) == 1:
+		var bf: Dictionary = d_f7.economy.buildings[bid_f7]
+		if int(bf.team) == 1 and str(bf.kind) in ["factory", "barracks", "refinery"]:
 			d_f7.economy.remove_building(bid_f7)
 	d_f7._check_outcome()
-	assert(d_f7.f7_boss_phase == 1 and not d_f7.match_ending, "Destroying F7 enemy base must trigger Phase-2 Boss instead of ending")
+	var stray_f7 := 0
+	for bf_rem: Dictionary in d_f7.economy.buildings.values():
+		if int(bf_rem.team) == 1:
+			stray_f7 += 1
+	assert(stray_f7 == 0, "F7 core collapse must clear remaining isolated enemy turrets/generators")
+	assert(d_f7.f7_boss_phase == 1 and not d_f7.match_ending, "Destroying F7 enemy core structures must trigger Phase-2 Boss instead of ending")
 	assert(d_f7.combat.units.has(d_f7.f7_boss_id) and str(d_f7.combat.units[d_f7.f7_boss_id].kind) == "rkn_boss", "Phase 2 must spawn rkn_boss")
 	assert(is_equal_approx(float(d_f7.combat.units[d_f7.f7_boss_id].max_hp), 3800.0), "Rebalanced F7 boss must have 3800 HP")
 	assert(bool(d_f7.objectives_rows["boss"].get("primary", false)) and bool(d_f7.objectives_done.get("primary_goal", false)), "F7 Phase 2 must mark Phase-1 primary_goal done and boss row primary=true")
@@ -874,6 +893,10 @@ func _run_all() -> void:
 			assert(d_rm.mission_d6_core_id >= 0 and str(d_rm.economy.buildings[d_rm.mission_d6_core_id].kind) == "gost_breaker", "M6 must spawn destructible gost_breaker objective")
 			assert(float(d_rm.combat.ability_cd[0]) <= 0.01, "M6 must start with Artillery Strike Q ready")
 		d_rm.advance_match(0.5)
+		if rem_id == "m6":
+			d_rm.economy.transfer_building(d_rm.mission_d6_core_id, 0, 1)
+			d_rm._check_outcome()
+			assert(d_rm.match_ending and d_rm.match_end_won, "M6 capturing gost_breaker with Engineer must also trigger victory")
 		d_rm.sound.silence()
 		d_rm.queue_free()
 		await process_frame
@@ -1324,6 +1347,15 @@ func _run_all() -> void:
 	assert(shell.music_context == "briefing", "Briefing must set music_context=briefing")
 	shell.campaign_briefing.cancelled.emit()
 	assert(shell.music_context == "campaign_map", "Cancelling briefing back to map must keep campaign_map context")
+	var shell_f7 := _spawn_district(0, 2, "f7")
+	await process_frame
+	shell.game = shell_f7
+	shell._on_boss_phase_started()
+	assert(shell._battle_playlist.size() == 1 and shell._battle_playlist[0] == shell.F7_BOSS_TRACK, "MatchShell._on_boss_phase_started must switch playlist cleanly to F7 boss track")
+	shell.game = null
+	shell_f7.sound.silence()
+	shell_f7.queue_free()
+	await process_frame
 	shell.open_menu()
 	assert(shell.music_context == "menu", "Returning to main menu must restore music_context=menu")
 	shell.queue_free()

@@ -117,7 +117,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func draw_marker(record: Dictionary, kind: String) -> void:
 	var lt: int = int(economy.local_team)
-	var is_jammer: bool = kind == "building" and str(record.get("kind", "")) in ["jammer", "proxy_core"]
+	var is_jammer: bool = kind == "building" and str(record.get("kind", "")) in ["jammer", "proxy_core", "gost_breaker"]
 	var is_boss: bool = kind == "unit" and str(record.get("kind", "")) == "rkn_boss"
 	if record.team != lt and not is_jammer and not is_boss and not fog.entity_visible(kind,record.id): return
 	var tint := Color("#f5cf47") if (is_jammer or is_boss) else (FRIEND if record.team == lt else ENEMY)
@@ -129,6 +129,8 @@ func draw_marker(record: Dictionary, kind: String) -> void:
 		if is_jammer:
 			var jp := border.get_center()
 			draw_arc(jp, 5.2, 0.0, TAU, 14, Color("#ffe066", 0.92), 1.3)
+		elif record.team != lt and fog != null and bool(fog.get("reveal_enemy_buildings")):
+			draw_arc(border.get_center(), 4.6, 0.0, TAU, 12, Color("#ffd84d", 0.92), 1.2)
 		elif record.kind == "yard":
 			draw_rect(border.grow(1.7),tint,false,0.9)
 	else:

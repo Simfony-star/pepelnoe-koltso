@@ -5,7 +5,7 @@ signal coverage_changed
 const MASK_SHADER := preload("res://scripts/field_visibility.gdshader")
 const SINGLE_CELL := 1 | (1 << 8)
 const UNIT_VISION := {"scout":10,"drone":8,"buggy":7,"neuro":7,"apc":7,"craft":7,"alisa_hero":9}
-const BUILDING_VISION := {"yard":7,"turret":7,"refinery":5,"generator":5,"barracks":5,"factory":6,"jammer":4,"proxy_core":5}
+const BUILDING_VISION := {"yard":7,"turret":7,"refinery":5,"generator":5,"barracks":5,"factory":6,"jammer":4,"proxy_core":5,"gost_breaker":5}
 const SOFT_BAND := 2.8
 
 var grid:Node
@@ -31,6 +31,7 @@ var _texture:ImageTexture
 var _material:=ShaderMaterial.new()
 var _screen:MeshInstance3D
 var reveals:Array[Dictionary]=[]
+var reveal_enemy_buildings:=false
 
 func add_reveal(world_pos:Vector3,radius_cells:int,duration:float)->void:
 	if not is_instance_valid(grid):return
@@ -75,6 +76,7 @@ func setup(map:Node,base:Node,army:Node)->void:
 	_cur_exp.fill(0.0)
 	_emitters.clear()
 	revision=0
+	reveal_enemy_buildings=false
 	_visual_sample_cd=0.0
 	_visual_dirty=false
 	_texture=ImageTexture.create_from_image(Image.create_from_data(_mask_size,_mask_size,false,Image.FORMAT_RG8,_pixels))
@@ -131,6 +133,7 @@ func entity_visible(kind:String,id:int)->bool:
 	if record.is_empty():return false
 	if int(record.get("team",0))==local_team:return true
 	if kind!="building":return world_visible(record.pos)
+	if reveal_enemy_buildings:return true
 	var rect:Rect2i=record.rect
 	for z in range(rect.position.y,rect.end.y):
 		for x in range(rect.position.x,rect.end.x):
@@ -178,9 +181,10 @@ func refresh()->void:
 	# Its signature changes only on crossing a grid edge or completing a building.
 	var next:Array[Vector4i]=[]
 	for b:Dictionary in economy.buildings.values():
-		if int(b.get("team",0))!=local_team:continue
+		var is_mine:=int(b.get("team",0))==local_team
+		if not is_mine and not reveal_enemy_buildings:continue
 		var rect:Rect2i=b.rect
-		var reach:int=BUILDING_VISION.get(b.kind,5) if b.ready else 2
+		var reach:int=(BUILDING_VISION.get(b.kind,5) if b.ready else 2) if is_mine else 2
 		next.append(Vector4i(rect.position.x,rect.position.y,rect.size.x | (rect.size.y<<8),reach))
 	for unit:Dictionary in combat.units.values():
 		if int(unit.get("team",0))==local_team:
@@ -233,9 +237,10 @@ func _sample_visual_targets()->void:
 	var world_to_tex:float=float(_mask_size)/span
 	var cell_to_tex:float=float(_mask_size)/float(_width)
 	for b:Dictionary in economy.buildings.values():
-		if int(b.get("team",0))!=local_team:continue
+		var is_mine:=int(b.get("team",0))==local_team
+		if not is_mine and not reveal_enemy_buildings:continue
 		var rect:Rect2i=b.rect
-		var reach:int=BUILDING_VISION.get(b.kind,5) if b.ready else 2
+		var reach:int=(BUILDING_VISION.get(b.kind,5) if b.ready else 2) if is_mine else 2
 		var min_x:float=float(rect.position.x)*cell_to_tex-0.5
 		var min_z:float=float(rect.position.y)*cell_to_tex-0.5
 		var max_x:float=float(rect.end.x)*cell_to_tex-0.5

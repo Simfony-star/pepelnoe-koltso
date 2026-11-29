@@ -1506,7 +1506,7 @@ func _check_outcome() -> void:
 		if not player:
 			_trigger_match_end(false)
 			return
-		if not economy.buildings.has(mission_d6_core_id):
+		if not economy.buildings.has(mission_d6_core_id) or int(economy.buildings[mission_d6_core_id].team) == local_team:
 			objectives_done["primary_goal"] = true
 			_refresh_objectives()
 			_trigger_match_end(true)
@@ -1517,6 +1517,35 @@ func _check_outcome() -> void:
 			_trigger_match_end(false)
 			return
 		if f7_boss_phase == 0:
+			var enemy_has_yard := false
+			var enemy_has_core := false
+			for eb: Dictionary in economy.buildings.values():
+				if int(eb.team) != local_team:
+					var ek := str(eb.kind)
+					if ek == "yard":
+						enemy_has_yard = true
+						enemy_has_core = true
+					elif ek in ["factory", "barracks", "refinery"]:
+						enemy_has_core = true
+			if not enemy_has_yard and enemy_has_core:
+				if is_instance_valid(fog) and not fog.reveal_enemy_buildings:
+					fog.reveal_enemy_buildings = true
+					fog.refresh()
+					if is_instance_valid(hud):
+						hud.add_feed("Цитадель пала — оставшиеся здания РКН подсвечены на карте!", Color("#ffd84d"), "info")
+				return
+			if not enemy_has_core and opponent:
+				for eb_id in economy.buildings.keys().duplicate():
+					var eb_rem: Dictionary = economy.buildings[eb_id]
+					if int(eb_rem.team) != local_team:
+						var ep: Vector3 = Vector3(eb_rem.get("pos", grid.cell_center(eb_rem.rect.position)))
+						_last_enemy_bldg_pos = ep
+						if is_instance_valid(troops) and is_instance_valid(troops.effects):
+							troops.effects.burst(ep, false)
+						economy.remove_building(eb_id)
+				if is_instance_valid(base):
+					base.sync()
+				opponent = false
 			if opponent:
 				return
 			_start_f7_boss_phase()
@@ -1819,7 +1848,7 @@ func _set_touch_box_mode(active: bool) -> void:
 
 func _refresh_touch_bar() -> void:
 	if is_instance_valid(touch_ability_btn) and is_instance_valid(combat):
-		touch_ability_btn.visible = combat.ability_enabled
+		touch_ability_btn.visible = combat.ability_unlocked
 		var base_t := "ЭМИ" if economy.faction_for(local_team) == 0 else "УДАР"
 		var cd_val := float(combat.ability_cd[local_team]) if (local_team >= 0 and local_team < combat.ability_cd.size()) else 0.0
 		if cd_val <= 0.1:
@@ -2043,8 +2072,8 @@ func _trigger_f7_overdrive(bu: Dictionary) -> void:
 		hud.show_toast("ОВЕРДРАЙВ 451! СОЮЗНЫЙ РЕЗЕРВ ПРИБЫЛ!", Color("#ff52a8"))
 	panel.show_message("Босс в овердрайве! Прибыли ЕВА-015 и Мамонт-ЖЭК, EMP (Q) перезаряжен!")
 	if is_instance_valid(campaign_radio):
-		campaign_radio.enqueue("mosadmin", "КРИТИЧЕСКИЙ ИЗНОС 50%! ВКЛЮЧАЮ РЕЖИМ: ПОЛНЫЙ КАПРЕМОНТ! БЛОКИРУЮ САМ КИСЛОРОД!", 6.0, "mosadmin")
-		campaign_radio.enqueue("rila", "Макс, Игорь — сбрасываю финальный резерв! ЕВА-015 и Мамонт-ЖЭК на площади, ЭМИ перезаряжен!", 6.2, "normal")
+		campaign_radio.enqueue("mosadmin", "Износ корпуса критический. Перехожу в режим капитального ремонта. Дыхание на площади временно приостановлено.", 6.0, "mosadmin")
+		campaign_radio.enqueue("rila", "Надоело играть по её правилам! Сбрасываю всё, что осталось в резерве — держитесь, ребята!", 6.2, "normal")
 
 func _finish_match(won: bool) -> void:
 	if match_over:
@@ -2690,7 +2719,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 			tactics.add_popup(pos + Vector3.UP * 2.5, "КОЛОННА ОРДЕНА ПРИБЫЛА!", Color("#ffb347"))
 			panel.show_message("Маяк 1/3 взят! Колонна Ордена (Игорь и Геннадий) вышла на подмогу!")
 			if is_instance_valid(campaign_radio):
-				campaign_radio.enqueue("igor", "Маяк чист! Вывожу бронегруппу Ордена на Красную площадь — держим строй, Синдикат!", 5.5, "normal")
+				campaign_radio.enqueue("igor", "Запоздали чуть, пробки на набережной. Но мужики уже на площади — плечом к плечу, молодежь!", 5.5, "normal")
 			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.0)
 		elif bcnt == 2:
 			for uk_2: String in ["buggy", "neuro"]:
@@ -2701,7 +2730,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 			tactics.add_popup(pos + Vector3.UP * 2.5, "УДАРНАЯ ГРУППА + EMP ГОТОВ!", Color("#4ef2e0"))
 			panel.show_message("Маяк 2/3 взят! Ударная группа Алисы и Серёги прибыла, EMP (Q) перезаряжен!")
 			if is_instance_valid(campaign_radio):
-				campaign_radio.enqueue("alisa", "Глушилка снята! Серёга уже на точке, а я перезарядила ЭМИ — бей по Q!", 5.5, "normal")
+				campaign_radio.enqueue("alisa", "Глушилка сдохла, Серёга уже крутит пятаки под стеной, а зарядка снова полная. Красота.", 5.5, "normal")
 			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.08)
 		else:
 			economy.deliver(local_team, 500, pos)
@@ -2717,7 +2746,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 			tactics.add_popup(pos + Vector3.UP * 2.6, "СВОБОДНЫЙ ЭФИР · +500 КР!", Color("#ffd84d"))
 			panel.show_message("Все 3 маяка взяты! Протокол «Свободный Эфир»: +500 кр. и сбой щитов РКН!")
 			if is_instance_valid(campaign_radio):
-				campaign_radio.enqueue("lena", "Все три маяка наши! Костя перенаправил питание Кремля — +500 кредитов и удар по щитам Цитадели!", 5.8, "normal")
+				campaign_radio.enqueue("lena", "Все три точки наши! Костя перебросил кремлёвский ток на нас — смотрите, как у неё щиты посыпались!", 5.8, "normal")
 			if is_instance_valid(sound): sound.play("emp", -2.0, 0.92)
 		troops.sync(selected)
 	if mine and not pvp_mode and not objectives_done.metro:
