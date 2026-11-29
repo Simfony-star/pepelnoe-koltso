@@ -20,7 +20,11 @@ const Symbol := preload("construction_symbol.gd")
 const MiniMap := preload("minimap.gd")
 const Economy := preload("base_economy.gd")
 const KINDS := ["slab","yard","generator","refinery","barracks","factory","turret","wall","mine"]
-const ARMIES := [["scout","drone","streamer","buggy","neuro","carrier","eva_mech"],["survivor","barista","engineer","apc","craft","howitzer","mammoth_zhek"]]
+const ARMIES := [
+	["scout","drone","streamer","buggy","neuro","carrier","eva_mech"],
+	["survivor","barista","engineer","apc","craft","howitzer","mammoth_zhek"],
+	["rkn_rover","rkn_censor","rkn_enforcer","rkn_firewall","rkn_obelisk"]
+]
 const BUILDING_FLAVOR := {
 	"slab": "Вечная московская традиция — весной переложим!",
 	"yard": "Отсюда согласуется любая несанкционированная стройка.",
@@ -464,7 +468,7 @@ func sync_catalog() -> void:
 		troops_section.remove_child(child)
 		child.queue_free()
 	tab_troops.disabled = false
-	var lineup: Array = ARMIES[clampi(catalog_faction,0,1)]
+	var lineup: Array = ARMIES[clampi(catalog_faction,0,2)]
 	for idx in lineup.size():
 		var kind: String = lineup[idx]
 		var spec: Dictionary = combat.DATA[kind]
@@ -516,7 +520,7 @@ func _refresh_building_labels() -> void:
 		var card: Dictionary = cards[kind]
 		var title_str: String = Economy.building_title(kind, economy.faction)
 		if card.has("glyph") and card.glyph is Symbol:
-			(card.glyph as Symbol).faction = clampi(economy.faction, 0, 1)
+			(card.glyph as Symbol).faction = clampi(economy.faction, 0, 2)
 			(card.glyph as Symbol).queue_redraw()
 		if card.has("title"):
 			(card.title as Label).text = title_str

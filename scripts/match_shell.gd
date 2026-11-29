@@ -366,7 +366,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 		return
 	loading = true
 	in_menu = false
-	faction = clampi(side, 0, 1)
+	faction = clampi(side, 0, 2)
 	difficulty = clampi(level, 0, 2)
 	survival_mode = survival
 	battle_muted = false
@@ -390,6 +390,8 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.difficulty = difficulty
 	game.survival_mode = survival_mode
 	game.campaign_mission_id = "" if pvp_active else campaign_mission_id
+	if game.campaign_mission_id.is_empty() and not pvp_active:
+		game.map_id = menu.selected_map_id
 	game.initial_music_muted = music_muted
 	game.initial_music_volume = music_volume
 	game.music_volume_changed.connect(func(v: float):

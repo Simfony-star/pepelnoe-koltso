@@ -114,8 +114,8 @@ func setup(new_grid: Node, new_faction: int = 0, enemy_faction: int = -1, local_
 	unit_occupancy = Callable()
 	navigation_revision += 1
 	local_team = clampi(local_tm, 0, 1)
-	var foe: int = (1 - new_faction) if enemy_faction < 0 else clampi(enemy_faction, 0, 2)
-	var mine_f: int = clampi(new_faction, 0, 1)
+	var mine_f: int = clampi(new_faction, 0, 2)
+	var foe: int = (0 if mine_f == 2 else 1 - mine_f) if enemy_faction < 0 else clampi(enemy_faction, 0, 2)
 	team_factions.assign([mine_f, foe] if local_team == 0 else [foe, mine_f])
 	faction = mine_f
 	buildings.clear()

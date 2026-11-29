@@ -226,11 +226,13 @@ func set_rally(building_id: int, cell: Vector2i, team: int = 0) -> bool:
 
 
 func ability_cooldown_max(team: int = 0) -> float:
-	return 55.0 if economy.faction_for(team) == 0 else 60.0
+	var f: int = economy.faction_for(team)
+	return 55.0 if f == 0 else (58.0 if f == 2 else 60.0)
 
 
 func ability_title(team: int = 0) -> String:
-	return "EMP-дроны" if economy.faction_for(team) == 0 else "Артудар ЖКХ"
+	var f: int = economy.faction_for(team)
+	return "EMP-дроны" if f == 0 else ("Блокировка 451" if f == 2 else "Артудар ЖКХ")
 
 
 func can_use_ability(team: int = 0) -> bool:
@@ -251,6 +253,23 @@ func use_ability(world_pos: Vector3, team: int = 0) -> bool:
 		for u: Dictionary in units.values():
 			if u.team != team and DATA[u.kind].facility == "factory" and Vector3(u.pos).distance_to(world_pos) <= radius:
 				u["emp_timer"] = 6.5
+		ability_triggered.emit("emp", world_pos, team)
+	elif side == 2:
+		# RKN: Protocol 451 — locks down enemy turrets (7.5s), stuns vehicles (5.5s), and zaps nearby enemies!
+		var radius := 11.0
+		for b: Dictionary in economy.buildings.values():
+			if b.team != team and b.kind == "turret" and _motion.separation(world_pos, b) <= radius:
+				b["emp_timer"] = 7.5
+		for uid in units.keys().duplicate():
+			if not units.has(uid):
+				continue
+			var u: Dictionary = units[uid]
+			if int(u.team) != team:
+				var d := Vector3(u.pos).distance_to(world_pos)
+				if d <= radius and DATA[u.kind].facility == "factory":
+					u["emp_timer"] = 5.5
+				if d <= 8.5:
+					_damage("unit", u, 95.0, -1)
 		ability_triggered.emit("emp", world_pos, team)
 	else:
 		# Millennials: 3-shell heavy artillery barrage

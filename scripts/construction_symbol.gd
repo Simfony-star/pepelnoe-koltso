@@ -37,7 +37,7 @@ var faction: int = 0
 func _init(symbol: String = "yard", color: Color = Color.WHITE, side: int = 0) -> void:
 	kind = symbol
 	ink = color
-	faction = clampi(side, 0, 1)
+	faction = clampi(side, 0, 2)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 static func _load_icon(k: String, f: int) -> Texture2D:

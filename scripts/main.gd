@@ -1873,11 +1873,12 @@ func _set_touch_box_mode(active: bool) -> void:
 func _refresh_touch_bar() -> void:
 	if is_instance_valid(touch_ability_btn) and is_instance_valid(combat):
 		touch_ability_btn.visible = combat.ability_unlocked
-		var base_t := "ЭМИ" if economy.faction_for(local_team) == 0 else "УДАР"
+		var f_loc: int = economy.faction_for(local_team)
+		var base_t := "ЭМИ" if f_loc == 0 else ("451" if f_loc == 2 else "УДАР")
 		var cd_val := float(combat.ability_cd[local_team]) if (local_team >= 0 and local_team < combat.ability_cd.size()) else 0.0
 		if cd_val <= 0.1:
 			touch_ability_btn.text = base_t + "!"
-			touch_ability_btn.modulate = Color("#58ffe6") if economy.faction_for(local_team) == 0 else Color("#ffbe42")
+			touch_ability_btn.modulate = Color("#58ffe6") if f_loc == 0 else (Color("#ff4588") if f_loc == 2 else Color("#ffbe42"))
 		else:
 			touch_ability_btn.text = "%s %dс" % [base_t, ceili(cd_val)]
 			touch_ability_btn.modulate = Color(0.68, 0.74, 0.78, 0.85)

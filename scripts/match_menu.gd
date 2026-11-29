@@ -19,8 +19,21 @@ const PAPER := Color("#f6eed9")
 const MUTED := Color("#c6d1cb")
 const MINT := Color("#5cb8ff")
 const COPPER := Color("#ecad7e")
-const SIDES := ["Синдикат Самоката","Орден Ипотеки"]
+const RKN_PINK := Color("#ff3578")
+const SIDES := ["Синдикат Самоката","Орден Ипотеки","Роскомнадзор-тян"]
 const DIFFICULTIES := ["Чилл","Нормис","Душнила"]
+const SKIRMISH_MAPS := [
+	["center", "Центр · Зарядье"],
+	["patriki", "Патриаршие пруды"],
+	["arbat", "Старый Арбат"],
+	["moscow_city", "Москва-Сити (Ночь)"],
+	["zil_factory", "Промзона ЗИЛ"],
+	["mkad_highway", "Развязка МКАД"],
+	["vdnh_park", "ВДНХ · Космос"],
+	["ostankino", "Останкино (Ночь)"],
+	["msu_hills", "МГУ · Воробьёвы горы"],
+	["kremlin_finale", "Красная площадь (Шторм)"]
+]
 const BG_ART := preload("res://assets/menu_kremlin.jpg")
 const BG_SHADER := preload("res://scripts/menu_bg.gdshader")
 const FIRE_SOURCES: Array[Vector2] = [
@@ -58,6 +71,9 @@ var selected_side := 0
 var selected_difficulty := 1
 var selected_survival := false
 var selected_pvp := false
+var selected_map_idx := 0
+var selected_map_id: String:
+	get: return str(SKIRMISH_MAPS[clampi(selected_map_idx, 0, SKIRMISH_MAPS.size() - 1)][0])
 var pvp_faction := 0
 var pvp_state := "idle"
 var pvp_code := ""
@@ -272,24 +288,43 @@ func show_start() -> void:
 	else:
 		for d in 3:
 			var accent: Color = MINT if d == selected_difficulty else Color("#4a5c58")
-			var dbtn := choice("Diff_%d" % d,Vector2(70+d*156,418),148,34,accent,_select_difficulty.bind(d))
-			var lbl := label(dbtn,DIFFICULTIES[d],Vector2(0,0),148,32,15,PAPER if d == selected_difficulty else MUTED,"headline")
+			var dbtn := choice("Diff_%d" % d,Vector2(70+d*156,416),148,30,accent,_select_difficulty.bind(d))
+			var lbl := label(dbtn,DIFFICULTIES[d],Vector2(0,0),148,28,14,PAPER if d == selected_difficulty else MUTED,"headline")
 			lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			diff_buttons.append(dbtn)
-		label(content,"ВЫБЕРИТЕ ПОКОЛЕНИЕ ДЛЯ НАЧАЛА МАТЧА",Vector2(70,460),490,20,13,COPPER,"mono")
-		var descriptions := ["Влетают на самокатах, стримят бой и кидают дроны","Платили ипотеку 30 лет — не отдадут ни метра"]
-		for i in 2:
-			var accent: Color = MINT if i == 0 else COPPER
-			var btn := choice("SyndicateStart" if i == 0 else "OrderStart",Vector2(70,486+i*78),460,69,accent,func(): start_requested.emit(i, selected_difficulty, selected_survival))
+		# Skirmish map selector
+		var map_row_y := 452
+		var m_prev := choice("MapPrev", Vector2(70, map_row_y), 38, 28, MINT, func():
+			selected_map_idx = (selected_map_idx - 1 + SKIRMISH_MAPS.size()) % SKIRMISH_MAPS.size()
+			show_start())
+		var pl := label(m_prev, "‹", Vector2(0, -2), 38, 28, 20, PAPER, "headline")
+		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var map_lbl := label(content, "КАРТА: %s" % str(SKIRMISH_MAPS[selected_map_idx][1]), Vector2(114, map_row_y + 4), 372, 22, 13, PAPER, "mono")
+		map_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var m_next := choice("MapNext", Vector2(492, map_row_y), 38, 28, MINT, func():
+			selected_map_idx = (selected_map_idx + 1) % SKIRMISH_MAPS.size()
+			show_start())
+		var nl := label(m_next, "›", Vector2(0, -2), 38, 28, 20, PAPER, "headline")
+		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label(content,"ВЫБЕРИТЕ ФРАКЦИЮ ДЛЯ НАЧАЛА МАТЧА",Vector2(70,486),490,18,12,COPPER,"mono")
+		var descriptions := [
+			"Влетают на самокатах, стримят бой и кидают дроны",
+			"Платили ипотеку 30 лет — не отдадут ни метра",
+			"Роверы, лазеры и протокол «Блокировка 451»"
+		]
+		var btn_names := ["SyndicateStart", "OrderStart", "RknStart"]
+		for i in 3:
+			var accent: Color = MINT if i == 0 else (COPPER if i == 1 else RKN_PINK)
+			var btn := choice(btn_names[i],Vector2(70,508+i*50),460,45,accent,func(): start_requested.emit(i, selected_difficulty, selected_survival))
 			btn.tooltip_text = "Начать матч за фракцию «%s»" % SIDES[i]
-			label(btn,SIDES[i],Vector2(18,5),390,32,23,PAPER,"headline")
-			label(btn,descriptions[i],Vector2(19,37),390,24,14,MUTED,"body")
-			label(btn,"›",Vector2(424,10),26,47,36,accent,"headline")
+			label(btn,SIDES[i],Vector2(16,2),390,23,19,PAPER,"headline")
+			label(btn,descriptions[i],Vector2(17,24),390,18,12,MUTED,"body")
+			label(btn,"›",Vector2(424,2),26,38,30,accent,"headline")
 			faction_buttons.append(btn)
 	var st := StatsStore.load_stats()
 	var best_t := "—" if int(st.best_time_s) <= 0 else ("%d:%02d" % [int(st.best_time_s) / 60, int(st.best_time_s) % 60])
 	label(content,"РЕКОРДЫ: Победы %d / %d  ·  Лучшее время %s  ·  Выживание: волна %d" % [int(st.wins_0), int(st.wins_1), best_t, int(st.best_survival_wave)],
-		Vector2(70, 650), 620, 24, 13, MUTED, "mono")
+		Vector2(70, 662), 620, 22, 13, MUTED, "mono")
 
 func _select_mode(m: int) -> void:
 	if m == 0:
@@ -421,9 +456,9 @@ func _select_difficulty(level: int) -> void:
 func show_loading(side: int, level: int, mission_label: String = "") -> void:
 	end_screen = false
 	loading_screen = true
-	selected_side = clampi(side, 0, 1)
+	selected_side = clampi(side, 0, 2)
 	selected_difficulty = clampi(level, 0, 2)
-	loading_accent = MINT if selected_side == 0 else COPPER
+	loading_accent = MINT if selected_side == 0 else (COPPER if selected_side == 1 else RKN_PINK)
 	loading_progress = 0.16
 	prepare()
 	if is_instance_valid(music_button):
@@ -504,7 +539,7 @@ func show_result(won: bool, faction: int, elapsed: float, delivered: int, waves:
 	end_screen = true
 	loading_screen = false
 	won_round = won
-	selected_side = clampi(faction,0,1)
+	selected_side = clampi(faction,0,2)
 	prepare()
 	var accent: Color = MINT if won else COPPER
 	stripe(content,Vector2(70,110),Vector2(37,3),accent)
