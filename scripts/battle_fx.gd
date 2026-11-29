@@ -686,7 +686,7 @@ func spawn_infantry_tumble(pos:Vector3, blast_dir:Vector3, faction:int)->void:
 	body.add_child(col)
 	var mi:=MeshInstance3D.new()
 	mi.mesh=_mesh("box")
-	mi.material_override=_surface(Color("#2f82ff") if faction==0 else Color("#eb9338"),false,12)
+	mi.material_override=_surface(Color("#ff1f5a") if faction==2 else (Color("#2f82ff") if faction==0 else Color("#eb9338")),false,12)
 	mi.scale=sz
 	body.add_child(mi)
 	var head:=MeshInstance3D.new()
@@ -896,31 +896,32 @@ func fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 	var arc:=Vector3.UP.cross(dir)
 	if arc.length_squared()<0.01:arc=Vector3.RIGHT
 	arc=arc.normalized()
-	var signal_color:=Color("#38a8ff") if faction==0 else Color("#ffbb55")
+	var signal_color:=Color("#ff1f5a") if faction==2 else (Color("#38a8ff") if faction==0 else Color("#ffbb55"))
+	var core_color:=Color("#ff9ec4") if faction==2 else (CYAN_CORE if faction==0 else HOT)
 	match weapon:
 		"blade":
-			_lightning(start, target, signal_color, CYAN_CORE if faction == 0 else HOT, 3, 0.16, 0.085, 0.16)
+			_lightning(start, target, signal_color, core_color, 3, 0.16, 0.085, 0.16)
 			var near:=target-dir*minf(0.45,dist*0.35)
 			var p0:=near+arc*0.66+Vector3.UP*0.38
 			var p1:=near+dir*0.26+arc*0.24+Vector3.UP*0.26
 			var p2:=near+dir*0.36-arc*0.20+Vector3.UP*0.14
 			var p3:=near-arc*0.64-Vector3.UP*0.02
 			_line(p0,p1,signal_color,0.16,0.18)
-			_line(p1,p2,CYAN_CORE if faction == 0 else HOT,0.13,0.18)
+			_line(p1,p2,core_color,0.13,0.18)
 			_line(p2,p3,HOT,0.10,0.18)
-			_starburst(target, 1.45, CYAN_CORE if faction == 0 else HOT, signal_color, 0.17)
-			_shockwave(Vector3(target.x, 0.15, target.z), 1.55, CYAN_CORE if faction == 0 else HOT, signal_color, 0.18)
+			_starburst(target, 1.45, core_color, signal_color, 0.17)
+			_shockwave(Vector3(target.x, 0.15, target.z), 1.55, core_color, signal_color, 0.18)
 			_flash_light(target + Vector3.UP * 0.3, 1.05, 3.5, 0.14, signal_color)
 			_sparks(target,11,false)
 		"beam":
 			# Signature RA3 Tesla / Prism crackling electric arc + razor core tracer!
 			var segs:=clampi(roundi(dist * 0.72), 4, 7)
 			_line(start, target, HOT, 0.12, 0.18)
-			_lightning(start, target, signal_color, CYAN_CORE if faction == 0 else HOT, segs, 0.26, 0.15, 0.22)
-			_lightning(start, target, CYAN_CORE if faction == 0 else HOT, signal_color, max(3, segs - 1), 0.16, 0.09, 0.18)
-			_starburst(start, 1.50, CYAN_CORE if faction == 0 else HOT, signal_color, 0.16)
-			_starburst(target, 1.95, CYAN_CORE if faction == 0 else HOT, signal_color, 0.21)
-			_shockwave(Vector3(target.x, 0.16, target.z), 2.25, CYAN_CORE if faction == 0 else HOT, signal_color, 0.24)
+			_lightning(start, target, signal_color, core_color, segs, 0.26, 0.15, 0.22)
+			_lightning(start, target, core_color, signal_color, max(3, segs - 1), 0.16, 0.09, 0.18)
+			_starburst(start, 1.50, core_color, signal_color, 0.16)
+			_starburst(target, 1.95, core_color, signal_color, 0.21)
+			_shockwave(Vector3(target.x, 0.16, target.z), 2.25, core_color, signal_color, 0.24)
 			_flash_light(target + Vector3.UP * 0.3, 1.65, 5.6, 0.18, signal_color)
 			_sparks(target,11,true)
 		"repair","capture":
@@ -951,7 +952,7 @@ func fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 			var pulse:=weapon=="pulse"
 			var mode:="shell" if heavy else ("transfer" if pulse else "tracer")
 			var travel_t:=clampf(dist/(23.0 if heavy else 46.0),0.085,0.40)
-			var tracer_col:=Color("#80e2ff") if faction==0 else Color("#ffd36b")
+			var tracer_col:=Color("#ff5288") if faction==2 else (Color("#80e2ff") if faction==0 else Color("#ffd36b"))
 			var f:=_spawn(mode,"orb" if heavy or pulse else "line",start,signal_color if pulse else (HOT if heavy else tracer_col),true,
 				travel_t,0.30 if heavy else (0.20 if pulse else 0.115))
 			if f:

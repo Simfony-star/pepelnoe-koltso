@@ -457,7 +457,12 @@ func _collider(parent: CollisionObject3D, size: Vector3) -> void:
 
 func sync() -> void:
 	for id: int in structures.keys():
-		if not economy.buildings.has(id) or structures[id].faction != economy.buildings[id].faction or int(structures[id].get("color_slot", -1)) != economy.color_for(int(economy.buildings[id].team)):
+		if not economy.buildings.has(id):
+			_retire(structures,id)
+			continue
+		var sb: Dictionary = economy.buildings[id]
+		var exp_cs: int = int(sb.faction) if bool(sb.get("ally", false)) else economy.color_for(int(sb.team))
+		if structures[id].faction != sb.faction or int(structures[id].get("color_slot", -1)) != exp_cs:
 			_retire(structures,id)
 	for id: int in vehicles.keys():
 		if not economy.harvesters.has(id) or vehicles[id].faction != economy.harvesters[id].faction or int(vehicles[id].get("color_slot", -1)) != economy.color_for(int(economy.harvesters[id].team)):
@@ -475,7 +480,7 @@ func sync() -> void:
 			var size: Vector2i = b.rect.size
 			_collider(body, Vector3(size.x * Grid.STEP,HEIGHT[b.kind],size.y * Grid.STEP))
 			var night_pool := _add_contact_shadow(body, size.x * Grid.STEP, size.y * Grid.STEP, true)
-			var cslot: int = economy.color_for(int(b.team))
+			var cslot: int = int(b.faction) if bool(b.get("ally", false)) else economy.color_for(int(b.team))
 			var model := Models.building(b.kind, b.faction, size, cslot)
 			model.name = "Model"
 			body.add_child(model)

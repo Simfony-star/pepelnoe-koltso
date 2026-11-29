@@ -256,8 +256,6 @@ func _on_boss_phase_started() -> void:
 		return
 	if ResourceLoader.exists(F7_BOSS_TRACK):
 		_battle_playlist = [F7_BOSS_TRACK]
-		if is_instance_valid(battle_music_player):
-			battle_music_player.playback_type = AudioServer.PLAYBACK_TYPE_STREAM
 	else:
 		_battle_playlist = [SYNDICATE_COMBAT[0], SYNDICATE_COMBAT[1], SYNDICATE_MAIN[0]]
 	_battle_track_idx = 0
@@ -267,6 +265,8 @@ func _on_boss_phase_started() -> void:
 	if _load_battle_track(0):
 		if ResourceLoader.exists(F7_BOSS_TRACK) and battle_music_player.stream is AudioStreamMP3:
 			(battle_music_player.stream as AudioStreamMP3).loop = true
+		if is_instance_valid(game.audio_arena) and game.audio_arena.has_method("set_music_player"):
+			game.audio_arena.set_music_player(battle_music_player)
 		music_context = "battle"
 		battle_music_player.stop()
 		_apply_music(true)

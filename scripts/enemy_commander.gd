@@ -355,7 +355,11 @@ func _train_adaptive(stock: Dictionary, prof: Dictionary) -> void:
 	# 1. Factory line (armor, anti-armor, Tier-2 flagships, and Tier-3 Uber-Units)
 	if stock.has("factory"):
 		var veh_cands: Array[String] = []
-		if side == 0:
+		if side == 2:
+			if (player_armor + player_turrets >= 3) or (_recruit_index % 3 == 2):
+				veh_cands.append("rkn_obelisk")
+			veh_cands.append("rkn_firewall")
+		elif side == 0:
 			if elapsed > 220.0 and difficulty >= 1 and economy.balances[TEAM] >= combat.DATA.eva_mech.cost and _recruit_index % 6 == 5:
 				veh_cands.append("eva_mech")
 			if elapsed > 180.0 and difficulty >= 1 and economy.balances[TEAM] >= combat.DATA.carrier.cost and _recruit_index % 5 == 4:
@@ -387,7 +391,12 @@ func _train_adaptive(stock: Dictionary, prof: Dictionary) -> void:
 		var inf_cands: Array[String] = []
 		if side == 1 and difficulty >= 1 and have_engineers < 1 and elapsed > 40.0:
 			inf_cands.append("engineer")
-		if side == 0:
+		if side == 2:
+			if player_turrets >= 2 or player_armor >= 3:
+				inf_cands.append_array(["rkn_censor", "rkn_enforcer", "rkn_rover"])
+			else:
+				inf_cands.append_array(["rkn_enforcer" if _recruit_index % 2 == 0 else "rkn_rover", "rkn_censor", "rkn_rover"])
+		elif side == 0:
 			if player_turrets >= 2 or player_armor >= 3:
 				inf_cands.append_array(["drone", "streamer", "scout"])
 			elif bool(prof.raids) and _recruit_index % 4 == 0:

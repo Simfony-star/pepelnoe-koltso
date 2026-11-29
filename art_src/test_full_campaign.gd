@@ -791,20 +791,21 @@ func _run_all() -> void:
 	u_mam.hp = 1000.0
 	d_f7.combat.advance(1.0)
 	assert(float(u_mam.hp) > 1005.0, "Uber-unit passive HP regen must heal")
-	assert(d_f7.troops.rover_enemy_skin and d_f7.panel.rover_enemy_skin, "F7 must enable enemy rover skin")
+	assert(d_f7.economy.faction_for(1) == 2, "F7 enemy must use dedicated 3rd faction RKN (faction=2)")
+	assert(d_f7.economy.building_title("yard", 2) == "Цитадель РКН", "RKN faction must have custom building titles")
 	d_f7.troops.sync([])
-	var found_rover := false
+	var found_rkn_unit := false
+	var found_ally_unit := false
 	for u_f7: Dictionary in d_f7.combat.units.values():
-		if int(u_f7.team) == 1:
-			var vw: Dictionary = d_f7.troops.views.get(int(u_f7.id), {})
-			if bool(vw.get("is_rover", false)):
-				assert(vw.get("lidar") != null and vw.get("flag") != null, "Rover 3D model must attach lidar and red flag")
-				found_rover = true
-				break
-	assert(found_rover, "F7 enemy units must instantiate 3D delivery rover models")
+		if int(u_f7.team) == 1 and str(u_f7.kind).begins_with("rkn_"):
+			found_rkn_unit = true
+		if int(u_f7.team) == 0 and bool(u_f7.get("ally", false)):
+			found_ally_unit = true
+	assert(found_rkn_unit, "F7 enemy must spawn dedicated RKN faction units")
+	assert(found_ally_unit and d_f7.f7_ally_building_ids.size() >= 3, "F7 must spawn active Allied Wing outpost and units")
 	for ag_f7: Dictionary in d_f7.ambient_life.agents:
 		assert(str(ag_f7.kind) != "peace_rover", "F7 must not mix peaceful rovers with enemy RKN rovers")
-	assert(is_instance_valid(d_f7.audio_arena), "F7 must instantiate AudioReactiveArena")
+	assert(is_instance_valid(d_f7.audio_arena) and d_f7.audio_arena._spec_frames > 1000, "F7 AudioReactiveArena must load baked FFT spectrum cleanly")
 	assert(ResourceLoader.exists("res://assets/models/rkn_boss.glb"), "Missing rkn_boss.glb model")
 	for kr_glb: String in ["kremlin_spasskaya.glb", "kremlin_basil.glb", "kremlin_ai_citadel.glb", "kremlin_banner_node.glb"]:
 		assert(ResourceLoader.exists("res://assets/models/" + kr_glb), "Missing Kremlin finale model: " + kr_glb)

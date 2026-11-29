@@ -22,10 +22,11 @@ var _pylon_mats: Array[StandardMaterial3D] = []
 var _lightning: OmniLight3D
 var _city_lamp_mat: ShaderMaterial
 
-var _spectrum: AudioEffectSpectrumAnalyzerInstance
-var _spec_idx := -1
-var _added_spec := false
-var _agc_peak := 0.08
+const BAKED_SPECTRUM_PATH := "res://assets/music/f7_boss_spectrum.bin"
+var _music_player: AudioStreamPlayer
+var _spec_bytes: PackedByteArray = PackedByteArray()
+var _spec_fps: float = 20.0
+var _spec_frames: int = 0
 var _prev_bass := 0.0
 var _beat := 0.0
 var _flash := 0.0
@@ -98,8 +99,50 @@ func setup(env: WorldEnvironment, sun: DirectionalLight3D, bounce: DirectionalLi
 	_lightning.position = Vector3(0.0, 22.0, 0.0)
 	add_child(_lightning)
 
-	_refresh_spectrum_instance()
+	_load_baked_spectrum()
 	_bind_city_windows()
+
+
+func set_music_player(player: AudioStreamPlayer) -> void:
+	_music_player = player
+
+
+func _load_baked_spectrum() -> void:
+	if _spec_frames > 0:
+		return
+	if not FileAccess.file_exists(BAKED_SPECTRUM_PATH):
+		return
+	var f := FileAccess.open(BAKED_SPECTRUM_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var magic := f.get_buffer(4)
+	if magic.size() == 4 and magic.get_string_from_ascii() == "SPEC":
+		_spec_fps = float(maxi(1, f.get_16()))
+		_spec_frames = int(f.get_32())
+		_spec_bytes = f.get_buffer(_spec_frames * 4)
+		if _spec_bytes.size() < _spec_frames * 4:
+			_spec_frames = _spec_bytes.size() / 4
+	f.close()
+
+
+func _sample_baked(pos_s: float) -> Vector4:
+	if _spec_frames <= 1 or _spec_bytes.size() < 8:
+		return Vector4.ZERO
+	var dur := float(_spec_frames) / _spec_fps
+	var t := fposmod(maxf(0.0, pos_s), dur)
+	var fidx := t * _spec_fps
+	var i0 := clampi(int(floor(fidx)), 0, _spec_frames - 1)
+	var i1 := (i0 + 1) % _spec_frames
+	var frac := fidx - float(i0)
+	var o0 := i0 * 4
+	var o1 := i1 * 4
+	var inv := 1.0 / 255.0
+	return Vector4(
+		lerpf(float(_spec_bytes[o0]) * inv, float(_spec_bytes[o1]) * inv, frac),
+		lerpf(float(_spec_bytes[o0 + 1]) * inv, float(_spec_bytes[o1 + 1]) * inv, frac),
+		lerpf(float(_spec_bytes[o0 + 2]) * inv, float(_spec_bytes[o1 + 2]) * inv, frac),
+		lerpf(float(_spec_bytes[o0 + 3]) * inv, float(_spec_bytes[o1 + 3]) * inv, frac)
+	)
 
 
 func _bind_city_windows() -> void:
@@ -129,38 +172,13 @@ func set_overdrive(active: bool) -> void:
 		_lightning.light_color = Color("#c8f0ff")
 
 
-func _refresh_spectrum_instance() -> void:
-	var bus_idx := 0
-	if _spec_idx < 0:
-		for ei in AudioServer.get_bus_effect_count(bus_idx):
-			if AudioServer.get_bus_effect(bus_idx, ei) is AudioEffectSpectrumAnalyzer:
-				_spec_idx = ei
-				break
-		if _spec_idx < 0:
-			var fx := AudioEffectSpectrumAnalyzer.new()
-			fx.fft_size = AudioEffectSpectrumAnalyzer.FFT_SIZE_1024
-			fx.buffer_length = 0.12
-			_spec_idx = AudioServer.get_bus_effect_count(bus_idx)
-			AudioServer.add_bus_effect(bus_idx, fx, _spec_idx)
-			_added_spec = true
-	if _spec_idx >= 0 and _spec_idx < AudioServer.get_bus_effect_count(bus_idx):
-		_spectrum = AudioServer.get_bus_effect_instance(bus_idx, _spec_idx) as AudioEffectSpectrumAnalyzerInstance
-	else:
-		_spectrum = null
-
-
 func _exit_tree() -> void:
 	if _city_lamp_mat != null:
 		_city_lamp_mat.set_shader_parameter("audio_react", 0.0)
 		_city_lamp_mat.set_shader_parameter("audio_spectrum", Vector4.ZERO)
 		_city_lamp_mat.set_shader_parameter("audio_overdrive", 0.0)
 		_city_lamp_mat = null
-	_spectrum = null
-	if _added_spec and _spec_idx >= 0 and _spec_idx < AudioServer.get_bus_effect_count(0):
-		if AudioServer.get_bus_effect(0, _spec_idx) is AudioEffectSpectrumAnalyzer:
-			AudioServer.remove_bus_effect(0, _spec_idx)
-	_added_spec = false
-	_spec_idx = -1
+	_music_player = null
 
 
 func _process(delta: float) -> void:
@@ -169,33 +187,27 @@ func _process(delta: float) -> void:
 	_flash = maxf(0.0, _flash - delta * 4.5)
 	_beat = maxf(0.0, _beat - delta * 3.8)
 
-	if _spectrum == null:
-		_refresh_spectrum_instance()
+	var bass := 0.0
+	var mid := 0.0
+	var high := 0.0
+	var used_baked := false
+	if boss_phase and _spec_frames > 1 and is_instance_valid(_music_player) and _music_player.playing and _music_player.volume_db > -40.0:
+		var smp := _sample_baked(_music_player.get_playback_position())
+		bass = smp.x * 1.15
+		mid = smp.y * 1.15
+		high = smp.z * 1.15
+		if smp.w > 0.72:
+			_beat = maxf(_beat, smp.w)
+		used_baked = true
 
-	var raw_bass := 0.0
-	var raw_mid := 0.0
-	var raw_high := 0.0
-	if _spectrum != null:
-		raw_bass = _spectrum.get_magnitude_for_frequency_range(40.0, 145.0).length()
-		raw_mid = _spectrum.get_magnitude_for_frequency_range(300.0, 2100.0).length()
-		raw_high = _spectrum.get_magnitude_for_frequency_range(2600.0, 7600.0).length()
-
-	var peak_in := maxf(raw_bass, maxf(raw_mid * 1.15, raw_high * 1.6))
-	if peak_in > 0.002:
-		_agc_peak = maxf(0.035, lerpf(_agc_peak, peak_in, clampf(delta * (3.2 if peak_in > _agc_peak else 0.55), 0.0, 1.0)))
-	var bass := clampf(raw_bass / maxf(0.03, _agc_peak), 0.0, 1.4)
-	var mid := clampf((raw_mid * 1.3) / maxf(0.03, _agc_peak), 0.0, 1.4)
-	var high := clampf((raw_high * 1.8) / maxf(0.03, _agc_peak), 0.0, 1.4)
-
-	if peak_in <= 0.0015:
-		# Fallback gentle storm pulse when muted or running headlessly
-		var p_mult := 1.0 if boss_phase else 0.45
-		bass = (0.35 + 0.30 * absf(sin(_time * 4.4))) * p_mult
-		mid = (0.30 + 0.25 * absf(sin(_time * 2.1 + 0.8))) * p_mult
-		high = (0.20 + 0.20 * pow(maxf(0.0, sin(_time * 6.2)), 4.0)) * p_mult
-
-	if bass - _prev_bass > 0.22 and bass > 0.48:
-		_beat = 1.0
+	if not used_baked:
+		# Smooth storm pulse during Phase 1 or when muted/headless (zero WebAudio FFT overhead)
+		var p_mult := 1.0 if boss_phase else 0.48
+		bass = (0.35 + 0.32 * absf(sin(_time * 4.4))) * p_mult
+		mid = (0.30 + 0.26 * absf(sin(_time * 2.1 + 0.8))) * p_mult
+		high = (0.20 + 0.22 * pow(maxf(0.0, sin(_time * 6.2)), 4.0)) * p_mult
+		if bass - _prev_bass > 0.22 and bass > 0.48:
+			_beat = 1.0
 	_prev_bass = lerpf(_prev_bass, bass, clampf(delta * 10.0, 0.0, 1.0))
 
 	if high > (0.58 if overdrive else 0.72) and _flash_cd <= 0.0:

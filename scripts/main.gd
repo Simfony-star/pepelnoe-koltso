@@ -179,6 +179,10 @@ var match_ending := false
 var match_end_won := false
 var match_end_delay := 0.0
 var sight_time := 0.0
+var f7_ally_building_ids: Array[int] = []
+var f7_ally_anchor := Vector2i(14, 11)
+var f7_ally_spawn_cd := 52.0
+var f7_ally_think_cd := 3.5
 var reported_attackers := {}
 var last_contact_alert := -60.0
 var last_attack_alert := -60.0
@@ -310,6 +314,8 @@ func _ready() -> void:
 			combat.ability_unlocked = bool(tech.get("ability", true))
 			combat.custom_start_units = (tech.get("starting_units", []) as Array).duplicate()
 			combat.custom_enemy_start_units = (tech.get("enemy_starting_units", []) as Array).duplicate()
+	if campaign_mission_id == "f7" and not pvp_mode:
+		enemy_faction = BaseEconomy.RKN_FACTION
 	economy.setup(grid, faction, enemy_faction, local_team)
 	combat.pvp_mode = pvp_mode
 	combat.local_team = local_team
@@ -333,6 +339,8 @@ func _ready() -> void:
 			var trect := Rect2i(tc, BaseEconomy.DATA.turret.size)
 			if grid.is_walkable(tc) and grid.reserve_footprint(trect, economy._next_id):
 				economy._make_building("turret", trect, 1.0, true, 1)
+	if campaign_mission_id == "f7" and not pvp_mode:
+		_setup_f7_ally_wing()
 		economy._refresh_power()
 		for bk_i in ["neuro", "craft"]:
 			var c_hint := Vector2i(6, 5) if bk_i == "neuro" else Vector2i(8, 5)
@@ -517,7 +525,7 @@ func _ready() -> void:
 	var lamp_mi := $Scenery.get_node_or_null("District_lamp") as MultiMeshInstance3D
 	var halo_mi := $Scenery.get_node_or_null("District_ore_halo") as MultiMeshInstance3D
 	base.setup(grid, economy, ranges, lamp_mi.multimesh if lamp_mi != null else null, halo_mi.multimesh if halo_mi != null else null, halo_mi.get_meta("halo_sites", []) if halo_mi != null else [])
-	var is_rkn_robots := campaign_mission_id in ["z5", "z6", "m5", "m6", "f7"] and not pvp_mode
+	var is_rkn_robots := campaign_mission_id in ["z5", "z6", "m5", "m6"] and not pvp_mode
 	if campaign_mission_id == "m6" and not pvp_mode and local_team >= 0 and local_team < combat.ability_cd.size():
 		combat.ability_cd[local_team] = 0.0
 	var is_5g_zombies := (campaign_mission_id == "z2") and not pvp_mode
@@ -546,7 +554,7 @@ func _ready() -> void:
 	ambient_life = AmbientLife.new()
 	ambient_life.name = "AmbientLife"
 	add_child(ambient_life)
-	ambient_life.setup(grid, combat, fog, tactics, troops.effects, sound, hud, is_rkn_robots)
+	ambient_life.setup(grid, combat, fog, tactics, troops.effects, sound, hud, is_rkn_robots or (campaign_mission_id == "f7" and not pvp_mode))
 	panel.setup(economy)
 	panel.rover_enemy_skin = is_rkn_robots
 	panel.zombie_5g_enemy_skin = is_5g_zombies
@@ -1285,6 +1293,8 @@ func advance_match(delta: float) -> void:
 		_advance_spec_op(delta)
 	if mission_lab_mode and not pvp_mode:
 		_advance_secret_lab(delta)
+	if campaign_mission_id == "f7" and not pvp_mode:
+		_step_f7_ally_wing(delta)
 	_check_outcome()
 
 func _report_contact() -> void:
@@ -2074,6 +2084,152 @@ func _trigger_f7_overdrive(bu: Dictionary) -> void:
 	if is_instance_valid(campaign_radio):
 		campaign_radio.enqueue("mosadmin", "Износ корпуса критический. Перехожу в режим капитального ремонта. Дыхание на площади временно приостановлено.", 6.0, "mosadmin")
 		campaign_radio.enqueue("rila", "Надоело играть по её правилам! Сбрасываю всё, что осталось в резерве — держитесь, ребята!", 6.2, "normal")
+
+
+func _find_ally_footprint(anchor: Vector2i, sz: Vector2i) -> Vector2i:
+	for r in range(0, 10):
+		for dz in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if abs(dx) != r and abs(dz) != r:
+					continue
+				var c := anchor + Vector2i(dx, dz)
+				var rect := Rect2i(c, sz)
+				if not grid.is_inside(c) or not grid.is_inside(rect.end - Vector2i.ONE):
+					continue
+				var ok := true
+				for y in range(rect.position.y, rect.end.y):
+					for x in range(rect.position.x, rect.end.x):
+						if not grid.is_walkable(Vector2i(x, y)):
+							ok = false
+							break
+					if not ok:
+						break
+				if ok:
+					return c
+	return Vector2i(-1, -1)
+
+
+func _setup_f7_ally_wing() -> void:
+	f7_ally_building_ids.clear()
+	f7_ally_spawn_cd = 52.0
+	f7_ally_think_cd = 3.5
+	var ally_f: int = 1 - faction
+	var base_anchor := Vector2i(14, 10)
+	f7_ally_anchor = base_anchor
+	var plans := [
+		["generator", Vector2i(12, 8)],
+		["factory", Vector2i(14, 9)],
+		["barracks", Vector2i(11, 13)],
+		["turret", Vector2i(17, 11)],
+		["turret", Vector2i(14, 14)]
+	]
+	for item: Array in plans:
+		var kind := str(item[0])
+		var sz: Vector2i = BaseEconomy.DATA[kind].size
+		var c := _find_ally_footprint(Vector2i(item[1]), sz)
+		if c.x < 0:
+			continue
+		var rect := Rect2i(c, sz)
+		var bid: int = economy._next_id
+		if grid.reserve_footprint(rect, bid):
+			economy._make_building(kind, rect, 1.0, true, local_team)
+			var b: Dictionary = economy.buildings.get(bid, {})
+			if not b.is_empty():
+				b["faction"] = ally_f
+				b["ally"] = true
+				f7_ally_building_ids.append(bid)
+				if kind == "factory":
+					f7_ally_anchor = c + Vector2i(1, 3)
+	economy._refresh_power()
+	var squad := ["apc", "craft", "barista", "engineer"] if ally_f == 1 else ["buggy", "neuro", "streamer", "drone"]
+	for i in squad.size():
+		var sc: Vector2i = combat._nearest_free_cell(f7_ally_anchor + Vector2i(i % 2 * 2, i / 2 * 2))
+		if grid.is_walkable(sc):
+			var au: Dictionary = combat._spawn(str(squad[i]), local_team, sc)
+			if not au.is_empty():
+				au["ally"] = true
+
+
+func _step_f7_ally_wing(delta: float) -> void:
+	var ally_f: int = 1 - faction
+	# Check surviving allied production buildings
+	var spawn_origin := f7_ally_anchor
+	var outpost_alive := false
+	for bid in f7_ally_building_ids:
+		if economy.buildings.has(bid):
+			var ab: Dictionary = economy.buildings[bid]
+			if str(ab.kind) in ["factory", "barracks"] and int(ab.team) == local_team:
+				outpost_alive = true
+				spawn_origin = Vector2i(ab.rect.end) + Vector2i(1, 0)
+				break
+	# Gather live allied units
+	var ally_ids: Array[int] = []
+	for uid in combat.units:
+		var u: Dictionary = combat.units[uid]
+		if int(u.team) == local_team and bool(u.get("ally", false)):
+			ally_ids.append(int(uid))
+	# Periodic reinforcements while allied outpost stands
+	if outpost_alive:
+		f7_ally_spawn_cd -= delta
+		if f7_ally_spawn_cd <= 0.0:
+			f7_ally_spawn_cd = 55.0
+			if ally_ids.size() < 5:
+				var pair := ["craft", "barista"] if ally_f == 1 else ["neuro", "streamer"]
+				var spawned := 0
+				for pk: String in pair:
+					if ally_ids.size() + spawned >= 5:
+						break
+					var sc: Vector2i = combat._nearest_free_cell(spawn_origin + Vector2i(spawned * 2, 0))
+					if grid.is_walkable(sc):
+						var nu: Dictionary = combat._spawn(pk, local_team, sc)
+						if not nu.is_empty():
+							nu["ally"] = true
+							ally_ids.append(int(nu.id))
+							spawned += 1
+				if spawned > 0 and is_instance_valid(hud):
+					var who := "Орден" if ally_f == 1 else "Синдикат"
+					hud.add_feed("Союзник (%s) вывел подкрепление на фланг!" % who, Color("#4ef2a1"), "info")
+	# Autonomous Allied Wing tactics (only commands idle allied units not selected by player)
+	f7_ally_think_cd -= delta
+	if f7_ally_think_cd > 0.0 or ally_ids.is_empty():
+		return
+	f7_ally_think_cd = 4.2
+	var idle_allies: Array[int] = []
+	for aid in ally_ids:
+		if selected.has(aid):
+			continue
+		var au: Dictionary = combat.units[aid]
+		if str(au.order) == "guard" and str(au.job) == "idle":
+			idle_allies.append(aid)
+	if idle_allies.is_empty():
+		return
+	var goal_cell := Vector2i(-1, -1)
+	# 1. Defend player/ally base if RKN units are close
+	var home_pos := grid.cell_center(f7_ally_anchor)
+	for eu: Dictionary in combat.units.values():
+		if int(eu.team) != local_team and Vector3(eu.pos).distance_to(home_pos) < 22.0:
+			goal_cell = grid.world_to_cell(Vector3(eu.pos))
+			break
+	# 2. Attack F7 boss directly in Phase 2
+	if goal_cell.x < 0 and f7_boss_phase == 1 and combat.units.has(f7_boss_id):
+		goal_cell = grid.world_to_cell(Vector3(combat.units[f7_boss_id].pos))
+	# 3. Help capture nearest uncaptured Kremlin beacon
+	if goal_cell.x < 0:
+		var best_d := 1e9
+		for mp: Dictionary in economy.metro_points:
+			if int(mp.owner) != local_team:
+				var d := Vector3(mp.pos).distance_to(home_pos)
+				if d < best_d:
+					best_d = d
+					goal_cell = Vector2i(mp.cell)
+	# 4. Otherwise assault RKN Citadel buildings
+	if goal_cell.x < 0:
+		for eb: Dictionary in economy.buildings.values():
+			if int(eb.team) != local_team:
+				goal_cell = Vector2i(eb.rect.position)
+				break
+	if goal_cell.x >= 0:
+		combat.command_attack_move(idle_allies, goal_cell, false, local_team)
 
 func _finish_match(won: bool) -> void:
 	if match_over:

@@ -121,6 +121,11 @@ func unit_height(kind:String)->float:
 		"howitzer":return 1.76
 		"eva_mech":return 2.85
 		"mammoth_zhek":return 2.15
+		"rkn_rover":return 1.15
+		"rkn_censor":return 1.55
+		"rkn_enforcer":return 1.50
+		"rkn_firewall":return 1.42
+		"rkn_obelisk":return 1.55
 		"rkn_boss":return 6.20
 		_:return 1.30
 
@@ -198,9 +203,9 @@ func _create(unit:Dictionary)->Dictionary:
 	if unit.kind=="drone":collider.position.x=0.19
 	body.add_child(collider)
 	body.add_child(_shadow(unit.kind))
-	var cslot:int=int(sim.economy.color_for(int(unit.team)))
-	var is_rover:bool=rover_enemy_skin and int(unit.team)!=sim.local_team and unit.kind!="rkn_boss"
-	var is_zombie_5g:bool=zombie_5g_enemy_skin and int(unit.team)!=sim.local_team and unit.kind!="rkn_boss"
+	var cslot:int=int(unit.faction) if bool(unit.get("ally",false)) else int(sim.economy.color_for(int(unit.team)))
+	var is_rover:bool=rover_enemy_skin and int(unit.team)!=sim.local_team and not str(unit.kind).begins_with("rkn_")
+	var is_zombie_5g:bool=zombie_5g_enemy_skin and int(unit.team)!=sim.local_team and not str(unit.kind).begins_with("rkn_")
 	var model:Node3D
 	var z_halo:Node3D=null
 	if is_rover:
@@ -651,7 +656,8 @@ func sync(selected:Array)->void:
 	for id in selected:chosen[id]=true
 	for id in sim.units:
 		var unit:Dictionary=sim.units[id]
-		if views.has(id) and (unit.kind!=views[id].kind or unit.faction!=views[id].faction or int(views[id].get("color_slot",-1))!=int(sim.economy.color_for(int(unit.team)))):
+		var exp_ucs:int=int(unit.faction) if bool(unit.get("ally",false)) else int(sim.economy.color_for(int(unit.team)))
+		if views.has(id) and (unit.kind!=views[id].kind or unit.faction!=views[id].faction or int(views[id].get("color_slot",-1))!=exp_ucs):
 			_discard(views[id].body)
 			views.erase(id)
 		if not views.has(id):

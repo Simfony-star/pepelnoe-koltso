@@ -32,6 +32,11 @@ const DATA := {
 	"craft":{"title":"Тяжёлый крафт-танк","faction":1,"facility":"factory","cost":290,"seconds":15.0,"hp":410,"range":9.6,"damage":50,"speed":2.8,"cooldown":2.05,"weapon":"shell"},
 	"howitzer":{"title":"Осадный ЖЭК","faction":1,"facility":"factory","cost":470,"seconds":19.0,"hp":520,"range":14.5,"damage":72,"speed":2.4,"cooldown":2.65,"weapon":"shell","splash":3.8},
 	"mammoth_zhek":{"title":"Сверхтанк «Мамонт-ЖЭК»","faction":1,"facility":"factory","cost":900,"seconds":28.0,"hp":1450,"range":12.2,"damage":108,"speed":2.5,"cooldown":1.85,"weapon":"shell","splash":3.4,"uber":true},
+	"rkn_rover":{"title":"Ровер-Коллектор","faction":2,"facility":"barracks","cost":65,"seconds":4.5,"hp":105,"range":4.2,"damage":12,"speed":6.0,"cooldown":0.74,"weapon":"pulse"},
+	"rkn_censor":{"title":"Цензор-Дрон","faction":2,"facility":"barracks","cost":100,"seconds":6.5,"hp":95,"range":10.5,"damage":18,"speed":4.2,"cooldown":1.18,"weapon":"beam"},
+	"rkn_enforcer":{"title":"Бот-Блокировщик","faction":2,"facility":"barracks","cost":95,"seconds":6.0,"hp":155,"range":5.2,"damage":14,"speed":4.4,"cooldown":0.68,"weapon":"rifle"},
+	"rkn_firewall":{"title":"Броневик «Файрвол»","faction":2,"facility":"factory","cost":185,"seconds":9.0,"hp":265,"range":8.2,"damage":25,"speed":5.0,"cooldown":1.05,"weapon":"beam"},
+	"rkn_obelisk":{"title":"Танк «Банхаммер»","faction":2,"facility":"factory","cost":330,"seconds":15.0,"hp":470,"range":11.2,"damage":56,"speed":3.0,"cooldown":1.90,"weapon":"beam","splash":2.2},
 	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":3800,"range":15.5,"damage":112,"speed":2.35,"cooldown":1.75,"weapon":"beam","splash":3.4,"uber":true,"boss":true}
 }
 const CAPTURE_SECONDS := 4.0
@@ -94,7 +99,7 @@ func setup(map: Node, model: Node) -> void:
 		elif team != local_team and not custom_enemy_start_units.is_empty():
 			roster = custom_enemy_start_units.duplicate()
 		else:
-			var base_roster := ["scout","drone","streamer","buggy"] if team_side == 0 else ["survivor","barista","engineer","apc"]
+			var base_roster := ["rkn_rover","rkn_censor","rkn_enforcer","rkn_firewall"] if team_side == 2 else (["scout","drone","streamer","buggy"] if team_side == 0 else ["survivor","barista","engineer","apc"])
 			for k: String in base_roster:
 				if is_unit_allowed(k):
 					roster.append(k)
@@ -1125,7 +1130,7 @@ func _advance_boss(u: Dictionary, dt: float) -> void:
 				team_cnt += 1
 		if team_cnt < (10 if is_overdrive else 8):
 			var bcell: Vector2i = grid.world_to_cell(Vector3(u.pos))
-			var summon_list: Array = ["buggy", "neuro"] if is_overdrive else ["scout", "buggy"]
+			var summon_list: Array = ["rkn_firewall", "rkn_obelisk"] if is_overdrive else ["rkn_rover", "rkn_censor"]
 			for sk_i in summon_list.size():
 				var sk: String = str(summon_list[sk_i])
 				var off := Vector2i(2 if sk_i == 0 else -2, 2)

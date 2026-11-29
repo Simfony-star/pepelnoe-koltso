@@ -10,7 +10,7 @@ const VISOR := Color("#293f49")
 const LIGHT := Color("#d7f0bc")
 const INK := Color("#66746f")
 const SKIN := Color("#c4a386")
-const VEHICLES := ["buggy","neuro","apc","craft","carrier","howitzer","eva_mech","mammoth_zhek"]
+const VEHICLES := ["buggy","neuro","apc","craft","carrier","howitzer","eva_mech","mammoth_zhek","rkn_firewall","rkn_obelisk"]
 const GLB_PATHS := {
 	"buggy": "res://assets/models/cyber_buggy.glb",
 	"neuro": "res://assets/models/neuro_tank.glb",
@@ -26,7 +26,12 @@ const GLB_PATHS := {
 	"engineer": "res://assets/models/engineer.glb",
 	"eva_mech": "res://assets/models/eva_mech.glb",
 	"alisa_hero": "res://assets/models/alisa_hero.glb",
-	"mammoth_zhek": "res://assets/models/mammoth_zhek.glb"
+	"mammoth_zhek": "res://assets/models/mammoth_zhek.glb",
+	"rkn_rover": "res://assets/models/rkn_rover.glb",
+	"rkn_censor": "res://assets/models/rkn_censor.glb",
+	"rkn_enforcer": "res://assets/models/rkn_enforcer.glb",
+	"rkn_firewall": "res://assets/models/rkn_firewall.glb",
+	"rkn_obelisk": "res://assets/models/rkn_obelisk.glb"
 }
 static var glb_cache := {}
 static var mesh_cache := {}
@@ -83,8 +88,8 @@ class Kit:
 
 
 static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void:
-	var cslot:int=src_faction if color_slot<0 else clampi(color_slot,0,1)
-	var do_recolor:bool=src_faction==0 or cslot!=src_faction
+	var cslot:int=src_faction if color_slot<0 else clampi(color_slot,0,2)
+	var do_recolor:bool=(src_faction!=2 and cslot!=2) and (src_faction==0 or cslot!=src_faction)
 	var queue:Array[Node]=[node]
 	while not queue.is_empty():
 		var cur:Node=queue.pop_back()
@@ -115,15 +120,15 @@ static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void
 static func make(kind:String,faction:int,color_slot:int=-1)->Node3D:
 	if kind=="rkn_boss":
 		return make_rkn_boss()
-	var cslot:int=faction if color_slot<0 else clampi(color_slot,0,1)
+	var cslot:int=faction if color_slot<0 else clampi(color_slot,0,2)
 	if GLB_PATHS.has(kind):
 		if not glb_cache.has(kind):
 			glb_cache[kind]=load(GLB_PATHS[kind])
 		var scene:PackedScene=glb_cache[kind] as PackedScene
 		if scene!=null:
 			var inst:=scene.instantiate() as Node3D
-			var src_f:int=0 if (kind in ["scout","drone","streamer","buggy","neuro","carrier","eva_mech","alisa_hero"]) else 1
-			_polish_glb(inst, src_f, cslot)
+			var src_f:int=2 if kind.begins_with("rkn_") else (0 if (kind in ["scout","drone","streamer","buggy","neuro","carrier","eva_mech","alisa_hero"]) else 1)
+			_polish_glb(inst, src_f, 2 if src_f == 2 else cslot)
 			if kind in ["eva_mech", "mammoth_zhek"]:
 				var halo_t := TorusMesh.new()
 				halo_t.inner_radius = 1.28 if kind == "mammoth_zhek" else 1.05

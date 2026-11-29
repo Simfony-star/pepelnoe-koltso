@@ -46,6 +46,7 @@ const HARVESTER_RETRY := 1.0
 const HARVESTER_GIVE_UP := 20.0
 const HARVESTER_CAPACITY := 80.0
 const ORDER_FACTION := 1
+const RKN_FACTION := 2
 
 var buildings: Dictionary = {}
 var harvesters: Dictionary = {}
@@ -113,7 +114,7 @@ func setup(new_grid: Node, new_faction: int = 0, enemy_faction: int = -1, local_
 	unit_occupancy = Callable()
 	navigation_revision += 1
 	local_team = clampi(local_tm, 0, 1)
-	var foe: int = (1 - new_faction) if enemy_faction < 0 else clampi(enemy_faction, 0, 1)
+	var foe: int = (1 - new_faction) if enemy_faction < 0 else clampi(enemy_faction, 0, 2)
 	var mine_f: int = clampi(new_faction, 0, 1)
 	team_factions.assign([mine_f, foe] if local_team == 0 else [foe, mine_f])
 	faction = mine_f
@@ -171,6 +172,15 @@ func setup(new_grid: Node, new_faction: int = 0, enemy_faction: int = -1, local_
 
 
 static func building_title(kind: String, side: int = 0) -> String:
+	if side == RKN_FACTION:
+		match kind:
+			"yard": return "Цитадель РКН"
+			"generator": return "Сервер-реактор РКН"
+			"refinery": return "Коллектор-узел РКН"
+			"barracks": return "Депо Роверов РКН"
+			"factory": return "Сборочный Цех РКН"
+			"turret": return "Лазер-Цензор РКН"
+			"wall": return "Файрвол-барьер"
 	if kind == "barracks":
 		return "Хаб курьеров" if side == 0 else "Штаб дружины"
 	if DATA.has(kind):

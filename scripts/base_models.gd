@@ -97,8 +97,8 @@ static func _recolor_zoomer_mesh(mesh: Mesh) -> Mesh:
 
 
 static func _polish_glb(node: Node3D, src_faction: int = 1, color_slot: int = -1) -> void:
-	var cslot: int = src_faction if color_slot < 0 else clampi(color_slot, 0, 1)
-	var do_recolor: bool = src_faction == 0 or cslot != src_faction
+	var cslot: int = src_faction if color_slot < 0 else clampi(color_slot, 0, 2)
+	var do_recolor: bool = (src_faction != 2 and cslot != 2) and (src_faction == 0 or cslot != src_faction)
 	var queue: Array[Node] = [node]
 	while not queue.is_empty():
 		var cur: Node = queue.pop_back()
@@ -320,9 +320,10 @@ static func _group(parent:Node3D,title:String,p:Vector3)->Node3D:
 static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->Node3D:
 	var root:=Node3D.new()
 	root.name=kind.capitalize()
-	var f:=1 if faction==1 else 0
-	var cslot:int=f if color_slot<0 else clampi(color_slot,0,1)
+	var f:=clampi(faction, 0, 2)
+	var cslot:int=f if color_slot<0 else clampi(color_slot,0,2)
 	var order:=cslot==1
+	var rkn:=f==2 or cslot==2
 	var canonical:=Vector2i(2,2)
 	match kind:
 		"yard":
@@ -334,13 +335,15 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 			var glb:=_load_glb("res://assets/models/generator_%d.glb" % f, f, cslot)
 			if glb!=null: root.add_child(glb)
 			else: _generator(root,order)
-			_add_chimney_smoke(root, Vector3(0.77, 2.55, -1.08) if order else Vector3(-1.17, 2.45, -1.25), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
+			if not rkn:
+				_add_chimney_smoke(root, Vector3(0.77, 2.55, -1.08) if order else Vector3(-1.17, 2.45, -1.25), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
 		"refinery":
 			canonical=Vector2i(3,2)
 			var glb:=_load_glb("res://assets/models/refinery_%d.glb" % f, f, cslot)
 			if glb!=null: root.add_child(glb)
 			else: _refinery(root,order)
-			_add_chimney_smoke(root, Vector3(1.91, 2.00, -0.85) if order else Vector3(1.97, 2.28, -0.87), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
+			if not rkn:
+				_add_chimney_smoke(root, Vector3(1.91, 2.00, -0.85) if order else Vector3(1.97, 2.28, -0.87), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
 		"barracks":
 			var glb:=_load_glb("res://assets/models/barracks_%d.glb" % f, f, cslot)
 			if glb!=null: root.add_child(glb)
@@ -350,7 +353,8 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 			var glb:=_load_glb("res://assets/models/factory_%d.glb" % f, f, cslot)
 			if glb!=null: root.add_child(glb)
 			else: _factory(root,order)
-			_add_chimney_smoke(root, Vector3(-1.55, 3.45, -1.73) if order else Vector3(-1.35, 2.55, -1.10), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
+			if not rkn:
+				_add_chimney_smoke(root, Vector3(-1.55, 3.45, -1.73) if order else Vector3(-1.35, 2.55, -1.10), Color(0.74, 0.68, 0.60, 0.30) if order else Color(0.68, 0.66, 0.64, 0.28))
 		"turret":
 			canonical=Vector2i.ONE
 			var base_glb:=_load_glb("res://assets/models/turret_base_%d.glb" % f, f, cslot)
@@ -360,14 +364,19 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 				var head:=_group(root,"Head",Vector3(0,0.79,0))
 				head.add_child(head_glb)
 				var barrel:=_group(head,"Barrel",Vector3(0,0.25,0.13))
-				if order:
+				if rkn:
+					_beam(barrel,Vector3(-0.16,0,0),Vector3(-0.16,0.04,0.82),0.14,0.14,Color("#181c28"),"pin")
+					_beam(barrel,Vector3(0.16,0,0),Vector3(0.16,0.04,0.82),0.14,0.14,Color("#181c28"),"pin")
+					_part(barrel,"box",Vector3(0.0,0.04,0.44),Vector3(0.10,0.09,0.72),Color("#ff1a58"),Vector3.ZERO,true)
+				elif order:
 					for x:float in [-0.28,0.28]:
 						_beam(barrel,Vector3(x,0,0),Vector3(x,0.05,0.76),0.20,0.20,STEEL,"pin")
 						_beam(barrel,Vector3(x,0.04,0.59),Vector3(x,0.05,0.79),0.24,0.24,ALLOY,"pin")
 				else:
 					_beam(barrel,Vector3(-0.13,0,0),Vector3(-0.13,0.07,0.80),0.16,0.16,STEEL,"pin")
 					_box(barrel,-0.13,0.047,0.45,0.25,0.20,0.36,CHALK)
-				var beacon:=_part(root,"tube",Vector3(-0.49,0.82,0.32),Vector3(0.18,0.18,0.18),GLOW_AMBER if order else GLOW_CYAN,Vector3.ZERO,true)
+				var bcol := Color("#ff1a58") if rkn else (GLOW_AMBER if order else GLOW_CYAN)
+				var beacon:=_part(root,"tube",Vector3(-0.49,0.82,0.32),Vector3(0.18,0.18,0.18),bcol,Vector3.ZERO,true)
 				beacon.name="Beacon"
 			else:
 				if base_glb!=null: base_glb.free()
@@ -375,9 +384,14 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 				_turret(root,order)
 		"wall":
 			canonical=Vector2i.ONE
-			_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, CEMENT)
-			_box(root, 0.0, 0.52, 0.0, 1.78, 0.52, 0.56, SLATE if not order else RATION)
-			_box(root, 0.0, 0.84, 0.0, 1.80, 0.14, 0.34, CAUTION)
+			if rkn:
+				_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, Color("#151822"))
+				_box(root, 0.0, 0.54, 0.0, 1.78, 0.56, 0.48, Color("#242838"))
+				_part(root, "box", Vector3(0.0, 0.86, 0.0), Vector3(1.80, 0.14, 0.22), Color("#ff1a58"), Vector3.ZERO, true)
+			else:
+				_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, CEMENT)
+				_box(root, 0.0, 0.52, 0.0, 1.78, 0.52, 0.56, SLATE if not order else RATION)
+				_box(root, 0.0, 0.84, 0.0, 1.80, 0.14, 0.34, CAUTION)
 			for sx: float in [-0.62, 0.62]:
 				_box(root, sx, 0.48, 0.0, 0.18, 0.72, 0.72, STEEL)
 		"mine":
@@ -706,8 +720,8 @@ static func _turret(n:Node3D,order:bool)->void:
 
 
 static func harvester(faction:int, color_slot:int=-1)->Node3D:
-	var key := 1 if faction == 1 else 0
-	var cslot := key if color_slot < 0 else clampi(color_slot, 0, 1)
+	var key := clampi(faction, 0, 2)
+	var cslot := key if color_slot < 0 else clampi(color_slot, 0, 2)
 	if not _harvester_cache.has(key):
 		_harvester_cache[key] = load("res://assets/models/harvester_%d.glb" % key)
 	var scene: PackedScene = _harvester_cache[key] as PackedScene
