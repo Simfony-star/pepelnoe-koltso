@@ -108,6 +108,7 @@ func prewarm_shaders(center:Vector3)->void:
 	var sc_pw := _spawn("flash", "scorch", center + Vector3(0.5, 0.04, 0.0), COAL, false, 0.05, 0.35)
 	if sc_pw:
 		sc_pw.node.material_override = _scorch_mat()
+	var _emb_pw := _wreck_ember_mat(4)
 	var bl_pw := _spawn("flash", "scorch", center + Vector3(-0.5, 0.044, 0.0), BLOOD_DARK, false, 0.05, 0.35)
 	if bl_pw:
 		bl_pw.node.material_override = _blood_mat()
@@ -427,6 +428,21 @@ func _tread_mat(step:int, heavy:bool)->ShaderMaterial:
 	m.set_shader_parameter("heavy_track", 1.0 if heavy else 0.0)
 	m.set_shader_parameter("fade", clampf(1.0 - float(q_step) * 0.17, 0.08, 1.0))
 	surfaces[key] = m
+	return m
+
+func _wreck_ember_mat(step:int)->StandardMaterial3D:
+	var q:int=clampi(step, 0, 4)
+	var key:="wreck_ember/%d"%q
+	if surfaces.has(key):return surfaces[key]
+	var m:=StandardMaterial3D.new()
+	var t:float=float(q)/4.0
+	var col:Color=Color("#2a120a").lerp(Color("#ff6218"), t)
+	m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color=col
+	m.emission_enabled=true
+	m.emission=col
+	m.emission_energy_multiplier=0.35+t*2.15
+	surfaces[key]=m
 	return m
 
 func _surface(c:Color,lit:bool,opacity:int=12)->StandardMaterial3D:
@@ -1107,19 +1123,14 @@ func spawn_wreck(pos:Vector3,yaw:float,heavy:bool=true)->void:
 			tr.scale=Vector3(0.24,0.34,1.88)
 			tr.position=Vector3(sx,0.17,0.0)
 			root.add_child(tr)
-	var em_mat:=StandardMaterial3D.new()
-	em_mat.albedo_color=Color("#2a0e05")
-	em_mat.emission_enabled=true
-	em_mat.emission=Color("#ff5a14")
-	em_mat.emission_energy_multiplier=2.6
 	var ember:=MeshInstance3D.new()
 	ember.mesh=_mesh("box")
-	ember.material_override=em_mat
+	ember.material_override=_wreck_ember_mat(4)
 	ember.scale=Vector3(0.76,0.22,0.88) if heavy else Vector3(0.55,0.16,0.62)
 	ember.position=Vector3(0.0,0.42,0.0)
 	root.add_child(ember)
 	add_child(root)
-	wrecks.append({"node":root,"age":0.0,"life":20.0,"smoke_cd":0.1,"ember_mat":em_mat})
+	wrecks.append({"node":root,"age":0.0,"life":20.0,"smoke_cd":0.1,"ember_node":ember,"ember_step":4})
 	# Physical pop-top cook-off: blow the tank's turret off as a real RigidBody3D spinning through the air!
 	if heavy and _camera_near(pos, pos+Vector3.UP*2.0):
 		if debris.size()>=DEBRIS_LIMIT:
@@ -1209,10 +1220,14 @@ func _process(dt:float)->void:
 			wrecks.remove_at(i)
 			continue
 		if is_instance_valid(w.node):
-			var em:StandardMaterial3D=w.get("ember_mat")
-			if em!=null:
+			var enode:MeshInstance3D=w.get("ember_node")
+			if is_instance_valid(enode):
 				var heat:float=clampf(1.0-float(w.age)/12.5,0.0,1.0)
-				em.emission_energy_multiplier=heat*(1.8+0.9*sin(float(w.age)*7.5+float(i)))
+				var flick:float=clampf(heat*(0.85+0.25*sin(float(w.age)*6.5+float(i))),0.0,1.0)
+				var estep:int=clampi(int(round(flick*4.0)),0,4)
+				if estep!=int(w.get("ember_step",-1)):
+					w["ember_step"]=estep
+					enode.material_override=_wreck_ember_mat(estep)
 			if float(w.age)>float(w.life)-2.5:
 				w.node.position.y-=dt*0.35
 			elif float(w.smoke_cd)<=0.0:

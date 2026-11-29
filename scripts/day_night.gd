@@ -16,6 +16,8 @@ static var current_hour := 15.2
 
 var hour := 15.2
 var _last_sky_hour := -99.0
+var _apply_accum := 0.0
+var _is_web := OS.has_feature("web")
 var paused := false
 var underground_mode := false
 var underground_theme := ""
@@ -168,7 +170,7 @@ func setup(sun_node: DirectionalLight3D, world_env: WorldEnvironment, scenery: N
 					if (sp.ends_with("wall_decal.gdshader") or sp.ends_with("ground_decal.gdshader")) and not seen_dm.has(dm):
 						seen_dm[dm] = true
 						decal_mats.append(dm)
-	_apply(hour)
+	_apply(hour, true)
 
 
 func bind_god_rays(mat: ShaderMaterial) -> void:
@@ -215,7 +217,11 @@ func _process(delta: float) -> void:
 		return
 	if not paused:
 		hour = fposmod(hour + (24.0 / CYCLE_SECONDS) * delta, 24.0)
-	_apply(hour)
+	_apply_accum += delta
+	if _apply_accum < 0.35:
+		return
+	_apply_accum = 0.0
+	_apply(hour, false)
 
 
 func set_underground(enabled: bool, theme: String = "metro_komsomolskaya") -> void:
@@ -285,7 +291,7 @@ func apply_biome_preset(map_id: String) -> void:
 	if presets.has(map_id):
 		hour = float(presets[map_id])
 		_last_sky_hour = -99.0
-		_apply(hour)
+		_apply(hour, true)
 
 
 func trigger_golden_dawn() -> void:
@@ -294,7 +300,7 @@ func trigger_golden_dawn() -> void:
 	_rain_amount = 0.0
 	hour = 6.25
 	_last_sky_hour = -99.0
-	_apply(hour)
+	_apply(hour, true)
 
 
 func advance_phase() -> void:
@@ -305,10 +311,10 @@ func advance_phase() -> void:
 	for t: float in targets:
 		if hour < t - 0.6:
 			hour = t
-			_apply(hour)
+			_apply(hour, true)
 			return
 	hour = targets[0]
-	_apply(hour)
+	_apply(hour, true)
 
 
 func formatted_time() -> String:
@@ -370,7 +376,7 @@ func _sample(h: float) -> Dictionary:
 	}
 
 
-func _apply(h: float) -> void:
+func _apply(h: float, force_sky: bool = false) -> void:
 	var s := _sample(h)
 	var nf: float = s.night
 	current_night = nf
@@ -387,7 +393,10 @@ func _apply(h: float) -> void:
 		bounce.light_color = Color(s.amb_col).lerp(Color("#6b99e6"), 0.40)
 		bounce.light_energy = lerpf(0.28, 0.24, nf)
 
-	if sky_mat != null and absf(h - _last_sky_hour) >= 0.75:
+	# Updating ProceduralSkyMaterial triggers a synchronous cubemap radiance re-bake
+	# in gl_compatibility/WebGL2 (1-2s stall). Only re-bake on explicit preset/phase changes on Web.
+	var sky_due := force_sky or (not _is_web and absf(h - _last_sky_hour) >= 2.0)
+	if sky_mat != null and sky_due:
 		_last_sky_hour = h
 		sky_mat.sky_top_color = s.sky_top
 		sky_mat.sky_horizon_color = s.sky_hor
@@ -402,13 +411,18 @@ func _apply(h: float) -> void:
 		env.glow_intensity = clampf(float(s.glow), 0.36, 0.62)
 		env.adjustment_contrast = 1.05
 		env.adjustment_saturation = clampf(float(s.sat), 1.05, 1.13)
-		env.fog_enabled = true
-		env.fog_mode = Environment.FOG_MODE_DEPTH
-		env.fog_light_color = Color(s.sky_hor).lerp(Color(s.amb_col), 0.35)
-		env.fog_light_energy = lerpf(0.95, 0.65, nf)
-		env.fog_depth_begin = lerpf(56.0, 44.0, _rain_amount)
-		env.fog_depth_end = lerpf(162.0, 118.0, _rain_amount)
-		env.fog_density = clampf(lerpf(0.24, 0.36, nf) + _rain_amount * 0.20, 0.18, 0.58)
+		if _is_web:
+			if env.fog_enabled:
+				env.fog_enabled = false
+		else:
+			if not env.fog_enabled:
+				env.fog_enabled = true
+				env.fog_mode = Environment.FOG_MODE_DEPTH
+			env.fog_light_color = Color(s.sky_hor).lerp(Color(s.amb_col), 0.35)
+			env.fog_light_energy = lerpf(0.95, 0.65, nf)
+			env.fog_depth_begin = lerpf(56.0, 44.0, _rain_amount)
+			env.fog_depth_end = lerpf(162.0, 118.0, _rain_amount)
+			env.fog_density = clampf(lerpf(0.24, 0.36, nf) + _rain_amount * 0.20, 0.18, 0.58)
 
 	var sun_vec := Basis.from_euler(Vector3(float(s.pitch), float(s.yaw), 0.0)).z.normalized()
 	var cloud_str := lerpf(1.0, 0.16, nf) * (1.0 - _rain_amount * 0.55)

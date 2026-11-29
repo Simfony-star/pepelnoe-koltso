@@ -41,6 +41,15 @@ static var _rover_glow_cyan:StandardMaterial3D
 static var _rover_glow_red:StandardMaterial3D
 static var _rover_flag_mat:StandardMaterial3D
 static var _rover_meshes:Dictionary={}
+static var _uber_halo_meshes:Dictionary={}
+static var _uber_halo_mats:Dictionary={}
+static var _is_web:bool=OS.has_feature("web")
+
+static func prewarm_glbs(kinds:Array)->void:
+	for k in kinds:
+		var ks:String=str(k)
+		if GLB_PATHS.has(ks) and not glb_cache.has(ks):
+			glb_cache[ks]=load(GLB_PATHS[ks])
 
 class Kit:
 	var transforms:Array[Transform3D]=[]
@@ -111,16 +120,18 @@ static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void
 					smat.roughness=0.09
 					smat.metallic=0.58
 					smat.metallic_specular=0.92
-					smat.rim_enabled=true
-					smat.rim=0.28
-					smat.rim_tint=0.45
+					if not _is_web:
+						smat.rim_enabled=true
+						smat.rim=0.28
+						smat.rim_tint=0.45
 				else:
 					smat.roughness=clampf(smat.roughness*0.72,0.22,0.58)
 					smat.metallic=maxf(smat.metallic,0.38)
 					smat.metallic_specular=0.82
-					smat.rim_enabled=true
-					smat.rim=0.34
-					smat.rim_tint=0.55
+					if not _is_web:
+						smat.rim_enabled=true
+						smat.rim=0.34
+						smat.rim_tint=0.55
 
 
 static func make(kind:String,faction:int,color_slot:int=-1)->Node3D:
@@ -136,22 +147,26 @@ static func make(kind:String,faction:int,color_slot:int=-1)->Node3D:
 			var src_f:int=2 if kind.begins_with("rkn_") else (0 if (kind in ["scout","drone","streamer","buggy","neuro","carrier","eva_mech","alisa_hero"]) else 1)
 			_polish_glb(inst, src_f, 2 if src_f == 2 else cslot)
 			if kind in ["eva_mech", "mammoth_zhek"]:
-				var halo_t := TorusMesh.new()
-				halo_t.inner_radius = 1.28 if kind == "mammoth_zhek" else 1.05
-				halo_t.outer_radius = halo_t.inner_radius + 0.12
-				halo_t.rings = 24
-				halo_t.ring_segments = 6
-				var hmat := StandardMaterial3D.new()
-				var hcol := Color("#34f5d8") if kind == "eva_mech" else Color("#ffbe42")
-				hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				hmat.albedo_color = hcol
-				hmat.emission_enabled = true
-				hmat.emission = hcol
-				hmat.emission_energy_multiplier = 1.6
+				if not _uber_halo_meshes.has(kind):
+					var halo_t := TorusMesh.new()
+					halo_t.inner_radius = 1.28 if kind == "mammoth_zhek" else 1.05
+					halo_t.outer_radius = halo_t.inner_radius + 0.12
+					halo_t.rings = 24
+					halo_t.ring_segments = 6
+					_uber_halo_meshes[kind] = halo_t
+				if not _uber_halo_mats.has(kind):
+					var hmat := StandardMaterial3D.new()
+					var hcol := Color("#34f5d8") if kind == "eva_mech" else Color("#ffbe42")
+					hmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					hmat.albedo_color = hcol
+					hmat.emission_enabled = true
+					hmat.emission = hcol
+					hmat.emission_energy_multiplier = 1.6
+					_uber_halo_mats[kind] = hmat
 				var hmi := MeshInstance3D.new()
 				hmi.name = "UberHaloRing"
-				hmi.mesh = halo_t
-				hmi.material_override = hmat
+				hmi.mesh = _uber_halo_meshes[kind]
+				hmi.material_override = _uber_halo_mats[kind]
 				hmi.position = Vector3(0.0, 0.08, 0.0)
 				hmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				inst.add_child(hmi)

@@ -9,6 +9,7 @@ const CampaignData := preload("res://scripts/campaign_data.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
 const CampaignMap := preload("res://scripts/campaign_map.gd")
 const CampaignBriefing := preload("res://scripts/campaign_briefing.gd")
+const UnitModels := preload("res://scripts/unit_models.gd")
 const SYNDICATE_STEALTH: Array[String] = [
 	"res://assets/music/syndicate_stealth_1.mp3",
 	"res://assets/music/syndicate_stealth_2.mp3",
@@ -420,6 +421,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	_battle_track_idx = 0
 	menu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
 	await get_tree().process_frame
+	UnitModels.prewarm_glbs(UnitModels.GLB_PATHS.keys())
 	battlefield.add_child(game)
 	if is_instance_valid(game.sound):
 		game.sound.has_battle_music = not _battle_playlist.is_empty()

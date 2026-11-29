@@ -16,6 +16,7 @@ static var _smoke_mesh: SphereMesh
 static var _smoke_proc: Dictionary = {}
 static var _chimney_heat_mesh: PlaneMesh
 static var _slab_mesh: BoxMesh
+static var _is_web: bool = OS.has_feature("web")
 
 
 static func _remap_color(c: Color, is_linear: bool, src_faction: int, color_slot: int) -> Color:
@@ -126,9 +127,10 @@ static func _polish_glb(node: Node3D, src_faction: int = 1, color_slot: int = -1
 					smat.roughness = clampf(smat.roughness * 0.66, 0.22, 0.46)
 					smat.metallic = maxf(smat.metallic, 0.36)
 					smat.metallic_specular = 0.88
-					smat.rim_enabled = true
-					smat.rim = 0.30
-					smat.rim_tint = 0.46
+					if not _is_web:
+						smat.rim_enabled = true
+						smat.rim = 0.30
+						smat.rim_tint = 0.46
 
 
 static func _add_chimney_smoke(root: Node3D, at: Vector3, warm_tint: Color) -> void:
@@ -249,9 +251,10 @@ static func _mesh(shape:String,color:Color,luminous:bool=false)->PrimitiveMesh:
 			m.emission_energy_multiplier=GLOW_ENERGY
 		else:
 			m.metallic_specular=0.58
-			m.rim_enabled=true
-			m.rim=0.20
-			m.rim_tint=0.40
+			if not _is_web:
+				m.rim_enabled=true
+				m.rim=0.20
+				m.rim_tint=0.40
 		if not luminous and color in [CEMENT,CHALK,SLATE]:
 			_materials[color_key]=Weather.mineral(color)
 		else:

@@ -26,7 +26,9 @@ var _tgt_exp:=PackedFloat32Array()
 var _cur_vis:=PackedFloat32Array()
 var _cur_exp:=PackedFloat32Array()
 var _visual_sample_cd:=0.0
+var _blend_accum:=0.0
 var _visual_dirty:=false
+var _image:Image
 var _texture:ImageTexture
 var _material:=ShaderMaterial.new()
 var _screen:MeshInstance3D
@@ -78,8 +80,10 @@ func setup(map:Node,base:Node,army:Node)->void:
 	revision=0
 	reveal_enemy_buildings=false
 	_visual_sample_cd=0.0
+	_blend_accum=0.0
 	_visual_dirty=false
-	_texture=ImageTexture.create_from_image(Image.create_from_data(_mask_size,_mask_size,false,Image.FORMAT_RG8,_pixels))
+	_image=Image.create_from_data(_mask_size,_mask_size,false,Image.FORMAT_RG8,_pixels)
+	_texture=ImageTexture.create_from_image(_image)
 	_material.shader=MASK_SHADER
 	_material.render_priority=126
 	_material.set_shader_parameter("coverage_mask",_texture)
@@ -223,9 +227,13 @@ func _process(delta:float)->void:
 	_visual_sample_cd-=dt
 	if _visual_sample_cd<=0.0:
 		_sample_visual_targets()
-		_visual_sample_cd=0.04
+		_visual_sample_cd=0.065
 	if _visual_dirty:
-		_blend_visual(dt)
+		_blend_accum+=dt
+		if _blend_accum>=0.065:
+			var step_dt:=_blend_accum
+			_blend_accum=0.0
+			_blend_visual(step_dt)
 
 func _sample_visual_targets()->void:
 	if _mask_size<=0 or not is_instance_valid(grid) or not is_instance_valid(economy) or not is_instance_valid(combat):
@@ -369,8 +377,9 @@ func _blend_visual(dt:float)->void:
 		_visual_dirty=false
 
 func _upload_mask()->void:
-	if _texture!=null and _mask_size>0:
-		_texture.update(Image.create_from_data(_mask_size,_mask_size,false,Image.FORMAT_RG8,_pixels))
+	if _texture!=null and _image!=null and _mask_size>0:
+		_image.set_data(_mask_size,_mask_size,false,Image.FORMAT_RG8,_pixels)
+		_texture.update(_image)
 
 func _inside(c:Vector2i)->bool:
 	return c.x>=0 and c.y>=0 and c.x<_width and c.y<_width
