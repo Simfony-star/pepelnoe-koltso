@@ -10,6 +10,7 @@ const RAIN_END_S := 502.0    # ~52s shower including smooth fade in/out
 
 var rig: Node
 var paving_mat: ShaderMaterial
+var veg_wind_mats: Array[ShaderMaterial] = []
 var rain_mesh: MultiMeshInstance3D
 var rain_mat: StandardMaterial3D
 var drops: Array[Vector4] = []
@@ -18,6 +19,7 @@ var rain_amount := 0.0
 var wetness := 0.0
 var underground := false
 var forced_rain := -1.0
+var _last_wind_rain := -1.0
 var _rng := RandomNumberGenerator.new()
 
 
@@ -32,10 +34,21 @@ func apply_biome_weather(map_id: String) -> void:
 func setup(camera_rig: Node, scenery: Node3D) -> void:
 	rig = camera_rig
 	_rng.seed = 77193
+	veg_wind_mats.clear()
+	_last_wind_rain = -1.0
 	if is_instance_valid(scenery):
 		var ground := scenery.get_node_or_null("Улицы и площади") as MeshInstance3D
 		if ground != null:
 			paving_mat = ground.material_override as ShaderMaterial
+		var canopies := scenery.get_node_or_null("Canopies") as MultiMeshInstance3D
+		if canopies != null and canopies.multimesh != null and canopies.multimesh.mesh != null and canopies.multimesh.mesh.get_surface_count() > 0:
+			var cmat := canopies.multimesh.mesh.surface_get_material(0) as ShaderMaterial
+			if cmat != null:
+				veg_wind_mats.append(cmat)
+		for vname: String in ["RoadsideWeeds", "Wildflowers"]:
+			var vnode := scenery.get_node_or_null(vname) as MultiMeshInstance3D
+			if vnode != null and vnode.material_override is ShaderMaterial:
+				veg_wind_mats.append(vnode.material_override as ShaderMaterial)
 	var box := BoxMesh.new()
 	box.size = Vector3(0.035, 1.35, 0.035)
 	rain_mat = StandardMaterial3D.new()
@@ -83,6 +96,12 @@ func _process(delta: float) -> void:
 
 	if paving_mat != null:
 		paving_mat.set_shader_parameter("wetness", wetness)
+	if absf(rain_amount - _last_wind_rain) > 0.025:
+		_last_wind_rain = rain_amount
+		var ws := 1.0 + rain_amount * 0.85
+		for vm: ShaderMaterial in veg_wind_mats:
+			if vm != null:
+				vm.set_shader_parameter("wind_strength", ws)
 
 	if not is_instance_valid(rain_mesh) or not is_instance_valid(rig):
 		return

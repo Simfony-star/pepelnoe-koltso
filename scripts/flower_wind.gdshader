@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 
+uniform float wind_strength : hint_range(0.2, 2.5) = 1.0;
+
 varying vec2 f_uv;
 varying vec3 petal_col;
 varying float f_height;
@@ -11,8 +13,24 @@ void vertex() {
 	f_height = clamp(VERTEX.y * 2.6, 0.0, 1.0);
 	vec3 raw = COLOR.rgb;
 	petal_col = mix(pow((raw + vec3(0.055)) / 1.055, vec3(2.4)), raw / 12.92, lessThan(raw, vec3(0.04045)));
-	float breeze = sin(TIME * 1.85 + root.x * 0.36 + root.z * 0.29) + 0.35 * sin(TIME * 3.7 + root.x * 1.1 - root.z * 0.9);
-	VERTEX.xz += vec2(0.058, 0.028) * f_height * f_height * (0.35 + breeze);
+	vec2 wind_dir = vec2(0.84, 0.54);
+	vec2 wind_perp = vec2(-0.54, 0.84);
+	float phase = dot(root.xz, wind_dir) * 0.28;
+	float gust_env = 0.65 + 0.35 * sin(TIME * 0.82 - dot(root.xz, wind_dir) * 0.09);
+	float breeze = sin(TIME * 2.15 - phase) * 0.70 + sin(TIME * 4.10 - phase * 1.8 + root.x * 0.9 - root.z * 0.7) * 0.30;
+	float cross_w = cos(TIME * 1.65 - phase * 0.9 + root.z * 0.5);
+	float bend = f_height * f_height;
+	vec2 xz_disp = (wind_dir * (0.045 + 0.155 * breeze) + wind_perp * (0.048 * cross_w)) * gust_env * bend * wind_strength;
+	float y_disp = -0.045 * abs(breeze) * bend * wind_strength;
+	vec3 world_disp = vec3(xz_disp.x, y_disp, xz_disp.y);
+	vec3 c0 = MODEL_MATRIX[0].xyz;
+	vec3 c1 = MODEL_MATRIX[1].xyz;
+	vec3 c2 = MODEL_MATRIX[2].xyz;
+	VERTEX += vec3(
+		dot(world_disp, c0) / max(dot(c0, c0), 0.0001),
+		dot(world_disp, c1) / max(dot(c1, c1), 0.0001),
+		dot(world_disp, c2) / max(dot(c2, c2), 0.0001)
+	);
 }
 
 void fragment() {

@@ -4,6 +4,7 @@ render_mode cull_disabled, depth_draw_opaque;
 // Alpha-cutout multi-card botanical canopy shader with dappled sun translucency & gentle wind sway.
 uniform sampler2D leaf_tex : source_color, filter_linear_mipmap;
 uniform float palette_depth : hint_range(0.0, 1.0) = 0.62;
+uniform float wind_strength : hint_range(0.2, 2.5) = 1.0;
 
 varying vec3 world_pos;
 varying vec2 card_uv;
@@ -12,12 +13,30 @@ varying vec3 leaf_tone;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 inst_pos = MODEL_MATRIX[3].xyz;
 	card_uv = UV;
 	card_ao = clamp(VERTEX.y + 0.55, 0.0, 1.0);
-	float gust = sin(TIME * 1.55 + world_pos.x * 0.55 + world_pos.z * 0.72);
-	float flutter = sin(TIME * 4.4 + world_pos.x * 3.1 - world_pos.z * 2.7) * 0.34;
-	VERTEX.xz += vec2(0.022, 0.012) * (gust + flutter) * card_ao;
-	VERTEX.y += 0.008 * flutter * card_ao;
+	vec2 wind_dir = vec2(0.84, 0.54);
+	vec2 wind_perp = vec2(-0.54, 0.84);
+	float phase = dot(inst_pos.xz, wind_dir) * 0.22;
+	float gust_env = 0.65 + 0.35 * sin(TIME * 0.78 - dot(inst_pos.xz, wind_dir) * 0.08 + inst_pos.z * 0.05);
+	float sway = sin(TIME * 1.85 - phase) * 0.72 + sin(TIME * 3.10 - phase * 1.7 + inst_pos.x * 0.45) * 0.28;
+	float cross_sway = cos(TIME * 1.45 - phase * 0.8 + inst_pos.z * 0.35);
+	float flutter = sin(TIME * 4.8 + world_pos.x * 2.7 - world_pos.z * 2.3);
+	float h_weight = clamp(world_pos.y * 0.36, 0.32, 1.30);
+	float edge_weight = 0.35 + 0.65 * card_ao;
+	vec2 xz_disp = (wind_dir * (sway * 0.145 + 0.032 * flutter) + wind_perp * (cross_sway * 0.055)) * gust_env * h_weight * edge_weight * wind_strength;
+	float y_disp = (0.022 * flutter - 0.018 * abs(sway)) * h_weight * edge_weight * wind_strength;
+	vec3 world_disp = vec3(xz_disp.x, y_disp, xz_disp.y);
+	vec3 c0 = MODEL_MATRIX[0].xyz;
+	vec3 c1 = MODEL_MATRIX[1].xyz;
+	vec3 c2 = MODEL_MATRIX[2].xyz;
+	VERTEX += vec3(
+		dot(world_disp, c0) / max(dot(c0, c0), 0.0001),
+		dot(world_disp, c1) / max(dot(c1, c1), 0.0001),
+		dot(world_disp, c2) / max(dot(c2, c2), 0.0001)
+	);
+	world_pos += world_disp;
 	vec3 raw = COLOR.rgb;
 	vec3 exact = mix(pow((raw + vec3(0.055)) / 1.055, vec3(2.4)), raw / 12.92, lessThan(raw, vec3(0.04045)));
 	leaf_tone = mix(raw, exact, palette_depth);
