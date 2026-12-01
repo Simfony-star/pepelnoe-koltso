@@ -352,10 +352,10 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 			if lname == "arbat_stage":
 				_add_wall_quad(lm_st, lc + Vector3(0.0, 2.05, -0.95), Vector3(0.0, 0.0, 1.0), 2.1, 2.1, WALL_UVS["graffiti_tsoi"], 0.25)
 				lm_count += 1
-			elif lname in ["zil_hall", "mkad_warehouse", "mkad_ikea"]:
+			elif lname == "mkad_warehouse":
 				_add_wall_quad(lm_st, lc + Vector3(0.0, 2.15, float(lp.size.y) * step * 0.42), Vector3(0.0, 0.0, 1.0), 2.8, 1.85, WALL_UVS["mural_soviet"], 0.10)
 				lm_count += 1
-			elif lname in ["ostankino_studio", "city_datacenter"]:
+			elif lname == "city_datacenter":
 				_add_wall_quad(lm_st, lc + Vector3(0.0, 1.85, float(lp.size.y) * step * 0.44), Vector3(0.0, 0.0, 1.0), 2.3, 1.8, WALL_UVS["graffiti_vibe"], 0.62)
 				lm_count += 1
 	if lm_count > 0:
