@@ -473,6 +473,11 @@ func _process(dt:float)->void:
 			if is_instance_valid(leg_l) and is_instance_valid(leg_r):
 				leg_l.rotation.x=step_sin*0.56*mb
 				leg_r.rotation.x=-step_sin*0.56*mb
+			var shin_l_b:=view.get("shin_l") as Node3D
+			var shin_r_b:=view.get("shin_r") as Node3D
+			if is_instance_valid(shin_l_b) and is_instance_valid(shin_r_b):
+				shin_l_b.rotation.x=maxf(0.0, -step_sin)*0.48*mb
+				shin_r_b.rotation.x=maxf(0.0, step_sin)*0.48*mb
 			var hsw:float=maxf(0.0,float(view.get("hammer_swing",0.0))-dt*1.45)
 			view["hammer_swing"]=hsw
 			var swing_arm_x:=0.0

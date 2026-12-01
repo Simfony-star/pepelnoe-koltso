@@ -2,26 +2,18 @@ import bpy
 import bmesh
 import math
 import os
-from mathutils import Vector, Matrix, Euler
+from mathutils import Vector, Euler
 
 OUT_GLB = r"C:\Users\Simfony\Desktop\ms\assets\models\rkn_boss.glb"
 TEX_DIR = r"C:\Users\Simfony\.gemini\antigravity\brain\5b0d9c6e-7598-47c6-8093-6e9486cbdd17\scratch"
-PREVIEW_PNG = r"C:\Users\Simfony\.gemini\antigravity\brain\5b0d9c6e-7598-47c6-8093-6e9486cbdd17\rkn_boss_hq_preview.png"
-
-
-def get_texture_paths():
-    return (
-        os.path.join(TEX_DIR, "rkn_hammer_side.png"),
-        os.path.join(TEX_DIR, "rkn_emblem.png"),
-        os.path.join(TEX_DIR, "rkn_face.png"),
-    )
+ART_DIR = r"C:\Users\Simfony\.gemini\antigravity\brain\5b0d9c6e-7598-47c6-8093-6e9486cbdd17"
 
 
 def clear_scene():
     bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
-def make_mat(name, color, metallic=0.06, roughness=0.45, emit=None, emit_strength=0.0):
+def make_mat(name, color, metallic=0.12, roughness=0.38, emit=None, emit_strength=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     bsdf = m.node_tree.nodes.get("Principled BSDF")
@@ -34,7 +26,7 @@ def make_mat(name, color, metallic=0.06, roughness=0.45, emit=None, emit_strengt
     return m
 
 
-def make_tex_mat(name, img_path, metallic=0.05, roughness=0.42):
+def make_tex_mat(name, img_path, metallic=0.08, roughness=0.38, emit_strength=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -46,11 +38,13 @@ def make_tex_mat(name, img_path, metallic=0.05, roughness=0.42):
     im.pack()
     tex.image = im
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    if emit_strength > 0.0:
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = emit_strength
     return m
 
 
-def _append_loft(bm, uv_layer, rings_spec, segs, mi, pivot, cap_start=True, cap_end=True):
-    """Create one completely smooth continuous tube/loft mesh through (center, rx, ry, rot_z) rings."""
+def _append_loft(bm, rings_spec, segs, mi, pivot, cap_start=True, cap_end=True):
     piv = Vector(pivot)
     rows = []
     for cx, cy, cz, rx, ry in rings_spec:
@@ -72,14 +66,14 @@ def _append_loft(bm, uv_layer, rings_spec, segs, mi, pivot, cap_start=True, cap_
                 f.smooth = True
             except ValueError:
                 pass
-    if cap_start and len(rows) > 0:
+    if cap_start and rows:
         try:
             f = bm.faces.new(list(reversed(rows[0])))
             f.material_index = mi
             f.smooth = True
         except ValueError:
             pass
-    if cap_end and len(rows) > 0:
+    if cap_end and rows:
         try:
             f = bm.faces.new(rows[-1])
             f.material_index = mi
@@ -89,7 +83,6 @@ def _append_loft(bm, uv_layer, rings_spec, segs, mi, pivot, cap_start=True, cap_
 
 
 def _append_curve_tube(bm, pts_r, segs, mi, pivot):
-    """Completely smooth continuous 3D curved tube along arbitrary 3D points [(x,y,z,r), ...]."""
     piv = Vector(pivot)
     rows = []
     n = len(pts_r)
@@ -120,18 +113,13 @@ def _append_curve_tube(bm, pts_r, segs, mi, pivot):
                 f.smooth = True
             except ValueError:
                 pass
-    try:
-        f = bm.faces.new(list(reversed(rows[0])))
-        f.material_index = mi
-        f.smooth = True
-    except ValueError:
-        pass
-    try:
-        f = bm.faces.new(rows[-1])
-        f.material_index = mi
-        f.smooth = True
-    except ValueError:
-        pass
+    for cap in (list(reversed(rows[0])), rows[-1]):
+        try:
+            f = bm.faces.new(cap)
+            f.material_index = mi
+            f.smooth = True
+        except ValueError:
+            pass
 
 
 def make_part_mesh(name, parts, pivot=(0.0, 0.0, 0.0), parent=None):
@@ -162,10 +150,10 @@ def make_part_mesh(name, parts, pivot=(0.0, 0.0, 0.0), parent=None):
         mi = mat_index(mat)
 
         if kind == "loft":
-            _append_loft(bm_all, uv_layer, p["rings"], p.get("segs", 20), mi, pivot)
+            _append_loft(bm_all, p["rings"], p.get("segs", 20), mi, pivot)
             continue
         if kind == "tube":
-            _append_curve_tube(bm_all, p["pts"], p.get("segs", 16), mi, pivot)
+            _append_curve_tube(bm_all, p["pts"], p.get("segs", 14), mi, pivot)
             continue
 
         loc = Vector(p["loc"]) - Vector((px, py, pz))
@@ -198,17 +186,13 @@ def make_part_mesh(name, parts, pivot=(0.0, 0.0, 0.0), parent=None):
             v3 = bm.verts.new((-w * 0.5, 0.0, h * 0.5))
             bm.faces.new((v0, v1, v2, v3))
 
-        # Keep local coordinates before transform for spherical face UV projection
         local_cos = {v.index: v.co.copy() for v in bm.verts}
-
         if rot != (0.0, 0.0, 0.0):
             bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Euler(rot, 'XYZ').to_matrix(), verts=bm.verts)
         bmesh.ops.translate(bm, vec=loc, verts=bm.verts)
 
-        vmap = {}
-        for v in bm.verts:
-            vmap[v.index] = bm_all.verts.new(v.co)
-        face_uv_mode = p.get("uv_mode", "")
+        vmap = {v.index: bm_all.verts.new(v.co) for v in bm.verts}
+        uv_mode = p.get("uv_mode", "")
         for f in bm.faces:
             try:
                 nf = bm_all.faces.new([vmap[v.index] for v in f.verts])
@@ -218,18 +202,17 @@ def make_part_mesh(name, parts, pivot=(0.0, 0.0, 0.0), parent=None):
                     uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
                     for li, lp in enumerate(nf.loops):
                         lp[uv_layer].uv = uvs[li]
-                elif face_uv_mode == "face_front":
-                    # Project anime face onto front hemisphere (-Y) of the smooth sculpted head!
+                elif uv_mode == "face_front":
                     fc = sum((local_cos[v.index] for v in f.verts), Vector()) / len(f.verts)
-                    if fc.y < -0.10:
+                    if fc.y < -0.08:
                         for v_orig, lp in zip(f.verts, nf.loops):
                             c = local_cos[v_orig.index]
-                            u = 0.5 + (c.x / 0.86)
-                            v_uv = 0.52 + (c.z / 0.86)
+                            u = 0.5 + (c.x / 0.68)
+                            v_uv = 0.49 + (c.z / 0.68)
                             lp[uv_layer].uv = (max(0.01, min(0.99, u)), max(0.01, min(0.99, v_uv)))
                     else:
                         for lp in nf.loops:
-                            lp[uv_layer].uv = (0.04, 0.04)  # clean skin corner
+                            lp[uv_layer].uv = (0.03, 0.03)
             except ValueError:
                 pass
         bm.free()
@@ -243,212 +226,313 @@ def make_part_mesh(name, parts, pivot=(0.0, 0.0, 0.0), parent=None):
 
 
 def build_rkn_boss():
-    h_tex, e_tex, f_tex = get_texture_paths()
     clear_scene()
 
-    # Exact Roskomnadzor-chan palette from the reference art
-    m_coat = make_mat("RKNCoatBlue", (0.07, 0.36, 0.68), 0.10, 0.48)
-    m_coat_dk = make_mat("RKNCoatDark", (0.04, 0.19, 0.42), 0.12, 0.52)
-    m_trim = make_mat("RKNCyanTrim", (0.12, 0.62, 0.94), 0.14, 0.36, (0.12, 0.62, 0.94), 0.20)
-    m_tights = make_mat("RKNIceTights", (0.74, 0.93, 0.99), 0.06, 0.40)
-    m_boots = make_mat("RKNBoots", (0.05, 0.17, 0.36), 0.28, 0.34)
-    m_white = make_mat("RKNWhiteShirt", (0.96, 0.97, 0.99), 0.04, 0.48)
-    m_skin = make_mat("RKNSkin", (0.99, 0.91, 0.87), 0.02, 0.46)
-    m_hair = make_mat("RKNSilverHair", (0.86, 0.91, 0.95), 0.14, 0.34)
-    m_steel = make_mat("RKNSteel", (0.72, 0.76, 0.82), 0.82, 0.28)
-    m_steel_dk = make_mat("RKNSteelDark", (0.46, 0.50, 0.58), 0.85, 0.32)
+    # Exact Technical Reference Palette ("РОСКОМНАДЗОР ТЯН — ГИГАНТСКИЙ МЕХА-КАЙДЗЮ")
+    m_white = make_mat("MechaWhite", (0.93, 0.95, 0.98), metallic=0.14, roughness=0.30)
+    m_lgrey = make_mat("MechaLightGrey", (0.72, 0.76, 0.82), metallic=0.26, roughness=0.36)
+    m_dark = make_mat("MechaDarkFrame", (0.12, 0.14, 0.18), metallic=0.58, roughness=0.42)
+    m_steel = make_mat("MechaTitanium", (0.30, 0.34, 0.40), metallic=0.84, roughness=0.28)
+    m_blue = make_mat("MechaRoyalBlue", (0.08, 0.36, 0.82), metallic=0.22, roughness=0.34)
+    m_led_b = make_mat("LEDBlue", (0.14, 0.62, 1.0), metallic=0.05, roughness=0.18, emit=(0.10, 0.54, 1.0), emit_strength=3.2)
+    m_led_r = make_mat("LEDRedBan", (1.0, 0.16, 0.20), metallic=0.05, roughness=0.18, emit=(1.0, 0.14, 0.18), emit_strength=3.4)
+    m_skin = make_mat("AnimeSkin", (0.99, 0.91, 0.87), metallic=0.02, roughness=0.45)
+    m_hair = make_mat("SilverHair", (0.85, 0.89, 0.95), metallic=0.12, roughness=0.34)
 
-    m_hammer_side = make_tex_mat("RKNHammerZabaneno", h_tex, metallic=0.35, roughness=0.30)
-    m_emblem = make_tex_mat("RKNEmblem", e_tex, metallic=0.18, roughness=0.35)
-    m_face = make_tex_mat("RKNFace", f_tex, metallic=0.02, roughness=0.45)
+    m_face = make_tex_mat("MechaFace", os.path.join(TEX_DIR, "rkn_mecha_face.png"), metallic=0.02, roughness=0.44)
+    m_ban = make_tex_mat("HammerBan", os.path.join(TEX_DIR, "rkn_hammer_ban.png"), metallic=0.20, roughness=0.25, emit_strength=2.2)
+    m_nowifi = make_tex_mat("HammerNoWifi", os.path.join(TEX_DIR, "rkn_hammer_nowifi.png"), metallic=0.20, roughness=0.25, emit_strength=2.2)
+    m_emblem = make_tex_mat("RKNEmblem", os.path.join(TEX_DIR, "rkn_emblem_blue.png"), metallic=0.14, roughness=0.32)
+    m_cape_f = make_tex_mat("CapeFront", os.path.join(TEX_DIR, "rkn_cape_front.png"), metallic=0.08, roughness=0.40)
+    m_cape_b = make_tex_mat("CapeBack", os.path.join(TEX_DIR, "rkn_cape_back.png"), metallic=0.08, roughness=0.40)
 
     rig = bpy.data.objects.new("BossRig", None)
     bpy.context.collection.objects.link(rig)
 
-    # 1. PELVIS & FLARED BLUE COAT TAILS (pivot z=2.70)
+    # 1. PELVIS & HIP SERVO CORE (pivot z=2.76)
     pelvis_parts = [
-        {"kind": "loft", "segs": 22, "mat": m_tights, "rings": [
-            (0, 0, 2.40, 0.42, 0.30),
-            (0, 0, 2.68, 0.50, 0.36),
-            (0, 0, 2.92, 0.44, 0.32),
+        # Dark-titanium inner pelvic core
+        {"kind": "loft", "segs": 20, "mat": m_dark, "rings": [
+            (0, 0, 2.42, 0.34, 0.26),
+            (0, 0, 2.74, 0.44, 0.32),
+            (0, 0, 3.00, 0.36, 0.26),
         ]},
-        # Smooth flared blue coat peplum
-        {"kind": "loft", "segs": 24, "mat": m_coat, "rings": [
-            (0, 0.02, 2.58, 0.62, 0.46),
-            (0, 0.01, 2.84, 0.52, 0.38),
-            (0, 0.00, 3.12, 0.38, 0.28),
-        ]},
-        # Pointed front coat flaps with bright cyan trim
-        {"kind": "box", "loc": (-0.34, -0.34, 2.34), "size": (0.38, 0.06, 0.82), "rot": (-0.22, 0.18, 0.22), "mat": m_coat, "bevel": 0.02},
-        {"kind": "box", "loc": (0.34, -0.34, 2.34), "size": (0.38, 0.06, 0.82), "rot": (-0.22, -0.18, -0.22), "mat": m_coat, "bevel": 0.02},
-        {"kind": "box", "loc": (-0.36, -0.36, 2.30), "size": (0.09, 0.05, 0.84), "rot": (-0.22, 0.18, 0.22), "mat": m_trim},
-        {"kind": "box", "loc": (0.36, -0.36, 2.30), "size": (0.09, 0.05, 0.84), "rot": (-0.22, -0.18, -0.22), "mat": m_trim},
-        # Twin long dark-blue coattails in back
-        {"kind": "box", "loc": (-0.28, 0.36, 2.10), "size": (0.44, 0.07, 1.32), "rot": (0.20, 0.10, -0.10), "mat": m_coat_dk, "bevel": 0.02},
-        {"kind": "box", "loc": (0.28, 0.36, 2.10), "size": (0.44, 0.07, 1.32), "rot": (0.20, -0.10, 0.10), "mat": m_coat_dk, "bevel": 0.02},
+        # White segmented armored front crotch/pelvis plate + blue LED core
+        {"kind": "box", "loc": (0.0, -0.28, 2.66), "size": (0.36, 0.14, 0.50), "mat": m_white, "bevel": 0.04},
+        {"kind": "box", "loc": (0.0, -0.35, 2.76), "size": (0.10, 0.04, 0.18), "mat": m_led_b},
+        # Rear pelvic armor + spine bridge
+        {"kind": "box", "loc": (0.0, 0.28, 2.72), "size": (0.56, 0.18, 0.42), "mat": m_dark, "bevel": 0.05},
+        {"kind": "box", "loc": (0.0, 0.36, 2.76), "size": (0.10, 0.05, 0.24), "mat": m_led_b},
+        # Side hip servo drums ("Узел бедра") with glowing cobalt LED rings
+        {"kind": "cyl", "loc": (-0.42, 0.0, 2.68), "r1": 0.20, "r2": 0.20, "h": 0.18, "rot": (0, math.pi * 0.5, 0), "mat": m_lgrey},
+        {"kind": "cyl", "loc": (0.42, 0.0, 2.68), "r1": 0.20, "r2": 0.20, "h": 0.18, "rot": (0, math.pi * 0.5, 0), "mat": m_lgrey},
+        {"kind": "cyl", "loc": (-0.50, 0.0, 2.68), "r1": 0.12, "r2": 0.12, "h": 0.06, "rot": (0, math.pi * 0.5, 0), "mat": m_led_b},
+        {"kind": "cyl", "loc": (0.50, 0.0, 2.68), "r1": 0.12, "r2": 0.12, "h": 0.06, "rot": (0, math.pi * 0.5, 0), "mat": m_led_b},
     ]
-    pelvis = make_part_mesh("Pelvis", pelvis_parts, pivot=(0.0, 0.0, 2.70), parent=rig)
+    pelvis = make_part_mesh("Pelvis", pelvis_parts, pivot=(0.0, 0.0, 2.76), parent=rig)
 
-    # 2. SMOOTH SCULPTED ANIME LEGS IN ICE-BLUE TIGHTS + HIGH DARK-BLUE BOOTS (LegL, LegR)
-    for side_name, sx in (("LegL", -0.28), ("LegR", 0.28)):
+    # 2. ARTICULATED MECHA LEGS: LegL -> ShinL, LegR -> ShinR
+    for leg_name, shin_name, sx in (("LegL", "ShinL", -0.34), ("LegR", "ShinR", 0.34)):
+        s = -1.0 if sx < 0 else 1.0
         leg_parts = [
-            # Continuous smooth leg in ice-blue tights from hip down to boot top
-            {"kind": "loft", "segs": 20, "mat": m_tights, "rings": [
-                (sx, 0.02, 0.84, 0.16, 0.16),
-                (sx, 0.01, 1.15, 0.18, 0.18),
-                (sx, 0.00, 1.44, 0.18, 0.18),
-                (sx, 0.00, 1.95, 0.23, 0.23),
-                (sx, 0.00, 2.58, 0.26, 0.25),
+            # Dark-titanium inner thigh frame
+            {"kind": "loft", "segs": 18, "mat": m_dark, "rings": [
+                (sx, 0.00, 1.44, 0.17, 0.18),
+                (sx, 0.00, 1.98, 0.23, 0.24),
+                (sx, 0.00, 2.58, 0.26, 0.26),
             ]},
-            # Knee-high dark-blue boot with cyan cuff
-            {"kind": "loft", "segs": 20, "mat": m_trim, "rings": [
-                (sx, 0.02, 0.80, 0.185, 0.185),
-                (sx, 0.02, 0.90, 0.195, 0.195),
-            ]},
-            {"kind": "loft", "segs": 20, "mat": m_boots, "rings": [
-                (sx, 0.00, 0.14, 0.15, 0.17),
-                (sx, 0.02, 0.46, 0.16, 0.17),
-                (sx, 0.02, 0.81, 0.18, 0.18),
-            ]},
-            {"kind": "box", "loc": (sx, -0.13, 0.10), "size": (0.28, 0.50, 0.20), "mat": m_boots, "bevel": 0.06},
+            # Sculpted white outer & front thigh armor plates
+            {"kind": "box", "loc": (sx + s * 0.08, -0.05, 2.04), "size": (0.34, 0.44, 0.94), "rot": (0.04, -s * 0.06, 0.0), "mat": m_white, "bevel": 0.06},
+            {"kind": "box", "loc": (sx, 0.14, 2.02), "size": (0.32, 0.24, 0.84), "mat": m_lgrey, "bevel": 0.05},
+            # Glowing blue thigh vent LEDs
+            {"kind": "box", "loc": (sx + s * 0.25, -0.06, 2.04), "size": (0.04, 0.10, 0.44), "mat": m_led_b},
+            {"kind": "box", "loc": (sx, -0.27, 2.16), "size": (0.10, 0.04, 0.28), "mat": m_led_b},
         ]
-        make_part_mesh(side_name, leg_parts, pivot=(sx, 0.0, 2.58), parent=pelvis)
+        leg_obj = make_part_mesh(leg_name, leg_parts, pivot=(sx, 0.0, 2.60), parent=pelvis)
 
-    # 3. SMOOTH TAILORED ROYAL-BLUE RKN UNIFORM TORSO + WHITE FRILL COLLAR + TIE
+        shin_parts = [
+            # Mechanical double-drum knee joint ("Узел колена") with glowing blue lateral LED rings
+            {"kind": "cyl", "loc": (sx, -0.02, 1.44), "r1": 0.21, "r2": 0.21, "h": 0.40, "rot": (0, math.pi * 0.5, 0), "mat": m_dark},
+            {"kind": "cyl", "loc": (sx + s * 0.20, -0.02, 1.44), "r1": 0.12, "r2": 0.12, "h": 0.06, "rot": (0, math.pi * 0.5, 0), "mat": m_led_b},
+            # Forward pointed white knee armor cap
+            {"kind": "box", "loc": (sx, -0.24, 1.48), "size": (0.28, 0.18, 0.36), "rot": (-0.18, 0, 0), "mat": m_white, "bevel": 0.05},
+            # Flared heavy white mecha shin/calf greave widening toward ankle
+            {"kind": "loft", "segs": 18, "mat": m_white, "rings": [
+                (sx, 0.02, 0.28, 0.31, 0.34),
+                (sx, 0.04, 0.62, 0.29, 0.31),
+                (sx, 0.02, 1.02, 0.24, 0.26),
+                (sx, 0.00, 1.36, 0.21, 0.22),
+            ]},
+            # Dark-titanium inner shin mechanical accents & rear calf thrusters
+            {"kind": "box", "loc": (sx - s * 0.12, 0.02, 0.80), "size": (0.22, 0.32, 0.82), "mat": m_dark, "bevel": 0.04},
+            {"kind": "box", "loc": (sx, 0.26, 0.78), "size": (0.24, 0.18, 0.68), "mat": m_lgrey, "bevel": 0.04},
+            # Vertical glowing blue shin LED vents
+            {"kind": "box", "loc": (sx + s * 0.27, -0.04, 0.72), "size": (0.05, 0.09, 0.56), "mat": m_led_b},
+            {"kind": "box", "loc": (sx, -0.27, 0.86), "size": (0.08, 0.05, 0.36), "mat": m_led_b},
+            # Articulated heavy mecha sabaton foot ("Узел стопы")
+            {"kind": "box", "loc": (sx, -0.14, 0.13), "size": (0.44, 0.78, 0.24), "mat": m_dark, "bevel": 0.05},
+            {"kind": "box", "loc": (sx, -0.22, 0.21), "size": (0.38, 0.48, 0.22), "rot": (0.16, 0, 0), "mat": m_white, "bevel": 0.05},
+            {"kind": "box", "loc": (sx, 0.24, 0.16), "size": (0.34, 0.26, 0.28), "mat": m_lgrey, "bevel": 0.04},
+            {"kind": "box", "loc": (sx, -0.49, 0.14), "size": (0.24, 0.08, 0.10), "mat": m_led_b},
+        ]
+        make_part_mesh(shin_name, shin_parts, pivot=(sx, 0.0, 1.44), parent=leg_obj)
+
+    # 3. SPLIT WHITE MECHA COATTAIL CAPE PANELS (WingL, WingR — animated to music in combat_world.gd!)
+    for wname, sx in (("WingL", -1.0), ("WingR", 1.0)):
+        wpiv = (sx * 0.40, 0.06, 2.86)
+        wparts = [
+            # Outer side armored cape skirt panel (shows RKN diamond + РОСКОМНАДЗОР on outer face!)
+            {"kind": "box", "loc": (sx * 0.56, 0.08, 1.98), "size": (0.07, 0.76, 1.80), "rot": (0.04, -sx * 0.18, sx * 0.08), "mat": m_white, "bevel": 0.02},
+            {"kind": "plane", "loc": (sx * 0.61, 0.08, 1.98), "size": (0.72, 1.72), "rot": (0.04, -sx * 0.18, sx * math.pi * 0.5), "mat": m_cape_f, "smooth": False},
+            # Rear split cape skirt panel (shows dark heraldic crest on back face!)
+            {"kind": "box", "loc": (sx * 0.30, 0.44, 1.96), "size": (0.58, 0.07, 1.84), "rot": (0.16, sx * 0.08, -sx * 0.08), "mat": m_white, "bevel": 0.02},
+            {"kind": "plane", "loc": (sx * 0.30, 0.49, 1.96), "size": (0.54, 1.76), "rot": (-0.16, -sx * 0.08, math.pi), "mat": m_cape_b, "smooth": False},
+            # Glowing blue LED hem accent bar
+            {"kind": "box", "loc": (sx * 0.58, 0.08, 1.14), "size": (0.09, 0.68, 0.07), "rot": (0.04, -sx * 0.18, sx * 0.08), "mat": m_led_b},
+        ]
+        make_part_mesh(wname, wparts, pivot=wpiv, parent=pelvis)
+
+    # 4. SEGMENTED MECHA TORSO, CHEST ARMOR WITH BLUE RKN EMBLEM & SPINE REACTOR
     torso_parts = [
-        # Continuous tailored anime torso loft (slim waist -> sculpted chest -> neat shoulders)
-        {"kind": "loft", "segs": 24, "mat": m_coat, "rings": [
-            (0, 0.00, 3.04, 0.40, 0.29),
-            (0, 0.00, 3.36, 0.34, 0.25),
-            (0, -0.04, 3.68, 0.44, 0.33),
-            (0, -0.08, 3.92, 0.48, 0.37),
-            (0, -0.02, 4.18, 0.52, 0.30),
-            (0, 0.00, 4.34, 0.46, 0.25),
+        # Dark-titanium articulated waist & ribcage core
+        {"kind": "loft", "segs": 22, "mat": m_dark, "rings": [
+            (0, 0.00, 3.00, 0.35, 0.25),
+            (0, 0.00, 3.36, 0.31, 0.23),
+            (0, -0.02, 3.74, 0.42, 0.30),
+            (0, -0.02, 4.18, 0.50, 0.30),
+            (0, 0.00, 4.40, 0.42, 0.24),
         ]},
-        # Bright cyan front lapel stripe + 2 white double-breasted buttons
-        {"kind": "box", "loc": (0.09, -0.35, 3.48), "size": (0.12, 0.06, 0.92), "mat": m_trim, "bevel": 0.01},
-        {"kind": "sphere", "loc": (-0.18, -0.44, 3.88), "r": 0.052, "mat": m_white},
-        {"kind": "sphere", "loc": (0.06, -0.44, 3.88), "r": 0.052, "mat": m_white},
-        # White shirt V-neck + dark-blue tie + white frill collar
-        {"kind": "box", "loc": (0, -0.29, 4.14), "size": (0.32, 0.12, 0.42), "mat": m_white, "bevel": 0.02},
-        {"kind": "box", "loc": (0, -0.36, 4.08), "size": (0.10, 0.07, 0.40), "mat": m_coat_dk, "bevel": 0.01},
-        {"kind": "cyl", "loc": (0, 0, 4.42), "r1": 0.20, "r2": 0.24, "h": 0.20, "verts": 18, "mat": m_white},
-        {"kind": "cyl", "loc": (0, 0, 4.38), "r1": 0.22, "r2": 0.22, "h": 0.07, "verts": 18, "mat": m_coat_dk},
-        # Epaulettes
-        {"kind": "box", "loc": (-0.44, 0, 4.34), "size": (0.28, 0.16, 0.05), "mat": m_coat_dk},
-        {"kind": "box", "loc": (0.44, 0, 4.34), "size": (0.28, 0.16, 0.05), "mat": m_coat_dk},
+        # Glowing vertical blue abdominal/sternum LED core
+        {"kind": "box", "loc": (0.0, -0.26, 3.44), "size": (0.10, 0.06, 0.38), "mat": m_led_b},
+        # Sculpted white chest armor breastplate (heroic mecha-anime silhouette)
+        {"kind": "loft", "segs": 24, "mat": m_white, "rings": [
+            (0, -0.06, 3.62, 0.44, 0.33),
+            (0, -0.14, 3.88, 0.50, 0.41),
+            (0, -0.08, 4.16, 0.52, 0.34),
+            (0, -0.02, 4.34, 0.44, 0.26),
+        ]},
+        # Blue RKN Diamond Emblem plate cleanly inset on front chest
+        {"kind": "plane", "loc": (0.0, -0.555, 3.96), "size": (0.34, 0.34), "rot": (0.14, 0.0, 0.0), "mat": m_emblem, "smooth": False},
+        # Glowing blue collarbone & under-chest LED slits
+        {"kind": "box", "loc": (-0.24, -0.34, 4.24), "size": (0.20, 0.06, 0.06), "rot": (0, 0, 0.22), "mat": m_led_b},
+        {"kind": "box", "loc": (0.24, -0.34, 4.24), "size": (0.20, 0.06, 0.06), "rot": (0, 0, -0.22), "mat": m_led_b},
+        {"kind": "box", "loc": (0.0, -0.44, 3.64), "size": (0.24, 0.06, 0.06), "mat": m_led_b},
+        # Upper-back segmented white scapula plates & glowing blue spine LEDs ("верх спины")
+        {"kind": "box", "loc": (-0.28, 0.29, 3.96), "size": (0.36, 0.16, 0.62), "rot": (0.08, 0.12, 0.0), "mat": m_white, "bevel": 0.05},
+        {"kind": "box", "loc": (0.28, 0.29, 3.96), "size": (0.36, 0.16, 0.62), "rot": (0.08, -0.12, 0.0), "mat": m_white, "bevel": 0.05},
+        {"kind": "box", "loc": (0.0, 0.32, 3.74), "size": (0.12, 0.10, 0.88), "mat": m_dark, "bevel": 0.02},
+        {"kind": "box", "loc": (0.0, 0.38, 4.02), "size": (0.07, 0.04, 0.18), "mat": m_led_b},
+        {"kind": "box", "loc": (0.0, 0.38, 3.74), "size": (0.07, 0.04, 0.18), "mat": m_led_b},
+        {"kind": "box", "loc": (0.0, 0.38, 3.46), "size": (0.07, 0.04, 0.18), "mat": m_led_b},
+        # High armored mecha collar
+        {"kind": "cyl", "loc": (0, 0.02, 4.46), "r1": 0.26, "r2": 0.28, "h": 0.24, "verts": 20, "mat": m_dark},
+        {"kind": "box", "loc": (0, -0.24, 4.44), "size": (0.24, 0.10, 0.18), "mat": m_white, "bevel": 0.03},
+        {"kind": "box", "loc": (0, -0.30, 4.44), "size": (0.08, 0.04, 0.08), "mat": m_led_b},
     ]
-    torso = make_part_mesh("Torso", torso_parts, pivot=(0.0, 0.0, 3.04), parent=pelvis)
+    torso = make_part_mesh("Torso", torso_parts, pivot=(0.0, 0.0, 3.02), parent=pelvis)
 
-    # 4. LEFT ARM (ArmL): Smooth curved blue sleeve + RKN shoulder patch + white frill cuff + hand
-    arm_l_piv = (-0.58, 0.0, 4.22)
+    # 5. LEFT MECHA ARM (ArmL): White Pauldron + Shoulder Insignia + Heavy Gauntlet + 5-Finger Mecha Hand
+    arm_l_piv = (-0.62, 0.0, 4.26)
     arm_l_parts = [
-        {"kind": "tube", "segs": 16, "mat": m_coat, "pts": [
-            (-0.56, 0.00, 4.22, 0.17),
-            (-0.70, -0.06, 3.84, 0.15),
-            (-0.78, -0.22, 3.44, 0.14),
-            (-0.82, -0.44, 3.22, 0.15),
+        # Heavy sculpted white shoulder pauldron + blue trim + insignia panel
+        {"kind": "sphere", "loc": (-0.64, 0.0, 4.26), "r": 0.28, "scale": (1.15, 1.05, 1.00), "mat": m_white},
+        {"kind": "box", "loc": (-0.82, 0.0, 4.02), "size": (0.14, 0.44, 0.56), "rot": (0.0, 0.16, 0.0), "mat": m_white, "bevel": 0.04},
+        {"kind": "plane", "loc": (-0.91, 0.0, 4.02), "size": (0.38, 0.50), "rot": (0.0, 0.16, -math.pi * 0.5), "mat": m_cape_f, "smooth": False},
+        # Dark-titanium upper arm + elbow servo
+        {"kind": "tube", "segs": 14, "mat": m_dark, "pts": [
+            (-0.66, 0.00, 4.18, 0.16),
+            (-0.78, -0.05, 3.74, 0.14),
+            (-0.86, -0.18, 3.30, 0.15),
         ]},
-        {"kind": "plane", "loc": (-0.78, -0.03, 4.02), "size": (0.28, 0.28), "rot": (0, 0, -math.pi * 0.5), "mat": m_emblem},
-        {"kind": "cyl", "loc": (-0.83, -0.49, 3.17), "r1": 0.16, "r2": 0.15, "h": 0.16, "rot": (0.95, 0.12, 0), "verts": 16, "mat": m_trim},
-        {"kind": "cyl", "loc": (-0.84, -0.57, 3.10), "r1": 0.15, "r2": 0.15, "h": 0.12, "rot": (0.95, 0.12, 0), "verts": 16, "mat": m_white},
-        {"kind": "sphere", "loc": (-0.86, -0.68, 3.04), "r": 0.13, "mat": m_skin},
+        # Heavy white forearm gauntlet + glowing blue channel
+        {"kind": "box", "loc": (-0.87, -0.22, 3.24), "size": (0.34, 0.36, 0.68), "rot": (0.38, 0.10, 0.0), "mat": m_white, "bevel": 0.06},
+        {"kind": "box", "loc": (-1.04, -0.24, 3.24), "size": (0.05, 0.09, 0.44), "rot": (0.38, 0.10, 0.0), "mat": m_led_b},
+        # Articulated 5-finger mecha hand ("Кисть") with white backplate & blue LED fingertips
+        {"kind": "box", "loc": (-0.92, -0.44, 2.86), "size": (0.22, 0.24, 0.22), "rot": (0.40, 0.12, 0.0), "mat": m_dark, "bevel": 0.03},
+        {"kind": "box", "loc": (-0.98, -0.42, 2.88), "size": (0.12, 0.18, 0.18), "rot": (0.40, 0.12, 0.0), "mat": m_white, "bevel": 0.02},
     ]
+    for fi in range(5):
+        fy = -0.38 - fi * 0.05
+        fz = 2.66 - (0.04 if fi in (1, 2) else 0.0)
+        fx = -0.96 + (0.09 if fi == 0 else -0.02 * fi)
+        arm_l_parts.append({"kind": "box", "loc": (fx, fy, fz), "size": (0.055, 0.055, 0.22), "rot": (0.45, 0.14, 0.0), "mat": m_dark, "bevel": 0.01})
+        arm_l_parts.append({"kind": "box", "loc": (fx, fy - 0.04, fz - 0.11), "size": (0.045, 0.045, 0.05), "mat": m_led_b})
     make_part_mesh("ArmL", arm_l_parts, pivot=arm_l_piv, parent=torso)
 
-    # 5. RIGHT ARM + ICONIC GIANT STEEL BANHAMMER "ЗАБАНЕНО" (ArmR)
-    arm_r_piv = (0.58, 0.0, 4.22)
-    # Tilt Banhammer cleanly outward to the right (+Y tilt) so her face & bangs are 100% unobstructed!
-    hm_rot = (0.10, 0.36, 0.0)
+    # 6. RIGHT MECHA ARM + GIANT MECHA-KAIJU BAN-HAMMER ("БАН" + NO-WIFI) (ArmR)
+    arm_r_piv = (0.62, 0.0, 4.26)
+    # Tilted outward (+Y roll) so the giant hammer towers proudly beside her right shoulder without blocking her face!
+    hm_rot = (0.08, 0.34, 0.0)
     hm_mat = Euler(hm_rot, 'XYZ').to_matrix()
-    grip = Vector((1.02, -0.52, 3.48))
+    grip = Vector((1.06, -0.44, 3.44))
+
     def hm_pt(lx, ly, lz):
         return tuple(grip + hm_mat @ Vector((lx, ly, lz)))
 
-    arm_r_parts = [
-        {"kind": "tube", "segs": 16, "mat": m_coat, "pts": [
-            (0.56, 0.00, 4.22, 0.17),
-            (0.76, -0.10, 3.92, 0.15),
-            (0.92, -0.28, 3.66, 0.14),
-            (0.99, -0.44, 3.52, 0.15),
-        ]},
-        {"kind": "cyl", "loc": (1.00, -0.46, 3.51), "r1": 0.16, "r2": 0.15, "h": 0.16, "rot": (1.05, -0.35, 0), "verts": 16, "mat": m_trim},
-        {"kind": "cyl", "loc": (1.01, -0.50, 3.49), "r1": 0.15, "r2": 0.15, "h": 0.12, "rot": (1.05, -0.35, 0), "verts": 16, "mat": m_white},
-        {"kind": "sphere", "loc": tuple(grip), "r": 0.14, "mat": m_skin},
+    def hm_rot_local(lx, ly, lz):
+        return tuple((hm_mat @ Euler((lx, ly, lz), 'XYZ').to_matrix()).to_euler('XYZ'))
 
-        # === GIANT STEEL BANHAMMER "ЗАБАНЕНО" (exact aligned local coordinates!) ===
-        {"kind": "cyl", "loc": hm_pt(0, 0, 0.70), "r1": 0.075, "r2": 0.085, "h": 4.20, "rot": hm_rot, "verts": 14, "mat": m_steel},
-        {"kind": "sphere", "loc": hm_pt(0, 0, -1.46), "r": 0.18, "scale": (1.0, 1.0, 1.35), "rot": hm_rot, "mat": m_steel},
-        {"kind": "cyl", "loc": hm_pt(0, 0, 2.38), "r1": 0.22, "r2": 0.13, "h": 0.34, "rot": hm_rot, "verts": 14, "mat": m_steel_dk},
-        # Heavy steel hammer head (width X=2.25, depth Y=1.08, height Z=1.10)
-        {"kind": "box", "loc": hm_pt(0, 0, 2.95), "size": (2.25, 1.08, 1.10), "rot": hm_rot, "mat": m_steel, "bevel": 0.05, "smooth": False},
-        # Raised end caps on left & right of head
-        {"kind": "box", "loc": hm_pt(-1.12, 0, 2.95), "size": (0.24, 1.24, 1.26), "rot": hm_rot, "mat": m_steel_dk, "bevel": 0.04, "smooth": False},
-        {"kind": "box", "loc": hm_pt(1.12, 0, 2.95), "size": (0.24, 1.24, 1.26), "rot": hm_rot, "mat": m_steel_dk, "bevel": 0.04, "smooth": False},
-        # CRISP RED "ЗАБАНЕНО" PLATES strictly +0.02 outside front (-Y) and back (+Y) of head!
-        {"kind": "plane", "loc": hm_pt(0, -0.56, 2.95), "size": (1.96, 0.98), "rot": hm_rot, "mat": m_hammer_side, "smooth": False},
-        {"kind": "plane", "loc": hm_pt(0, 0.56, 2.95), "size": (1.96, 0.98), "rot": (hm_rot[0], -hm_rot[1], math.pi), "mat": m_hammer_side, "smooth": False},
-        # RKN Hexagonal Emblem strictly outside both striking faces!
-        {"kind": "plane", "loc": hm_pt(-1.26, 0, 2.95), "size": (0.94, 0.94), "rot": (hm_rot[0], hm_rot[1], -math.pi * 0.5), "mat": m_emblem, "smooth": False},
-        {"kind": "plane", "loc": hm_pt(1.26, 0, 2.95), "size": (0.94, 0.94), "rot": (hm_rot[0], hm_rot[1], math.pi * 0.5), "mat": m_emblem, "smooth": False},
+    arm_r_parts = [
+        {"kind": "sphere", "loc": (0.64, 0.0, 4.26), "r": 0.28, "scale": (1.15, 1.05, 1.00), "mat": m_white},
+        {"kind": "box", "loc": (0.82, 0.0, 4.02), "size": (0.14, 0.44, 0.56), "rot": (0.0, -0.16, 0.0), "mat": m_white, "bevel": 0.04},
+        {"kind": "plane", "loc": (0.91, 0.0, 4.02), "size": (0.38, 0.50), "rot": tuple((Euler((0.0, -0.16, 0.0), 'XYZ').to_matrix() @ Euler((0, 0, math.pi * 0.5), 'XYZ').to_matrix()).to_euler('XYZ')), "mat": m_cape_f, "smooth": False},
+        {"kind": "tube", "segs": 14, "mat": m_dark, "pts": [
+            (0.66, 0.00, 4.18, 0.16),
+            (0.84, -0.12, 3.84, 0.14),
+            (0.98, -0.32, 3.54, 0.15),
+        ]},
+        {"kind": "box", "loc": (0.94, -0.26, 3.62), "size": (0.34, 0.36, 0.66), "rot": (0.52, -0.26, 0.0), "mat": m_white, "bevel": 0.06},
+        {"kind": "box", "loc": (1.11, -0.26, 3.62), "size": (0.05, 0.09, 0.42), "rot": (0.52, -0.26, 0.0), "mat": m_led_b},
+        {"kind": "sphere", "loc": tuple(grip), "r": 0.18, "mat": m_dark},
+
+        # === GIANT MECHA BAN-HAMMER ("БАН" + CROSSED-OUT WI-FI + RKN BLUE EMBLEM) ===
+        {"kind": "cyl", "loc": hm_pt(0, 0, 0.62), "r1": 0.09, "r2": 0.10, "h": 4.30, "rot": hm_rot, "verts": 16, "mat": m_dark},
+        {"kind": "cyl", "loc": hm_pt(0, 0, -1.56), "r1": 0.14, "r2": 0.22, "h": 0.42, "rot": hm_rot, "verts": 16, "mat": m_steel},
+        {"kind": "sphere", "loc": hm_pt(0, 0, -1.80), "r": 0.14, "mat": m_led_b},
+        {"kind": "cyl", "loc": hm_pt(0, 0, -0.80), "r1": 0.14, "r2": 0.14, "h": 0.12, "rot": hm_rot, "verts": 16, "mat": m_led_b},
+        {"kind": "cyl", "loc": hm_pt(0, 0, 0.90), "r1": 0.14, "r2": 0.14, "h": 0.12, "rot": hm_rot, "verts": 16, "mat": m_led_b},
+        {"kind": "cyl", "loc": hm_pt(0, 0, 1.85), "r1": 0.15, "r2": 0.15, "h": 0.12, "rot": hm_rot, "verts": 16, "mat": m_led_b},
+        {"kind": "cyl", "loc": hm_pt(0, 0, 2.18), "r1": 0.28, "r2": 0.18, "h": 0.36, "rot": hm_rot, "verts": 16, "mat": m_steel},
+
+        # Heavy chamfered dark-titanium hammer body (1.44m tall so both БАН + No-WiFi fit cleanly inside!)
+        {"kind": "box", "loc": hm_pt(0, 0, 3.00), "size": (2.28, 1.24, 1.44), "rot": hm_rot, "mat": m_dark, "bevel": 0.14, "smooth": False},
+        # White mecha armor corner bumpers & upper rib
+        {"kind": "box", "loc": hm_pt(-1.08, 0, 3.00), "size": (0.30, 1.34, 1.54), "rot": hm_rot, "mat": m_white, "bevel": 0.08, "smooth": False},
+        {"kind": "box", "loc": hm_pt(1.08, 0, 3.00), "size": (0.30, 1.34, 1.54), "rot": hm_rot, "mat": m_white, "bevel": 0.08, "smooth": False},
+        {"kind": "box", "loc": hm_pt(0, 0, 3.74), "size": (1.88, 0.88, 0.14), "rot": hm_rot, "mat": m_lgrey, "bevel": 0.04, "smooth": False},
+        # Glowing crimson corner warning LED strips
+        {"kind": "box", "loc": hm_pt(-0.88, -0.62, 3.00), "size": (0.08, 0.06, 1.06), "rot": hm_rot, "mat": m_led_r},
+        {"kind": "box", "loc": hm_pt(0.88, -0.62, 3.00), "size": (0.08, 0.06, 1.06), "rot": hm_rot, "mat": m_led_r},
+        {"kind": "box", "loc": hm_pt(-0.88, 0.62, 3.00), "size": (0.08, 0.06, 1.06), "rot": hm_rot, "mat": m_led_r},
+        {"kind": "box", "loc": hm_pt(0.88, 0.62, 3.00), "size": (0.08, 0.06, 1.06), "rot": hm_rot, "mat": m_led_r},
+
+        # Glowing Crimson "БАН" LED screens cleanly centered in upper half of front (-Y) and back (+Y)
+        {"kind": "plane", "loc": hm_pt(0, -0.64, 3.24), "size": (1.56, 0.72), "rot": hm_rot_local(0, 0, 0), "mat": m_ban, "smooth": False},
+        {"kind": "plane", "loc": hm_pt(0, 0.64, 3.24), "size": (1.56, 0.72), "rot": hm_rot_local(0, 0, math.pi), "mat": m_ban, "smooth": False},
+        # Glowing Crimson Crossed-out Wi-Fi screen cleanly inset in lower half of front & back faces
+        {"kind": "plane", "loc": hm_pt(0, -0.64, 2.60), "size": (0.50, 0.50), "rot": hm_rot_local(0, 0, 0), "mat": m_nowifi, "smooth": False},
+        {"kind": "plane", "loc": hm_pt(0, 0.64, 2.60), "size": (0.50, 0.50), "rot": hm_rot_local(0, 0, math.pi), "mat": m_nowifi, "smooth": False},
+        # Crisp RKN Blue Diamond striking faces 100% FLUSH on Left (-X) & Right (+X) ends of hammer!
+        {"kind": "plane", "loc": hm_pt(-1.245, 0, 3.00), "size": (1.00, 1.00), "rot": hm_rot_local(0, 0, -math.pi * 0.5), "mat": m_emblem, "smooth": False},
+        {"kind": "plane", "loc": hm_pt(1.245, 0, 3.00), "size": (1.00, 1.00), "rot": hm_rot_local(0, 0, math.pi * 0.5), "mat": m_emblem, "smooth": False},
     ]
     make_part_mesh("ArmR", arm_r_parts, pivot=arm_r_piv, parent=torso)
 
-    # 6. SMOOTH ANIME HEAD WITH DIRECTLY UV-MAPPED FACE + SILVER BANGS + SIDE LOCKS
-    head_piv = (0.0, 0.0, 4.54)
+    # 7. HEAD + GLOWING BLUE-EYE ANIME FACE + CYBER MECHA HEADSET / ANTENNA FINS
+    head_piv = (0.0, 0.0, 4.60)
     head_parts = [
-        {"kind": "cyl", "loc": (0, 0, 4.58), "r1": 0.13, "r2": 0.12, "h": 0.26, "verts": 16, "mat": m_skin},
-        # Smooth sculpted anime head with face UV-projected directly onto its front hemisphere!
-        {"kind": "sphere", "loc": (0, -0.02, 5.02), "r": 0.50, "scale": (0.94, 0.94, 1.02), "u": 32, "v": 24, "mat": m_face, "uv_mode": "face_front"},
-        # Lush silver-white hair cap covering top & back of head
-        {"kind": "sphere", "loc": (0, 0.07, 5.12), "r": 0.53, "scale": (1.02, 1.00, 0.98), "u": 26, "v": 18, "mat": m_hair},
-        # Soft curved anime bangs across forehead
-        {"kind": "loft", "segs": 18, "mat": m_hair, "rings": [
-            (0, -0.34, 5.20, 0.44, 0.18),
-            (0, -0.30, 5.34, 0.46, 0.22),
-            (0, -0.18, 5.48, 0.42, 0.24),
+        {"kind": "cyl", "loc": (0, 0, 4.64), "r1": 0.13, "r2": 0.12, "h": 0.28, "verts": 16, "mat": m_skin},
+        # Smooth anime head with HUD-blue eyes projected onto front hemisphere
+        {"kind": "sphere", "loc": (0, -0.02, 5.06), "r": 0.48, "scale": (0.93, 0.94, 1.02), "u": 32, "v": 24, "mat": m_face, "uv_mode": "face_front"},
+        # Silver-white anime hair crown
+        {"kind": "sphere", "loc": (0, 0.06, 5.16), "r": 0.52, "scale": (1.02, 1.00, 0.98), "u": 26, "v": 18, "mat": m_hair},
+        # Sculpted layered pointed anime bangs across forehead (matches reference!)
+        {"kind": "tube", "segs": 10, "mat": m_hair, "pts": [
+            (0.0, -0.26, 5.54, 0.14), (0.0, -0.45, 5.34, 0.11), (0.0, -0.48, 5.14, 0.03),
         ]},
-        # Smooth curved cheek-framing hair locks
+        {"kind": "tube", "segs": 10, "mat": m_hair, "pts": [
+            (-0.16, -0.24, 5.52, 0.14), (-0.22, -0.42, 5.32, 0.11), (-0.20, -0.46, 5.10, 0.03),
+        ]},
+        {"kind": "tube", "segs": 10, "mat": m_hair, "pts": [
+            (0.16, -0.24, 5.52, 0.14), (0.22, -0.42, 5.32, 0.11), (0.20, -0.46, 5.10, 0.03),
+        ]},
+        {"kind": "tube", "segs": 10, "mat": m_hair, "pts": [
+            (-0.30, -0.18, 5.46, 0.13), (-0.36, -0.34, 5.24, 0.10), (-0.34, -0.38, 5.00, 0.03),
+        ]},
+        {"kind": "tube", "segs": 10, "mat": m_hair, "pts": [
+            (0.30, -0.18, 5.46, 0.13), (0.36, -0.34, 5.24, 0.10), (0.34, -0.38, 5.00, 0.03),
+        ]},
+        # Cheek-framing silver hair locks
         {"kind": "tube", "segs": 12, "mat": m_hair, "pts": [
-            (-0.42, -0.16, 5.22, 0.13),
-            (-0.48, -0.20, 4.88, 0.11),
-            (-0.44, -0.22, 4.54, 0.07),
-            (-0.36, -0.20, 4.30, 0.02),
+            (-0.40, -0.16, 5.24, 0.12), (-0.46, -0.20, 4.88, 0.10), (-0.42, -0.22, 4.50, 0.06), (-0.34, -0.20, 4.24, 0.02),
         ]},
         {"kind": "tube", "segs": 12, "mat": m_hair, "pts": [
-            (0.42, -0.16, 5.22, 0.13),
-            (0.48, -0.20, 4.88, 0.11),
-            (0.44, -0.22, 4.54, 0.07),
-            (0.36, -0.20, 4.30, 0.02),
+            (0.40, -0.16, 5.24, 0.12), (0.46, -0.20, 4.88, 0.10), (0.42, -0.22, 4.50, 0.06), (0.34, -0.20, 4.24, 0.02),
         ]},
+        # Signature Cyber Mecha Headset ("Уши / антенны"): ear pods, swept-up white horn fins & rear LED headband!
+        {"kind": "box", "loc": (0.0, 0.48, 5.16), "size": (0.78, 0.12, 0.14), "mat": m_dark, "bevel": 0.03},
+        {"kind": "box", "loc": (0.0, 0.55, 5.16), "size": (0.14, 0.05, 0.10), "mat": m_led_b},
     ]
+    for hs in (-1.0, 1.0):
+        # Dark-titanium ear pod + glowing blue LED core
+        head_parts.append({"kind": "cyl", "loc": (hs * 0.50, 0.04, 5.10), "r1": 0.16, "r2": 0.16, "h": 0.16, "rot": (0, math.pi * 0.5, 0), "mat": m_dark})
+        head_parts.append({"kind": "cyl", "loc": (hs * 0.59, 0.04, 5.10), "r1": 0.09, "r2": 0.09, "h": 0.05, "rot": (0, math.pi * 0.5, 0), "mat": m_led_b})
+        # Sleek swept-up white mecha antenna/horn fin rising above each temple
+        head_parts.append({"kind": "box", "loc": (hs * 0.54, 0.08, 5.56), "size": (0.09, 0.18, 0.86), "rot": (-0.28, hs * 0.24, 0.0), "mat": m_white, "bevel": 0.02})
+        head_parts.append({"kind": "box", "loc": (hs * 0.58, 0.06, 5.54), "size": (0.04, 0.06, 0.54), "rot": (-0.28, hs * 0.24, 0.0), "mat": m_led_b})
+        # Secondary swept-back horizontal ear winglet
+        head_parts.append({"kind": "box", "loc": (hs * 0.62, 0.20, 4.98), "size": (0.34, 0.12, 0.10), "rot": (0.0, -hs * 0.42, hs * 0.24), "mat": m_white, "bevel": 0.02})
+
     head = make_part_mesh("Head", head_parts, pivot=head_piv, parent=torso)
 
-    # 7. TWO COMPLETELY SMOOTH FLOWING SILVER-WHITE ANIME TWINTAILS (HairL, HairR)
+    # 8. LONG FLOWING SILVER-WHITE HAIR CASCADES DOWN HER BACK (HairL, HairR — matches 5-angle reference!)
     for hname, sx in (("HairL", -1.0), ("HairR", 1.0)):
-        hpiv = (sx * 0.50, 0.08, 5.22)
+        hpiv = (sx * 0.24, 0.28, 5.06)
         hparts = [
-            # Blue & white RKN hair tie cuff
-            {"kind": "cyl", "loc": (sx * 0.50, 0.08, 5.22), "r1": 0.18, "r2": 0.18, "h": 0.22, "rot": (0.2, sx * 0.9, 0.2), "verts": 16, "mat": m_trim},
-            {"kind": "cyl", "loc": (sx * 0.51, 0.08, 5.22), "r1": 0.195, "r2": 0.195, "h": 0.09, "rot": (0.2, sx * 0.9, 0.2), "verts": 16, "mat": m_white},
-            # Main lush continuous smooth S-curved silver ponytail!
-            {"kind": "tube", "segs": 18, "mat": m_hair, "pts": [
-                (sx * 0.54, 0.10, 5.22, 0.16),
-                (sx * 0.88, 0.16, 5.36, 0.25),
-                (sx * 1.24, 0.26, 5.14, 0.30),
-                (sx * 1.44, 0.34, 4.62, 0.28),
-                (sx * 1.42, 0.40, 3.96, 0.22),
-                (sx * 1.28, 0.42, 3.34, 0.15),
-                (sx * 1.08, 0.38, 2.80, 0.08),
-                (sx * 0.88, 0.32, 2.42, 0.02),
+            # Main lush cascading silver back hair lock
+            {"kind": "tube", "segs": 16, "mat": m_hair, "pts": [
+                (sx * 0.22, 0.28, 5.08, 0.24),
+                (sx * 0.34, 0.40, 4.54, 0.29),
+                (sx * 0.46, 0.48, 3.92, 0.27),
+                (sx * 0.54, 0.52, 3.30, 0.22),
+                (sx * 0.58, 0.54, 2.74, 0.14),
+                (sx * 0.54, 0.52, 2.28, 0.03),
             ]},
-            # Secondary flowing anime outer wisp strand
+            # Inner flowing center-back silver cascade
             {"kind": "tube", "segs": 14, "mat": m_hair, "pts": [
-                (sx * 1.12, 0.24, 5.10, 0.15),
-                (sx * 1.56, 0.34, 4.74, 0.16),
-                (sx * 1.78, 0.42, 4.12, 0.12),
-                (sx * 1.72, 0.44, 3.48, 0.07),
-                (sx * 1.50, 0.40, 2.98, 0.015),
+                (sx * 0.10, 0.32, 5.04, 0.20),
+                (sx * 0.16, 0.44, 4.42, 0.23),
+                (sx * 0.20, 0.52, 3.74, 0.20),
+                (sx * 0.22, 0.54, 3.08, 0.14),
+                (sx * 0.18, 0.50, 2.52, 0.03),
+            ]},
+            # Outer wind-swept silver wisp
+            {"kind": "tube", "segs": 12, "mat": m_hair, "pts": [
+                (sx * 0.42, 0.24, 4.94, 0.13),
+                (sx * 0.62, 0.34, 4.38, 0.14),
+                (sx * 0.74, 0.42, 3.76, 0.11),
+                (sx * 0.76, 0.44, 3.16, 0.06),
+                (sx * 0.68, 0.40, 2.70, 0.02),
             ]},
         ]
         make_part_mesh(hname, hparts, pivot=hpiv, parent=head)
@@ -464,38 +548,50 @@ def build_rkn_boss():
     print(f"EXPORTED {OUT_GLB} ({os.path.getsize(OUT_GLB)} bytes)")
 
 
-def render_preview():
-    bpy.ops.mesh.primitive_plane_add(size=24, location=(0, 0, 0))
-    bpy.context.active_object.data.materials.append(make_mat("Floor", (0.12, 0.14, 0.18), 0.1, 0.85))
+def render_previews():
+    bpy.ops.mesh.primitive_plane_add(size=28, location=(0, 0, 0))
+    bpy.context.active_object.data.materials.append(make_mat("Floor", (0.08, 0.10, 0.14), 0.15, 0.75))
 
-    bpy.ops.object.light_add(type='SUN', location=(4, -12, 14), rotation=(math.radians(52), 0, math.radians(18)))
-    bpy.context.active_object.data.energy = 3.2
+    bpy.ops.object.light_add(type='SUN', location=(4, -12, 14), rotation=(math.radians(48), 0, math.radians(18)))
+    bpy.context.active_object.data.energy = 3.0
     bpy.ops.object.light_add(type='AREA', location=(-6, -8, 6), rotation=(math.radians(65), 0, math.radians(-35)))
+    bpy.context.active_object.data.energy = 380
+    bpy.context.active_object.data.color = (0.76, 0.90, 1.0)
+    bpy.ops.object.light_add(type='AREA', location=(7, 8, 7), rotation=(math.radians(62), 0, math.radians(145)))
     bpy.context.active_object.data.energy = 360
-    bpy.context.active_object.data.color = (0.75, 0.92, 1.0)
-    bpy.ops.object.light_add(type='AREA', location=(7, -4, 7), rotation=(math.radians(62), 0, math.radians(55)))
-    bpy.context.active_object.data.energy = 320
-    bpy.context.active_object.data.color = (1.0, 0.90, 0.94)
-
-    bpy.ops.object.camera_add(location=(1.2, -11.4, 4.2), rotation=(math.radians(82), 0, math.radians(6)))
-    cam = bpy.context.active_object
-    cam.data.lens = 40
-    bpy.context.scene.camera = cam
+    bpy.context.active_object.data.color = (0.85, 0.92, 1.0)
 
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_EEVEE'
-    sc.render.resolution_x = 960
-    sc.render.resolution_y = 960
-    sc.render.filepath = PREVIEW_PNG
+    sc.render.resolution_x = 800
+    sc.render.resolution_y = 900
     sc.world = bpy.data.worlds.new("BossWorld")
     sc.world.use_nodes = True
     bg = sc.world.node_tree.nodes.get("Background")
     if bg:
-        bg.inputs["Color"].default_value = (0.06, 0.08, 0.13, 1.0)
-    bpy.ops.render.render(write_still=True)
-    print("BOSS_PREVIEW_RENDERED", PREVIEW_PNG)
+        bg.inputs["Color"].default_value = (0.04, 0.06, 0.10, 1.0)
+
+    target = Vector((0.35, 0.0, 3.25))
+    views = [
+        ("rkn_boss_front.png", Vector((0.35, -11.4, 3.45))),
+        ("rkn_boss_three_quarter.png", Vector((6.2, -9.6, 3.85))),
+        ("rkn_boss_back.png", Vector((-4.6, 10.6, 3.65))),
+    ]
+    bpy.ops.object.camera_add()
+    cam = bpy.context.active_object
+    cam.data.lens = 38
+    sc.camera = cam
+
+    for fname, loc in views:
+        cam.location = loc
+        direction = target - loc
+        cam.rotation_euler = direction.to_track_quat('-Z', 'Y').to_euler()
+        out_p = os.path.join(ART_DIR, fname)
+        sc.render.filepath = out_p
+        bpy.ops.render.render(write_still=True)
+        print("RENDERED", out_p)
 
 
 if __name__ == "__main__":
     build_rkn_boss()
-    render_preview()
+    render_previews()

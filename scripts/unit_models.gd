@@ -546,9 +546,9 @@ static func make_rkn_boss()->Node3D:
 		inst.name="BossMesh"
 		root.add_child(inst)
 	var halo_mat:=StandardMaterial3D.new()
-	halo_mat.albedo_color=Color("#5efce6")
+	halo_mat.albedo_color=Color("#52a8ff")
 	halo_mat.emission_enabled=true
-	halo_mat.emission=Color("#34f5d8")
+	halo_mat.emission=Color("#1e78ff")
 	halo_mat.emission_energy_multiplier=2.8
 	var outer_t:=TorusMesh.new()
 	outer_t.inner_radius=2.05
@@ -565,10 +565,10 @@ static func make_rkn_boss()->Node3D:
 	root.add_child(halo_out)
 
 	var inner_mat:=StandardMaterial3D.new()
-	inner_mat.albedo_color=Color("#ff6688")
+	inner_mat.albedo_color=Color("#ff5868")
 	inner_mat.emission_enabled=true
-	inner_mat.emission=Color("#ff3558")
-	inner_mat.emission_energy_multiplier=2.4
+	inner_mat.emission=Color("#ff2838")
+	inner_mat.emission_energy_multiplier=2.5
 	var inner_t:=TorusMesh.new()
 	inner_t.inner_radius=1.42
 	inner_t.outer_radius=1.56
@@ -587,12 +587,12 @@ static func make_rkn_boss()->Node3D:
 	monoliths.name="BossMonoliths"
 	monoliths.position=Vector3(0.0, 3.4, 0.0)
 	var slab_mat:=StandardMaterial3D.new()
-	slab_mat.albedo_color=Color("#101b2e")
+	slab_mat.albedo_color=Color("#121a2a")
 	slab_mat.metallic=0.75
 	slab_mat.roughness=0.18
 	slab_mat.emission_enabled=true
-	slab_mat.emission=Color("#1cc8b8")
-	slab_mat.emission_energy_multiplier=0.75
+	slab_mat.emission=Color("#1e78ff")
+	slab_mat.emission_energy_multiplier=0.85
 	for mi in 4:
 		var ang:=float(mi) * PI * 0.5 + PI * 0.25
 		var slab_m:=BoxMesh.new()
@@ -608,7 +608,7 @@ static func make_rkn_boss()->Node3D:
 
 	var aura:=OmniLight3D.new()
 	aura.name="BossAuraLight"
-	aura.light_color=Color("#38f2d8")
+	aura.light_color=Color("#3a8cff")
 	aura.omni_range=16.0
 	aura.light_energy=2.2
 	aura.position=Vector3(0.0, 3.6, 0.4)
