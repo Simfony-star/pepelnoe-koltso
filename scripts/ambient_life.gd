@@ -260,58 +260,56 @@ func _spawn_river_trams() -> void:
 	var step: float = float(grid.STEP)
 	var half: float = float(grid.HALF_WORLD)
 	var wz: float = 24.0 * step - half
-	var hull_mat := StandardMaterial3D.new()
-	hull_mat.albedo_color = Color("#eef2f6")
-	hull_mat.roughness = 0.25
-	var glass_mat := StandardMaterial3D.new()
-	glass_mat.albedo_color = Color("#1e5e88")
-	glass_mat.metallic = 0.72
-	glass_mat.roughness = 0.12
-	var strip_mat := StandardMaterial3D.new()
-	strip_mat.albedo_color = Color("#34f5d8")
-	strip_mat.emission_enabled = true
-	strip_mat.emission = Color("#34f5d8")
-	strip_mat.emission_energy_multiplier = 1.4
-	for ti in 2:
+	var tram_scene: PackedScene = load("res://assets/models/moscow_river_tram.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_river_tram.glb") else null
+	# Two open river basins strictly BETWEEN bridges (bridges occupy x=11..14, x=22..27, x=34..37)
+	var basins := [
+		[16.2 * step - half, 20.0 * step - half, wz - 0.6], # West basin (stops near River Pier!)
+		[29.0 * step - half, 32.4 * step - half, wz + 0.6]  # East basin (between Bagration & East bridge)
+	]
+	for ti in basins.size():
+		var b_cfg: Array = basins[ti]
 		var boat := Node3D.new()
 		boat.name = "Sinichka_%d" % ti
-		boat.position = Vector3(-half * 0.6 + float(ti) * half * 1.1, -0.58, wz + (-1.3 if ti == 0 else 1.3))
-		var hull := MeshInstance3D.new()
-		var hm := BoxMesh.new()
-		hm.size = Vector3(4.2, 0.52, 1.35)
-		hull.mesh = hm
-		hull.material_override = hull_mat
-		hull.position = Vector3(0, 0.26, 0)
-		boat.add_child(hull)
-		var cab := MeshInstance3D.new()
-		var cm := BoxMesh.new()
-		cm.size = Vector3(2.9, 0.56, 1.18)
-		cab.mesh = cm
-		cab.material_override = glass_mat
-		cab.position = Vector3(0, 0.78, 0)
-		boat.add_child(cab)
-		var strip := MeshInstance3D.new()
-		var sm := BoxMesh.new()
-		sm.size = Vector3(4.26, 0.10, 1.39)
-		strip.mesh = sm
-		strip.material_override = strip_mat
-		strip.position = Vector3(0, 0.44, 0)
-		boat.add_child(strip)
+		boat.position = Vector3((float(b_cfg[0]) + float(b_cfg[1])) * 0.5, -0.74, float(b_cfg[2]))
+		boat.set_meta("x_min", float(b_cfg[0]))
+		boat.set_meta("x_max", float(b_cfg[1]))
+		boat.set_meta("dir", 1.0 if ti == 0 else -1.0)
+		boat.set_meta("pause", 0.0)
+		if tram_scene != null:
+			var inst := tram_scene.instantiate() as Node3D
+			inst.scale = Vector3.ONE * 0.92
+			boat.add_child(inst)
 		holder.add_child(boat)
 	var scr := GDScript.new()
 	scr.source_code = """extends Node3D
 var t := 0.0
-var half_w := 44.0
 func _process(dt: float) -> void:
 	t += dt
 	for i in get_child_count():
 		var b := get_child(i) as Node3D
 		if b == null: continue
-		var dir := 1.0 if i == 0 else -1.0
-		b.position.x += dir * (2.6 + float(i) * 0.5) * dt
-		if b.position.x > half_w: b.position.x = -half_w
-		elif b.position.x < -half_w: b.position.x = half_w
-		b.position.y = -0.58 + sin(t * 2.4 + float(i) * 2.1) * 0.05
+		var xmin: float = float(b.get_meta("x_min", -14.0))
+		var xmax: float = float(b.get_meta("x_max", -8.0))
+		var dir: float = float(b.get_meta("dir", 1.0))
+		var pause: float = float(b.get_meta("pause", 0.0))
+		if pause > 0.0:
+			b.set_meta("pause", pause - dt)
+		else:
+			b.position.x += dir * 1.45 * dt
+			if b.position.x >= xmax:
+				b.position.x = xmax
+				dir = -1.0
+				b.set_meta("dir", dir)
+				b.set_meta("pause", 2.2)
+			elif b.position.x <= xmin:
+				b.position.x = xmin
+				dir = 1.0
+				b.set_meta("dir", dir)
+				b.set_meta("pause", 2.2)
+		var target_yaw := 0.0 if dir > 0.0 else PI
+		b.rotation.y = lerp_angle(b.rotation.y, target_yaw, clampf(dt * 2.8, 0.0, 1.0))
+		b.position.y = -0.74 + sin(t * 2.2 + float(i) * 1.9) * 0.04
+		b.rotation.x = sin(t * 1.7 + float(i)) * 0.03
 """
 	scr.reload()
 	holder.set_script(scr)
