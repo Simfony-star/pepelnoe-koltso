@@ -319,30 +319,40 @@ static func _spawn_sky_searchlights(parent: Node3D, grid: Node, mid: String) -> 
 		else ([Vector2(16, 15), Vector2(31, 15), Vector2(16, 30), Vector2(31, 30)] if mid == "moscow_city"
 		else [Vector2(24, 14), Vector2(14, 28), Vector2(34, 28)])
 	)
-	var beam_col := Color("#ff4c88") if mid == "kremlin_finale" else (Color("#5ef0ff") if mid == "moscow_city" else Color("#66f2a1"))
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-	mat.albedo_color = Color(beam_col.r, beam_col.g, beam_col.b, 0.14)
+	var beam_col := Color("#ff5c98") if mid == "kremlin_finale" else (Color("#5ef0ff") if mid == "moscow_city" else Color("#66f2a1"))
+	var sh := Shader.new()
+	sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_back, unshaded;
+uniform vec3 beam_color = vec3(0.35, 0.92, 1.0);
+uniform float intensity = 0.22;
+void fragment() {
+	float edge = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.4);
+	float v_fade = smoothstep(0.0, 0.08, UV.y) * pow(clamp(1.0 - UV.y, 0.0, 1.0), 1.9);
+	float a = edge * v_fade * intensity;
+	ALBEDO = beam_color * a;
+	ALPHA = a;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = sh
+	mat.set_shader_parameter("beam_color", Vector3(beam_col.r, beam_col.g, beam_col.b))
+	mat.set_shader_parameter("intensity", 0.24 if mid == "kremlin_finale" else 0.18)
 	var cone := CylinderMesh.new()
-	cone.top_radius = 2.6
-	cone.bottom_radius = 0.22
-	cone.height = 32.0
-	cone.radial_segments = 10
+	cone.top_radius = 1.9
+	cone.bottom_radius = 0.16
+	cone.height = 28.0
+	cone.radial_segments = 16
 	cone.cap_top = false
 	cone.cap_bottom = false
 	for i in spots.size():
 		var sp: Vector2 = spots[i]
 		var pivot := Node3D.new()
 		pivot.name = "Searchlight_%d" % i
-		pivot.position = Vector3(sp.x * step - half, 0.6, sp.y * step - half)
+		pivot.position = Vector3(sp.x * step - half, 0.5, sp.y * step - half)
 		var mi := MeshInstance3D.new()
 		mi.mesh = cone
 		mi.material_override = mat
-		mi.position = Vector3(0, 16.0, 0)
+		mi.position = Vector3(0, 14.0, 0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		pivot.add_child(mi)
 		holder.add_child(pivot)
