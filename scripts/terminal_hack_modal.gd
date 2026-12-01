@@ -37,6 +37,8 @@ const CAPTCHA_TILES := [
 	{"kind": "traffic", "label": "СВЕТОФОР"},
 ]
 
+const CHECKBOX_LABEL := "Я точно человек (и отличаю светофор от котика)"
+
 const IMPOSSIBLE_CHOICES := [
 	"A) 42 (по ГОСТ-74)",
 	"B) -0.000137 * Пятница",
@@ -150,7 +152,15 @@ class CircuitBoard extends Control:
 		return -1
 
 	func _checkbox_rect() -> Rect2:
-		return Rect2(Vector2((size.x - 324.0) * 0.5, 290.0), Vector2(324.0, 38.0))
+		var text_w := 345.0
+		if is_instance_valid(owner_modal):
+			var font_b: Font = owner_modal._fonts.get("body", ThemeDB.fallback_font)
+			if font_b != null:
+				text_w = maxf(text_w, font_b.get_string_size(CHECKBOX_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+		if ThemeDB.fallback_font != null:
+			text_w = maxf(text_w, ThemeDB.fallback_font.get_string_size(CHECKBOX_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
+		var box_w := clampf(text_w + 64.0, 428.0, maxf(428.0, size.x - 56.0))
+		return Rect2(Vector2((size.x - box_w) * 0.5, 290.0), Vector2(box_w, 38.0))
 
 	func _choice_rect(idx: int) -> Rect2:
 		var bw := 248.0
@@ -226,7 +236,7 @@ class CircuitBoard extends Control:
 			draw_line(sq.position + Vector2(4, 11), sq.position + Vector2(9, 17), MINT, 2.8, true)
 			draw_line(sq.position + Vector2(9, 17), sq.position + Vector2(18, 5), MINT, 2.8, true)
 		if font_b != null:
-			draw_string(font_b, cbr.position + Vector2(44, 24), "Я точно человек (и отличаю светофор от котика)", HORIZONTAL_ALIGNMENT_LEFT, cbr.size.x - 52, 12, PAPER if chk_on else MUTED)
+			draw_string(font_b, cbr.position + Vector2(44, 24), CHECKBOX_LABEL, HORIZONTAL_ALIGNMENT_LEFT, cbr.size.x - 50.0, 12, PAPER if chk_on else MUTED)
 
 		if ai_react:
 			draw_rect(Rect2(Vector2(28, 56), Vector2(size.x - 56, 224)), Color(0.08, 0.04, 0.06, 0.94))
@@ -327,7 +337,7 @@ class CircuitBoard extends Control:
 				draw_string(font_m, panel_r.position + Vector2(14, 58), "det(M_11D) * lim[t->1998] (ИПОТЕКА(t) / СТАВКА^99) = ?", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 13, PAPER)
 				draw_string(font_m, panel_r.position + Vector2(14, 86), "ХЕШ: 9F4A-7C2E-DEAD-BEEF · 4096 ПЕРЕМЕННЫХ", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 11, COPPER)
 			if font_b != null:
-				draw_string(font_b, panel_r.position + Vector2(14, 184), "ВЫЧИСЛИТЕ 7-Й КОРЕНЬ ИЗ ПЛАТЁЖКИ ЖКХ ПО КОНТУРУ КОЛЬЦЕВОЙ:", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 12, GOLD)
+				draw_string(font_b, panel_r.position + Vector2(10, 184), "ВЫЧИСЛИТЕ 7-Й КОРЕНЬ ИЗ ПЛАТЁЖКИ ЖКХ ПО КОНТУРУ КОЛЬЦЕВОЙ:", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 20, 11, GOLD)
 
 		# 4 clickable answer buttons
 		for i in IMPOSSIBLE_CHOICES.size():
@@ -530,8 +540,8 @@ func _ready() -> void:
 	_title_lbl = _label(card, "Взлом терминала", Vector2(24, 36), 532, 32, 24, PAPER, "display")
 	_sub_lbl = _label(card, "", Vector2(24, 68), 532, 20, 12, MUTED, "body")
 
-	_status_lbl = _label(card, "ЛИНИЯ: ЗАБЛОКИРОВАНА", Vector2(24, 94), 380, 20, 12, COPPER, "mono")
-	_moves_lbl = _label(card, "ХОДОВ: 0", Vector2(410, 94), 146, 20, 12, MUTED, "mono")
+	_status_lbl = _label(card, "ЛИНИЯ: ЗАБЛОКИРОВАНА", Vector2(24, 94), 396, 20, 12, COPPER, "mono")
+	_moves_lbl = _label(card, "ХОДОВ: 0", Vector2(424, 94), 132, 20, 12, MUTED, "mono")
 	_moves_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	_board = CircuitBoard.new()
@@ -643,7 +653,7 @@ func _on_left_btn() -> void:
 	elif puzzle_mode == "captcha":
 		show_hint()
 	else:
-		_set_status_msg("ИИ: Подсказок нет! Вычислите 11D-определитель в уме!", DANGER)
+		_set_status_msg("ИИ: Подсказок нет! Считай 11D-тензор в уме!", DANGER)
 
 
 func _on_mid_btn() -> void:

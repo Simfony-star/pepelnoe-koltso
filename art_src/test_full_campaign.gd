@@ -471,6 +471,9 @@ func _run_all() -> void:
 	assert(not d_z2.hack_modal_open and not d_z2.grid.blast_doors[0].open, "Cancelling puzzle modal must unlock game without opening blast door")
 	d_z2._open_terminal_hack(0)
 	assert(d_z2.terminal_hack_modal.puzzle_mode == "captcha", "Terminal 0 must use Evil-AI parody CAPTCHA")
+	var cb_r: Rect2 = d_z2.terminal_hack_modal._board._checkbox_rect()
+	var cb_tw: float = ThemeDB.fallback_font.get_string_size("Я точно человек (и отличаю светофор от котика)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	assert(cb_r.size.x - 50.0 > cb_tw, "Terminal 0 checkbox width must fit full label without clipping (avail %.1f <= text %.1f)" % [cb_r.size.x - 50.0, cb_tw])
 	d_z2.terminal_hack_modal.click_captcha_tile(4) # Cat instead of traffic light!
 	assert(not d_z2.terminal_hack_modal.submit_captcha(true) and not d_z2.grid.blast_doors[0].open, "Wrong cat CAPTCHA + unchecked box must stay locked")
 	d_z2.terminal_hack_modal.click_captcha_tile(4)
