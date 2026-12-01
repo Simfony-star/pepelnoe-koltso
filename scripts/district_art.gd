@@ -411,18 +411,38 @@ static func _street_house(a: Pieces, w: float, d: float, seed_value: int, south:
 				var wh := 0.80 if is_door else (0.64 if design == 5 else 0.54)
 				var ww := win_bw * (0.64 if is_door else 0.48)
 				var lit_win := not is_door and (i * 3 + j + seed_value) % 5 == 0
+				# Window surround + projecting sill + classical lintel cap
 				a.part("paint", Vector3(x, mid_y, front), Vector3(ww + 0.13, wh + 0.12, 0.095), trim)
+				if not is_door:
+					a.part("paint", Vector3(x, mid_y - wh * 0.52, front + s * 0.065), Vector3(ww + 0.20, 0.06, 0.15), trim.darkened(0.08))
+					a.part("paint", Vector3(x, mid_y + wh * 0.54, front + s * 0.06), Vector3(ww + 0.22, 0.075, 0.14), trim)
 				if lit_win:
 					var warm_tint := Color(1.0, 0.74, 0.36, 0.0) if (i + j) % 2 == 0 else Color(1.0, 0.85, 0.55, 0.0)
 					a.part("city_lamp", Vector3(x, mid_y - 0.015, front + s * 0.059), Vector3(ww, wh, 0.04), warm_tint)
 				else:
 					a.part("glass", Vector3(x, mid_y - 0.015, front + s * 0.059), Vector3(ww, wh, 0.04), Color("#2f4654"))
+				# Crisp inner window mullion crossbars
+				if not is_door:
+					a.part("paint", Vector3(x, mid_y - 0.015, front + s * 0.082), Vector3(0.032, wh * 0.96, 0.025), trim)
+					a.part("paint", Vector3(x, mid_y + wh * 0.08, front + s * 0.082), Vector3(ww * 0.96, 0.032, 0.025), trim)
 				if not is_door and j > 0 and ((i + j + seed_value) % 4 == 0) and s == 1:
-					a.part("paint", Vector3(x, mid_y - wh * 0.36, front + 0.12), Vector3(ww + 0.18, 0.22, 0.16), Color("#242e2c"))
+					# Sculpted Juliet balcony: stone slab + wrought-iron railing + planter box
+					a.part("paint", Vector3(x, mid_y - wh * 0.54, front + 0.16), Vector3(ww + 0.28, 0.08, 0.30), trim.darkened(0.10))
+					a.part("paint", Vector3(x, mid_y - wh * 0.30, front + 0.28), Vector3(ww + 0.24, 0.26, 0.05), Color("#20272a"))
+					a.part("paint", Vector3(x, mid_y - wh * 0.42, front + 0.22), Vector3(ww * 0.65, 0.10, 0.10), Color("#3f6e34"))
+				elif not is_door and j > 0 and ((i + j * 2 + seed_value) % 7 == 1) and s == 1:
+					# Realistic Moscow facade AC outdoor unit under window
+					a.part("paint", Vector3(x + ww * 0.52, mid_y - wh * 0.42, front + 0.10), Vector3(0.24, 0.18, 0.14), Color("#d8d6cf"))
 				elif is_door and s == 1 and design != 3:
-					a.part("paint", Vector3(x, mid_y + 0.44, front + 0.18), Vector3(ww + 0.31, 0.10, 0.43), roof, Vector3(0.13, 0, 0))
+					# Entry canopy + stone steps + warm entry lantern
+					a.part("paint", Vector3(x, mid_y + 0.44, front + 0.20), Vector3(ww + 0.34, 0.10, 0.46), roof, Vector3(0.13, 0, 0))
+					a.part("paint", Vector3(x, 0.12, front + 0.18), Vector3(ww + 0.36, 0.22, 0.38), footing)
+					a.part("city_lamp", Vector3(x + ww * 0.55, mid_y + 0.26, front + 0.08), Vector3(0.10, 0.14, 0.10), Color(1.0, 0.80, 0.42, 0.0))
 		for edge: int in [-1, 1]:
-			a.part("paint", Vector3(facade_shift + edge * (facade_span * 0.5 - 0.09), (eaves + base) * 0.5, front), Vector3(0.19, eaves - base, 0.11), trim)
+			var pil_x := facade_shift + edge * (facade_span * 0.5 - 0.09)
+			a.part("paint", Vector3(pil_x, (eaves + base) * 0.5, front), Vector3(0.19, eaves - base, 0.11), trim)
+			# Corner metal rain drainpipe running down from eaves to ground
+			a.part("round", Vector3(pil_x + edge * 0.11, (eaves + base) * 0.5, front + s * 0.06), Vector3(0.065, eaves - base + 0.15, 0.065), Color("#3a4248"))
 
 	for side: int in [-1, 1]:
 		if blank_side != 0 and side == blank_side and design in [0, 2, 3, 4]:
@@ -876,7 +896,8 @@ static func _touches_road(g: Node, cell: Vector2i) -> bool:
 
 
 static func _periphery(a: Pieces, _g: Node, half: float) -> void:
-	# Polychrome Moscow outer districts
+	# Polychrome Moscow outer districts (switches to glass skyscrapers around Moscow-City!)
+	var is_city := is_instance_valid(_g) and str(_g.map_id) == "moscow_city"
 	for side in 4:
 		for layer in 2:
 			for i in 8:
@@ -885,14 +906,24 @@ static func _periphery(a: Pieces, _g: Node, half: float) -> void:
 				var p := Vector3(along, 0, -out).rotated(Vector3.UP, side * PI * 0.5)
 				var w := a.rng.randf_range(5.5, 9.5)
 				var d := a.rng.randf_range(4.2, 6.2)
-				var height := a.rng.randf_range(3.6, 8.2) + layer * a.rng.randf_range(2.5, 7.0)
+				var height := (a.rng.randf_range(12.0, 22.0) + layer * a.rng.randf_range(4.0, 10.0)) if is_city else (a.rng.randf_range(3.6, 8.2) + layer * a.rng.randf_range(2.5, 7.0))
 				a.frame = Transform3D(Basis(Vector3.UP, side * PI * 0.5), p)
+				if is_city:
+					var c_glass: Color = [Color("#286a94"), Color("#2c8480"), Color("#b8823c"), Color("#3e5c8c")][(side + i + layer) % 4]
+					var c_neon: Color = [Color("#4fe8ff"), Color("#5effc8"), Color("#ffd27d"), Color("#78c8ff")][(side + i + layer) % 4]
+					a.part("paint", Vector3(0, height * 0.5, 0), Vector3(w * 0.86, height, d * 0.86), Color("#18222e"))
+					a.part("glass", Vector3(0, height * 0.52, 0), Vector3(w * 0.90, height * 0.92, d * 0.78), c_glass)
+					a.part("city_lamp", Vector3(0, height + 0.14, 0), Vector3(w * 0.88, 0.22, d * 0.88), c_neon)
+					a.part("paint", Vector3(0, height + 1.1, 0), Vector3(w * 0.45, 1.8, d * 0.45), Color("#1e2936"))
+					continue
 				var st: Array = MOSCOW_STYLES[(side * 3 + i + layer) % MOSCOW_STYLES.size()]
 				var wall: Color = st[0]
 				var accent: Color = st[1]
+				a.part("paint", Vector3(0, 0.45, 0), Vector3(w + 0.16, 0.9, d + 0.16), Color("#6d6862"))
 				a.part("paint", Vector3(0, height * 0.5, 0), Vector3(w, height, d), wall)
 				a.part("paint", Vector3(0, height * 0.5, d * 0.5 + 0.03), Vector3(w * 0.28, height * 0.96, 0.08), accent)
-				a.part("paint", Vector3(0, height + 0.18, 0), Vector3(w + 0.22, 0.32, d + 0.22), st[3])
+				a.part("paint", Vector3(0, height + 0.18, 0), Vector3(w + 0.28, 0.32, d + 0.28), st[2])
+				a.part("mansard", Vector3(0, height + 0.95, 0), Vector3(w * 0.94, 1.25, d * 0.94), st[3])
 				for h in range(1, floori(height), 2):
 					for j in 4:
 						if (j + h + i) % 6 == 0: continue
