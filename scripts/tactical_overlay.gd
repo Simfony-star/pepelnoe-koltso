@@ -358,7 +358,9 @@ func _draw() -> void:
 		var is_mayak: bool = mid_m == "metro_mayakovskaya"
 		var is_krem: bool = mid_m == "kremlin_finale"
 		var is_zil: bool = mid_m == "zil_factory"
-		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else ("ЭФИР" if is_ost else ("МГУ" if is_msu else ("Д-6" if is_d6 else ("ГОСТ" if is_gost else ("ЩИТ" if is_mayak else ("МАЯК" if is_krem else ("ДИСП" if is_zil else "М")))))))))
+		var is_arbat: bool = mid_m == "arbat"
+		var is_vdnh: bool = mid_m == "vdnh_park"
+		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else ("ЭФИР" if is_ost else ("МГУ" if is_msu else ("Д-6" if is_d6 else ("ГОСТ" if is_gost else ("ЩИТ" if (is_mayak or is_arbat) else ("МАЯК" if is_krem else ("ДИСП" if is_zil else ("УЗЕЛ" if is_vdnh else "М"))))))))))
 		var rate_i: int = roundi(economy.metro_income_rate()) if is_instance_valid(economy) else 5
 		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else ("%s  ВРАГ" % prefix if own >= 0 else "%s  НЕЙТР." % prefix)
 		var badge_w := 80.0 if prefix.length() >= 4 else (72.0 if prefix.length() == 3 else 64.0)

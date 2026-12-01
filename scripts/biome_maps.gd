@@ -984,7 +984,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				yaw = -PI * 0.5
 			elif grid.is_inside(mc + Vector2i(2, 0)) and grid.kind_at(mc + Vector2i(2, 0)) == TILE_ROAD:
 				yaw = PI * 0.5
-			DistrictArt.place_metro_station_at(art, grid.cell_center(mc), yaw)
+			_place_capture_structure(art, mid, grid.cell_center(mc), yaw)
 
 	# Lithium & ground props
 	for z: int in grid.CELLS:
@@ -1043,6 +1043,57 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	_spawn_biome_signs(parent, grid, mid)
 	preload("res://scripts/street_decals.gd").populate(parent, grid, "biome")
 	return lithium_lamps
+
+
+static func _place_capture_structure(art, mid: String, pos: Vector3, yaw: float) -> void:
+	art.frame = Transform3D(Basis(Vector3.UP, yaw), pos)
+	if mid == "arbat":
+		# Classic Moscow street electrical switchboard / transformer substation («ЭЛЕКТРОЩИТОВАЯ ТП-11»)
+		art.box(Vector3(0.0, 0.09, 0.0), Vector3(2.30, 0.18, 1.80), Color("#7a7e82"))
+		art.box(Vector3(0.0, 1.16, 0.0), Vector3(1.86, 1.98, 1.36), Color("#d8b24c"))
+		art.box(Vector3(0.0, 2.20, 0.0), Vector3(2.02, 0.16, 1.52), Color("#3a424a"))
+		# Armored double steel doors + high-voltage yellow hazard stripe
+		art.box(Vector3(0.0, 1.05, 0.70), Vector3(1.16, 1.48, 0.06), Color("#2b333c"))
+		art.box(Vector3(0.0, 1.58, 0.74), Vector3(1.18, 0.16, 0.03), Color("#ffd84d"))
+		art.box(Vector3(0.0, 0.42, 0.74), Vector3(1.18, 0.12, 0.03), Color("#ffd84d"))
+		# Roof ceramic high-voltage insulators
+		for ix: float in [-0.52, 0.0, 0.52]:
+			art.part("round", Vector3(ix, 2.48, -0.18), Vector3(0.16, 0.44, 0.16), Color("#cfd6dc"))
+			art.part("round", Vector3(ix, 2.72, -0.18), Vector3(0.22, 0.08, 0.22), Color("#7e8a96"))
+		# Glowing amber/cyan status meter + warm ground pool
+		art.part("city_lamp", Vector3(0.0, 1.86, 0.72), Vector3(0.62, 0.18, 0.06), Color("#ffd866"))
+		art.part("lamp_pool", Vector3(0.0, 0.05, 0.0), Vector3(4.6, 1.0, 4.6), Color("#ffd466"))
+	elif mid == "zil_factory":
+		# Industrial ZIL Dispatcher / BTI booth
+		art.box(Vector3(0.0, 0.09, 0.0), Vector3(2.35, 0.18, 1.85), Color("#6a6e74"))
+		art.box(Vector3(0.0, 0.68, 0.0), Vector3(2.05, 1.02, 1.55), Color("#7d4436"))
+		art.box(Vector3(0.0, 1.66, 0.0), Vector3(2.05, 0.96, 1.55), Color("#2b343d"))
+		art.part("glass", Vector3(0.0, 1.66, 0.80), Vector3(1.65, 0.62, 0.05), Color("#589ec2"))
+		art.box(Vector3(0.0, 2.20, 0.0), Vector3(2.22, 0.16, 1.72), Color("#38424c"))
+		art.part("city_lamp", Vector3(0.0, 2.42, 0.0), Vector3(0.32, 0.28, 0.32), Color("#ff9e38"))
+		art.part("lamp_pool", Vector3(0.0, 0.05, 0.0), Vector3(4.6, 1.0, 4.6), Color("#ffb052"))
+	elif mid == "vdnh_park":
+		# Stalinist park electrical distribution kiosk near the fountain («ЭЛЕКТРОУЗЕЛ»)
+		art.box(Vector3(0.0, 0.10, 0.0), Vector3(2.25, 0.20, 1.78), Color("#8e857a"))
+		art.box(Vector3(0.0, 1.18, 0.0), Vector3(1.88, 1.96, 1.44), Color("#dfd2b8"))
+		art.box(Vector3(0.0, 2.22, 0.0), Vector3(2.08, 0.18, 1.62), Color("#dba944"))
+		art.box(Vector3(0.0, 1.04, 0.74), Vector3(1.12, 1.44, 0.06), Color("#2a353e"))
+		art.box(Vector3(0.0, 1.54, 0.78), Vector3(1.14, 0.14, 0.03), Color("#52f2e0"))
+		art.part("city_lamp", Vector3(0.0, 1.88, 0.76), Vector3(0.66, 0.18, 0.06), Color("#52f2e0"))
+		art.part("lamp_pool", Vector3(0.0, 0.05, 0.0), Vector3(4.6, 1.0, 4.6), Color("#52f2e0"))
+	elif mid == "msu_hills":
+		# Sparrow Hills observation telemetry post («СМОТРОВАЯ МГУ»)
+		art.box(Vector3(0.0, 0.12, 0.0), Vector3(2.30, 0.24, 1.80), Color("#8a8278"))
+		art.box(Vector3(0.0, 0.92, 0.0), Vector3(1.75, 1.38, 1.38), Color("#c9bea8"))
+		art.box(Vector3(0.0, 1.66, 0.0), Vector3(1.94, 0.14, 1.56), Color("#6d6860"))
+		art.part("round", Vector3(0.0, 2.38, 0.0), Vector3(0.14, 1.35, 0.14), Color("#36424d"))
+		art.part("city_lamp", Vector3(0.0, 3.08, 0.0), Vector3(0.36, 0.24, 0.36), Color("#5effa8"))
+		art.part("lamp_pool", Vector3(0.0, 0.05, 0.0), Vector3(4.6, 1.0, 4.6), Color("#5effa8"))
+	else:
+		art.frame = Transform3D.IDENTITY
+		DistrictArt.place_metro_station_at(art, pos, yaw)
+		return
+	art.frame = Transform3D.IDENTITY
 
 
 static func _plot_center(grid: Node, plot: Rect2i) -> Vector3:

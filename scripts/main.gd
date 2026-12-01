@@ -3258,10 +3258,13 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	var is_d6_m: bool = mid_m == "metro_d6"
 	var is_gost_m: bool = mid_m == "metro_gost74"
 	var is_krem: bool = mid_m == "kremlin_finale"
+	var is_arbat: bool = mid_m == "arbat"
+	var is_zil: bool = mid_m == "zil_factory"
+	var is_vdnh: bool = mid_m == "vdnh_park"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if not mission_spec_op_mode:
-		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if (is_ost or is_msu) else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else ("ПУЛЬТ ГОСТ-74 · ШЛЮЗ ОТКРЫТ" if is_gost_m else ("МАЯК КРЕМЛЯ +5/с · СОЮЗ!" if is_krem else "МЕТРО +5/с"))))))
-		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if (is_ost or is_msu) else ("УЗЕЛ Д-6 ПОТЕРЯН" if is_d6_m else ("ПУЛЬТ ГОСТ-74 ПОТЕРЯН" if is_gost_m else ("МАЯК КРЕМЛЯ ПОТЕРЯН" if is_krem else "МЕТРО ПОТЕРЯНО"))))))
+		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if (is_ost or is_msu) else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else ("ПУЛЬТ ГОСТ-74 · ШЛЮЗ ОТКРЫТ" if is_gost_m else ("МАЯК КРЕМЛЯ +5/с · СОЮЗ!" if is_krem else ("ЭЛЕКТРОЩИТОК +5/с" if is_arbat else ("ДИСПЕТЧЕРСКАЯ +5/с" if is_zil else ("ЭЛЕКТРОУЗЕЛ +5/с" if is_vdnh else "МЕТРО +5/с")))))))))
+		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if (is_ost or is_msu) else ("УЗЕЛ Д-6 ПОТЕРЯН" if is_d6_m else ("ПУЛЬТ ГОСТ-74 ПОТЕРЯН" if is_gost_m else ("МАЯК КРЕМЛЯ ПОТЕРЯН" if is_krem else ("ЭЛЕКТРОЩИТОК ПОТЕРЯН" if is_arbat else ("ДИСПЕТЧЕРСКАЯ ПОТЕРЯНА" if is_zil else ("ЭЛЕКТРОУЗЕЛ ПОТЕРЯН" if is_vdnh else "МЕТРО ПОТЕРЯНО")))))))))
 		tactics.add_popup(pos + Vector3.UP * 1.5, pop_gain if mine else pop_lost, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if is_ost or is_msu:
 		_update_mission_timer_ui()
@@ -3313,10 +3316,16 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if mission_sabotage_mode and not pvp_mode:
 		if mine:
 			var twr_owned := _towers_owned_by_local()
-			if twr_owned >= mission_towers_total and not bool(objectives_done.get("towers_5g", false)):
+			if objectives_rows.has("towers_5g") and twr_owned >= mission_towers_total and not bool(objectives_done.get("towers_5g", false)):
 				objectives_done["towers_5g"] = true
 				economy.deliver(0, 150, pos)
-				panel.show_message("Доп. задание выполнено: обе подстанции Арбата захвачены (+150 кр.)!" if (is_instance_valid(grid) and str(grid.map_id) == "arbat") else "Доп. задание выполнено: обе вышки 5G захвачены (+150 кр.)!")
+				panel.show_message("Доп. задание выполнено: обе вышки 5G захвачены (+150 кр.)!")
+				if is_instance_valid(campaign_director):
+					campaign_director.on_metro_captured()
+			elif objectives_rows.has("metro") and not bool(objectives_done.get("metro", false)):
+				objectives_done["metro"] = true
+				economy.deliver(0, 150, pos)
+				panel.show_message("Доп. задание выполнено: электрощиток на Арбате перекрыт (+150 кр.)!")
 				if is_instance_valid(campaign_director):
 					campaign_director.on_metro_captured()
 		_refresh_objectives()
@@ -3399,7 +3408,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if mine and not pvp_mode and not objectives_done.metro:
 		objectives_done.metro = true
 		economy.deliver(0, 150, pos)
-		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else ("Задача выполнена: Терминал Д-6 отключён (+150 кр.)!" if is_d6_m else ("Задача выполнена: Маяк Красной площади захвачен (+150 кр.)!" if is_krem else "Задача выполнена: Станция метро захвачена (+150 кр.)!")))))
+		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else ("Задача выполнена: Смотровая МГУ взята (+150 кр.)!" if is_msu else ("Задача выполнена: Терминал Д-6 отключён (+150 кр.)!" if is_d6_m else ("Задача выполнена: Маяк Красной площади захвачен (+150 кр.)!" if is_krem else ("Задача выполнена: Диспетчерская ЗИЛа взята (+150 кр.)!" if is_zil else ("Задача выполнена: Электроузел у фонтана взят (+150 кр.)!" if is_vdnh else "Задача выполнена: Станция метро захвачена (+150 кр.)!"))))))))
 		if is_instance_valid(campaign_director):
 			campaign_director.on_metro_captured()
 		_refresh_objectives()

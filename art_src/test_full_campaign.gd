@@ -1121,6 +1121,10 @@ func _run_all() -> void:
 		assert(_team_unit_count(d_rm.combat, 0) >= 3, "Mission %s must spawn >= 3 starting player units" % rem_id)
 		if rem_id == "m1":
 			assert(str(rm.get("mission_type", "")) == "sabotage" and d_rm.mission_jammer_ids.size() == 3 and d_rm.economy.enemy_no_base, "M1 must be sabotage with 3 guarded Sound-Stages and enemy_no_base")
+			assert(d_rm.get_node_or_null("Scenery/District_moscow_metro") == null, "M1 Arbat must render dedicated 3D switchboard kiosks instead of subway pavilions")
+			d_rm.economy.metro_points[0].owner = 0
+			d_rm._on_metro_captured(0, 0, Vector3(d_rm.economy.metro_points[0].pos))
+			assert(bool(d_rm.objectives_done.get("metro", false)), "M1 capturing Arbat switchboard must complete 'metro' secondary objective")
 		elif rem_id == "m2":
 			assert(d_rm.economy.player_no_base and d_rm.economy.enemy_no_base and d_rm.mission_pow_mode and d_rm.mission_d6_core_id >= 0 and d_rm.d6_no_qrf, "M2 must be no-base POW rescue + Feeder Core raid without heavy QRF")
 			assert(d_rm.has_node("Scenery/FloodedCanal") and d_rm.has_node("Scenery/MetroFloorNorth") and d_rm.has_node("Scenery/MetroFloorSouth") and d_rm.has_node("Scenery/PowCage"), "M2 must expose open FloodedCanal with split floor and 3D PowCage")
