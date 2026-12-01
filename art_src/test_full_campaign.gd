@@ -801,6 +801,22 @@ func _run_all() -> void:
 			found_ally_unit = true
 	assert(found_rkn_unit, "F7 enemy must spawn dedicated RKN faction units")
 	assert(found_ally_unit and d_f7.f7_ally_building_ids.size() >= 3, "F7 must spawn active Allied Wing outpost and units")
+	# Verify Allied units are NOT controllable by player and allied buildings cannot be sold
+	d_f7._handle_army_hotkey(KEY_F2)
+	for sid_f7: int in d_f7.selected:
+		assert(not bool(d_f7.combat.units[sid_f7].get("ally", false)), "F2 must never select autonomous allied units")
+	assert(d_f7.economy.sell_building(int(d_f7.f7_ally_building_ids[0]), 0) == 0, "Player must not be able to sell allied base buildings")
+	# Verify losing the entire Allied base causes immediate defeat
+	var d_f7_ally_loss := _spawn_district(0, 2, "f7")
+	await process_frame
+	for abid_loss: int in d_f7_ally_loss.f7_ally_building_ids.duplicate():
+		if d_f7_ally_loss.economy.buildings.has(abid_loss):
+			d_f7_ally_loss.economy.remove_building(abid_loss)
+	d_f7_ally_loss._check_outcome()
+	assert(d_f7_ally_loss.match_ending and not d_f7_ally_loss.match_end_won, "Destroying the F7 Allied base must trigger immediate defeat")
+	d_f7_ally_loss.sound.silence()
+	d_f7_ally_loss.queue_free()
+	await process_frame
 	for ag_f7: Dictionary in d_f7.ambient_life.agents:
 		assert(str(ag_f7.kind) != "peace_rover", "F7 must not mix peaceful rovers with enemy RKN rovers")
 	assert(is_instance_valid(d_f7.audio_arena) and d_f7.audio_arena._spec_frames > 1000, "F7 AudioReactiveArena must load baked FFT spectrum cleanly")

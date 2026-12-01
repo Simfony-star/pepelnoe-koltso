@@ -432,11 +432,11 @@ func toggle_repair(id: int, team: int = 0) -> bool:
 
 func sell_building(id: int, team: int = 0) -> int:
 	var b: Dictionary = buildings.get(id, {})
-	if b.is_empty() or int(b.team) != team:
+	if b.is_empty() or int(b.team) != team or bool(b.get("ally", false)):
 		return 0
 	var own_count := 0
 	for other: Dictionary in buildings.values():
-		if int(other.team) == team:
+		if int(other.team) == team and not bool(other.get("ally", false)):
 			own_count += 1
 	if own_count <= 1:
 		_notify_team(team, "Нельзя продать последнее здание на базе")

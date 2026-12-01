@@ -180,7 +180,7 @@ func train_reason(kind: String, team: int=0) -> String:
 	var have := false
 	var free := false
 	for b: Dictionary in economy.buildings.values():
-		if b.team==team and b.ready and b.kind==d.facility:
+		if b.team==team and not bool(b.get("ally", false)) and b.ready and b.kind==d.facility:
 			have = true
 			var q: Dictionary = queues.get(b.id, {})
 			var q_len: int = (q.get("items", []) as Array).size()
@@ -206,7 +206,7 @@ func train(kind: String, team: int=0) -> bool:
 	var best_id := -1
 	var best_len := MAX_QUEUE + 1
 	for b: Dictionary in economy.buildings.values():
-		if b.team==team and b.ready and b.kind==d.facility:
+		if b.team==team and not bool(b.get("ally", false)) and b.ready and b.kind==d.facility:
 			var q: Dictionary = queues.get(b.id, {})
 			var q_len: int = (q.get("items", []) as Array).size()
 			if q_len < best_len:
@@ -226,7 +226,7 @@ func train(kind: String, team: int=0) -> bool:
 
 func set_rally(building_id: int, cell: Vector2i, team: int = 0) -> bool:
 	var b: Dictionary = economy.buildings.get(building_id, {})
-	if b.is_empty() or int(b.team) != team or b.kind not in ["barracks", "factory"]:
+	if b.is_empty() or int(b.team) != team or bool(b.get("ally", false)) or b.kind not in ["barracks", "factory"]:
 		return false
 	if not grid.is_inside(cell) or not grid.is_walkable(cell):
 		return false

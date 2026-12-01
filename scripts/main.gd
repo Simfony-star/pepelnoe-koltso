@@ -1240,13 +1240,16 @@ func _clear_selection() -> void:
 	pick_type = ""
 	pick_id = -1
 
+func _is_controllable_unit(u: Dictionary) -> bool:
+	return not u.is_empty() and int(u.team) == local_team and not bool(u.get("ally", false))
+
 func _select_box(rect: Rect2, extend: bool) -> void:
 	reset_route()
 	if not extend:
 		selected.clear()
 	for u: Dictionary in combat.units.values():
 		var center: Vector3 = u.pos + Vector3.UP*0.65
-		if u.team != local_team or rig.camera.is_position_behind(center):
+		if not _is_controllable_unit(u) or rig.camera.is_position_behind(center):
 			continue
 		var screen := rig.camera.unproject_position(center)
 		if rect.has_point(screen) and not panel.get_global_rect().has_point(screen) and not selected.has(u.id):
@@ -1571,9 +1574,27 @@ func _check_outcome() -> void:
 			return
 		return
 	if campaign_mission_id == "f7" and not pvp_mode:
-		if not player:
+		var player_own := false
+		for pb: Dictionary in economy.buildings.values():
+			if int(pb.team) == local_team and not bool(pb.get("ally", false)):
+				player_own = true
+				break
+		if not player_own:
 			_trigger_match_end(false)
 			return
+		if not f7_ally_building_ids.is_empty():
+			var ally_alive := false
+			for abid in f7_ally_building_ids:
+				if economy.buildings.has(abid):
+					ally_alive = true
+					break
+			if not ally_alive:
+				var ally_name := "Ордена" if faction == 0 else "Синдиката"
+				if is_instance_valid(hud):
+					hud.add_feed("База союзников (%s) уничтожена! Единый фронт пал." % ally_name, Color("#ff6e5e"), "alert")
+				_set_status("База союзников уничтожена — поражение!", Color("#ff6e5e"))
+				_trigger_match_end(false)
+				return
 		if f7_boss_phase == 0:
 			var enemy_has_yard := false
 			var enemy_has_core := false
@@ -2010,7 +2031,7 @@ func _select_circle(center: Vector2, radius: float) -> bool:
 	var r2 := radius * radius
 	var panel_rect := panel.get_global_rect() if is_instance_valid(panel) else Rect2()
 	for u: Dictionary in combat.units.values():
-		if int(u.team) != local_team:
+		if not _is_controllable_unit(u):
 			continue
 		var uid := int(u.id)
 		if selected.has(uid):
@@ -2063,7 +2084,7 @@ func _select_same_kind_on_screen(unit_kind: String) -> void:
 	var rect := get_viewport().get_visible_rect()
 	var panel_rect := panel.get_global_rect() if is_instance_valid(panel) else Rect2()
 	for u: Dictionary in combat.units.values():
-		if int(u.team) == local_team and str(u.kind) == unit_kind:
+		if _is_controllable_unit(u) and str(u.kind) == unit_kind:
 			var center: Vector3 = Vector3(u.pos) + Vector3.UP * 0.65
 			if not rig.camera.is_position_behind(center):
 				var scr := rig.camera.unproject_position(center)
@@ -2080,7 +2101,7 @@ func _find_friendly_unit_at_screen(pos: Vector2, tolerance_px: float = 38.0) -> 
 	var best: Dictionary = {}
 	var best_d := tolerance_px
 	for u: Dictionary in combat.units.values():
-		if int(u.team) != local_team:
+		if not _is_controllable_unit(u):
 			continue
 		var wp := Vector3(u.pos) + Vector3.UP * 0.65
 		if rig.camera.is_position_behind(wp):
@@ -2359,12 +2380,12 @@ func _step_f7_ally_wing(delta: float) -> void:
 	if outpost_alive:
 		f7_ally_spawn_cd -= delta
 		if f7_ally_spawn_cd <= 0.0:
-			f7_ally_spawn_cd = 55.0
-			if ally_ids.size() < 5:
+			f7_ally_spawn_cd = 42.0
+			if ally_ids.size() < 6:
 				var pair := ["craft", "barista"] if ally_f == 1 else ["neuro", "streamer"]
 				var spawned := 0
 				for pk: String in pair:
-					if ally_ids.size() + spawned >= 5:
+					if ally_ids.size() + spawned >= 6:
 						break
 					var sc: Vector2i = combat._nearest_free_cell(spawn_origin + Vector2i(spawned * 2, 0))
 					if grid.is_walkable(sc):
@@ -2376,15 +2397,13 @@ func _step_f7_ally_wing(delta: float) -> void:
 				if spawned > 0 and is_instance_valid(hud):
 					var who := "Орден" if ally_f == 1 else "Синдикат"
 					hud.add_feed("Союзник (%s) вывел подкрепление на фланг!" % who, Color("#4ef2a1"), "info")
-	# Autonomous Allied Wing tactics (only commands idle allied units not selected by player)
+	# Autonomous Allied Wing tactics (allies act independently and are never player-controlled)
 	f7_ally_think_cd -= delta
 	if f7_ally_think_cd > 0.0 or ally_ids.is_empty():
 		return
-	f7_ally_think_cd = 4.2
+	f7_ally_think_cd = 3.5
 	var idle_allies: Array[int] = []
 	for aid in ally_ids:
-		if selected.has(aid):
-			continue
 		var au: Dictionary = combat.units[aid]
 		if str(au.order) == "guard" and str(au.job) == "idle":
 			# Allied engineers stay back and repair damaged friendly buildings/vehicles instead of charging
@@ -2409,12 +2428,19 @@ func _step_f7_ally_wing(delta: float) -> void:
 	if idle_allies.is_empty():
 		return
 	var goal_cell := Vector2i(-1, -1)
-	# 1. Defend player/ally base if RKN units are close
+	# 1. Defend allied base first if RKN units are close
 	var home_pos := grid.cell_center(f7_ally_anchor)
 	for eu: Dictionary in combat.units.values():
-		if int(eu.team) != local_team and Vector3(eu.pos).distance_to(home_pos) < 22.0:
+		if int(eu.team) != local_team and Vector3(eu.pos).distance_to(home_pos) < 26.0:
 			goal_cell = grid.world_to_cell(Vector3(eu.pos))
 			break
+	# 1b. Help defend player base if enemy breaks into it
+	if goal_cell.x < 0:
+		var player_home: Vector3 = grid.cell_center(grid.spawn_cell_for(local_team, faction) if grid.has_method("spawn_cell_for") else DistrictGrid.SPAWN_CELLS[local_team])
+		for eu: Dictionary in combat.units.values():
+			if int(eu.team) != local_team and Vector3(eu.pos).distance_to(player_home) < 18.0:
+				goal_cell = grid.world_to_cell(Vector3(eu.pos))
+				break
 	# 2. Attack F7 boss directly in Phase 2
 	if goal_cell.x < 0 and f7_boss_phase == 1 and combat.units.has(f7_boss_id):
 		goal_cell = grid.world_to_cell(Vector3(combat.units[f7_boss_id].pos))
@@ -2509,7 +2535,7 @@ func _inspect(hit: Dictionary, extend: bool) -> void:
 	if actor.is_empty() or not fog.entity_visible(kind,id):
 		return
 	reset_route()
-	if kind == "unit" and actor.team == local_team:
+	if kind == "unit" and _is_controllable_unit(actor):
 		var now := Time.get_ticks_msec()
 		var double_click := _last_unit_click_id == id and (now - _last_unit_click_ms) < 400
 		_last_unit_click_id = id
@@ -2519,7 +2545,7 @@ func _inspect(hit: Dictionary, extend: bool) -> void:
 				selected.clear()
 			var rect := get_viewport().get_visible_rect()
 			for u: Dictionary in combat.units.values():
-				if u.team == local_team and u.kind == actor.kind:
+				if _is_controllable_unit(u) and u.kind == actor.kind:
 					var center: Vector3 = Vector3(u.pos) + Vector3.UP * 0.65
 					if not rig.camera.is_position_behind(center):
 						var scr := rig.camera.unproject_position(center)
@@ -2553,7 +2579,9 @@ func _inspect(hit: Dictionary, extend: bool) -> void:
 		_clear_selection()
 		pick_type = kind
 		pick_id = id
-		if kind == "harvester" and actor.get("team", 0) == local_team:
+		if bool(actor.get("ally", false)):
+			status.text = "Союзный отряд · действует самостоятельно" if kind == "unit" else "Союзная база · защищайте её от РКН!"
+		elif kind == "harvester" and actor.get("team", 0) == local_team:
 			var now_h := Time.get_ticks_msec()
 			if now_h - _last_bark_ms >= 10000:
 				_last_bark_ms = now_h
@@ -2804,7 +2832,7 @@ func _handle_army_hotkey(key: int) -> void:
 	var rect := get_viewport().get_visible_rect()
 	selected.clear()
 	for u: Dictionary in combat.units.values():
-		if int(u.team) != local_team: continue
+		if not _is_controllable_unit(u): continue
 		if key == KEY_F1:
 			var center := Vector3(u.pos) + Vector3.UP * 0.65
 			if rig.camera.is_position_behind(center): continue
@@ -3269,12 +3297,12 @@ func _on_hud_group(num: int, focus_cam: bool) -> void:
 
 func _on_hud_unit(uid: int, filter_kind: bool) -> void:
 	var u: Dictionary = combat.units.get(uid, {})
-	if u.is_empty() or int(u.team) != local_team:
+	if not _is_controllable_unit(u):
 		return
 	if filter_kind:
 		selected.clear()
 		for other: Dictionary in combat.units.values():
-			if int(other.team) == local_team and str(other.kind) == str(u.kind):
+			if _is_controllable_unit(other) and str(other.kind) == str(u.kind):
 				selected.append(int(other.id))
 	else:
 		if selected.size() == 1 and int(selected[0]) == uid:
