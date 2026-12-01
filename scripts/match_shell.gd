@@ -236,7 +236,8 @@ func start_campaign_mission(mid: String) -> void:
 	if m.is_empty() or not bool(m.get("playable", false)):
 		return
 	campaign_mission_id = mid
-	var side := clampi(int(CampaignStore.load_progress().get("last_faction", 0)), 0, 1) if int(m.faction) == 2 else int(m.faction)
+	var chosen_f7: int = campaign_map.f7_faction if is_instance_valid(campaign_map) else int(CampaignStore.load_progress().get("last_faction", 0))
+	var side := clampi(chosen_f7, 0, 1) if int(m.faction) == 2 else int(m.faction)
 	CampaignStore.set_last(side, mid)
 	if is_instance_valid(campaign_map):
 		campaign_map.hide()

@@ -38,6 +38,7 @@ var count_lbl: Label
 var filter_buttons: Array[Button] = []
 
 var selected_id := "z1"
+var f7_faction := 0
 var hovered_id := ""
 var line_filter := -1 # -1 = all, 0 = blue, 1 = red
 var progress: Dictionary = {}
@@ -808,14 +809,16 @@ func _rebuild_dossier() -> void:
 		dossier_panel.add_child(s_icon)
 		row_y += row_h + 3.0
 
-	# CO Cast portrait strip
-	var cast_y: float = maxf(438.0, row_y + 6.0)
+	# CO Cast portrait strip (leave room for F7 faction selector bar when F7 is unlocked)
+	var show_f7_picker: bool = (selected_id == "f7" and playable and unlocked)
+	var cast_y: float = maxf(418.0 if show_f7_picker else 438.0, row_y + 4.0)
 	var cast_hdr := _make_label(dossier_panel, "КОМАНДИРЫ В ЭФИРЕ", Vector2(18, cast_y), Vector2(392, 16), 10, MUTED, "mono")
 	cast_hdr.name = "CastHeader"
 	var cast_hdr_h: float = maxf(16.0, ceilf(cast_hdr.get_minimum_size().y))
 	cast_hdr.size = Vector2(392, cast_hdr_h)
 	var cast_box_y: float = cast_y + cast_hdr_h + 2.0
-	var p_sz: float = clampf(512.0 - cast_box_y, 30.0, 42.0)
+	var cast_limit_y: float = 474.0 if show_f7_picker else 512.0
+	var p_sz: float = clampf(cast_limit_y - cast_box_y, 26.0, 42.0)
 	var cast: Array = m.get("cast", [])
 	for i in mini(cast.size(), 6):
 		var cid := str(cast[i])
@@ -836,6 +839,19 @@ func _rebuild_dossier() -> void:
 		img.texture = _get_tex(str(ch.portrait))
 		img.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(img)
+
+	# F7 Faction Selector: play as Syndicate (Blue, SE) or Order (Red, SW)
+	if show_f7_picker:
+		var syn_sel := (f7_faction == 0)
+		var ord_sel := (f7_faction == 1)
+		_make_btn(dossier_panel, "F7SideSyndicate", ("[ СИНДИКАТ ]" if syn_sel else "СИНДИКАТ"), Vector2(18, 480), Vector2(191, 32), Color("#38cfff") if syn_sel else Color("#4a5d68"), func():
+			f7_faction = 0
+			CampaignStore.set_last(0, "f7")
+			_rebuild_dossier())
+		_make_btn(dossier_panel, "F7SideOrder", ("[ ОРДЕН ]" if ord_sel else "ОРДЕН"), Vector2(219, 480), Vector2(191, 32), Color("#ff5a4a") if ord_sel else Color("#4a5d68"), func():
+			f7_faction = 1
+			CampaignStore.set_last(1, "f7")
+			_rebuild_dossier())
 
 	# Action buttons
 	if playable and unlocked:

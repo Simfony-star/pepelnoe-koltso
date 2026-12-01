@@ -207,6 +207,7 @@ func _run_all() -> void:
 	cmap.progress = {"completed": {"z6": true}}
 	cmap._rebuild_dossier()
 	assert(cmap.dossier_panel.get_node_or_null("BriefAndPlay") != null, "Unlocked F7 must show full dossier & play button")
+	assert(cmap.dossier_panel.get_node_or_null("F7SideSyndicate") != null and cmap.dossier_panel.get_node_or_null("F7SideOrder") != null, "Unlocked F7 must show Syndicate/Order faction selector buttons")
 	cmap.progress = {"completed": {}}
 	cmap.refresh()
 	assert(cmap.count_lbl.text.ends_with("/ 13"), "CampaignMap count must reflect 13 active missions (got %s)" % cmap.count_lbl.text)
