@@ -383,68 +383,77 @@ static func _spawn_led_media(art, parent: Node3D, grid: Node, mid: String, used:
 		return
 
 	var step: float = float(grid.STEP)
+	var half: float = float(grid.HALF_WORLD)
 	var xforms: Array[Transform3D] = []
 	var colors: PackedColorArray = PackedColorArray()
 
-	# A. Rooftop Illuminated LED Constructions + Facade Media Screens on building ruins
-	var max_ruin_leds := 12 if mid == "moscow_city" else (8 if mid in ["arbat", "ostankino", "kremlin_finale", "mkad_highway"] else 5)
-	var added_r := 0
-	for r_i in grid.ruins.size():
-		if added_r >= max_ruin_leds:
+	# A. Clean, restrained architectural media facades (max 3 per map, strictly flush inside building face, never clipping spires!)
+	var max_facades := 3 if mid in ["moscow_city", "arbat", "ostankino"] else (2 if mid in ["kremlin_finale", "mkad_highway"] else 1)
+	var added_f := 0
+	for r_i in range(0, grid.ruins.size(), maxi(1, grid.ruins.size() / maxi(1, max_facades))):
+		if added_f >= max_facades:
 			break
-		if mid != "moscow_city" and r_i % 2 != 0:
-			continue
 		var plot: Rect2i = grid.ruins[r_i]
 		var seed_v := plot.position.x * 7 + plot.position.y * 13
 		var rc: Vector3 = grid.cell_center(plot.position) + Vector3(plot.size.x - 1, 0, plot.size.y - 1) * step * 0.5
 		var w := maxf(float(plot.size.x), float(plot.size.y)) * step * 0.86
 		var d := minf(float(plot.size.x), float(plot.size.y)) * step * 0.82
 
-		var roof_y := 4.4
+		var phase_c := Color(fposmod(float(added_f) * 0.31 + (0.5 if mid == "kremlin_finale" else 0.0), 1.0), 0.35 + float(added_f % 3) * 0.22, 0.0, 1.0)
 		if mid == "moscow_city":
-			roof_y = 1.7 + 8.8 + float(seed_v % 4) * 1.55 + 1.55
-		elif mid == "ostankino":
-			roof_y = 3.6 + float(seed_v % 2) * 1.2 + 0.36
-		elif mid == "kremlin_finale":
-			roof_y = float(3 + (seed_v % 2)) * 1.55 + 1.26
-
-		var phase_c := Color(fposmod(float(added_r) * 0.27 + (0.5 if mid == "kremlin_finale" else 0.0), 1.0), 0.25 + float(added_r % 4) * 0.22, 0.0, 1.0)
-		var face_east := (added_r % 3 == 1)
-		var yaw := PI * 0.5 if face_east else 0.0
-
-		# 1) Rooftop steel truss frame + illuminated wide LED billboard facing camera (+Z or +X)
-		var bw := clampf(w * 0.88, 3.2, 4.8)
-		var bh := 1.45
-		var by := roof_y + bh * 0.5 + 0.42
-		art.frame = Transform3D(Basis(Vector3.UP, yaw), Vector3(rc.x, 0.0, rc.z))
-		for sx: float in [-bw * 0.34, bw * 0.34]:
-			art.box(Vector3(sx, roof_y + 0.35, 0.0), Vector3(0.14, 0.72, 0.14), Color("#252d36"))
-		art.box(Vector3(0.0, by, -0.09), Vector3(bw + 0.20, bh + 0.18, 0.16), Color("#181e26"))
-		art.frame = Transform3D.IDENTITY
-
-		var xf := Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(bw, bh, 1.0)), Vector3(rc.x, by, rc.z) + Vector3(0.04 if face_east else 0.0, 0.0, 0.0 if face_east else 0.04))
-		xforms.append(xf)
-		colors.append(phase_c)
-
-		# 2) Facade Media Screen mounted directly on South (+Z) wall of tall City / Ostankino / Kremlin / Arbat buildings
-		if mid in ["moscow_city", "ostankino", "kremlin_finale", "arbat"] and added_r < 8:
-			var fw := clampf(w * 0.76, 2.8, 4.2)
-			var fh := 1.55 if mid == "moscow_city" else 1.25
-			var fy := (roof_y * 0.54) if mid == "moscow_city" else (roof_y * 0.62)
-			var fz := rc.z + (d * 0.44 if mid == "moscow_city" else d * 0.52) + 0.14
-			art.box(Vector3(rc.x, fy, fz - 0.07), Vector3(fw + 0.16, fh + 0.14, 0.12), Color("#151a22"))
+			# Flush architectural media screen inset cleanly within South (+Z) glass wall of skyscraper shaft (w*0.80, d*0.84)
+			var h := 8.8 + float(seed_v % 4) * 1.55
+			var fw := w * 0.62
+			var fh := 2.4
+			var fy := 1.7 + h * 0.56
+			var fz := rc.z + d * 0.42 + 0.09
+			art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.14, fh + 0.14, 0.08), Color("#10151c"))
 			xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
-			colors.append(Color(fposmod(phase_c.r + 0.25, 1.0), 0.65, 0.0, 1.0))
-		added_r += 1
+			colors.append(phase_c)
+		else:
+			# Clean facade media board mounted flush on front (+Z) facade below roofline
+			var fw := clampf(w * 0.64, 2.2, 3.4)
+			var fh := 1.18
+			var fy := 2.45
+			var fz := rc.z + d * 0.50 + 0.10
+			art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.14, fh + 0.14, 0.08), Color("#12171e"))
+			xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
+			colors.append(phase_c)
+		added_f += 1
 
-	# B. Freestanding Street LED Supersite Billboards along main avenues
+	# B. Signature Moscow-City L-shaped corner 3D media pavilion (like Afimall/City corner LED cube!)
+	if mid == "moscow_city":
+		var cp := Vector3(19.6 * step - half, 0.0, 13.8 * step - half)
+		# Glazed ground floor + matte black upper L-corner media cube
+		art.box(cp + Vector3(0, 0.85, 0), Vector3(2.2, 1.7, 2.2), Color("#141a22"))
+		art.part("glass", cp + Vector3(0, 0.85, 0), Vector3(2.26, 1.45, 2.26), Color("#387ca6"))
+		art.box(cp + Vector3(0, 2.85, 0), Vector3(2.32, 2.3, 2.32), Color("#0f141b"))
+		# Two seamless perpendicular LED faces wrapping the South (+Z) and East (+X) corner
+		xforms.append(Transform3D(Basis.from_scale(Vector3(2.18, 2.08, 1.0)), cp + Vector3(0.0, 2.85, 1.18)))
+		colors.append(Color(0.0, 0.45, 0.0, 1.0))
+		xforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(2.18, 2.08, 1.0)), cp + Vector3(1.18, 2.85, 0.0)))
+		colors.append(Color(0.0, 0.45, 0.0, 1.0))
+
+	# C. Sleek freestanding vertical Moscow cityformat LED pylons (max 3 per map, strictly clear of all buildings!)
 	var street_added := 0
-	for z in range(5, int(grid.CELLS) - 5, 4):
-		for x in range(5, int(grid.CELLS) - 5, 5):
-			if street_added >= 5:
+	for z in range(6, int(grid.CELLS) - 6, 7):
+		for x in range(6, int(grid.CELLS) - 6, 8):
+			if street_added >= 3:
 				break
 			var c := Vector2i(x, z)
 			if not is_safe_sidewalk.call(c):
+				continue
+			# Guarantee 2-cell clearance from any building/ruin/landmark so a pylon can NEVER clip a wall
+			var clear_bldg := true
+			for dz in range(-2, 3):
+				for dx in range(-2, 3):
+					var nc := c + Vector2i(dx, dz)
+					if grid.is_inside(nc) and int(grid.kind_at(nc)) == TILE_RUBBLE:
+						clear_bldg = false
+						break
+				if not clear_bldg:
+					break
+			if not clear_bldg:
 				continue
 			var adj_road := (
 				int(grid.kind_at(c + Vector2i.LEFT)) == TILE_ROAD or int(grid.kind_at(c + Vector2i.RIGHT)) == TILE_ROAD
@@ -453,14 +462,15 @@ static func _spawn_led_media(art, parent: Node3D, grid: Node, mid: String, used:
 			if not adj_road:
 				continue
 			var p: Vector3 = grid.cell_center(c)
-			var syaw := PI * 0.25 if (street_added % 2 == 0) else 0.0
+			var syaw := 0.0 if (street_added % 2 == 0) else PI * 0.25
 			art.frame = Transform3D(Basis(Vector3.UP, syaw), p)
-			art.box(Vector3(0, 1.35, 0), Vector3(0.24, 2.7, 0.24), Color("#26303c"))
-			art.box(Vector3(0, 3.15, -0.10), Vector3(3.35, 1.38, 0.18), Color("#161d26"))
+			# Matte black plinth + sleek vertical bezel (like Moscow-City digital cityformat!)
+			art.box(Vector3(0, 0.42, 0), Vector3(1.22, 0.84, 0.36), Color("#10141a"))
+			art.box(Vector3(0, 1.78, -0.02), Vector3(1.22, 1.92, 0.20), Color("#0c1015"))
 			art.frame = Transform3D.IDENTITY
 			var fwd := Vector3(sin(syaw), 0.0, cos(syaw))
-			xforms.append(Transform3D(Basis(Vector3.UP, syaw) * Basis.from_scale(Vector3(3.15, 1.22, 1.0)), p + Vector3(0, 3.15, 0) + fwd * 0.02))
-			colors.append(Color(fposmod(float(street_added) * 0.31, 1.0), 0.55, 0.0, 1.0))
+			xforms.append(Transform3D(Basis(Vector3.UP, syaw) * Basis.from_scale(Vector3(1.06, 1.74, 1.0)), p + Vector3(0, 1.78, 0) + fwd * 0.10))
+			colors.append(Color(fposmod(float(street_added) * 0.33 + 0.15, 1.0), 0.48, 0.0, 1.0))
 			used[c] = true
 			street_added += 1
 
