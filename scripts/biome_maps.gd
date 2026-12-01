@@ -234,6 +234,7 @@ static func _build_moscow_city(grid: Node) -> void:
 
 	# Central Moscow-City Plaza (Afimall esplanade between Federation & Evolution towers)
 	_fill_rect(grid, Rect2i(19, 13, 11, 6), TILE_ROAD)
+	grid.park_rect = Rect2i(1, 29, 10, 4)
 
 	grid.landmark_plots = {
 		"city_fed": Rect2i(15, 14, 3, 3),
@@ -247,10 +248,18 @@ static func _build_moscow_city(grid: Node) -> void:
 	grid.corridor_waypoints.assign([Vector2i(12, 27), Vector2i(24, 27), Vector2i(35, 27)])
 	grid.crate_spots.assign([Vector2i(18, 20), Vector2i(30, 20), Vector2i(18, 27), Vector2i(30, 27), Vector2i(7, 27), Vector2i(40, 18)])
 	_place_ruin_blocks(grid, [
-		Rect2i(15, 4, 3, 3), Rect2i(28, 4, 3, 3), Rect2i(39, 4, 3, 3),
-		Rect2i(4, 14, 3, 3), Rect2i(39, 14, 3, 3),
-		Rect2i(4, 29, 3, 3), Rect2i(29, 29, 3, 3), Rect2i(39, 29, 3, 3),
-		Rect2i(15, 38, 3, 3), Rect2i(28, 38, 3, 3), Rect2i(4, 38, 3, 3)
+		# Dense northern skyline blocks
+		Rect2i(15, 3, 3, 3), Rect2i(19, 3, 2, 3), Rect2i(28, 3, 3, 3), Rect2i(31, 6, 2, 3),
+		Rect2i(38, 3, 3, 3), Rect2i(43, 3, 3, 3), Rect2i(38, 6, 3, 3), Rect2i(43, 6, 3, 3),
+		# West & East mid-district office towers
+		Rect2i(2, 14, 3, 3), Rect2i(6, 14, 3, 3),
+		Rect2i(38, 14, 3, 3), Rect2i(43, 14, 3, 3),
+		# South-West & South-Center business blocks
+		Rect2i(2, 29, 3, 3), Rect2i(6, 29, 3, 3),
+		Rect2i(28, 29, 3, 3), Rect2i(39, 29, 3, 3),
+		Rect2i(2, 37, 3, 3), Rect2i(6, 37, 3, 3), Rect2i(2, 42, 3, 3), Rect2i(6, 42, 3, 3),
+		Rect2i(15, 37, 3, 3), Rect2i(19, 37, 2, 3), Rect2i(15, 42, 3, 3),
+		Rect2i(28, 37, 3, 3), Rect2i(28, 42, 3, 3)
 	])
 
 
@@ -694,6 +703,34 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			var dc_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
 			art.place_glb("city_datacenter_node", Transform3D(Basis.IDENTITY, dc_pos))
 			art.part("lamp_pool", dc_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.8, 1.0, 4.8), Color("#4fe8ff"))
+		# Moscow-City avenue streetlamps, illuminated citylight totems, granite planters & glass sky-arches
+		for lx_c: float in [6.0, 17.5, 31.5, 42.0]:
+			for lz_c: float in [9.6, 13.4, 32.6, 36.4]:
+				var lp := Vector3(lx_c * step - half, 0.0, lz_c * step - half)
+				art.box(lp + Vector3(0.0, 1.55, 0.0), Vector3(0.12, 3.1, 0.12), Color("#24303c"))
+				art.part("city_lamp", lp + Vector3(0.0, 3.12, 0.0), Vector3(0.58, 0.12, 0.18), Color("#5ef0ff"))
+				art.part("lamp_pool", lp + Vector3(0.0, 0.06, 0.0), Vector3(4.2, 1.0, 4.2), Color("#4fe8ff"))
+		# Illuminated cyber-totem billboards & granite planters framing Afimall Plaza & avenues
+		var totems := [
+			Vector2(19.2, 13.4), Vector2(29.8, 13.4), Vector2(19.2, 18.6), Vector2(29.8, 18.6),
+			Vector2(14.6, 20.5), Vector2(33.4, 20.5), Vector2(14.6, 27.5), Vector2(33.4, 27.5)
+		]
+		for ti in totems.size():
+			var tp := Vector3(totems[ti].x * step - half, 0.0, totems[ti].y * step - half)
+			var tcol := Color("#4fe8ff") if ti % 2 == 0 else Color("#ffd27d")
+			art.box(tp + Vector3(0.0, 1.35, 0.0), Vector3(0.62, 2.7, 0.18), Color("#1e2834"))
+			art.part("city_lamp", tp + Vector3(0.0, 1.48, 0.0), Vector3(0.52, 1.85, 0.22), tcol)
+			# Adjacent granite planter with sculpted greenery
+			art.box(tp + Vector3(1.1, 0.28, 0.0), Vector3(0.95, 0.56, 0.95), Color("#58626e"))
+			art.box(tp + Vector3(1.1, 0.72, 0.0), Vector3(0.76, 0.42, 0.76), Color("#366c44"))
+		# Sleek glass-and-steel sky-arches spanning the Central Bagration Avenue at North & South Plaza entrances
+		for az_c: float in [12.8, 19.2, 28.8]:
+			var ap := Vector3(24.5 * step - half, 0.0, az_c * step - half)
+			for sx: float in [-4.8, 4.8]:
+				art.box(ap + Vector3(sx, 2.2, 0.0), Vector3(0.42, 4.4, 0.55), Color("#263442"))
+			art.box(ap + Vector3(0.0, 4.45, 0.0), Vector3(10.2, 0.42, 0.72), Color("#2e4052"))
+			art.part("glass", ap + Vector3(0.0, 4.52, 0.0), Vector3(9.6, 0.24, 1.15), Color("#4688ab"))
+			art.part("city_lamp", ap + Vector3(0.0, 4.22, 0.0), Vector3(9.4, 0.08, 0.14), Color("#4fe8ff"))
 	elif mid == "mkad_highway":
 		for i in grid.metro_cells.size():
 			var chk_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
