@@ -297,21 +297,23 @@ func _draw() -> void:
 			continue
 		var highlight: bool = pick_type == "building" and pick_id == b.id
 		var bkind_s: String = str(b.kind)
-		var is_jammer: bool = bkind_s in ["jammer", "proxy_core"]
+		var is_jammer: bool = bkind_s in ["jammer", "proxy_core", "gost_breaker"]
 		if highlight or is_jammer or b.hp < b.max_hp or b.team != int(economy.local_team) or float(b.get("emp_timer", 0.0)) > 0.05:
 			var top: Vector3 = base.footprint_center(b.rect) + Vector3.UP * (float(base.HEIGHT[b.kind])+0.60)
 			_health(top,b,44,highlight)
 			if is_jammer and _font != null and not camera.is_position_behind(top):
 				var jp := camera.unproject_position(top).round()
 				if Rect2(Vector2.ZERO, size).has_point(jp):
-					var is_core: bool = bkind_s == "proxy_core"
-					var bw := 142.0 if is_core else 110.0
+					var is_core: bool = bkind_s in ["proxy_core", "gost_breaker"]
+					var mid_b: String = str(economy.grid.map_id) if is_instance_valid(economy.grid) else ""
+					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · САУНД-СЦЕНА" if mid_b == "arbat" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА")))
+					var bw := 154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if mid_b == "metro_mayakovskaya" else (128.0 if mid_b == "arbat" else 110.0)))
 					var jbox := Rect2(jp + Vector2(-bw * 0.5, -24.0), Vector2(bw, 16.0))
 					draw_rect(jbox, Color(0.07, 0.11, 0.08, 0.90) if is_core else Color(0.11, 0.08, 0.06, 0.90))
 					var jpulse := 0.72 + 0.28 * sin(float(Time.get_ticks_msec()) * 0.008)
 					var bcol := Color(0.35, 1.0, 0.62, jpulse) if is_core else Color(0.96, 0.81, 0.28, jpulse)
 					draw_rect(jbox, bcol, false, 1.3)
-					draw_string(_font, jp + Vector2(-bw * 0.5 + 3.0, -12.0), "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if is_core else "ЦЕЛЬ · ГЛУШИЛКА", HORIZONTAL_ALIGNMENT_CENTER, bw - 6.0, 10, Color("#a8ffd0") if is_core else Color("#ffe066"))
+					draw_string(_font, jp + Vector2(-bw * 0.5 + 3.0, -12.0), jtxt, HORIZONTAL_ALIGNMENT_CENTER, bw - 6.0, 10, Color("#a8ffd0") if is_core else Color("#ffe066"))
 		if highlight and b.team == int(economy.local_team) and combat.rally_points.has(b.id):
 			var rcell: Vector2i = combat.rally_points[b.id]
 			var from_w: Vector3 = base.footprint_center(b.rect) + Vector3.UP * 0.4
@@ -501,7 +503,8 @@ func _draw() -> void:
 					var pbox := Rect2(ppx + Vector2(-62, -14), Vector2(124, 16))
 					draw_rect(pbox, Color(0.05, 0.14, 0.10, 0.90))
 					draw_rect(pbox, Color("#4ae08a"), false, 1.2)
-					draw_string(_font, ppx + Vector2(-59, -2), "ПЛЕННЫЕ · СИНДИКАТ", HORIZONTAL_ALIGNMENT_CENTER, 118, 9, Color("#aef5c8"))
+					var is_mayak_p := str(economy.grid.map_id) == "metro_mayakovskaya"
+					draw_string(_font, ppx + Vector2(-59, -2), "СЛЕСАРИ · ГЕРМООТСЕК" if is_mayak_p else "ПЛЕННЫЕ · СИНДИКАТ", HORIZONTAL_ALIGNMENT_CENTER, 118, 9, Color("#aef5c8"))
 		if spec_op_vault_active and fog.cell_explored(economy.grid.world_to_cell(spec_op_vault_pos)):
 			var vw := spec_op_vault_pos + Vector3.UP * 2.85
 			if not camera.is_position_behind(vw):
@@ -519,14 +522,16 @@ func _draw() -> void:
 				if Rect2(Vector2.ZERO, size).has_point(lpx):
 					var lpulse := 0.74 + 0.26 * sin(float(Time.get_ticks_msec()) * 0.007)
 					var lcol := Color("#ff7966") if secret_lab_contested else Color(0.32, 1.0, 0.60, lpulse)
-					var ltxt := "БОЙ У ЛАБЫ · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ЗАХВАТ ЛАБЫ · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · СЕКРЕТНАЯ ЛАБА БД-14")
-					var lbox := Rect2(lpx + Vector2(-88, -15), Vector2(176, 17))
+					var is_vdnh_l := str(economy.grid.map_id) == "vdnh_park"
+					var ltxt := ("БОЙ У «КОСМОСА» · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ОТКЛЮЧЕНИЕ · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · ПОДСТАНЦИЯ «КОСМОС-66»")) if is_vdnh_l else ("БОЙ У ЛАБЫ · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ЗАХВАТ ЛАБЫ · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · СЕКРЕТНАЯ ЛАБА БД-14"))
+					var lw_box := 192.0 if is_vdnh_l else 176.0
+					var lbox := Rect2(lpx + Vector2(-lw_box * 0.5, -15), Vector2(lw_box, 17))
 					draw_rect(lbox, Color(0.05, 0.11, 0.09, 0.92))
 					draw_rect(lbox, lcol, false, 1.3)
-					draw_string(_font, lpx + Vector2(-85, -2), ltxt, HORIZONTAL_ALIGNMENT_CENTER, 170, 9, Color("#b8ffd8") if not secret_lab_contested else Color("#ffd2c8"))
+					draw_string(_font, lpx + Vector2(-lw_box * 0.5 + 3.0, -2), ltxt, HORIZONTAL_ALIGNMENT_CENTER, lw_box - 6.0, 9, Color("#b8ffd8") if not secret_lab_contested else Color("#ffd2c8"))
 					if secret_lab_progress > 0.01:
-						draw_rect(Rect2(lpx + Vector2(-88, 5), Vector2(176, 3)), BACK)
-						draw_rect(Rect2(lpx + Vector2(-88, 5), Vector2(176.0 * clampf(secret_lab_progress, 0.0, 1.0), 3)), Color("#52ff9a"))
+						draw_rect(Rect2(lpx + Vector2(-lw_box * 0.5, 5), Vector2(lw_box, 3)), BACK)
+						draw_rect(Rect2(lpx + Vector2(-lw_box * 0.5, 5), Vector2(lw_box * clampf(secret_lab_progress, 0.0, 1.0), 3)), Color("#52ff9a"))
 	# Active Lithium Convoy badge
 	if is_instance_valid(events) and bool(events.convoy_active):
 		var cp: Vector3 = Vector3(events.convoy_pos) + Vector3.UP * 2.5

@@ -224,6 +224,9 @@ var mission_d6_core_id := -1
 var d6_terminals_total := 0
 var d6_gate_qrf_spawned := false
 var d6_core_surge_spawned := false
+var d6_no_qrf := false
+var m3_garage_unlocked := false
+var mission_pow_mode := false
 var mission_scouts_trained := 0
 var mission_scouts_target := 0
 var commando_reinforced_terminals: Dictionary = {}
@@ -419,6 +422,9 @@ func _ready() -> void:
 	d6_terminals_total = 0
 	d6_gate_qrf_spawned = false
 	d6_core_surge_spawned = false
+	d6_no_qrf = false
+	m3_garage_unlocked = false
+	mission_pow_mode = false
 	mission_scouts_trained = 0
 	mission_scouts_target = 0
 	commando_reinforced_terminals.clear()
@@ -438,6 +444,7 @@ func _ready() -> void:
 	hack_modal_open = false
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("spec_op"):
 		mission_spec_op_mode = true
+		mission_pow_mode = true
 		economy.metro_manual_hack_team0 = true
 		var so: Dictionary = m_cfg.get("spec_op", {})
 		spec_op_terminals_target = int(so.get("terminals_target", 2))
@@ -458,6 +465,14 @@ func _ready() -> void:
 			if int(ud.team) == local_team and str(ud.kind) == h_kind:
 				spec_op_hero_id = int(ud.id)
 				break
+	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("pow_rescue") and not mission_spec_op_mode:
+		mission_pow_mode = true
+		var pr: Dictionary = m_cfg.get("pow_rescue", {})
+		spec_op_pow_cell = Vector2i(pr.get("pow_cell", Vector2i(18, 30)))
+		spec_op_pow_pos = grid.cell_center(spec_op_pow_cell)
+		spec_op_pow_units = (pr.get("pow_units", []) as Array).duplicate()
+		for pe: Array in pr.get("pow_guards", []):
+			combat._spawn(str(pe[0]), 1, combat._nearest_free_cell(pe[1]))
 	if not m_cfg.is_empty() and not pvp_mode:
 		mission_scouts_target = int(m_cfg.get("scouts_target", 0))
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("secret_lab"):
@@ -484,12 +499,12 @@ func _ready() -> void:
 				if economy.buildings.has(lab_tid):
 					economy.buildings[lab_tid]["autonomous_power"] = true
 		economy._refresh_power()
-		# Guard the 3 MKAD KPP checkpoints with Order highway patrols so they aren't free pickups
-		var kpp_rosters: Array = [
-			["survivor", "barista"],
-			["survivor", "barista", "apc"],
-			["survivor", "barista"]
-		]
+		# Guard the 3 highway/park checkpoints with rival faction patrols so they aren't free pickups
+		var foe_is_syn := economy.faction_for(1 - local_team) == 0
+		var kpp_rosters: Array = (
+			[["scout", "streamer"], ["streamer", "drone", "buggy"], ["scout", "streamer"]] if foe_is_syn
+			else [["survivor", "barista"], ["survivor", "barista", "apc"], ["survivor", "barista"]]
+		)
 		var kpp_offs: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
 		for ki in mini(grid.metro_cells.size(), kpp_rosters.size()):
 			var kcell: Vector2i = grid.metro_cells[ki]
@@ -520,12 +535,16 @@ func _ready() -> void:
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("d6_raid"):
 		var d6c: Dictionary = m_cfg.get("d6_raid", {})
 		var ckind: String = str(d6c.get("core_kind", "proxy_core"))
+		d6_no_qrf = bool(d6c.get("no_qrf", false))
 		var ccell: Vector2i = d6c.core_cell
 		var crect := Rect2i(ccell, BaseEconomy.DATA[ckind].size)
 		var cid: int = int(economy._next_id)
 		if grid.reserve_footprint(crect, cid):
 			economy._make_building(ckind, crect, 1.0, true, 1)
 			mission_d6_core_id = cid
+			if d6c.has("core_hp") and economy.buildings.has(cid):
+				economy.buildings[cid].max_hp = float(d6c.core_hp)
+				economy.buildings[cid].hp = float(d6c.core_hp)
 		for tc_d6: Vector2i in d6c.get("turrets", []):
 			var trect_d6 := Rect2i(tc_d6, BaseEconomy.DATA.turret.size)
 			var d6_tid: int = int(economy._next_id)
@@ -545,7 +564,8 @@ func _ready() -> void:
 				gu_d6.hp = float(gu_d6.max_hp)
 		for cr_d6: Array in d6c.get("crates", []):
 			economy.spawn_crate_at(Vector2i(cr_d6[0]), str(cr_d6[1]), true)
-		combat.ability_cd[local_team] = 0.0
+		if combat.ability_unlocked and local_team >= 0 and local_team < combat.ability_cd.size():
+			combat.ability_cd[local_team] = 0.0
 		d6_terminals_total = economy.metro_points.size()
 	combat.unit_ready.connect(_on_unit_ready)
 	combat.attacked.connect(_on_attacked)
@@ -788,16 +808,17 @@ func _on_facility_lost(bid: int) -> void:
 	economy.deliver(local_team, 100, jpos)
 	if is_instance_valid(troops) and is_instance_valid(troops.effects):
 		troops.effects.spawn_emp_dome(jpos, 6.2)
+	var is_arbat_j := is_instance_valid(grid) and str(grid.map_id) == "arbat"
 	if is_instance_valid(tactics):
-		tactics.add_popup(jpos + Vector3.UP * 1.4, "ГЛУШИЛКА %d/%d · +100 КР." % [done_n, mission_jammers_total], Color("#88f5c8"))
+		tactics.add_popup(jpos + Vector3.UP * 1.4, ("САУНД-СЦЕНА %d/%d · +100 КР." if is_arbat_j else "ГЛУШИЛКА %d/%d · +100 КР.") % [done_n, mission_jammers_total], Color("#88f5c8"))
 	if is_instance_valid(campaign_director):
 		campaign_director.on_jammer_destroyed(done_n, mission_jammers_total)
 	if is_instance_valid(hud):
-		hud.add_feed("Глушилка связи уничтожена (%d/%d) · +100 кр." % [done_n, mission_jammers_total], Color("#88f5c8"), "kill")
+		hud.add_feed(("Саунд-сцена вырублена (%d/%d) · +100 кр." if is_arbat_j else "Глушилка связи уничтожена (%d/%d) · +100 кр.") % [done_n, mission_jammers_total], Color("#88f5c8"), "kill")
 	if done_n >= mission_jammers_total:
-		panel.show_message("Все глушилки уничтожены! Связь восстановлена — победа!")
+		panel.show_message("Все саунд-сцены вырублены! На Арбате идеальная тишина — победа!" if is_arbat_j else "Все глушилки уничтожены! Связь восстановлена — победа!")
 	else:
-		panel.show_message("Глушилка уничтожена (%d/%d) · +100 кр.! Следующая цель отмечена на радаре." % [done_n, mission_jammers_total])
+		panel.show_message(("Саунд-сцена вырублена (%d/%d) · +100 кр.! Следующая отмечена на радаре." if is_arbat_j else "Глушилка уничтожена (%d/%d) · +100 кр.! Следующая цель отмечена на радаре.") % [done_n, mission_jammers_total])
 		for next_jid: int in mission_jammer_ids:
 			if economy.buildings.has(next_jid):
 				var next_p: Vector3 = Vector3(mission_jammer_pos.get(next_jid, Vector3.ZERO))
@@ -1427,6 +1448,8 @@ func advance_match(delta: float) -> void:
 		ambient_life.advance(delta)
 	if mission_spec_op_mode and not pvp_mode:
 		_advance_spec_op(delta)
+	elif mission_pow_mode and not pvp_mode:
+		_advance_pow_rescue()
 	if mission_lab_mode and not pvp_mode:
 		_advance_secret_lab(delta)
 	if campaign_mission_id == "f7" and not pvp_mode:
@@ -1466,7 +1489,7 @@ func _all_primary_objectives_done() -> bool:
 
 func _sync_spec_op_markers() -> void:
 	if is_instance_valid(tactics):
-		tactics.spec_op_pow_active = mission_spec_op_mode and not spec_op_pow_rescued
+		tactics.spec_op_pow_active = mission_pow_mode and not spec_op_pow_rescued
 		tactics.spec_op_pow_pos = spec_op_pow_pos
 		tactics.spec_op_vault_active = mission_spec_op_mode and not spec_op_vault_found
 		tactics.spec_op_vault_pos = spec_op_vault_pos
@@ -1475,11 +1498,10 @@ func _sync_spec_op_markers() -> void:
 		tactics.secret_lab_progress = secret_lab_progress
 	if is_instance_valid(panel) and is_instance_valid(panel.radar):
 		var mk: Array[Dictionary] = []
-		if mission_spec_op_mode:
-			if not spec_op_pow_rescued:
-				mk.append({"pos": spec_op_pow_pos, "color": Color("#4ae08a"), "pulse": false})
-			if not spec_op_vault_found:
-				mk.append({"pos": spec_op_vault_pos, "color": Color("#ffd95e"), "pulse": true})
+		if mission_pow_mode and not spec_op_pow_rescued:
+			mk.append({"pos": spec_op_pow_pos, "color": Color("#4ae08a"), "pulse": false})
+		if mission_spec_op_mode and not spec_op_vault_found:
+			mk.append({"pos": spec_op_vault_pos, "color": Color("#ffd95e"), "pulse": true})
 		elif mission_lab_mode and not secret_lab_captured:
 			mk.append({"pos": secret_lab_pos, "color": Color("#52ff9a"), "pulse": true})
 		panel.radar.spec_op_markers = mk
@@ -1511,10 +1533,11 @@ func _advance_secret_lab(delta: float) -> void:
 	if assault_cnt > 0 and _secret_lab_alert_cd <= 0.0:
 		_dispatch_secret_lab_defense()
 	if f_cnt > 0 and e_cnt == 0:
+		var is_vdnh := is_instance_valid(grid) and str(grid.map_id) == "vdnh_park"
 		if not _secret_lab_notified:
 			_secret_lab_notified = true
 			if is_instance_valid(panel):
-				panel.show_message("Начат захват секретной лаборатории БД-14! Удержите периметр 6 с!")
+				panel.show_message("Начат перехват подстанции «Космос-66»! Удержите периметр 6 с!" if is_vdnh else "Начат захват секретной лаборатории БД-14! Удержите периметр 6 с!")
 		secret_lab_progress = minf(1.0, secret_lab_progress + delta / SECRET_LAB_CAPTURE_S)
 		if secret_lab_progress >= 1.0 - 0.0001:
 			secret_lab_captured = true
@@ -1523,9 +1546,9 @@ func _advance_secret_lab(delta: float) -> void:
 				troops.effects.spawn_crate_pickup(secret_lab_pos, "rank")
 				troops.effects.spawn_emp_dome(secret_lab_pos, 6.5)
 			if is_instance_valid(tactics):
-				tactics.add_popup(secret_lab_pos + Vector3.UP * 2.4, "СЕКРЕТНАЯ ЛАБА ЗАХВАЧЕНА!", Color("#52ff9a"))
+				tactics.add_popup(secret_lab_pos + Vector3.UP * 2.4, "ПОДСТАНЦИЯ «КОСМОС-66» ОТКЛЮЧЕНА!" if is_vdnh else "СЕКРЕТНАЯ ЛАБА ЗАХВАЧЕНА!", Color("#52ff9a"))
 			if is_instance_valid(hud):
-				hud.add_feed("Секретная лаборатория БД-14 захвачена! Флешка расшифрована!", Color("#52ff9a"), "uber")
+				hud.add_feed("Подстанция «Космос-66» обесточена! Майнинг-ферма погасла!" if is_vdnh else "Секретная лаборатория БД-14 захвачена! Флешка расшифрована!", Color("#52ff9a"), "uber")
 			if is_instance_valid(sound):
 				sound.play("ready", -4.0)
 			_sync_spec_op_markers()
@@ -1560,9 +1583,12 @@ func _dispatch_secret_lab_defense() -> void:
 			if int(b.team) == enemy_team:
 				enemy_alive = true
 				break
+	var is_vdnh := is_instance_valid(grid) and str(grid.map_id) == "vdnh_park"
 	if enemy_alive and is_instance_valid(grid):
 		var base_c: Vector2i = grid.SPAWN_CELLS[enemy_team]
 		var qrf_kinds: Array[String] = ["apc", "survivor", "survivor", "barista"]
+		if economy.faction_for(enemy_team) == 0:
+			qrf_kinds = ["buggy", "streamer", "streamer", "drone"]
 		var qrf_offs: Array[Vector2i] = [Vector2i(-3, -2), Vector2i(-2, -3), Vector2i(-4, -1), Vector2i(-1, -4)]
 		for qi in qrf_kinds.size():
 			var sc: Vector2i = combat._nearest_free_cell(base_c + qrf_offs[qi])
@@ -1572,11 +1598,11 @@ func _dispatch_secret_lab_defense() -> void:
 	if not rally_ids.is_empty():
 		combat.command_attack_move(rally_ids, secret_lab_cell, false, enemy_team)
 	if is_instance_valid(hud):
-		hud.add_feed("ТРЕВОГА У БД-14! Орден выслал отряд отбить лабораторию!", Color("#ff6858"), "alert")
+		hud.add_feed("ТРЕВОГА У «КОСМОСА»! Синдикат бросил резерв к подстанции!" if is_vdnh else "ТРЕВОГА У БД-14! Орден выслал отряд отбить лабораторию!", Color("#ff6858"), "alert")
 	if is_instance_valid(panel):
-		panel.show_message("Внимание! Противник бросил войска на защиту лаборатории БД-14!")
+		panel.show_message("Внимание! Синдикат бросил силы на защиту подстанции «Космос-66»!" if is_vdnh else "Внимание! Противник бросил войска на защиту лаборатории БД-14!")
 	if is_instance_valid(tactics):
-		tactics.add_popup(secret_lab_pos + Vector3.UP * 3.0, "ПОДКРЕПЛЕНИЕ ОРДЕНА!", Color("#ff6858"))
+		tactics.add_popup(secret_lab_pos + Vector3.UP * 3.0, "ПОДКРЕПЛЕНИЕ СИНДИКАТА!" if is_vdnh else "ПОДКРЕПЛЕНИЕ ОРДЕНА!", Color("#ff6858"))
 	if is_instance_valid(sound):
 		sound.play("alert", -4.0)
 
@@ -1611,39 +1637,7 @@ func _advance_spec_op(delta: float) -> void:
 						return
 			else:
 				m.progress = maxf(0.0, float(m.progress) - delta * 0.25)
-	if not spec_op_pow_rescued and is_instance_valid(combat):
-		var friendly_near := false
-		var enemy_near := false
-		for u: Dictionary in combat.units.values():
-			var d := Vector3(u.pos).distance_to(spec_op_pow_pos)
-			if int(u.team) == local_team and d <= 5.5:
-				friendly_near = true
-			elif int(u.team) != local_team and d <= 6.5:
-				enemy_near = true
-		if friendly_near and not enemy_near:
-			spec_op_pow_rescued = true
-			objectives_done["pows"] = true
-			MetroMap.animate_pow_cage_open($Scenery)
-			var offsets := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
-			for pi in spec_op_pow_units.size():
-				var pkind := str(spec_op_pow_units[pi])
-				var pcell := combat._nearest_free_cell(spec_op_pow_cell + offsets[pi % offsets.size()])
-				combat._spawn(pkind, local_team, pcell)
-			if spec_op_hero_id >= 0 and combat.units.has(spec_op_hero_id):
-				var hu: Dictionary = combat.units[spec_op_hero_id]
-				hu.hp = minf(float(hu.max_hp), float(hu.hp) + float(hu.max_hp) * 0.35)
-			if is_instance_valid(troops) and is_instance_valid(troops.effects):
-				troops.effects.spawn_crate_pickup(spec_op_pow_pos, "heal")
-			if is_instance_valid(tactics):
-				tactics.add_popup(spec_op_pow_pos + Vector3.UP * 2.0, "ПЛЕННЫЕ ОСВОБОЖДЕНЫ (+%d)" % spec_op_pow_units.size(), Color("#4ae08a"))
-			if is_instance_valid(hud):
-				hud.add_feed("Пленные освобождены (+%d)" % spec_op_pow_units.size(), Color("#88f5c8"), "kill")
-			if is_instance_valid(sound):
-				sound.play("ready", -4.0)
-			if is_instance_valid(campaign_director):
-				campaign_director.on_pow_rescued()
-			_sync_spec_op_markers()
-			_refresh_objectives()
+	_advance_pow_rescue()
 	if not spec_op_vault_found and spec_op_hero_id >= 0 and combat.units.has(spec_op_hero_id):
 		var hero: Dictionary = combat.units[spec_op_hero_id]
 		if Vector3(hero.pos).distance_to(spec_op_vault_pos) <= 4.8:
@@ -1665,6 +1659,48 @@ func _advance_spec_op(delta: float) -> void:
 	if spec_op_hero_id >= 0 and not combat.units.has(spec_op_hero_id):
 		panel.show_message("Алиса выведена из строя! Спецоперация провалена.")
 		_trigger_match_end(false)
+
+
+func _advance_pow_rescue() -> void:
+	if not spec_op_pow_rescued and is_instance_valid(combat):
+		var friendly_near := false
+		var enemy_near := false
+		for u: Dictionary in combat.units.values():
+			var d := Vector3(u.pos).distance_to(spec_op_pow_pos)
+			if int(u.team) == local_team and d <= 5.5:
+				friendly_near = true
+			elif int(u.team) != local_team and d <= 6.5:
+				enemy_near = true
+		if friendly_near and not enemy_near:
+			spec_op_pow_rescued = true
+			objectives_done["pows"] = true
+			if is_instance_valid(grid) and str(grid.map_id) == "metro_komsomolskaya":
+				MetroMap.animate_pow_cage_open($Scenery)
+			var offsets := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
+			for pi in spec_op_pow_units.size():
+				var pkind := str(spec_op_pow_units[pi])
+				var pcell := combat._nearest_free_cell(spec_op_pow_cell + offsets[pi % offsets.size()])
+				combat._spawn(pkind, local_team, pcell)
+			if spec_op_hero_id >= 0 and combat.units.has(spec_op_hero_id):
+				var hu: Dictionary = combat.units[spec_op_hero_id]
+				hu.hp = minf(float(hu.max_hp), float(hu.hp) + float(hu.max_hp) * 0.35)
+			else:
+				for fu: Dictionary in combat.units.values():
+					if int(fu.team) == local_team and float(fu.hp) > 0.0:
+						fu.hp = minf(float(fu.max_hp), float(fu.hp) + float(fu.max_hp) * 0.30)
+			if is_instance_valid(troops) and is_instance_valid(troops.effects):
+				troops.effects.spawn_crate_pickup(spec_op_pow_pos, "heal")
+			var is_mayak_pow := is_instance_valid(grid) and str(grid.map_id) == "metro_mayakovskaya"
+			if is_instance_valid(tactics):
+				tactics.add_popup(spec_op_pow_pos + Vector3.UP * 2.0, ("СЛЕСАРИ ВЫРУЧЕНЫ (+%d)!" if is_mayak_pow else "ПЛЕННЫЕ ОСВОБОЖДЕНЫ (+%d)") % spec_op_pow_units.size(), Color("#4ae08a"))
+			if is_instance_valid(hud):
+				hud.add_feed(("Бригада слесарей освобождена (+%d)" if is_mayak_pow else "Пленные освобождены (+%d)") % spec_op_pow_units.size(), Color("#88f5c8"), "kill")
+			if is_instance_valid(sound):
+				sound.play("ready", -4.0)
+			if is_instance_valid(campaign_director):
+				campaign_director.on_pow_rescued()
+			_sync_spec_op_markers()
+			_refresh_objectives()
 
 
 func _check_outcome() -> void:
@@ -2811,6 +2847,8 @@ func _primary_hud_text() -> String:
 	match str(cm.get("mission_type", "skirmish")):
 		"commando":
 			if mission_d6_core_id >= 0:
+				if campaign_mission_id == "m2":
+					return "Осн.: Захватить или снести фидер Синдиката"
 				return "Осн.: Снять защиту Рубильника ГОСТ-74" if campaign_mission_id == "m6" else "Осн.: Уничтожить Прокси-ядро Д-6"
 			return "Осн.: Прорваться и уничтожить штаб"
 		"timed":
@@ -2936,7 +2974,8 @@ func _refresh_objectives() -> void:
 		(row.check as Control).queue_redraw()
 		var lbl := row.label as Label
 		if key == "jammers" and mission_sabotage_mode:
-			lbl.text = "Осн.: Уничтожить глушилки (%d/%d)" % [_jammers_destroyed(), mission_jammers_total]
+			var j_lbl := "Осн.: Вырубить саунд-сцены (%d/%d)" if (is_instance_valid(grid) and str(grid.map_id) == "arbat") else "Осн.: Уничтожить глушилки (%d/%d)"
+			lbl.text = j_lbl % [_jammers_destroyed(), mission_jammers_total]
 		elif key == "scouts" and mission_scouts_target > 0:
 			var spref := "Осн.: " if is_primary else "Доп.: "
 			lbl.text = "%sНанять самокатчиков (%d/%d)" % [spref, mini(mission_scouts_trained, mission_scouts_target), mission_scouts_target]
@@ -3238,7 +3277,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 			if twr_owned >= mission_towers_total and not bool(objectives_done.get("towers_5g", false)):
 				objectives_done["towers_5g"] = true
 				economy.deliver(0, 150, pos)
-				panel.show_message("Доп. задание выполнено: обе вышки 5G захвачены (+150 кр.)!")
+				panel.show_message("Доп. задание выполнено: обе подстанции Арбата захвачены (+150 кр.)!" if (is_instance_valid(grid) and str(grid.map_id) == "arbat") else "Доп. задание выполнено: обе вышки 5G захвачены (+150 кр.)!")
 				if is_instance_valid(campaign_director):
 					campaign_director.on_metro_captured()
 		_refresh_objectives()
@@ -3247,8 +3286,16 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 		if _towers_owned_by_local() >= d6_terminals_total and not bool(objectives_done.get("d6_all_terminals", false)):
 			objectives_done["d6_all_terminals"] = true
 			economy.deliver(0, 150, pos)
-			panel.show_message("Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!")
+			panel.show_message("Доп. задание выполнено: все гермоузлы Маяковской захвачены (+150 кр.)!" if d6_no_qrf else "Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!")
 		_refresh_objectives()
+	if mine and campaign_mission_id == "m3" and not pvp_mode and not m3_garage_unlocked:
+		m3_garage_unlocked = true
+		var mc_m3: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
+		for m3_off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
+			combat._spawn("apc", local_team, combat._nearest_free_cell(mc_m3 + m3_off))
+		tactics.add_popup(pos + Vector3.UP * 2.4, "ГАРАЖ БТИ ВСКРЫТ · +2 БТР!", Color("#ffb347"))
+		panel.show_message("Диспетчерская ЗИЛа открыла гараж БТИ: +2 Офисных БТР в строю!")
+		troops.sync(selected)
 	if mine and campaign_mission_id == "f7" and not pvp_mode and not f7_allied_beacons.has(idx):
 		f7_allied_beacons[idx] = true
 		var bcnt := f7_allied_beacons.size()
@@ -3313,7 +3360,7 @@ func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
 	if is_instance_valid(sound): sound.play("build", -4.0)
 	if not is_laser and is_instance_valid(campaign_director):
 		campaign_director.on_door_opened_idx(idx)
-	if mission_d6_core_id >= 0 and not pvp_mode and not d6_gate_qrf_spawned and (is_laser or idx == grid.blast_doors.size() - 1):
+	if mission_d6_core_id >= 0 and not pvp_mode and not d6_no_qrf and not d6_gate_qrf_spawned and (is_laser or idx == grid.blast_doors.size() - 1):
 		d6_gate_qrf_spawned = true
 		var qrf_kinds: Array = ["apc", "survivor"] if economy.faction_for(local_team) == 0 else ["buggy", "streamer"]
 		var qrf_ids: Array[int] = []
@@ -3351,7 +3398,7 @@ func _on_vehicle_wrecked(pos: Vector3, _yaw: float, heavy: bool) -> void:
 func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amount: float, team: int, _is_infantry: bool, killed: bool, _hit_dir: Vector3) -> void:
 	if target_type == "building" and team != local_team:
 		_last_enemy_bldg_pos = pos
-		if target_id == mission_d6_core_id and not killed and not pvp_mode and not d6_core_surge_spawned and economy.buildings.has(mission_d6_core_id):
+		if target_id == mission_d6_core_id and not killed and not pvp_mode and not d6_no_qrf and not d6_core_surge_spawned and economy.buildings.has(mission_d6_core_id):
 			var cb: Dictionary = economy.buildings[mission_d6_core_id]
 			if float(cb.hp) <= float(cb.max_hp) * 0.45:
 				d6_core_surge_spawned = true

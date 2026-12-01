@@ -1073,7 +1073,17 @@ func _run_all() -> void:
 		var rm_bal: Dictionary = rm.get("balance", {})
 		assert(d_rm.economy.balances[0] == int(rm_bal.get("player_credits", 1100)), "Mission %s starting credits mismatch (%d)" % [rem_id, d_rm.economy.balances[0]])
 		assert(_team_unit_count(d_rm.combat, 0) >= 3, "Mission %s must spawn >= 3 starting player units" % rem_id)
-		if rem_id == "m5":
+		if rem_id == "m1":
+			assert(str(rm.get("mission_type", "")) == "sabotage" and d_rm.mission_jammer_ids.size() == 3 and d_rm.economy.enemy_no_base, "M1 must be sabotage with 3 guarded Sound-Stages and enemy_no_base")
+		elif rem_id == "m2":
+			assert(d_rm.economy.player_no_base and d_rm.economy.enemy_no_base and d_rm.mission_pow_mode and d_rm.mission_d6_core_id >= 0 and d_rm.d6_no_qrf, "M2 must be no-base POW rescue + Feeder Core raid without heavy QRF")
+		elif rem_id == "m3":
+			var pre_m3_u := _team_unit_count(d_rm.combat, 0)
+			d_rm._on_metro_captured(0, 0, Vector3.ZERO)
+			assert(d_rm.m3_garage_unlocked and _team_unit_count(d_rm.combat, 0) >= pre_m3_u + 2, "M3 capturing first Dispatcher must unlock BTI Garage and spawn +2 APCs")
+		elif rem_id == "m4":
+			assert(d_rm.mission_lab_mode and d_rm.secret_lab_cell == Vector2i(30, 20), "M4 must enable Kosmos-66 secret_lab dual-victory at (30, 20)")
+		elif rem_id == "m5":
 			d_rm.economy.metro_points[0].owner = 0
 			d_rm.economy.metro_points[1].owner = 0
 			assert(is_equal_approx(d_rm._ostankino_hack_rate(), 1.45), "M5 MSU holding 2 beacons must boost timer to 1.45x")
@@ -1083,7 +1093,11 @@ func _run_all() -> void:
 			assert(d_rm.mission_d6_core_id >= 0 and str(d_rm.economy.buildings[d_rm.mission_d6_core_id].kind) == "gost_breaker", "M6 must spawn destructible gost_breaker objective")
 			assert(float(d_rm.combat.ability_cd[0]) <= 0.01, "M6 must start with Artillery Strike Q ready")
 		d_rm.advance_match(0.5)
-		if rem_id == "m6":
+		if rem_id == "m4":
+			d_rm.secret_lab_captured = true
+			d_rm._check_outcome()
+			assert(d_rm.match_ending and d_rm.match_end_won, "M4 capturing Kosmos-66 substation must trigger dual-victory")
+		elif rem_id == "m6":
 			d_rm.economy.transfer_building(d_rm.mission_d6_core_id, 0, 1)
 			d_rm._check_outcome()
 			assert(d_rm.match_ending and d_rm.match_end_won, "M6 capturing gost_breaker with Engineer must also trigger victory")
