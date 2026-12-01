@@ -872,15 +872,17 @@ func _run_all() -> void:
 	assert(stray_f7 == 0, "F7 core collapse must clear remaining isolated enemy turrets/generators")
 	assert(d_f7.f7_boss_phase == 1 and not d_f7.match_ending, "Destroying F7 enemy core structures must trigger Phase-2 Boss instead of ending")
 	assert(d_f7.combat.units.has(d_f7.f7_boss_id) and str(d_f7.combat.units[d_f7.f7_boss_id].kind) == "rkn_boss", "Phase 2 must spawn rkn_boss")
-	assert(is_equal_approx(float(d_f7.combat.units[d_f7.f7_boss_id].max_hp), 3800.0), "Rebalanced F7 boss must have 3800 HP")
+	assert(is_equal_approx(float(d_f7.combat.units[d_f7.f7_boss_id].max_hp), 8500.0), "Rebalanced F7 boss must have 8500 HP")
 	assert(bool(d_f7.objectives_rows["boss"].get("primary", false)) and bool(d_f7.objectives_done.get("primary_goal", false)), "F7 Phase 2 must mark Phase-1 primary_goal done and boss row primary=true")
 	assert(is_instance_valid(d_f7.boss_hud_panel) and d_f7.boss_hud_panel.visible, "Phase 2 must display Boss HUD bar")
 	d_f7.troops.sync([])
-	assert(not bool(d_f7.troops.views[d_f7.f7_boss_id].get("is_rover", true)), "Final boss must use giant Roskomnadzor-chan 3D model, not rover skin")
+	var bv_f7: Dictionary = d_f7.troops.views[d_f7.f7_boss_id]
+	assert(not bool(bv_f7.get("is_rover", true)), "Final boss must use giant Roskomnadzor-chan 3D model, not rover skin")
+	assert(is_instance_valid(bv_f7.get("leg_l")) and is_instance_valid(bv_f7.get("leg_r")) and is_instance_valid(bv_f7.get("arm_r")) and is_instance_valid(bv_f7.get("wing_l")), "Articulated rkn_boss.glb must expose LegL, LegR, ArmR, WingL joints")
 	# Verify Phase 2.5 Overdrive at <= 50% HP + Allied Hero Drop + Golden Dawn on defeat
 	var pre_od_u := _team_unit_count(d_f7.combat, 0)
 	d_f7.combat.ability_cd[0] = 50.0
-	d_f7.combat.units[d_f7.f7_boss_id].hp = 1800.0
+	d_f7.combat.units[d_f7.f7_boss_id].hp = 4100.0
 	d_f7.audio_arena._process(0.1)
 	d_f7.advance_match(0.1)
 	assert(d_f7.f7_overdrive and d_f7.audio_arena.overdrive, "F7 boss <=50% HP must trigger Overdrive mode")

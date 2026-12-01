@@ -37,7 +37,7 @@ const DATA := {
 	"rkn_enforcer":{"title":"Бот-Блокировщик","faction":2,"facility":"barracks","cost":95,"seconds":6.0,"hp":150,"range":5.2,"damage":12,"speed":4.4,"cooldown":0.68,"weapon":"rifle"},
 	"rkn_firewall":{"title":"Броневик «Файрвол»","faction":2,"facility":"factory","cost":185,"seconds":9.0,"hp":265,"range":8.2,"damage":25,"speed":5.0,"cooldown":1.05,"weapon":"beam"},
 	"rkn_obelisk":{"title":"Танк «Банхаммер»","faction":2,"facility":"factory","cost":330,"seconds":15.0,"hp":470,"range":11.2,"damage":56,"speed":3.0,"cooldown":1.90,"weapon":"beam","splash":2.2},
-	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":3800,"range":15.5,"damage":112,"speed":2.35,"cooldown":1.75,"weapon":"beam","splash":3.4,"uber":true,"boss":true}
+	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":8500,"range":17.5,"damage":165,"speed":2.65,"cooldown":1.45,"weapon":"beam","splash":4.5,"uber":true,"boss":true}
 }
 const CAPTURE_SECONDS := 4.0
 const REPAIR_PER_SECOND := 28.0
@@ -1126,45 +1126,45 @@ func command_stop(ids: Array, team: int = 0) -> void:
 
 func _advance_boss(u: Dictionary, dt: float) -> void:
 	var is_overdrive: bool = float(u.hp) <= float(u.max_hp) * 0.5
-	var pulse_cd: float = float(u.get("boss_pulse_cd", 10.0)) - dt
+	var pulse_cd: float = float(u.get("boss_pulse_cd", 7.0)) - dt
 	if pulse_cd <= 0.0:
-		var pulse_r := 11.2 if is_overdrive else 9.5
-		var pulse_dmg := 68.0 if is_overdrive else 55.0
+		var pulse_r := 14.5 if is_overdrive else 12.5
+		var pulse_dmg := 135.0 if is_overdrive else 95.0
 		var near_foe := false
 		for oe: Dictionary in units.values():
-			if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= 14.0:
+			if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= 16.5:
 				near_foe = true
 				break
 		if near_foe:
-			u["boss_pulse_cd"] = 12.0 if is_overdrive else 18.0
+			u["boss_pulse_cd"] = 6.5 if is_overdrive else 10.0
 			for oid in units.keys():
 				var ou: Dictionary = units.get(oid, {})
 				if ou.is_empty() or int(ou.team) == int(u.team):
 					continue
 				if Vector3(ou.pos).distance_to(Vector3(u.pos)) <= pulse_r:
-					ou["emp_timer"] = maxf(float(ou.get("emp_timer", 0.0)), 2.2 if is_overdrive else 1.8)
+					ou["emp_timer"] = maxf(float(ou.get("emp_timer", 0.0)), 2.8 if is_overdrive else 2.2)
 					_damage("unit", ou, pulse_dmg, int(u.id))
 			boss_pulse.emit(Vector3(u.pos), pulse_r)
 			exploded.emit(Vector3(u.pos), true)
 		else:
-			u["boss_pulse_cd"] = 2.0
+			u["boss_pulse_cd"] = 1.5
 	else:
 		u["boss_pulse_cd"] = pulse_cd
 
-	var sum_cd: float = float(u.get("boss_summon_cd", 20.0)) - dt
+	var sum_cd: float = float(u.get("boss_summon_cd", 12.0)) - dt
 	if sum_cd <= 0.0:
-		u["boss_summon_cd"] = 18.0 if is_overdrive else 26.0
+		u["boss_summon_cd"] = 11.5 if is_overdrive else 16.5
 		var team_cnt := 0
 		for tu: Dictionary in units.values():
 			if int(tu.team) == int(u.team):
 				team_cnt += 1
-		if team_cnt < (10 if is_overdrive else 8):
+		if team_cnt < (12 if is_overdrive else 10):
 			var bcell: Vector2i = grid.world_to_cell(Vector3(u.pos))
-			var summon_list: Array = ["rkn_firewall", "rkn_obelisk"] if is_overdrive else ["rkn_rover", "rkn_censor"]
+			var summon_list: Array = ["rkn_firewall", "rkn_obelisk", "rkn_censor"] if is_overdrive else ["rkn_rover", "rkn_censor", "rkn_firewall"]
+			var offs := [Vector2i(-2, 2), Vector2i(2, 2), Vector2i(0, 3)]
 			for sk_i in summon_list.size():
 				var sk: String = str(summon_list[sk_i])
-				var off := Vector2i(2 if sk_i == 0 else -2, 2)
-				var sc: Vector2i = _nearest_free_cell(bcell + off)
+				var sc: Vector2i = _nearest_free_cell(bcell + offs[sk_i % offs.size()])
 				if grid.is_walkable(sc):
 					var esc: Dictionary = _spawn(sk, int(u.team), sc)
 					if not esc.is_empty():

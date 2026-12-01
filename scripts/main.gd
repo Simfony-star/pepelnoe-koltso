@@ -2349,9 +2349,9 @@ func _setup_f7_ally_wing() -> void:
 				if kind == "factory":
 					f7_ally_anchor = c + Vector2i(1, -2)
 	economy._refresh_power()
-	var squad := ["apc", "craft", "barista", "engineer"] if ally_f == 1 else ["buggy", "neuro", "streamer", "drone"]
+	var squad := ["craft", "craft", "apc", "barista", "barista", "engineer"] if ally_f == 1 else ["neuro", "neuro", "buggy", "drone", "streamer", "scout"]
 	for i in squad.size():
-		var sc: Vector2i = combat._nearest_free_cell(f7_ally_anchor + Vector2i((i % 2) * 2 - 1, -(i / 2) * 2))
+		var sc: Vector2i = combat._nearest_free_cell(f7_ally_anchor + Vector2i((i % 3) * 2 - 2, -(i / 3) * 2))
 		if grid.is_walkable(sc):
 			var au: Dictionary = combat._spawn(str(squad[i]), local_team, sc)
 			if not au.is_empty():
@@ -2380,14 +2380,14 @@ func _step_f7_ally_wing(delta: float) -> void:
 	if outpost_alive:
 		f7_ally_spawn_cd -= delta
 		if f7_ally_spawn_cd <= 0.0:
-			f7_ally_spawn_cd = 42.0
-			if ally_ids.size() < 6:
-				var pair := ["craft", "barista"] if ally_f == 1 else ["neuro", "streamer"]
+			f7_ally_spawn_cd = 26.0
+			if ally_ids.size() < 10:
+				var pair := ["craft", "apc", "barista"] if ally_f == 1 else ["neuro", "buggy", "drone"]
 				var spawned := 0
 				for pk: String in pair:
-					if ally_ids.size() + spawned >= 6:
+					if ally_ids.size() + spawned >= 10:
 						break
-					var sc: Vector2i = combat._nearest_free_cell(spawn_origin + Vector2i(spawned * 2, 0))
+					var sc: Vector2i = combat._nearest_free_cell(spawn_origin + Vector2i((spawned % 2) * 2, -(spawned / 2) * 2))
 					if grid.is_walkable(sc):
 						var nu: Dictionary = combat._spawn(pk, local_team, sc)
 						if not nu.is_empty():
@@ -2396,18 +2396,17 @@ func _step_f7_ally_wing(delta: float) -> void:
 							spawned += 1
 				if spawned > 0 and is_instance_valid(hud):
 					var who := "Орден" if ally_f == 1 else "Синдикат"
-					hud.add_feed("Союзник (%s) вывел подкрепление на фланг!" % who, Color("#4ef2a1"), "info")
-	# Autonomous Allied Wing tactics (allies act independently and are never player-controlled)
+					hud.add_feed("Союзник (%s) вывел ударную группу на фланг!" % who, Color("#4ef2a1"), "info")
+	# Autonomous Allied Wing tactics (allies act actively and independently, never player-controlled)
 	f7_ally_think_cd -= delta
 	if f7_ally_think_cd > 0.0 or ally_ids.is_empty():
 		return
-	f7_ally_think_cd = 3.5
-	var idle_allies: Array[int] = []
+	f7_ally_think_cd = 2.5
+	var active_combat_allies: Array[int] = []
 	for aid in ally_ids:
 		var au: Dictionary = combat.units[aid]
-		if str(au.order) == "guard" and str(au.job) == "idle":
-			# Allied engineers stay back and repair damaged friendly buildings/vehicles instead of charging
-			if str(au.kind) == "engineer":
+		if str(au.kind) == "engineer":
+			if str(au.order) == "guard" and str(au.job) == "idle":
 				var rep_t := ""
 				var rep_id := -1
 				for b: Dictionary in economy.buildings.values():
@@ -2423,9 +2422,12 @@ func _step_f7_ally_wing(delta: float) -> void:
 							break
 				if rep_id >= 0:
 					combat.command_target([aid], rep_t, rep_id, local_team)
-				continue
-			idle_allies.append(aid)
-	if idle_allies.is_empty():
+			continue
+		# Rally idle/guarding allies, OR all non-fighting allies in Phase 2 to focus the boss
+		var is_idle: bool = (str(au.order) == "guard" and str(au.job) == "idle") or (str(au.job) == "idle")
+		if is_idle or (f7_boss_phase == 1 and str(au.job) != "attack"):
+			active_combat_allies.append(aid)
+	if active_combat_allies.is_empty():
 		return
 	var goal_cell := Vector2i(-1, -1)
 	# 1. Defend allied base first if RKN units are close
@@ -2453,14 +2455,18 @@ func _step_f7_ally_wing(delta: float) -> void:
 				if d < best_d:
 					best_d = d
 					goal_cell = Vector2i(mp.cell)
-	# 4. Otherwise assault RKN Citadel buildings
+	# 4. Otherwise assault nearest RKN turret / wall / Citadel building on ally's flank
 	if goal_cell.x < 0:
+		var best_eb_d := 1e9
 		for eb: Dictionary in economy.buildings.values():
 			if int(eb.team) != local_team:
-				goal_cell = Vector2i(eb.rect.position)
-				break
+				var ebp: Vector3 = grid.cell_center(Vector2i(eb.rect.position))
+				var ed := ebp.distance_to(home_pos)
+				if ed < best_eb_d:
+					best_eb_d = ed
+					goal_cell = Vector2i(eb.rect.position)
 	if goal_cell.x >= 0:
-		combat.command_attack_move(idle_allies, goal_cell, false, local_team)
+		combat.command_attack_move(active_combat_allies, goal_cell, false, local_team)
 		if not f7_ally_push_announced and commander.elapsed > 15.0:
 			f7_ally_push_announced = true
 			if is_instance_valid(campaign_radio):

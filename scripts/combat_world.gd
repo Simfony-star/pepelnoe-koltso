@@ -248,6 +248,9 @@ func _create(unit:Dictionary)->Dictionary:
 		"pelvis":pelvis_n,"torso":model.find_child("Torso",true,false) as Node3D,
 		"leg_l":model.find_child("LegL",true,false) as Node3D,"shin_l":model.find_child("ShinL",true,false) as Node3D,
 		"leg_r":model.find_child("LegR",true,false) as Node3D,"shin_r":model.find_child("ShinR",true,false) as Node3D,
+		"arm_l":model.find_child("ArmL",true,false) as Node3D,"arm_r":model.find_child("ArmR",true,false) as Node3D,
+		"wing_l":model.find_child("WingL",true,false) as Node3D,"wing_r":model.find_child("WingR",true,false) as Node3D,
+		"hair_l":model.find_child("HairL",true,false) as Node3D,"hair_r":model.find_child("HairR",true,false) as Node3D,
 		"quadrotor":quad_n,
 		"turret":model.find_child("Turret",true,false) as Node3D,
 		"head":model.find_child("Head",true,false) as Node3D,
@@ -444,20 +447,61 @@ func _process(dt:float)->void:
 		var has_barrels:bool=not (view.get("barrels",[]) as Array).is_empty()
 		model.position.z=lunge*0.42-kick*(0.06 if has_barrels else (0.18 if is_veh else 0.11))
 		if view.kind=="rkn_boss":
-			var rt:=minf(1.0,float(view.get("rise_t",1.0))+dt/2.4)
+			var rt:=minf(1.0,float(view.get("rise_t",1.0))+dt/2.2)
 			view["rise_t"]=rt
 			var smooth_rt:=rt*rt*(3.0-2.0*rt)
 			var emerge_y:=(1.0-smooth_rt)*-5.8
-			var hover_y:=sin(now*2.2+float(view.phase))*0.24*smooth_rt
-			model.position.y=emerge_y+hover_y+maxf(0.0,float(view.heave))
-			model.rotation.x=sin(now*1.4)*0.04+clampf(mb*0.14,0.0,0.18)-kick*0.10
-			model.rotation.z=sin(now*1.9)*0.035
+			var st_b:float=float(view.stride)+dt*(2.4+mb*3.6)
+			view.stride=st_b
+			var step_sin:=sin(st_b)
+			var step_bob:=absf(step_sin)*0.22*mb
+			model.position.y=emerge_y+step_bob+maxf(0.0,float(view.heave))
+			model.rotation.x=clampf(mb*0.10,0.0,0.12)-kick*0.06
+			model.rotation.z=step_sin*0.045*mb
 			model.rotation.y=0.0
 			model.scale=Vector3.ONE
 			var bass:=boss_audio_energy.x
 			var mid:=boss_audio_energy.y
 			var high:=boss_audio_energy.z
 			var beat:=boss_audio_energy.w
+			var leg_l:=view.get("leg_l") as Node3D
+			var leg_r:=view.get("leg_r") as Node3D
+			if is_instance_valid(leg_l) and is_instance_valid(leg_r):
+				leg_l.rotation.x=step_sin*0.56*mb
+				leg_r.rotation.x=-step_sin*0.56*mb
+			var b_torso:=view.get("torso") as Node3D
+			if is_instance_valid(b_torso):
+				b_torso.rotation.x=sin(now*2.2)*0.035+mb*0.09-kick*0.09
+				b_torso.rotation.y=cos(st_b)*0.08*mb
+			var arm_l:=view.get("arm_l") as Node3D
+			var arm_r:=view.get("arm_r") as Node3D
+			if is_instance_valid(arm_l):
+				arm_l.rotation.x=-step_sin*0.32*mb+sin(now*2.0)*0.05
+				arm_l.rotation.z=0.08+bass*0.10
+			if is_instance_valid(arm_r):
+				arm_r.rotation.x=step_sin*0.24*mb-kick*0.36-0.12
+			var wing_l:=view.get("wing_l") as Node3D
+			var wing_r:=view.get("wing_r") as Node3D
+			if is_instance_valid(wing_l) and is_instance_valid(wing_r):
+				var wflap:=sin(now*3.0)*0.08+bass*0.24+beat*0.18
+				wing_l.rotation.y=-wflap
+				wing_r.rotation.y=wflap
+				wing_l.rotation.z=-wflap*0.45
+				wing_r.rotation.z=wflap*0.45
+			var b_head:=view.get("head") as Node3D
+			if is_instance_valid(b_head):
+				b_head.rotation.y=sin(now*1.3+float(view.phase))*0.14
+				b_head.rotation.x=sin(now*2.6)*0.04+beat*0.08
+			var hair_l:=view.get("hair_l") as Node3D
+			var hair_r:=view.get("hair_r") as Node3D
+			if is_instance_valid(hair_l) and is_instance_valid(hair_r):
+				var hsway:=sin(now*4.2+float(view.phase))*0.12+mb*0.22
+				hair_l.rotation.x=hsway+absf(step_sin)*0.16*mb
+				hair_r.rotation.x=hsway+absf(step_sin)*0.16*mb
+			if observed and mb>0.25 and float(view.step_dust_cd)<=0.0:
+				var back_b:=-Vector3(sin(float(unit.yaw)),0.0,cos(float(unit.yaw)))
+				effects.dust(unit.pos,back_b,true)
+				view.step_dust_cd=0.42
 			var h_out:=view.get("boss_halo_out") as Node3D
 			if is_instance_valid(h_out):
 				h_out.rotation.z=now*(0.9+bass*2.4)
