@@ -106,7 +106,7 @@ func setup(map: Node, model: Node, battle: Node, level: int = 1, survival: bool 
 	elif mission_overrides.has("first_wave"):
 		next_wave_at = float(_active_profile.first_wave)
 	elif defense_mode:
-		next_wave_at = 34.0
+		next_wave_at = 46.0
 	else:
 		next_wave_at = float(_active_profile.first_wave)
 	next_raid_at = 44.0 if difficulty == 2 else 58.0
@@ -218,9 +218,9 @@ func advance(delta: float) -> void:
 		elif defense_mode:
 			_spawn_defense_wave()
 			var held := _player_held_metros()
-			var d_base := float(prof.get("wave_gap", 34.0))
-			var d_min := float(prof.get("min_gap", 24.0))
-			next_wave_at = elapsed + maxf(20.0, maxf(d_min, d_base - waves_sent * 2.0) - float(held) * 2.5)
+			var d_base := float(prof.get("wave_gap", 44.0))
+			var d_min := float(prof.get("min_gap", 32.0))
+			next_wave_at = elapsed + maxf(30.0, maxf(d_min, d_base - waves_sent * 1.8) - float(held) * 1.2)
 		elif _send_wave(prof):
 			var gap_base := float(prof.get("wave_gap", 50.0))
 			var gap_min := float(prof.get("min_gap", 36.0))
@@ -273,22 +273,19 @@ func _spawn_defense_wave() -> void:
 		heavy_kind = "craft"
 		siege_kind = "howitzer"
 		uber_kind = "mammoth_zhek"
-	var count := mini(15, 4 + waves_sent * 2 + held)
+	var count := mini(10, 4 + waves_sent + mini(1, held))
 	var spawn_kinds: Array[String] = []
 	if waves_sent == 1:
 		for i in count:
 			spawn_kinds.append(light_pool[posmod(i + waves_sent, light_pool.size())])
 	else:
-		var heavy_n := mini(4, waves_sent)
+		var heavy_n := 1 if waves_sent == 2 else 2
 		for _h in heavy_n:
 			if spawn_kinds.size() < count:
 				spawn_kinds.append(heavy_kind)
-		if waves_sent >= 3:
-			var siege_n := 1 if waves_sent <= 4 else 2
-			for _s in siege_n:
-				if spawn_kinds.size() < count:
-					spawn_kinds.append(siege_kind)
-		if waves_sent >= 6 and spawn_kinds.size() < count:
+		if waves_sent >= 3 and spawn_kinds.size() < count:
+			spawn_kinds.append(siege_kind)
+		if waves_sent >= 7 and spawn_kinds.size() < count:
 			spawn_kinds.append(uber_kind)
 		var li := 0
 		while spawn_kinds.size() < count:
@@ -301,10 +298,10 @@ func _spawn_defense_wave() -> void:
 		var cell := _nearest_walkable(spawn_anchor + Vector2i(-(i % 5), -(i / 5)))
 		var u: Dictionary = combat._spawn(kind, TEAM, cell)
 		if not u.is_empty():
-			if waves_sent >= 3 and i < mini(4, waves_sent - 1):
-				_promote_unit(u, 2 if (waves_sent >= 5 and i == 0) else 1)
+			if waves_sent >= 3 and i < (1 if waves_sent <= 4 else 2):
+				_promote_unit(u, 1)
 			ids.append(int(u.id))
-	# Fold excess ready base-trained units (> 2 home guards) into the siege push
+	# Fold excess ready base-trained units (> 2 home guards) into the siege push, capped so waves never snowball
 	var base_ready: Array[int] = []
 	for u: Dictionary in combat.units.values():
 		var uid := int(u.id)
@@ -313,13 +310,16 @@ func _spawn_defense_wave() -> void:
 		if float(combat.DATA[u.kind].damage) <= 0.0 or float(u.hp) < float(u.max_hp) * 0.5:
 			continue
 		base_ready.append(uid)
+	var max_total := mini(11, count + 2)
 	for bi in range(2, base_ready.size()):
+		if ids.size() >= max_total:
+			break
 		ids.append(base_ready[bi])
 	var total_launched := ids.size()
 	if ids.is_empty():
 		return
-	# Dispatch a 3-unit relay-hunter strike squad to retake player-held antennas/beacons on Wave 2+
-	if waves_sent >= 2 and held > 0 and ids.size() >= 7:
+	# Dispatch a 2-unit relay-hunter strike squad to retake player-held antennas/beacons on Wave 3+ when holding 2+ relays
+	if waves_sent >= 3 and held >= 2 and ids.size() >= 8:
 		var player_mps: Array[Dictionary] = []
 		for mp: Dictionary in economy.metro_points:
 			if int(mp.owner) == 0:
@@ -329,7 +329,7 @@ func _spawn_defense_wave() -> void:
 			var mcell := _nearest_walkable(grid.world_to_cell(Vector3(target_mp.pos)))
 			var hunters := 0
 			for idx in range(ids.size() - 1, -1, -1):
-				if hunters >= 3:
+				if hunters >= 2:
 					break
 				var hu: Dictionary = combat.units.get(ids[idx], {})
 				if not hu.is_empty() and combat._motion.plan(hu, mcell):
@@ -339,7 +339,7 @@ func _spawn_defense_wave() -> void:
 					ids.remove_at(idx)
 					hunters += 1
 	var wp := _choose_bridge_waypoint(true)
-	if waves_sent >= 5 and _bridge_waypoints.size() >= 3 and ids.size() >= 9:
+	if waves_sent >= 6 and _bridge_waypoints.size() >= 3 and ids.size() >= 10:
 		var g0: Array[int] = []
 		var g1: Array[int] = []
 		var g2: Array[int] = []
@@ -353,7 +353,7 @@ func _spawn_defense_wave() -> void:
 		combat.launch_wave(g0, _bridge_waypoints[0], "economy")
 		combat.launch_wave(g1, _bridge_waypoints[1], "balanced")
 		combat.launch_wave(g2, _bridge_waypoints[2], "core")
-	elif waves_sent >= 2 and _bridge_waypoints.size() >= 2 and ids.size() >= 6:
+	elif waves_sent >= 2 and _bridge_waypoints.size() >= 2 and ids.size() >= 7:
 		var split_at := int(ceil(float(ids.size()) * 0.62))
 		var main_ids: Array[int] = ids.slice(0, split_at)
 		var flank_ids: Array[int] = ids.slice(split_at)
@@ -872,7 +872,7 @@ func _send_raid() -> bool:
 func _send_wave(prof: Dictionary) -> bool:
 	if bool(prof.get("citadel_waves", false)):
 		var c_pool: Array = ["rkn_enforcer", "rkn_censor", "rkn_firewall", "rkn_obelisk"] if waves_sent >= 2 else ["rkn_rover", "rkn_enforcer", "rkn_censor", "rkn_firewall"]
-		var c_cnt := mini(6, 3 + waves_sent)
+		var c_cnt := mini(4, 2 + waves_sent / 2)
 		for ci in c_cnt:
 			var c_cell := _nearest_walkable(Vector2i(24, 9) + Vector2i((ci % 3) - 1, ci / 3))
 			var cu: Dictionary = combat._spawn(str(c_pool[posmod(ci + waves_sent, c_pool.size())]), TEAM, c_cell)

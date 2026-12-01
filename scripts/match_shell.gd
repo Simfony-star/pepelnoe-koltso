@@ -459,9 +459,20 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 		_apply_music(true)
 
 func _restart() -> void:
+	if loading:
+		return
 	if pvp_active:
 		open_menu()
 		return
+	_pending_campaign_result.clear()
+	if is_instance_valid(campaign_briefing):
+		campaign_briefing.hide()
+	if is_instance_valid(campaign_map):
+		campaign_map.hide()
+	if is_instance_valid(game):
+		if is_instance_valid(game.sound):
+			game.sound.silence()
+		_clear_match()
 	start_match(faction, difficulty, survival_mode)
 
 func open_menu() -> void:

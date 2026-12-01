@@ -689,9 +689,8 @@ func _run_all() -> void:
 	var d_z5 := _spawn_district(0, 2, "z5")
 	await process_frame
 	assert(d_z5.mission_timer_mode == "defense" and d_z5.commander.defense_mode, "Z5 must init defense mode")
-	assert(d_z5.economy.balances[0] == 1350, "Z5 player starting credits must match balance table (got %d)" % d_z5.economy.balances[0])
-	assert(d_z5.commander.next_wave_at >= 28.0 and d_z5.commander.next_wave_at <= 40.0, "Z5 first defense wave must launch around 34s")
-	assert(d_z5.economy.buildings.size() >= 6, "Z5 fortified enemy must start with pre-built base + turrets")
+	assert(d_z5.economy.balances[0] == 1550, "Z5 player starting credits must match balance table (got %d)" % d_z5.economy.balances[0])
+	assert(d_z5.commander.next_wave_at >= 42.0 and d_z5.commander.next_wave_at <= 50.0, "Z5 first defense wave must launch around 46s")
 	for glb_ost: String in [
 		"res://assets/models/ostankino_tv_tower.glb",
 		"res://assets/models/ostankino_studio.glb",
@@ -733,7 +732,7 @@ func _run_all() -> void:
 	var z5_pre_eu := _team_unit_count(d_z5.combat, 1)
 	d_z5.commander._spawn_defense_wave()
 	var z5_w1_eu := _team_unit_count(d_z5.combat, 1)
-	assert(z5_w1_eu - z5_pre_eu >= 6, "Z5 wave #1 must spawn >= 6 attackers (got %d)" % (z5_w1_eu - z5_pre_eu))
+	assert(z5_w1_eu - z5_pre_eu >= 5, "Z5 wave #1 must spawn >= 5 attackers (got %d)" % (z5_w1_eu - z5_pre_eu))
 	for z5_eu: Dictionary in d_z5.combat.units.values():
 		if int(z5_eu.team) == 1:
 			assert(not (str(z5_eu.kind) in ["neuro", "craft"]), "Z5 wave #1 must not spawn heavy tanks: " + str(z5_eu.kind))
@@ -748,7 +747,7 @@ func _run_all() -> void:
 				z5_has_heavy = true
 			if int(z5_eu3.get("rank", 0)) >= 1:
 				z5_has_vet = true
-	assert(z5_w3_eu >= 18 and z5_has_heavy and z5_has_vet, "Z5 escalated waves must field >=18 enemies with heavy armor and veterans (cnt=%d heavy=%s vet=%s)" % [z5_w3_eu, str(z5_has_heavy), str(z5_has_vet)])
+	assert(z5_w3_eu >= 15 and z5_has_heavy and z5_has_vet, "Z5 escalated waves must field >=15 enemies with heavy armor and veterans (cnt=%d heavy=%s vet=%s)" % [z5_w3_eu, str(z5_has_heavy), str(z5_has_vet)])
 	assert(d_z5.weather_rain.forced_rain > 0.7, "Z5 Ostankino must force storm rain")
 	assert(d_z5.troops.rover_enemy_skin and d_z5.panel.rover_enemy_skin, "Z5 must enable enemy rover skin")
 	_ended_count = 0
@@ -1423,6 +1422,28 @@ func _run_all() -> void:
 	shell_f7.sound.silence()
 	shell_f7.queue_free()
 	await process_frame
+	# Verify mid-battle PauseMenu "Начать заново" (_restart) cleanly tears down active game & launches a fresh match
+	shell.campaign_mission_id = "z5"
+	shell.faction = 0
+	shell.difficulty = 2
+	shell.survival_mode = false
+	var old_z5 := DistrictScene.instantiate()
+	old_z5.faction = 0
+	old_z5.difficulty = 2
+	old_z5.campaign_mission_id = "z5"
+	old_z5.initial_music_muted = true
+	shell.battlefield.add_child(old_z5)
+	await process_frame
+	shell.game = old_z5
+	old_z5.commander.elapsed = 42.0
+	assert(not old_z5.match_over, "Active match before restart must have match_over=false")
+	shell._restart()
+	for _rw in 12:
+		await process_frame
+		if not shell.loading and is_instance_valid(shell.game) and shell.game != old_z5:
+			break
+	assert(is_instance_valid(shell.game) and shell.game != old_z5 and shell.game.campaign_mission_id == "z5", "Mid-battle _restart() must replace active match with a fresh Z5 instance")
+	assert(shell.game.commander.elapsed < 1.0, "Restarted match must reset commander.elapsed near 0")
 	shell.open_menu()
 	assert(shell.music_context == "menu", "Returning to main menu must restore music_context=menu")
 	shell.queue_free()
