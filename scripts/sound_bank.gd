@@ -777,6 +777,23 @@ func _build_streams() -> void:
 			val += tone * env * 0.42
 		return clampf(val, -1.0, 1.0)
 	)
+	# SoundCraft DSP-mastered signature boss & EMP SFX
+	for sk: Array in [
+		["ban_hammer", "res://assets/audio/sfx_ban_hammer.wav", 210.0],
+		["rkn_siren", "res://assets/audio/sfx_rkn_siren.wav", 310.0],
+		["orbital_emp", "res://assets/audio/sfx_orbital_emp.wav", 150.0],
+	]:
+		var sname := str(sk[0])
+		var spath := str(sk[1])
+		var sfreq := float(sk[2])
+		if ResourceLoader.exists(spath):
+			var loaded_st := load(spath) as AudioStream
+			if loaded_st != null:
+				streams[sname] = loaded_st
+				continue
+		streams[sname] = _make_wav(0.55, func(t: float, d: float, _st: Array) -> float:
+			return sin(TAU * sfreq * t) * exp(-(t / d) * 4.5) * 0.7
+		)
 
 func _make_soft_wind(duration: float) -> AudioStreamWAV:
 	var samples := int(duration * RATE)

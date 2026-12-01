@@ -47,6 +47,9 @@ var f7_overdrive := false
 var f7_allied_beacons := {}
 var _last_enemy_bldg_pos := Vector3.ZERO
 var boss_hud_panel: Panel
+var boss_hud_icon: TextureRect
+var boss_hud_atlas: AtlasTexture
+var _boss_anim_t := 0.0
 var boss_title_label: Label
 var boss_hp_fill: ColorRect
 var boss_hp_label: Label
@@ -1450,6 +1453,9 @@ func advance_match(delta: float) -> void:
 		fog.add_reveal(Vector3(bu.pos), 9, 0.5)
 		if not f7_overdrive and float(bu.hp) <= float(bu.max_hp) * 0.5:
 			_trigger_f7_overdrive(bu)
+		if boss_hud_atlas != null:
+			_boss_anim_t += delta * (18.0 if f7_overdrive else 10.0)
+			boss_hud_atlas.region.position.x = float(int(_boss_anim_t) % 8) * 64.0
 		_update_boss_hud(float(bu.hp), float(bu.max_hp))
 	if is_instance_valid(ambient_life):
 		ambient_life.advance(delta)
@@ -2024,8 +2030,8 @@ func _build_boss_hud() -> void:
 	boss_hud_panel.name = "BossHudPanel"
 	boss_hud_panel.anchor_left = 0.5
 	boss_hud_panel.anchor_right = 0.5
-	boss_hud_panel.offset_left = -230.0
-	boss_hud_panel.offset_right = 230.0
+	boss_hud_panel.offset_left = -254.0
+	boss_hud_panel.offset_right = 254.0
 	boss_hud_panel.offset_top = 14.0
 	boss_hud_panel.offset_bottom = 72.0
 	boss_hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2038,8 +2044,24 @@ func _build_boss_hud() -> void:
 	boss_hud_style.shadow_size = 6
 	boss_hud_panel.add_theme_stylebox_override("panel", boss_hud_style)
 
+	boss_hud_icon = TextureRect.new()
+	boss_hud_icon.name = "BossHudIcon"
+	boss_hud_icon.position = Vector2(8, 7)
+	boss_hud_icon.size = Vector2(44, 44)
+	boss_hud_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	boss_hud_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	boss_hud_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if ResourceLoader.exists("res://assets/textures/ui_rkn_boss_anim.png"):
+		var boss_sheet := load("res://assets/textures/ui_rkn_boss_anim.png") as Texture2D
+		if boss_sheet != null:
+			boss_hud_atlas = AtlasTexture.new()
+			boss_hud_atlas.atlas = boss_sheet
+			boss_hud_atlas.region = Rect2(0, 0, 64, 64)
+			boss_hud_icon.texture = boss_hud_atlas
+	boss_hud_panel.add_child(boss_hud_icon)
+
 	boss_title_label = Label.new()
-	boss_title_label.position = Vector2(12, 6)
+	boss_title_label.position = Vector2(58, 6)
 	boss_title_label.size = Vector2(436, 18)
 	boss_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_title_label.text = "РОСКОМНАДЗОР-ТЯН · ФИНАЛЬНЫЙ БОСС"
@@ -2049,21 +2071,21 @@ func _build_boss_hud() -> void:
 	boss_hud_panel.add_child(boss_title_label)
 
 	var track := ColorRect.new()
-	track.position = Vector2(12, 28)
+	track.position = Vector2(58, 28)
 	track.size = Vector2(436, 18)
 	track.color = Color("#131a26")
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_hud_panel.add_child(track)
 
 	boss_hp_fill = ColorRect.new()
-	boss_hp_fill.position = Vector2(12, 28)
+	boss_hp_fill.position = Vector2(58, 28)
 	boss_hp_fill.size = Vector2(436, 18)
 	boss_hp_fill.color = Color("#ff3558")
 	boss_hp_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_hud_panel.add_child(boss_hp_fill)
 
 	boss_hp_label = Label.new()
-	boss_hp_label.position = Vector2(12, 28)
+	boss_hp_label.position = Vector2(58, 28)
 	boss_hp_label.size = Vector2(436, 18)
 	boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -2400,6 +2422,8 @@ func _start_f7_boss_phase() -> void:
 	if is_instance_valid(sound):
 		sound.play("uber_deploy", 0.0, 0.72)
 		sound.play("thunder", -4.0, 0.85)
+		sound.play("rkn_siren", 0.0, 1.0, 0.4)
+		sound.play("ban_hammer", -1.5, 0.92, 0.2)
 	_update_boss_hud(float(boss_u.hp), float(boss_u.max_hp))
 	if is_instance_valid(boss_hud_panel):
 		boss_hud_panel.show()
@@ -2442,6 +2466,8 @@ func _trigger_f7_overdrive(bu: Dictionary) -> void:
 	if is_instance_valid(sound):
 		sound.play("thunder", -2.0, 0.72)
 		sound.play("uber_deploy", -2.0, 0.85)
+		sound.play("rkn_siren", 0.5, 1.12, 0.4)
+		sound.play("orbital_emp", -1.0, 0.96, 0.2)
 	# Allied Final Reserve Drop: Syndicate EVA-015 + Order Mammoth-ZHEK + instant EMP!
 	var drop_anchor := Vector2i(13, 24)
 	for b: Dictionary in economy.buildings.values():

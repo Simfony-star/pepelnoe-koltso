@@ -106,9 +106,12 @@ func _on_boss_pulse(pos:Vector3, _radius:float)->void:
 			v["lunge"]=0.8
 	if fog!=null and not fog.world_visible(pos):return
 	effects.burst(pos, true)
+	effects.spawn_ban_shockwave(pos, 5.2)
 	effects.spawn_emp_sparks(pos + Vector3.UP * 1.8)
 	if is_instance_valid(sound):
 		sound.play("emp", -2.5)
+		sound.play("ban_hammer", -0.5, 1.0, 0.18)
+		sound.play("orbital_emp", -3.0, 1.0, 0.18)
 
 func _discard(body:CharacterBody3D)->void:
 	body.hide()
@@ -823,8 +826,14 @@ func _fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 		effects.fire(eye_l,target,"beam",faction)
 		effects.fire(eye_r,target,"beam",faction)
 		effects.spawn_emp_sparks((eye_l+eye_r)*0.5)
+		if fog==null or fog.world_visible(target):
+			effects.spawn_ban_shockwave(target, 2.8)
+		if is_instance_valid(sound):
+			sound.play("ban_hammer", -3.5 + sound.atten_for(target), 1.06, 0.25)
 	else:
 		effects.fire(origin,target,weapon,faction)
+		if best_id>=0 and str(views[best_id].kind)=="rkn_obelisk" and (fog==null or fog.world_visible(target)):
+			effects.spawn_ban_shockwave(target, 1.9)
 	if is_instance_valid(sound):sound.play_weapon(weapon, origin)
 	if best_id>=0:
 		var v:Dictionary=views[best_id]

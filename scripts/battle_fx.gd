@@ -60,6 +60,7 @@ var pending_pops:Array[Dictionary]=[]
 var rad_shells:Array[Dictionary]=[]
 var meshes:={}
 var surfaces:={}
+var _ban_frame_mats:Array[StandardMaterial3D]=[]
 var debris_phys_mat:PhysicsMaterial
 var rng:=RandomNumberGenerator.new()
 var on_shake:=Callable()
@@ -72,6 +73,7 @@ func _ready()->void:
 	debris_phys_mat.friction=0.78
 	for form in ["box", "orb", "dome", "quad", "chip", "ring", "scorch"]:
 		_mesh(form)
+	_init_ban_shockwave_mats()
 	# Pre-allocate Fleck MeshInstance3D pool so combat never stalls calling MeshInstance3D.new()/add_child().
 	for _i in 180:
 		var f:=Fleck.new()
@@ -114,6 +116,10 @@ func prewarm_shaders(center:Vector3)->void:
 	var sc_pw := _spawn("flash", "scorch", center + Vector3(0.5, 0.04, 0.0), COAL, false, 0.05, 0.35)
 	if sc_pw:
 		sc_pw.node.material_override = _scorch_mat()
+	if not _ban_frame_mats.is_empty():
+		var bw_pw := _spawn("ban_wave", "scorch", center + Vector3(0.0, 0.14, 0.5), HOT, true, 0.05, 0.5)
+		if bw_pw:
+			bw_pw.node.material_override = _ban_frame_mats[0]
 	var _emb_pw := _wreck_ember_mat(4)
 	var bl_pw := _spawn("flash", "scorch", center + Vector3(-0.5, 0.044, 0.0), BLOOD_DARK, false, 0.05, 0.35)
 	if bl_pw:
@@ -140,6 +146,34 @@ func prewarm_shaders(center:Vector3)->void:
 				hf.glow = 0.028 if hs_mode == 0 else 0.012
 				hf.end = Vector3(HOT.r, HOT.g, HOT.b)
 				hf.node.material_override = _heat_shock_mat(hs_mode, 2, hf.glow, HOT)
+
+func _init_ban_shockwave_mats()->void:
+	_ban_frame_mats.clear()
+	if not ResourceLoader.exists("res://assets/textures/fx_ban_stamp_sheet.png"):
+		return
+	var tex:=load("res://assets/textures/fx_ban_stamp_sheet.png") as Texture2D
+	if tex==null:
+		return
+	for i in 8:
+		var mat:=StandardMaterial3D.new()
+		mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+		mat.albedo_texture=tex
+		mat.albedo_color=Color(1.0, 1.0, 1.0, 0.95)
+		mat.uv1_scale=Vector3(0.125, 1.0, 1.0)
+		mat.uv1_offset=Vector3(float(i)*0.125, 0.0, 0.0)
+		_ban_frame_mats.append(mat)
+
+func spawn_ban_shockwave(pos:Vector3, radius:float=4.2)->void:
+	if _ban_frame_mats.is_empty():
+		return
+	var f:=_spawn("ban_wave", "scorch", Vector3(pos.x, pos.y+0.14, pos.z), HOT, true, 0.48, radius*2.0)
+	if f:
+		f.phase=rng.randf_range(-0.35, 0.35)
+		f.node.material_override=_ban_frame_mats[0]
+		f.node.rotation=Vector3(0.0, f.phase, 0.0)
 
 func _mesh(form:String)->PrimitiveMesh:
 	if meshes.has(form):return meshes[form]
@@ -1407,6 +1441,12 @@ func _process(dt:float)->void:
 				size_=Vector3(diam, 1.0, diam)
 				f.node.material_override=_ra3_add(1, qstep, sc_c, f.tint, 2.2)
 				f.node.rotation=Vector3.ZERO
+			"ban_wave":
+				var diam:=f.size * (0.45 + smoothstep(0.0, 1.0, t) * 0.60)
+				size_=Vector3(diam, 1.0, diam)
+				if not _ban_frame_mats.is_empty():
+					f.node.material_override=_ban_frame_mats[clampi(qstep, 0, _ban_frame_mats.size()-1)]
+				f.node.rotation=Vector3(0.0, f.phase + t * 0.25, 0.0)
 			"refract_shock":
 				var rc:=Color(f.end.x, f.end.y, f.end.z)
 				var diam:=f.size * (0.16 + smoothstep(0.0, 1.0, t) * 0.90)

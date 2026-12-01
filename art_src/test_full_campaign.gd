@@ -1055,6 +1055,19 @@ func _run_all() -> void:
 	var bv_f7: Dictionary = d_f7.troops.views[d_f7.f7_boss_id]
 	assert(not bool(bv_f7.get("is_rover", true)), "Final boss must use giant Roskomnadzor-chan 3D model, not rover skin")
 	assert(is_instance_valid(bv_f7.get("leg_l")) and is_instance_valid(bv_f7.get("leg_r")) and is_instance_valid(bv_f7.get("shin_l")) and is_instance_valid(bv_f7.get("shin_r")) and is_instance_valid(bv_f7.get("arm_r")) and is_instance_valid(bv_f7.get("wing_l")) and is_instance_valid(bv_f7.get("wing_r")) and is_instance_valid(bv_f7.get("hair_l")), "Articulated Mecha-Kaiju rkn_boss.glb must expose LegL/R, ShinL/R, ArmR, WingL/R, HairL joints")
+	# Verify ArtCraft PBR textures, AniCraft Boss HUD icon, EffectCraft Ban-Hammer VFX, and SoundCraft SFX
+	for pbr_k: String in ["pbr_cobble_normal", "pbr_cobble_orm", "pbr_asphalt_normal", "pbr_asphalt_orm", "pbr_facade_normal", "pbr_facade_orm"]:
+		var ptex := load("res://assets/textures/%s.png" % pbr_k) as Texture2D
+		assert(ptex != null and ptex.get_width() == 512 and ptex.get_height() == 512, "ArtCraft PBR map %s must load as 512x512 Texture2D" % pbr_k)
+	var badge_tex := load("res://assets/textures/ui_rkn_boss_anim.png") as Texture2D
+	assert(badge_tex != null and badge_tex.get_width() == 512 and badge_tex.get_height() == 64, "AniCraft Boss HUD strip must load as 512x64 Texture2D")
+	var ban_fx_tex := load("res://assets/textures/fx_ban_stamp_sheet.png") as Texture2D
+	assert(ban_fx_tex != null and ban_fx_tex.get_width() == 1024 and ban_fx_tex.get_height() == 128, "EffectCraft Ban-Hammer sheet must load as 1024x128 Texture2D")
+	assert(is_instance_valid(d_f7.boss_hud_icon) and d_f7.boss_hud_atlas != null, "BossHudPanel must mount animated AniCraft BossHudIcon")
+	for sfx_k: String in ["ban_hammer", "rkn_siren", "orbital_emp"]:
+		assert(d_f7.sound.streams.has(sfx_k) and d_f7.sound.streams[sfx_k] is AudioStream, "SoundCraft stream '%s' must be loaded in SoundBank" % sfx_k)
+	assert(not d_f7.troops.effects._ban_frame_mats.is_empty(), "EffectCraft Ban-Hammer shockwave frame materials must be prebuilt")
+	d_f7.troops.effects.spawn_ban_shockwave(Vector3.ZERO, 3.5)
 	# Verify Phase 2.5 Overdrive at <= 50% HP + Allied Hero Drop + Golden Dawn on defeat
 	var pre_od_u := _team_unit_count(d_f7.combat, 0)
 	d_f7.combat.ability_cd[0] = 50.0
