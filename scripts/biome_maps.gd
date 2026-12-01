@@ -427,15 +427,15 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		var pr: Rect2i = grid.park_rect
 		s.append('<rect x="%d" y="%d" width="%d" height="%d" rx="1.2" fill="%s"/>' % [pr.position.x, pr.position.y, pr.size.x, pr.size.y, pal.park])
 
-	# Draw road tiles cleanly onto SVG atlas
+	# Draw seamless roads onto SVG atlas (outer curb around perimeter, continuous asphalt inside)
 	for z in grid.CELLS:
 		for x in grid.CELLS:
 			if grid.kind_at(Vector2i(x, z)) == TILE_ROAD:
-				s.append('<rect x="%d" y="%d" width="1.05" height="1.05" fill="%s"/>' % [x, z, pal.curb])
+				s.append('<rect x="%.2f" y="%.2f" width="1.14" height="1.14" fill="%s"/>' % [float(x) - 0.07, float(z) - 0.07, pal.curb])
 	for z in grid.CELLS:
 		for x in grid.CELLS:
 			if grid.kind_at(Vector2i(x, z)) == TILE_ROAD:
-				s.append('<rect x="%.2f" y="%.2f" width="0.88" height="0.88" fill="%s"/>' % [x + 0.06, z + 0.06, pal.road])
+				s.append('<rect x="%.2f" y="%.2f" width="1.02" height="1.02" fill="%s"/>' % [float(x) - 0.01, float(z) - 0.01, pal.road])
 	# Crisp dashed lane lines along biome main road spans
 	for z in range(2, grid.CELLS - 2):
 		for x in range(2, grid.CELLS - 2):
@@ -473,11 +473,11 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		for kd: Dictionary in kr_depots:
 			var r: Rect2 = kd.r
 			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" opacity="0.86"/>' % [r.position.x, r.position.y, r.size.x, r.size.y, kd.fill])
-			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-width="0.22" opacity="0.75"/>' % [r.position.x, r.position.y, r.size.x, r.size.y, kd.trim])
+			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-width="0.14" opacity="0.42"/>' % [r.position.x, r.position.y, r.size.x, r.size.y, kd.trim])
 			for jx in int(r.size.x):
-				s.append('<rect x="%.2f" y="%.1f" width="0.03" height="%.1f" fill="#6b6e70"/>' % [r.position.x + jx, r.position.y, r.size.y])
+				s.append('<rect x="%.2f" y="%.1f" width="0.025" height="%.1f" fill="#6b6e70" opacity="0.55"/>' % [r.position.x + jx, r.position.y, r.size.y])
 			for jz in int(r.size.y):
-				s.append('<rect x="%.1f" y="%.2f" width="%.1f" height="0.03" fill="#6b6e70"/>' % [r.position.x, r.position.y + jz, r.size.x])
+				s.append('<rect x="%.1f" y="%.2f" width="%.1f" height="0.025" fill="#6b6e70" opacity="0.55"/>' % [r.position.x, r.position.y + jz, r.size.x])
 	else:
 		for depot: Vector2 in [Vector2(0, 0), Vector2(39, 39)]:
 			s.append('<rect x="%.1f" y="%.1f" width="9" height="9" fill="#9a958d" opacity="0.85"/>' % [depot.x, depot.y])
