@@ -49,42 +49,45 @@ func setup(env: WorldEnvironment, sun: DirectionalLight3D, bounce: DirectionalLi
 
 	for i in 3:
 		var tmesh := TorusMesh.new()
-		var rad := 4.8 + float(i) * 2.6
-		tmesh.inner_radius = rad - 0.14
-		tmesh.outer_radius = rad + 0.14
-		tmesh.rings = 40
+		var rad := 4.3 + float(i) * 1.35
+		tmesh.inner_radius = rad - 0.08
+		tmesh.outer_radius = rad + 0.08
+		tmesh.rings = 48
 		tmesh.ring_segments = 8
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color("#34f5d8")
 		mat.emission_enabled = true
 		mat.emission = Color("#34f5d8")
-		mat.emission_energy_multiplier = 1.6
+		mat.emission_energy_multiplier = 1.4
 		var mi := MeshInstance3D.new()
 		mi.name = "CitadelRing_%d" % i
 		mi.mesh = tmesh
 		mi.material_override = mat
-		mi.position = Vector3(0.0, 0.18 + float(i) * 0.12, 0.0)
+		mi.position = Vector3(0.0, 0.14 + float(i) * 0.10, 0.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)
 		_rings.append(mi)
 		_ring_mats.append(mat)
 
 	for i in 6:
-		var ang := float(i) * TAU / 6.0
-		var box := BoxMesh.new()
-		box.size = Vector3(0.42, 4.4, 0.42)
+		var ang := float(i) * TAU / 6.0 + PI / 6.0
+		var obelisk := CylinderMesh.new()
+		obelisk.top_radius = 0.06
+		obelisk.bottom_radius = 0.24
+		obelisk.height = 3.2
+		obelisk.radial_segments = 6
 		var pmat := StandardMaterial3D.new()
 		pmat.albedo_color = Color("#182436")
-		pmat.metallic = 0.65
-		pmat.roughness = 0.25
+		pmat.metallic = 0.78
+		pmat.roughness = 0.22
 		pmat.emission_enabled = true
 		pmat.emission = Color("#2ce8d0")
-		pmat.emission_energy_multiplier = 1.2
+		pmat.emission_energy_multiplier = 1.1
 		var pmi := MeshInstance3D.new()
 		pmi.name = "CitadelPylon_%d" % i
-		pmi.mesh = box
+		pmi.mesh = obelisk
 		pmi.material_override = pmat
-		pmi.position = Vector3(cos(ang) * 9.8, 2.2, sin(ang) * 9.8)
+		pmi.position = Vector3(cos(ang) * 5.6, 1.6, sin(ang) * 5.6)
 		pmi.rotation.y = -ang
 		pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(pmi)
