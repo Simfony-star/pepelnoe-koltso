@@ -322,21 +322,20 @@ static func _spawn_sky_searchlights(parent: Node3D, grid: Node, mid: String) -> 
 	var beam_col := Color("#ff5c98") if mid == "kremlin_finale" else (Color("#5ef0ff") if mid == "moscow_city" else Color("#66f2a1"))
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_back, unshaded;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
 uniform vec3 beam_color = vec3(0.35, 0.92, 1.0);
-uniform float intensity = 0.22;
+uniform float intensity = 0.42;
 void fragment() {
-	float edge = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 2.4);
-	float v_fade = smoothstep(0.0, 0.08, UV.y) * pow(clamp(1.0 - UV.y, 0.0, 1.0), 1.9);
-	float a = edge * v_fade * intensity;
-	ALBEDO = beam_color * a;
-	ALPHA = a;
+	float edge = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 1.6);
+	float v_fade = smoothstep(0.0, 0.12, UV.y) * smoothstep(1.0, 0.18, UV.y);
+	ALBEDO = beam_color;
+	ALPHA = edge * v_fade * intensity;
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = sh
 	mat.set_shader_parameter("beam_color", Vector3(beam_col.r, beam_col.g, beam_col.b))
-	mat.set_shader_parameter("intensity", 0.24 if mid == "kremlin_finale" else 0.18)
+	mat.set_shader_parameter("intensity", 0.46 if mid == "kremlin_finale" else 0.36)
 	var cone := CylinderMesh.new()
 	cone.top_radius = 1.9
 	cone.bottom_radius = 0.16
