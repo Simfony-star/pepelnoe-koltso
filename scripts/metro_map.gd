@@ -75,7 +75,7 @@ static func build_grid(grid: Node, map_id: String) -> void:
 	if not (map_id in ["metro_komsomolskaya", "metro_d6"]):
 		var ores := [
 			Vector2i(10, 3), Vector2i(4, 10),
-			Vector2i(24, 19), Vector2i(24, 28) if not is_mayak else Vector2i(21, 30),
+			Vector2i(24, 19), Vector2i(24, 28) if not is_mayak else Vector2i(29, 31),
 			Vector2i(42, 32), Vector2i(32, 41)
 		]
 		for center: Vector2i in ores:

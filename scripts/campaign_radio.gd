@@ -249,8 +249,28 @@ func _layout_card() -> void:
 	if not is_instance_valid(card):
 		return
 	var vw := size.x if size.x > 10.0 else 1280.0
-	var cx := clampf((vw - card.size.x) * 0.5 - 24.0, 312.0, maxf(312.0, vw - card.size.x - 360.0))
+	var left_safe := 382.0
+	var right_safe := vw - 280.0
+	var avail_w := right_safe - left_safe
+	var cw := 536.0
+	var cx := 382.0
 	var target_y := top_offset
+	if avail_w >= 348.0:
+		cw = clampf(avail_w, 348.0, 536.0)
+		cx = left_safe + (avail_w - cw) * 0.5
+	else:
+		cw = clampf(vw - 312.0, 348.0, 500.0)
+		cx = maxf(24.0, (vw - 276.0 - cw) * 0.5)
+		target_y = maxf(top_offset, 148.0)
+	card.size = Vector2(cw, 124.0)
+	if is_instance_valid(speaker_lbl):
+		speaker_lbl.size.x = maxf(160.0, cw - 224.0)
+	if is_instance_valid(body_lbl):
+		body_lbl.size.x = maxf(210.0, cw - 120.0)
+	if is_instance_valid(eq_ctrl):
+		eq_ctrl.position.x = cw - 72.0
+	if is_instance_valid(close_btn):
+		close_btn.position.x = cw - 30.0
 	var y := lerpf(-134.0, target_y, 1.0 - pow(1.0 - _slide, 3.0))
 	card.position = Vector2(cx, y)
 

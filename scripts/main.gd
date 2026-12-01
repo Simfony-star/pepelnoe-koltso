@@ -3628,6 +3628,8 @@ func _actor_title(kind: String, actor: Dictionary) -> String:
 	if kind == "unit" and combat.DATA.has(k):
 		return str(combat.DATA[k].title)
 	if kind == "building" and BaseEconomy.DATA.has(k):
+		if k == "jammer" and is_instance_valid(grid) and str(grid.map_id) == "arbat":
+			return "Саунд-сцена"
 		return BaseEconomy.building_title(k, int(actor.get("faction", 0)))
 	if kind == "harvester":
 		return "Харвестер"
