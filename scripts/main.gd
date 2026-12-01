@@ -397,6 +397,19 @@ func _ready() -> void:
 					if economy.buildings.has(z3_tid):
 						economy.buildings[z3_tid]["autonomous_power"] = true
 		economy._refresh_power()
+	elif campaign_mission_id in ["z5", "m5"] and not pvp_mode:
+		# Fortified perimeter outpost for defense holdout missions: 1 Generator + 2 powered Perimeter Turrets
+		var gen_rect := Rect2i(Vector2i(2, 6), BaseEconomy.DATA.generator.size)
+		if grid.reserve_footprint(gen_rect, economy._next_id):
+			for gz in range(gen_rect.position.y, gen_rect.end.y):
+				for gx in range(gen_rect.position.x, gen_rect.end.x):
+					economy.slabs[Vector2i(gx, gz)] = true
+			economy._make_building("generator", gen_rect, 1.0, true, local_team)
+		for ptc: Vector2i in [Vector2i(10, 5), Vector2i(5, 10)]:
+			var ptrect := Rect2i(ptc, BaseEconomy.DATA.turret.size)
+			if grid.is_walkable(ptc) and grid.reserve_footprint(ptrect, economy._next_id):
+				economy._make_building("turret", ptrect, 1.0, true, local_team)
+		economy._refresh_power()
 	mission_sabotage_mode = false
 	mission_jammer_ids.clear()
 	mission_jammer_pos.clear()

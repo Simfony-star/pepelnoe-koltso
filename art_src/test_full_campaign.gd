@@ -686,11 +686,20 @@ func _run_all() -> void:
 	await process_frame
 
 	# 5e. Z5 (Ostankino Defense): Rain storm + defense mode + 4 Ostankino GLBs + Relay Hack Boost + radio + survival victory
-	var d_z5 := _spawn_district(0, 2, "z5")
+	var d_z5 := _spawn_district(0, 1, "z5")
 	await process_frame
 	assert(d_z5.mission_timer_mode == "defense" and d_z5.commander.defense_mode, "Z5 must init defense mode")
-	assert(d_z5.economy.balances[0] == 1550, "Z5 player starting credits must match balance table (got %d)" % d_z5.economy.balances[0])
-	assert(d_z5.commander.next_wave_at >= 42.0 and d_z5.commander.next_wave_at <= 50.0, "Z5 first defense wave must launch around 46s")
+	assert(d_z5.economy.balances[0] == 1750, "Z5 player starting credits must match balance table (got %d)" % d_z5.economy.balances[0])
+	assert(d_z5.commander.next_wave_at >= 58.0 and d_z5.commander.next_wave_at <= 66.0, "Z5 first defense wave must launch around 62s")
+	var z5_p_gens := 0
+	var z5_p_turrets := 0
+	for z5_pb: Dictionary in d_z5.economy.buildings.values():
+		if int(z5_pb.team) == 0:
+			if str(z5_pb.kind) == "generator":
+				z5_p_gens += 1
+			elif str(z5_pb.kind) == "turret" and bool(z5_pb.powered):
+				z5_p_turrets += 1
+	assert(z5_p_gens >= 1 and z5_p_turrets >= 2, "Z5 must start with fortified perimeter outpost (>=1 generator, >=2 powered turrets)")
 	for glb_ost: String in [
 		"res://assets/models/ostankino_tv_tower.glb",
 		"res://assets/models/ostankino_studio.glb",
@@ -743,6 +752,7 @@ func _run_all() -> void:
 	var z5_has_vet := false
 	for z5_eu3: Dictionary in d_z5.combat.units.values():
 		if int(z5_eu3.team) == 1:
+			assert(not (str(z5_eu3.kind) in ["howitzer", "carrier", "mammoth_zhek", "eva_mech"]), "Z5 defense waves must never spawn out-of-tech units: " + str(z5_eu3.kind))
 			if str(z5_eu3.kind) in ["craft", "howitzer", "neuro", "carrier", "rkn_firewall", "rkn_obelisk"]:
 				z5_has_heavy = true
 			if int(z5_eu3.get("rank", 0)) >= 1:

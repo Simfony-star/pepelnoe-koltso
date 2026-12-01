@@ -187,8 +187,8 @@ func _init() -> void:
 	# Timer checks on M4/Z4 & M5/Z5 and F7 fortress
 	assert(str(CampaignData.get_mission("z4").mission_type) == "timed" and float(CampaignData.get_mission("z4").timer_seconds) == 480.0, "z4 timer check failed")
 	assert(str(CampaignData.get_mission("m4").mission_type) == "timed" and float(CampaignData.get_mission("m4").timer_seconds) == 480.0, "m4 timer check failed")
-	assert(str(CampaignData.get_mission("z5").mission_type) == "defense" and float(CampaignData.get_mission("z5").timer_seconds) == 360.0, "z5 defense timer check failed")
-	assert(str(CampaignData.get_mission("m5").mission_type) == "defense" and float(CampaignData.get_mission("m5").timer_seconds) == 360.0, "m5 defense timer check failed")
+	assert(str(CampaignData.get_mission("z5").mission_type) == "defense" and float(CampaignData.get_mission("z5").timer_seconds) == 330.0, "z5 defense timer check failed")
+	assert(str(CampaignData.get_mission("m5").mission_type) == "defense" and float(CampaignData.get_mission("m5").timer_seconds) == 330.0, "m5 defense timer check failed")
 	assert(bool(CampaignData.get_mission("f7").get("fortified_enemy", false)), "f7 must be fortified_enemy")
 
 	# Uber-Units checks

@@ -217,10 +217,9 @@ func advance(delta: float) -> void:
 			next_wave_at = elapsed + maxf(22.0, 40.0 - waves_sent * 1.8 - difficulty * 4.0)
 		elif defense_mode:
 			_spawn_defense_wave()
-			var held := _player_held_metros()
-			var d_base := float(prof.get("wave_gap", 44.0))
-			var d_min := float(prof.get("min_gap", 32.0))
-			next_wave_at = elapsed + maxf(30.0, maxf(d_min, d_base - waves_sent * 1.8) - float(held) * 1.2)
+			var d_base := float(prof.get("wave_gap", 52.0))
+			var d_min := float(prof.get("min_gap", 40.0))
+			next_wave_at = elapsed + maxf(d_min, d_base - waves_sent * 1.5)
 		elif _send_wave(prof):
 			var gap_base := float(prof.get("wave_gap", 50.0))
 			var gap_min := float(prof.get("min_gap", 36.0))
@@ -273,19 +272,21 @@ func _spawn_defense_wave() -> void:
 		heavy_kind = "craft"
 		siege_kind = "howitzer"
 		uber_kind = "mammoth_zhek"
-	var count := mini(10, 4 + waves_sent + mini(1, held))
+	var prof: Dictionary = _active_profile if not _active_profile.is_empty() else PROFILES[difficulty]
+	var max_w := int(prof.get("max_wave", 8))
+	var count := mini(max_w, 4 + (waves_sent + 1) / 2)
 	var spawn_kinds: Array[String] = []
 	if waves_sent == 1:
 		for i in count:
 			spawn_kinds.append(light_pool[posmod(i + waves_sent, light_pool.size())])
 	else:
-		var heavy_n := 1 if waves_sent == 2 else 2
+		var heavy_n := 1 if waves_sent <= 4 else 2
 		for _h in heavy_n:
-			if spawn_kinds.size() < count:
+			if spawn_kinds.size() < count and combat.is_unit_allowed(heavy_kind):
 				spawn_kinds.append(heavy_kind)
-		if waves_sent >= 3 and spawn_kinds.size() < count:
+		if waves_sent >= 4 and spawn_kinds.size() < count and combat.is_unit_allowed(siege_kind):
 			spawn_kinds.append(siege_kind)
-		if waves_sent >= 7 and spawn_kinds.size() < count:
+		if waves_sent >= 7 and spawn_kinds.size() < count and combat.is_unit_allowed(uber_kind):
 			spawn_kinds.append(uber_kind)
 		var li := 0
 		while spawn_kinds.size() < count:
@@ -301,7 +302,7 @@ func _spawn_defense_wave() -> void:
 			if waves_sent >= 3 and i < (1 if waves_sent <= 4 else 2):
 				_promote_unit(u, 1)
 			ids.append(int(u.id))
-	# Fold excess ready base-trained units (> 2 home guards) into the siege push, capped so waves never snowball
+	# Fold at most 1 excess base-trained unit (> 3 home guards) on Wave 4+, capped at max_wave
 	var base_ready: Array[int] = []
 	for u: Dictionary in combat.units.values():
 		var uid := int(u.id)
@@ -310,16 +311,16 @@ func _spawn_defense_wave() -> void:
 		if float(combat.DATA[u.kind].damage) <= 0.0 or float(u.hp) < float(u.max_hp) * 0.5:
 			continue
 		base_ready.append(uid)
-	var max_total := mini(11, count + 2)
-	for bi in range(2, base_ready.size()):
+	var max_total := mini(max_w, count + (1 if waves_sent >= 4 else 0))
+	for bi in range(3, base_ready.size()):
 		if ids.size() >= max_total:
 			break
 		ids.append(base_ready[bi])
 	var total_launched := ids.size()
 	if ids.is_empty():
 		return
-	# Dispatch a 2-unit relay-hunter strike squad to retake player-held antennas/beacons on Wave 3+ when holding 2+ relays
-	if waves_sent >= 3 and held >= 2 and ids.size() >= 8:
+	# Dispatch a single relay-hunter on Wave 4+ when player holds 2+ relays
+	if waves_sent >= 4 and held >= 2 and ids.size() >= 7:
 		var player_mps: Array[Dictionary] = []
 		for mp: Dictionary in economy.metro_points:
 			if int(mp.owner) == 0:
@@ -329,7 +330,7 @@ func _spawn_defense_wave() -> void:
 			var mcell := _nearest_walkable(grid.world_to_cell(Vector3(target_mp.pos)))
 			var hunters := 0
 			for idx in range(ids.size() - 1, -1, -1):
-				if hunters >= 2:
+				if hunters >= 1:
 					break
 				var hu: Dictionary = combat.units.get(ids[idx], {})
 				if not hu.is_empty() and combat._motion.plan(hu, mcell):
@@ -339,27 +340,13 @@ func _spawn_defense_wave() -> void:
 					ids.remove_at(idx)
 					hunters += 1
 	var wp := _choose_bridge_waypoint(true)
-	if waves_sent >= 6 and _bridge_waypoints.size() >= 3 and ids.size() >= 10:
-		var g0: Array[int] = []
-		var g1: Array[int] = []
-		var g2: Array[int] = []
-		for k in ids.size():
-			if k % 3 == 0:
-				g0.append(ids[k])
-			elif k % 3 == 1:
-				g1.append(ids[k])
-			else:
-				g2.append(ids[k])
-		combat.launch_wave(g0, _bridge_waypoints[0], "economy")
-		combat.launch_wave(g1, _bridge_waypoints[1], "balanced")
-		combat.launch_wave(g2, _bridge_waypoints[2], "core")
-	elif waves_sent >= 2 and _bridge_waypoints.size() >= 2 and ids.size() >= 7:
-		var split_at := int(ceil(float(ids.size()) * 0.62))
+	if waves_sent >= 4 and _bridge_waypoints.size() >= 2 and ids.size() >= 7:
+		var split_at := int(ceil(float(ids.size()) * 0.65))
 		var main_ids: Array[int] = ids.slice(0, split_at)
 		var flank_ids: Array[int] = ids.slice(split_at)
 		var alt_wp := _bridge_waypoints[(_last_bridge_idx + 1) % _bridge_waypoints.size()]
 		combat.launch_wave(main_ids, wp, "balanced")
-		combat.launch_wave(flank_ids, alt_wp, "economy")
+		combat.launch_wave(flank_ids, alt_wp, "balanced")
 	else:
 		combat.launch_wave(ids, wp, "balanced")
 	wave_history.append({"time": elapsed, "ids": ids, "bridge": _last_bridge_idx, "defense": true})
@@ -451,12 +438,14 @@ func _run_base(prof: Dictionary) -> void:
 
 
 func _train_adaptive(stock: Dictionary, prof: Dictionary) -> void:
-	if commando_mode:
+	if commando_mode or defense_mode:
 		var ai_total := 0
 		for u: Dictionary in combat.units.values():
 			if int(u.team) == TEAM:
-				ai_total += 1
-		if ai_total >= int(prof.get("commando_cap", 6)):
+				if commando_mode or float(combat.DATA[u.kind].damage) > 0.0:
+					ai_total += 1
+		var cap := int(prof.get("commando_cap", 6)) if commando_mode else int(prof.get("defense_base_cap", 6))
+		if ai_total >= cap:
 			return
 	var side: int = economy.faction_for(TEAM)
 	# Survey player's army composition to pick counter-units
@@ -506,8 +495,8 @@ func _train_adaptive(stock: Dictionary, prof: Dictionary) -> void:
 			if combat.is_unit_allowed(vc) and combat.train(vc, TEAM):
 				_recruit_index += 1
 				break
-	# Occasional AI tech upgrade when rich
-	if difficulty >= 1 and elapsed > 85.0 and economy.balances[TEAM] >= 360:
+	# Occasional AI tech upgrade when rich (disabled by default on defense missions so free waves stay readable)
+	if bool(prof.get("allow_upgrades", not defense_mode)) and difficulty >= 1 and elapsed > 85.0 and economy.balances[TEAM] >= 360:
 		for upg_key: String in ["armor", "weapon", "speed"]:
 			if economy.is_upgrade_allowed(upg_key) and not economy.upgrades[TEAM].has(upg_key):
 				economy.buy_upgrade(upg_key, TEAM)
