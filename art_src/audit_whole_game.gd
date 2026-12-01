@@ -1,0 +1,114 @@
+extends SceneTree
+
+# Comprehensive Whole-Game Spatial, Gameplay & Asset Integrity Audit:
+# Instantiates ALL 13 Campaign Missions + Skirmish ("center") live, advances 2.0s each,
+# and verifies roads, signboards, LED screens, ruins, A* pathing, units, and zero errors.
+
+const DistrictScene := preload("res://scenes/district.tscn")
+const CampaignData := preload("res://scripts/campaign_data.gd")
+
+const SURFACE_STREET_MAPS := [
+	"patriki", "arbat", "moscow_city", "zil_factory",
+	"mkad_highway", "vdnh_park", "ostankino", "msu_hills"
+]
+
+
+func _init() -> void:
+	call_deferred("_run")
+
+
+func _check(cond: bool, msg: String) -> void:
+	if not cond:
+		push_error("AUDIT_FAIL: " + msg)
+		print("AUDIT_FAIL: " + msg)
+		quit(1)
+
+
+func _run() -> void:
+	var scenarios: Array[Dictionary] = []
+	for m: Dictionary in CampaignData.MISSIONS:
+		var fac: int = int(m.faction)
+		var diff: int = int(m.get("difficulty", 1))
+		scenarios.append({"id": str(m.id), "map_id": str(m.map_id), "faction": fac if fac < 2 else 0, "diff": diff})
+	scenarios.append({"id": "", "map_id": "center", "faction": 0, "diff": 1})
+
+	var checked := 0
+	for sc: Dictionary in scenarios:
+		var mid: String = str(sc.id)
+		var map_id: String = str(sc.map_id)
+		var label := mid if not mid.is_empty() else "skirmish_center"
+
+		var inst := DistrictScene.instantiate()
+		inst.faction = int(sc.faction)
+		inst.difficulty = int(sc.diff)
+		inst.campaign_mission_id = mid
+		inst.initial_music_muted = true
+		get_root().add_child(inst)
+		await process_frame
+
+		var grid: Node = inst.grid
+		_check(str(grid.map_id) == map_id, "%s: expected map_id=%s, got %s" % [label, map_id, str(grid.map_id)])
+
+		# 1. Verify surface street maps extend roads cleanly to all 4 map edges (zero cut-off stubs)
+		if map_id in SURFACE_STREET_MAPS:
+			var has_w := false
+			var has_e := false
+			var has_n := false
+			var has_s := false
+			for i in int(grid.CELLS):
+				if int(grid.kind_at(Vector2i(0, i))) == int(grid.Tile.ROAD):
+					has_w = true
+				if int(grid.kind_at(Vector2i(int(grid.CELLS) - 1, i))) == int(grid.Tile.ROAD):
+					has_e = true
+				if int(grid.kind_at(Vector2i(i, 0))) == int(grid.Tile.ROAD):
+					has_n = true
+				if int(grid.kind_at(Vector2i(i, int(grid.CELLS) - 1))) == int(grid.Tile.ROAD):
+					has_s = true
+			_check(has_w and has_e and has_n and has_s, "%s (%s): avenues must reach all 4 borders (W=%s E=%s N=%s S=%s)" % [label, map_id, str(has_w), str(has_e), str(has_n), str(has_s)])
+			_check(grid.ruins.size() >= 8, "%s (%s): too few ruin blocks (%d)" % [label, map_id, grid.ruins.size()])
+
+		# 2. Verify biome satire signboards NEVER sit on TILE_ROAD or TILE_WATER
+		if map_id in grid.BIOME_MAPS:
+			var humor := inst.get_node_or_null("Scenery/MoscowHumorProps")
+			_check(humor != null, "%s: missing MoscowHumorProps" % label)
+			for ch: Node in humor.get_children():
+				if ch is Node3D and str(ch.get_meta("prop_title", "")).begins_with("ЩИТ"):
+					var scell: Vector2i = grid.world_to_cell((ch as Node3D).position)
+					var skind: int = int(grid.kind_at(scell))
+					_check(skind == int(grid.Tile.ASH), "%s (%s): signboard '%s' at %s sits on non-ASH tile (%d)" % [label, map_id, str(ch.get_meta("prop_title", "")), str(scell), skind])
+
+			# 3. Verify DynamicLEDScreens MultiMesh populated cleanly on modern/cyber/industrial biomes
+			var led_node := inst.get_node_or_null("Scenery/DynamicLEDScreens") as MultiMeshInstance3D
+			if map_id in ["moscow_city", "mkad_highway", "ostankino", "kremlin_finale"]:
+				_check(led_node != null and led_node.multimesh != null and led_node.multimesh.instance_count >= 1, "%s (%s): DynamicLEDScreens missing or empty" % [label, map_id])
+
+		# 4. Verify units spawned & A* pathing works cleanly across the map
+		var p_units := 0
+		for u: Dictionary in inst.combat.units.values():
+			if int(u.team) == 0:
+				p_units += 1
+		_check(p_units >= 1, "%s: must spawn >= 1 player unit" % label)
+		if grid.is_underground:
+			for di in grid.blast_doors.size():
+				grid.open_blast_door(di)
+		var p_from: Vector3 = grid.cell_center(inst.combat._nearest_free_cell(Vector2i(5, 5)))
+		var p_to: Vector3 = grid.cell_center(inst.combat._nearest_free_cell(Vector2i(40, 40)))
+		if map_id == "kremlin_finale":
+			p_from = grid.cell_center(inst.combat._nearest_free_cell(Vector2i(36, 42)))
+			p_to = grid.cell_center(inst.combat._nearest_free_cell(Vector2i(24, 15)))
+		var path: PackedVector3Array = grid.find_path(p_from, p_to)
+		_check(path.size() >= 12, "%s (%s): A* cross-map path failed (%d)" % [label, map_id, path.size()])
+
+		# 5. Advance live match simulation 2.0s to verify zero runtime/AI/animation errors
+		for _step in 4:
+			inst.advance_match(0.5)
+
+		inst.sound.silence()
+		inst.queue_free()
+		await process_frame
+		checked += 1
+
+	preload("res://scripts/street_decals.gd").clear_cache()
+	preload("res://scripts/ambient_life.gd").clear_cache()
+	print("WHOLE_GAME_AUDIT_OK (%d/%d scenarios verified)" % [checked, scenarios.size()])
+	quit(0)

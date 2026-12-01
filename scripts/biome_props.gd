@@ -307,15 +307,17 @@ static func _populate_industrial_unique(art, grid: Node, is_safe: Callable, used
 			placed += 1
 
 
-static func _populate_park_unique(art, grid: Node, step: float, half: float, is_safe: Callable, used: Dictionary, mid: String) -> void:
-	# Grand multi-tier turquoise fountain + festive banners & garden pergolas (point 17)
-	var fc := Vector3(24.0 * step - half, 0.0, (23.5 if mid == "vdnh_park" else 24.0) * step - half)
-	art.part("round", fc + Vector3(0, 0.28, 0), Vector3(4.2, 0.56, 4.2), Color("#c9bba3"))
-	art.part("city_lamp", fc + Vector3(0, 0.58, 0), Vector3(3.6, 0.08, 3.6), Color("#3ee8dc"))
-	art.part("round", fc + Vector3(0, 1.15, 0), Vector3(1.8, 1.1, 1.8), Color("#dba944"))
-	art.part("city_lamp", fc + Vector3(0, 1.85, 0), Vector3(0.55, 0.55, 0.55), Color("#8ef8ff"))
+static func _populate_park_unique(art, grid: Node, _step: float, _half: float, is_safe: Callable, used: Dictionary, _mid: String) -> void:
+	# Ornamental stone flowerbeds & festive park banners strictly on verified TILE_ASH lawn cells
+	for pc: Vector2i in [Vector2i(15, 18), Vector2i(30, 27)]:
+		if is_safe.call(pc):
+			var fp: Vector3 = grid.cell_center(pc)
+			art.part("round", fp + Vector3(0, 0.24, 0), Vector3(1.55, 0.48, 1.55), Color("#c9bba3"))
+			art.part("round", fp + Vector3(0, 0.56, 0), Vector3(1.18, 0.26, 1.18), Color("#467a38"))
+			art.part("city_lamp", fp + Vector3(0, 0.74, 0), Vector3(0.42, 0.20, 0.42), Color("#f5c258"))
+			used[pc] = true
 	# Festive park banners along alleys
-	for bx in [16, 20, 28, 32]:
+	for bx in [16, 20, 28, 31]:
 		var c := Vector2i(bx, 18)
 		if is_safe.call(c):
 			var bp: Vector3 = grid.cell_center(c)
@@ -420,48 +422,52 @@ static func _spawn_led_media(art, parent: Node3D, grid: Node, mid: String, used:
 	var xforms: Array[Transform3D] = []
 	var colors: PackedColorArray = PackedColorArray()
 
-	# A. Clean, restrained architectural media facades (max 3 per map, strictly flush inside building face, never clipping spires!)
-	var max_facades := 3 if mid in ["moscow_city", "arbat", "ostankino"] else (2 if mid in ["kremlin_finale", "mkad_highway"] else 1)
+	# A. Clean, restrained architectural media facades (only on modern/cyber/industrial tall facades, respecting building rotation!)
+	var max_facades := 3 if mid in ["moscow_city", "ostankino"] else (2 if mid in ["kremlin_finale", "mkad_highway"] else (1 if mid == "zil_factory" else 0))
 	var added_f := 0
-	for r_i in range(0, grid.ruins.size(), maxi(1, grid.ruins.size() / maxi(1, max_facades))):
-		if added_f >= max_facades:
-			break
-		var plot: Rect2i = grid.ruins[r_i]
-		var seed_v := plot.position.x * 7 + plot.position.y * 13
-		var rc: Vector3 = grid.cell_center(plot.position) + Vector3(plot.size.x - 1, 0, plot.size.y - 1) * step * 0.5
-		var w := maxf(float(plot.size.x), float(plot.size.y)) * step * 0.86
-		var d := minf(float(plot.size.x), float(plot.size.y)) * step * 0.82
+	if max_facades > 0 and not grid.ruins.is_empty():
+		for r_i in range(0, grid.ruins.size(), maxi(1, grid.ruins.size() / maxi(1, max_facades))):
+			if added_f >= max_facades:
+				break
+			var plot: Rect2i = grid.ruins[r_i]
+			var seed_v := plot.position.x * 7 + plot.position.y * 13
+			var rc: Vector3 = grid.cell_center(plot.position) + Vector3(plot.size.x - 1, 0, plot.size.y - 1) * step * 0.5
+			var rotated := plot.size.y > plot.size.x
+			var w := maxf(float(plot.size.x), float(plot.size.y)) * step * 0.86
+			var d := minf(float(plot.size.x), float(plot.size.y)) * step * 0.82
+			var wx := d if rotated else w
+			var wz := w if rotated else d
 
-		var phase_c := Color(fposmod(float(added_f) * 0.31 + (0.5 if mid == "kremlin_finale" else 0.0), 1.0), 0.35 + float(added_f % 3) * 0.22, 0.0, 1.0)
-		if mid == "moscow_city":
-			# Flush architectural media screen inset cleanly within South (+Z) glass wall of skyscraper shaft (w*0.80, d*0.84)
-			var h := 8.8 + float(seed_v % 4) * 1.55
-			var fw := w * 0.62
-			var fh := 2.4
-			var fy := 1.7 + h * 0.56
-			var fz := rc.z + d * 0.42 + 0.09
-			art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.14, fh + 0.14, 0.08), Color("#10151c"))
-			xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
-			colors.append(phase_c)
-		elif mid == "zil_factory":
-			# Low brick ZIL factory hall (1.9..2.2m tall) — mount compact media board safely below eaves
-			var fw := clampf(w * 0.56, 1.8, 2.6)
-			var fh := 0.74
-			var fy := 1.25
-			var fz := rc.z + d * 0.50 + 0.10
-			art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.12, fh + 0.12, 0.08), Color("#12171e"))
-			xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
-			colors.append(phase_c)
-		else:
-			# Clean facade media board mounted flush on front (+Z) facade below roofline
-			var fw := clampf(w * 0.64, 2.2, 3.4)
-			var fh := 1.18
-			var fy := 2.45
-			var fz := rc.z + d * 0.50 + 0.10
-			art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.14, fh + 0.14, 0.08), Color("#12171e"))
-			xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
-			colors.append(phase_c)
-		added_f += 1
+			var phase_c := Color(fposmod(float(added_f) * 0.31 + (0.5 if mid == "kremlin_finale" else 0.0), 1.0), 0.35 + float(added_f % 3) * 0.22, 0.0, 1.0)
+			if mid == "moscow_city":
+				# Flush architectural media screen inset cleanly within South (+Z) glass wall of skyscraper shaft
+				var h := 8.8 + float(seed_v % 4) * 1.55
+				var fw := wx * 0.62
+				var fh := 2.4
+				var fy := 1.7 + h * 0.56
+				var fz := rc.z + wz * 0.42 + 0.09
+				art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.14, fh + 0.14, 0.08), Color("#10151c"))
+				xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
+				colors.append(phase_c)
+			elif mid == "zil_factory":
+				# Low brick ZIL factory hall (1.9..2.2m tall) — mount compact media board safely below eaves
+				var fw := clampf(wx * 0.56, 1.6, 2.6)
+				var fh := 0.74
+				var fy := 1.25
+				var fz := rc.z + wz * 0.50 + 0.10
+				art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.12, fh + 0.12, 0.08), Color("#12171e"))
+				xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
+				colors.append(phase_c)
+			else:
+				# Clean facade media board mounted flush on front (+Z) facade below roofline
+				var fw := clampf(wx * 0.62, 1.8, 3.4)
+				var fh := 1.18
+				var fy := 2.45
+				var fz := rc.z + wz * 0.50 + 0.10
+				art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.14, fh + 0.14, 0.08), Color("#12171e"))
+				xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
+				colors.append(phase_c)
+			added_f += 1
 
 	# B. Signature Moscow-City L-shaped corner 3D media pavilion (like Afimall/City corner LED cube!)
 	if mid == "moscow_city":

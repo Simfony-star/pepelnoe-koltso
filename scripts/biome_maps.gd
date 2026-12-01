@@ -198,11 +198,11 @@ static func _place_ruin_blocks(grid: Node, candidates: Array) -> void:
 
 
 static func _build_arbat(grid: Node) -> void:
-	# Broad pedestrian Arbat promenade + Smolenskaya avenue + side lanes
-	_fill_rect(grid, Rect2i(4, 12, 40, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(6, 31, 38, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(12, 4, 3, 40), TILE_ROAD)
-	_fill_rect(grid, Rect2i(31, 6, 3, 38), TILE_ROAD)
+	# Broad pedestrian Arbat promenade + continuous edge-to-edge Smolenskaya avenue & side lanes
+	_fill_rect(grid, Rect2i(0, 12, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 31, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(12, 0, 3, 48), TILE_ROAD)
+	_fill_rect(grid, Rect2i(31, 0, 3, 48), TILE_ROAD)
 	_fill_rect(grid, Rect2i(16, 20, 14, 6), TILE_ROAD) # Central Arbat pedestrian mall
 	_fill_rect(grid, Rect2i(21, 15, 4, 16), TILE_ROAD)
 
@@ -273,12 +273,12 @@ static func _build_moscow_city(grid: Node) -> void:
 
 
 static func _build_zil_factory(grid: Node) -> void:
-	# Industrial highway + diagonal/stepped ZIL freight tracks
-	_fill_rect(grid, Rect2i(4, 12, 40, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(6, 30, 38, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(11, 4, 3, 40), TILE_ROAD)
+	# Continuous edge-to-edge industrial avenues + ZIL freight corridors
+	_fill_rect(grid, Rect2i(0, 12, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 30, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 0, 3, 48), TILE_ROAD)
 	_fill_rect(grid, Rect2i(22, 14, 4, 18), TILE_ROAD)
-	_fill_rect(grid, Rect2i(33, 6, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(32, 0, 3, 48), TILE_ROAD)
 
 	grid.landmark_plots = {
 		"zil_tower40": Rect2i(16, 17, 4, 4),
@@ -288,7 +288,7 @@ static func _build_zil_factory(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(24, 22), Vector2i(34, 30)])
+	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(24, 22), Vector2i(33, 29)])
 	grid.corridor_waypoints.assign([Vector2i(12, 22), Vector2i(24, 21), Vector2i(34, 22)])
 	grid.crate_spots.assign([Vector2i(21, 16), Vector2i(26, 27), Vector2i(15, 15), Vector2i(27, 26), Vector2i(8, 25), Vector2i(36, 17)])
 	_place_ruin_blocks(grid, [
@@ -345,12 +345,12 @@ static func _build_mkad_highway(grid: Node) -> void:
 
 
 static func _build_vdnh_park(grid: Node) -> void:
-	# Symmetrical VDNH Exhibition Boulevard + Fountain Plaza + Park lawns
+	# Symmetrical VDNH Exhibition Boulevard (edge-to-edge) + Fountain Plaza + Park lawns
 	grid.park_rect = Rect2i(14, 13, 20, 22)
-	_fill_rect(grid, Rect2i(5, 11, 38, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(6, 32, 37, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(11, 5, 3, 38), TILE_ROAD)
-	_fill_rect(grid, Rect2i(34, 5, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 11, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 32, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 0, 3, 48), TILE_ROAD)
+	_fill_rect(grid, Rect2i(32, 0, 3, 48), TILE_ROAD)
 	_fill_rect(grid, Rect2i(17, 21, 14, 5), TILE_ROAD) # Central fountain square
 	_fill_rect(grid, Rect2i(22, 14, 4, 18), TILE_ROAD)
 
@@ -362,7 +362,7 @@ static func _build_vdnh_park(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(21, 23), Vector2i(34, 30)])
+	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(21, 23), Vector2i(33, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 23), Vector2i(24, 19), Vector2i(35, 23)])
 	grid.crate_spots.assign([Vector2i(20, 17), Vector2i(26, 28), Vector2i(18, 28), Vector2i(28, 17), Vector2i(8, 21), Vector2i(36, 24)])
 	_place_ruin_blocks(grid, [
@@ -373,16 +373,16 @@ static func _build_vdnh_park(grid: Node) -> void:
 
 
 static func _build_ostankino(grid: Node) -> void:
-	# Ostankino TV Pond along z=19..24 + crossed bridges + TV tower compound
+	# Ostankino TV Pond along z=19..24 + crossed bridges + continuous edge-to-edge avenues
 	grid.park_rect = Rect2i(13, 15, 22, 18)
 	_fill_rect(grid, Rect2i(14, 19, 20, 6), TILE_WATER)
 	_fill_rect(grid, Rect2i(12, 18, 4, 8), TILE_ROAD)
 	_fill_rect(grid, Rect2i(22, 18, 4, 8), TILE_ROAD)
 	_fill_rect(grid, Rect2i(32, 18, 4, 8), TILE_ROAD)
-	_fill_rect(grid, Rect2i(4, 12, 40, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(6, 31, 38, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(11, 4, 3, 40), TILE_ROAD)
-	_fill_rect(grid, Rect2i(33, 6, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 12, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 31, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 0, 3, 48), TILE_ROAD)
+	_fill_rect(grid, Rect2i(32, 0, 3, 48), TILE_ROAD)
 
 	grid.landmark_plots = {
 		"ostankino_tower": Rect2i(22, 14, 4, 3),
@@ -391,7 +391,7 @@ static func _build_ostankino(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(27, 27), Vector2i(34, 31)])
+	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(27, 27), Vector2i(33, 30)])
 	grid.corridor_waypoints.assign([Vector2i(13, 27), Vector2i(23, 27), Vector2i(33, 27)])
 	grid.crate_spots.assign([Vector2i(18, 16), Vector2i(29, 16), Vector2i(21, 28), Vector2i(30, 28), Vector2i(8, 22), Vector2i(39, 22)])
 	_place_ruin_blocks(grid, [
@@ -402,12 +402,12 @@ static func _build_ostankino(grid: Node) -> void:
 
 
 static func _build_msu_hills(grid: Node) -> void:
-	# Lush Sparrow Hills green plateau + central MSU campus terrace
+	# Lush Sparrow Hills green plateau + continuous edge-to-edge campus avenues
 	grid.park_rect = Rect2i(12, 12, 24, 22)
-	_fill_rect(grid, Rect2i(5, 11, 38, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(6, 32, 37, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(11, 5, 3, 38), TILE_ROAD)
-	_fill_rect(grid, Rect2i(34, 5, 3, 38), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 11, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 32, 48, 3), TILE_ROAD)
+	_fill_rect(grid, Rect2i(11, 0, 3, 48), TILE_ROAD)
+	_fill_rect(grid, Rect2i(32, 0, 3, 48), TILE_ROAD)
 	_fill_rect(grid, Rect2i(16, 22, 16, 4), TILE_ROAD)
 	_fill_rect(grid, Rect2i(22, 14, 4, 18), TILE_ROAD)
 
@@ -418,7 +418,7 @@ static func _build_msu_hills(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(24, 25), Vector2i(35, 30)])
+	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(24, 25), Vector2i(33, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 24), Vector2i(24, 24), Vector2i(35, 24)])
 	grid.crate_spots.assign([Vector2i(19, 18), Vector2i(29, 18), Vector2i(21, 28), Vector2i(31, 28), Vector2i(8, 21), Vector2i(39, 21)])
 	_place_ruin_blocks(grid, [
@@ -1086,36 +1086,36 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
 	var presets := {
 		"arbat": [
-			{"cell": Vector2i(13, 19), "yaw": 0.0, "txt": "ЦОЙ ЖИВ,\nА НЕРВЫ НЕТ", "bd": Color("#ff9852")},
-			{"cell": Vector2i(21, 14), "yaw": -0.3, "txt": "ТИШИНА ПОСЛЕ 23:00\nШТРАФ: ПЕРЦОВКА", "bd": Color("#ff6f52")}
+			{"cell": Vector2i(15, 19), "yaw": 0.0, "txt": "ЦОЙ ЖИВ,\nА НЕРВЫ НЕТ", "bd": Color("#ff9852")},
+			{"cell": Vector2i(20, 15), "yaw": -0.3, "txt": "ТИШИНА ПОСЛЕ 23:00\nШТРАФ: ПЕРЦОВКА", "bd": Color("#ff6f52")}
 		],
 		"moscow_city": [
-			{"cell": Vector2i(16, 19), "yaw": 0.0, "txt": "КРИПТА УПАЛА\nСТАВКА ВЫРОСЛА", "bd": Color("#4fe8ff")},
-			{"cell": Vector2i(28, 19), "yaw": 0.35, "txt": "КОУЧИНГ-ЦЕНТР\nУСПЕШНЫЙ УСПЕХ 24/7", "bd": Color("#5cb8ff")}
+			{"cell": Vector2i(18, 18), "yaw": 0.0, "txt": "КРИПТА УПАЛА\nСТАВКА ВЫРОСЛА", "bd": Color("#4fe8ff")},
+			{"cell": Vector2i(30, 18), "yaw": 0.35, "txt": "КОУЧИНГ-ЦЕНТР\nУСПЕШНЫЙ УСПЕХ 24/7", "bd": Color("#5cb8ff")}
 		],
 		"zil_factory": [
 			{"cell": Vector2i(19, 16), "yaw": 0.0, "txt": "ЖК СЧАСТЬЕ У МКАДА\nСДАЧА В 202... Г.", "bd": Color("#f5a342")},
-			{"cell": Vector2i(27, 25), "yaw": 0.4, "txt": "КАСКИ НАДЕТЬ!\nИПОТЕКА СДАНА", "bd": Color("#ff6f52")}
+			{"cell": Vector2i(27, 24), "yaw": 0.4, "txt": "КАСКИ НАДЕТЬ!\nИПОТЕКА СДАНА", "bd": Color("#ff6f52")}
 		],
 		"mkad_highway": [
 			{"cell": Vector2i(18, 11), "yaw": 0.0, "txt": "ИКЕА · ВРЕМЕННО\nНАВСЕГДА", "bd": Color("#4aa8ff")},
 			{"cell": Vector2i(28, 27), "yaw": -0.25, "txt": "МКАД 14 КМ\nДАЛЬШЕ ЖИЗНИ НЕТ", "bd": Color("#ffd166")}
 		],
 		"vdnh_park": [
-			{"cell": Vector2i(21, 20), "yaw": 0.0, "txt": "ФОНТАН ДРУЖБЫ\nТАРИФОВ ЖКХ", "bd": Color("#f2b844")},
+			{"cell": Vector2i(20, 20), "yaw": 0.0, "txt": "ФОНТАН ДРУЖБЫ\nТАРИФОВ ЖКХ", "bd": Color("#f2b844")},
 			{"cell": Vector2i(28, 15), "yaw": -0.35, "txt": "УЛЕТЕТЬ ИЗ ИПОТЕКИ\nНЕ ПОЛУЧИТСЯ", "bd": Color("#ff9852")}
 		],
 		"ostankino": [
-			{"cell": Vector2i(21, 13), "yaw": 0.0, "txt": "ШОУ «ПУСТЬ ПОДОЖДУТ»\nОШИБКА СОГЛАСОВАНИЯ", "bd": Color("#66f2a1")},
-			{"cell": Vector2i(25, 27), "yaw": 0.2, "txt": "СЕТЕВОЙ СБОЙ\nВСЕ ПОДКЛЮЧЕНЫ", "bd": Color("#78d6ff")}
+			{"cell": Vector2i(20, 15), "yaw": 0.0, "txt": "ШОУ «ПУСТЬ ПОДОЖДУТ»\nОШИБКА СОГЛАСОВАНИЯ", "bd": Color("#66f2a1")},
+			{"cell": Vector2i(24, 28), "yaw": 0.2, "txt": "СЕТЕВОЙ СБОЙ\nВСЕ ПОДКЛЮЧЕНЫ", "bd": Color("#78d6ff")}
 		],
 		"msu_hills": [
-			{"cell": Vector2i(20, 26), "yaw": 0.0, "txt": "КРАСИВЫЙ ВИД\nНА ВЕЧНУЮ ПРОБКУ", "bd": Color("#8fa9ff")},
-			{"cell": Vector2i(26, 20), "yaw": -0.25, "txt": "СЧЁТ ЗА КАПРЕМОНТ:\n999 ТРЛН РУБ.", "bd": Color("#a8f26b")}
+			{"cell": Vector2i(20, 27), "yaw": 0.0, "txt": "КРАСИВЫЙ ВИД\nНА ВЕЧНУЮ ПРОБКУ", "bd": Color("#8fa9ff")},
+			{"cell": Vector2i(27, 20), "yaw": -0.25, "txt": "СЧЁТ ЗА КАПРЕМОНТ:\n999 ТРЛН РУБ.", "bd": Color("#a8f26b")}
 		],
 		"kremlin_finale": [
-			{"cell": Vector2i(16, 24), "yaw": 0.0, "txt": "ОБЩЕЕ ПЕРЕМИРИЕ\nДО КОНЦА РЕМОНТА", "bd": Color("#ffd166")},
-			{"cell": Vector2i(28, 25), "yaw": 0.25, "txt": "ВНИМАНИЕ!\nДОСТУП ЗАБЛОКИРОВАН", "bd": Color("#a8f26b")}
+			{"cell": Vector2i(15, 25), "yaw": 0.0, "txt": "ОБЩЕЕ ПЕРЕМИРИЕ\nДО КОНЦА РЕМОНТА", "bd": Color("#ffd166")},
+			{"cell": Vector2i(32, 25), "yaw": 0.25, "txt": "ВНИМАНИЕ!\nДОСТУП ЗАБЛОКИРОВАН", "bd": Color("#a8f26b")}
 		]
 	}
 	var holder := HumorProps.ensure_holder(parent)
