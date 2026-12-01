@@ -2126,7 +2126,7 @@ const MISSIONS: Array[Dictionary] = [
 				"text": "Ярэ-ярэ… а вы ничего, Синдикат. Геннадий уже гасит рубильник, а я официально фиксирую мир: катайтесь до одиннадцати вечера, но газон — святое!"
 			},
 			{
-				"bg": "res://assets/campaign/briefings/briefing_f7_dawn.jpg",
+				"bg": "res://assets/campaign/briefings/briefing_f7_truce.jpg",
 				"fx": "dusk",
 				"speaker": "alisa",
 				"mood": "normal",
@@ -2147,6 +2147,16 @@ const MISSIONS: Array[Dictionary] = [
 				"zoom_from": 1.08,
 				"zoom_to": 1.16,
 				"text": "Несогласованное примирение поколений пресечено. Введён круглосуточный режим Бесконечного Капремонта и перекладки плитки."
+			},
+			{
+				"bg": "res://assets/campaign/briefings/briefing_f7_columns.jpg",
+				"speaker": "igor",
+				"mood": "alarm",
+				"pan_from": Vector2(-0.02, 0.0),
+				"pan_to": Vector2(0.02, 0.0),
+				"zoom_from": 1.06,
+				"zoom_to": 1.13,
+				"text": "Отходим к набережной, не бросаем союзную базу! Берём три маяка на площади, вызываем подмогу и продавливаем Цитадель единым строем!"
 			}
 		],
 		"radio_script": {
@@ -2159,7 +2169,8 @@ const MISSIONS: Array[Dictionary] = [
 				{"speaker": "alisa", "text": "Могила, Димон! Никому не проболтаюсь. Если, конечно, переживём этот вечер.", "mood": "normal"}
 			],
 			"side": [
-				{"speaker": "lena", "text": "У неё на площади всё мигает, как клуб в 2007-м. Даже через очки глаза режет.", "mood": "normal"}
+				{"speaker": "lena", "text": "У неё на площади всё мигает, как клуб в 2007-м. Даже через очки глаза режет.", "mood": "normal"},
+				{"speaker": "galina", "text": "Вот-вот, ни одного ГОСТа по освещённости! Снесу ей прожекторы лично — по акту!", "mood": "normal"}
 			],
 			"act2": [
 				{"speaker": "mosadmin", "text": "Зафиксировано несанкционированное согласие поколений. Немедленно вернитесь к ссорам в домовом чате!", "mood": "mosadmin"},
@@ -2170,16 +2181,18 @@ const MISSIONS: Array[Dictionary] = [
 				{"speaker": "gennady", "text": "Рубильник наготове, синяя печать в нагрудном кармане. Пора закрывать эту смену!", "mood": "normal"}
 			],
 			"on_metro": [
-				{"speaker": "kostya", "text": "Маяк чист! Моторы ревут, союзные колонны уже на подходе.", "mood": "normal"}
+				{"speaker": "kostya", "text": "Маяк чист! Моторы ревут, союзные колонны уже на подходе.", "mood": "normal"},
+				{"speaker": "gennady", "text": "Отличная работа, Костя — по ГОСТу! Сейчас мы этой Цитадели быстро свет выключим.", "mood": "normal"}
 			],
 			"on_factory": [
 				{"speaker": "max", "text": "Убер-техника на брусчатке! Сейчас ей на площади станет тесновато.", "mood": "normal"}
 			],
 			"on_attack": [
-				{"speaker": "igor", "text": "Прут через мосты! Не пускать это железо на наш берег!", "mood": "alarm"}
+				{"speaker": "igor", "text": "Прут с площади! Не пускать это железо к нашим базам!", "mood": "alarm"}
 			],
 			"on_ruin": [
-				{"speaker": "serega", "text": "Вот это бабахнуло! Жаль, объектив дождём залило — кадр был на миллион!", "mood": "normal"}
+				{"speaker": "serega", "text": "Вот это бабахнуло! Жаль, объектив дождём залило — кадр был на миллион!", "mood": "normal"},
+				{"speaker": "dimon", "text": "Камеру береги, оператор — потом в гараже покажешь, как мы её бастион сложили!", "mood": "normal"}
 			]
 		}
 	}

@@ -513,9 +513,30 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 					s.append('<rect x="%.2f" y="%.2f" width="2.6" height="0.09" fill="#f2f4f7" opacity="0.88"/>' % [float(x) - 1.85, float(z) - 0.12])
 
 	# Biome floor details
-	if mid == "vdnh_park":
+	if mid == "arbat":
+		# Warm historic Old Arbat terracotta cobblestone pedestrian promenade + stage medallion
+		s.append('<rect x="16" y="20" width="14" height="6" fill="#8f6a56"/>')
+		s.append('<rect x="16.25" y="20.25" width="13.5" height="5.5" fill="none" stroke="#d6c3ab" stroke-width="0.16" opacity="0.78"/>')
+		s.append('<circle cx="21.5" cy="23.0" r="1.85" fill="#7a5846" stroke="#e8b86d" stroke-width="0.12" opacity="0.82"/>')
+	elif mid == "zil_factory":
+		# Industrial freight rail corridor along ZIL central yard + BTI Garage hazard apron near Dispatcher #0
+		s.append('<rect x="23.55" y="14.0" width="0.90" height="18.0" fill="#3a3d42" opacity="0.85"/>')
+		for ry in range(14, 32):
+			s.append('<rect x="23.60" y="%.2f" width="0.80" height="0.14" fill="#6b523b" opacity="0.82"/>' % (float(ry) + 0.35))
+		s.append('<rect x="23.72" y="14.0" width="0.07" height="18.0" fill="#aeb6bf"/>')
+		s.append('<rect x="24.21" y="14.0" width="0.07" height="18.0" fill="#aeb6bf"/>')
+		s.append('<rect x="14.0" y="9.2" width="2.4" height="2.2" fill="#3e4248" opacity="0.84"/>')
+		s.append('<rect x="14.0" y="9.2" width="2.4" height="2.2" fill="none" stroke="#f0b83a" stroke-width="0.12" stroke-dasharray="0.45 0.25" opacity="0.78"/>')
+	elif mid == "vdnh_park":
 		s.append('<rect x="17" y="21" width="14" height="5" fill="#c9bba3"/>')
 		s.append('<circle cx="24" cy="23.5" r="2.1" fill="#dba944"/>')
+		# Substation "Kosmos-66" telemetry pad south of Vostok rocket at (30, 20)
+		s.append('<rect x="29.1" y="19.2" width="2.7" height="1.8" fill="#2f3e44" opacity="0.86"/>')
+		s.append('<rect x="29.1" y="19.2" width="2.7" height="1.8" fill="none" stroke="#52f2e0" stroke-width="0.11" stroke-dasharray="0.45 0.25" opacity="0.72"/>')
+	elif mid == "msu_hills":
+		# Formal Sparrow Hills granite campus esplanade in front of MSU Main Building
+		s.append('<rect x="16" y="22" width="16" height="4" fill="#8a8278"/>')
+		s.append('<rect x="16.25" y="22.25" width="15.5" height="3.5" fill="none" stroke="#d8cfc0" stroke-width="0.14" opacity="0.78"/>')
 	elif mid == "kremlin_finale":
 		# Top-Center Kremlin Citadel & Boss Spawn Plaza
 		s.append('<circle cx="24" cy="5.2" r="5.6" fill="#4f1622" opacity="0.82"/>')

@@ -357,9 +357,15 @@ func _ready() -> void:
 				economy._make_building(sk, rect, 1.0, true, 1)
 		for tc: Vector2i in commander.turret_sites(grid):
 			var trect := Rect2i(tc, BaseEconomy.DATA.turret.size)
-			if grid.is_walkable(tc) and grid.reserve_footprint(trect, economy._next_id):
+			var fort_tid: int = int(economy._next_id)
+			if grid.is_walkable(tc) and grid.reserve_footprint(trect, fort_tid):
 				economy._make_building("turret", trect, 1.0, true, 1)
+				if economy.buildings.has(fort_tid):
+					economy.buildings[fort_tid]["autonomous_power"] = true
 		if str(grid.map_id) == "kremlin_finale":
+			var gen2_rect := Rect2i(Vector2i(29, 10), BaseEconomy.DATA.generator.size)
+			if grid.reserve_footprint(gen2_rect, economy._next_id):
+				economy._make_building("generator", gen2_rect, 1.0, true, 1)
 			# 3 horizontal RKN fortification wall bars (West, Center, East) defending the Upper-Center base
 			for wall_span: Vector2i in [Vector2i(6, 13), Vector2i(20, 27), Vector2i(34, 41)]:
 				for wx in range(wall_span.x, wall_span.y + 1):
@@ -367,6 +373,7 @@ func _ready() -> void:
 					var wrect := Rect2i(wc, BaseEconomy.DATA.wall.size)
 					if grid.is_walkable(wc) and grid.reserve_footprint(wrect, economy._next_id):
 						economy._make_building("wall", wrect, 1.0, true, 1)
+		economy._refresh_power()
 	if campaign_mission_id == "f7" and not pvp_mode:
 		_setup_f7_ally_wing()
 		economy._refresh_power()
@@ -1674,7 +1681,7 @@ func _advance_pow_rescue() -> void:
 		if friendly_near and not enemy_near:
 			spec_op_pow_rescued = true
 			objectives_done["pows"] = true
-			if is_instance_valid(grid) and str(grid.map_id) == "metro_komsomolskaya":
+			if is_instance_valid(grid) and str(grid.map_id) in ["metro_komsomolskaya", "metro_mayakovskaya"]:
 				MetroMap.animate_pow_cage_open($Scenery)
 			var offsets := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 			for pi in spec_op_pow_units.size():
@@ -1819,7 +1826,12 @@ func _check_outcome() -> void:
 			_refresh_objectives()
 			if is_instance_valid(campaign_radio):
 				campaign_radio.enqueue("mosadmin", "ОШИБКА 404… КОНТРОЛЬ НЕ НАЙДЕН… ПРОТОКОЛ КАПРЕМОНТА… АННУЛИРОВАН… ОЦЕНИТЕ КАЧЕСТВО ОБСЛУЖИВАНИЯ…", 4.5, "mosadmin")
-				campaign_radio.enqueue("max" if local_team == 0 else "igor", "Роскомнадзор-тян отключена! Тучи расступаются — над Москвой снова свободный рассвет!" if local_team == 0 else "Ярэ-ярэ… отвоевали столицу! Тучи уходят — можно наконец выпить горячего чаю!", 5.5, "normal")
+				if faction == 0:
+					campaign_radio.enqueue("max", "Роскомнадзор-тян отключена! Тучи расступаются — над Москвой снова свободный рассвет!", 5.2, "normal")
+					campaign_radio.enqueue("igor", "Подтверждаю, молодёжь: небо чистое, штрафы аннулированы. С победой!", 4.8, "normal")
+				else:
+					campaign_radio.enqueue("igor", "Ярэ-ярэ… отвоевали столицу! Тучи уходят — можно наконец выпить горячего чаю!", 5.2, "normal")
+					campaign_radio.enqueue("max", "Слышали Коменданта? Блокировки сняты — Москва снова в эфире!", 4.8, "normal")
 			_trigger_match_end(true)
 			return
 	if player and opponent:
@@ -2446,10 +2458,11 @@ func _trigger_f7_overdrive(bu: Dictionary) -> void:
 	if local_team >= 0 and local_team < combat.ability_cd.size():
 		combat.ability_cd[local_team] = 0.0
 	troops.sync(selected)
+	var q_name := "EMP (Q)" if faction == 0 else "Артудар (Q)"
 	if is_instance_valid(hud):
-		hud.add_feed("ОВЕРДРАЙВ БОССА (50%)! Союзный резерв ЕВА-015 + Мамонт-ЖЭК и EMP готовы!", Color("#ff52a8"), "uber")
+		hud.add_feed("ОВЕРДРАЙВ БОССА (50%%)! Союзный резерв ЕВА-015 + Мамонт-ЖЭК и %s готовы!" % q_name, Color("#ff52a8"), "uber")
 		hud.show_toast("ОВЕРДРАЙВ 451! СОЮЗНЫЙ РЕЗЕРВ ПРИБЫЛ!", Color("#ff52a8"))
-	panel.show_message("Босс в овердрайве! Прибыли ЕВА-015 и Мамонт-ЖЭК, EMP (Q) перезаряжен!")
+	panel.show_message("Босс в овердрайве! Прибыли ЕВА-015 и Мамонт-ЖЭК, %s перезаряжен!" % q_name)
 	if is_instance_valid(campaign_radio):
 		campaign_radio.enqueue("mosadmin", "Износ корпуса критический. Включаю вечный капремонт! Дыхание на Красной площади временно приостановлено.", 6.0, "mosadmin")
 		campaign_radio.enqueue("rila", "Хватит с меня её регламентов! Сбрасываю последний резерв — жмите до конца, ребята!", 6.2, "normal")
@@ -3301,24 +3314,44 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 		var bcnt := f7_allied_beacons.size()
 		var mc_f7: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
 		if bcnt == 1:
-			for uk_1: String in ["apc", "craft"]:
-				var sc_1: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_1 == "apc" else Vector2i(-1, 0)))
-				combat._spawn(uk_1, local_team, sc_1)
-			tactics.add_popup(pos + Vector3.UP * 2.5, "КОЛОННА ОРДЕНА ПРИБЫЛА!", Color("#ffb347"))
-			panel.show_message("Маяк 1/3 взят! Колонна Ордена (Игорь и Геннадий) вышла на подмогу!")
-			if is_instance_valid(campaign_radio):
-				campaign_radio.enqueue("igor", "Чуть задержались в пробке на набережной. Мужики на площади — плечом к плечу, молодёжь!", 5.5, "normal")
+			if faction == 0:
+				for uk_1: String in ["apc", "craft"]:
+					var sc_1: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_1 == "apc" else Vector2i(-1, 0)))
+					combat._spawn(uk_1, local_team, sc_1)
+				tactics.add_popup(pos + Vector3.UP * 2.5, "КОЛОННА ОРДЕНА ПРИБЫЛА!", Color("#ffb347"))
+				panel.show_message("Маяк 1/3 взят! Колонна Ордена (Игорь и Геннадий) вышла на подмогу!")
+				if is_instance_valid(campaign_radio):
+					campaign_radio.enqueue("igor", "Чуть задержались в пробке на набережной. Мужики на площади — плечом к плечу, молодёжь!", 5.5, "normal")
+			else:
+				for uk_1: String in ["buggy", "neuro"]:
+					var sc_1: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_1 == "buggy" else Vector2i(-1, 0)))
+					combat._spawn(uk_1, local_team, sc_1)
+				tactics.add_popup(pos + Vector3.UP * 2.5, "КОЛОННА СИНДИКАТА ПРИБЫЛА!", Color("#4ef2e0"))
+				panel.show_message("Маяк 1/3 взят! Колонна Синдиката (Макс и Алиса) вышла на подмогу!")
+				if is_instance_valid(campaign_radio):
+					campaign_radio.enqueue("max", "Немного постояли на Моховой, но самокаты пролезли! Синдикат на площади — жмём вместе, Игорь!", 5.5, "normal")
 			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.0)
 		elif bcnt == 2:
-			for uk_2: String in ["buggy", "neuro"]:
-				var sc_2: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_2 == "buggy" else Vector2i(-1, 0)))
-				combat._spawn(uk_2, local_team, sc_2)
-			if local_team >= 0 and local_team < combat.ability_cd.size():
-				combat.ability_cd[local_team] = 0.0
-			tactics.add_popup(pos + Vector3.UP * 2.5, "УДАРНАЯ ГРУППА + EMP ГОТОВ!", Color("#4ef2e0"))
-			panel.show_message("Маяк 2/3 взят! Ударная группа Алисы и Серёги прибыла, EMP (Q) перезаряжен!")
-			if is_instance_valid(campaign_radio):
-				campaign_radio.enqueue("alisa", "Глушилка почила, Серёга уже дрифтит под стеной, а зарядка полная. Люблю, когда всё по-моему!", 5.5, "normal")
+			if faction == 0:
+				for uk_2: String in ["buggy", "neuro"]:
+					var sc_2: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_2 == "buggy" else Vector2i(-1, 0)))
+					combat._spawn(uk_2, local_team, sc_2)
+				if local_team >= 0 and local_team < combat.ability_cd.size():
+					combat.ability_cd[local_team] = 0.0
+				tactics.add_popup(pos + Vector3.UP * 2.5, "УДАРНАЯ ГРУППА + EMP ГОТОВ!", Color("#4ef2e0"))
+				panel.show_message("Маяк 2/3 взят! Ударная группа Алисы и Серёги прибыла, EMP (Q) перезаряжен!")
+				if is_instance_valid(campaign_radio):
+					campaign_radio.enqueue("alisa", "Глушилка почила, Серёга уже дрифтит под стеной, а зарядка полная. Люблю, когда всё по-моему!", 5.5, "normal")
+			else:
+				for uk_2: String in ["apc", "craft"]:
+					var sc_2: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_2 == "apc" else Vector2i(-1, 0)))
+					combat._spawn(uk_2, local_team, sc_2)
+				if local_team >= 0 and local_team < combat.ability_cd.size():
+					combat.ability_cd[local_team] = 0.0
+				tactics.add_popup(pos + Vector3.UP * 2.5, "БРОНЕГРУППА + АРТУДАР ГОТОВ!", Color("#ffb347"))
+				panel.show_message("Маяк 2/3 взят! Бронегруппа Геннадия и Димона прибыла, Артудар (Q) перезаряжен!")
+				if is_instance_valid(campaign_radio):
+					campaign_radio.enqueue("gennady", "Глушилка снята, броня на брусчатке, а артудар заряжен по полной. Работаем, мужики!", 5.5, "normal")
 			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.08)
 		else:
 			economy.deliver(local_team, 500, pos)

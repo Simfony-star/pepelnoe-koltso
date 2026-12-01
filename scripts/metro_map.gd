@@ -327,37 +327,61 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 
 	# 1. Metro marble/granite floor plane + deep underground void base
 	art.part("ground", Vector3(0.0, -2.2, 0.0), Vector3(1200.0, 0.4, 1200.0), Color("#070b0f"))
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(float(grid.CELLS) * step, float(grid.CELLS) * step)
 	var floor_mat := ShaderMaterial.new()
 	floor_mat.shader = MetroFloorShader
 	floor_mat.set_shader_parameter("theme_id", theme_id)
 	floor_mat.set_shader_parameter("wetness", 0.42 if is_mayak else (0.34 if is_d6 else 0.18))
-	var floor_node := MeshInstance3D.new()
-	floor_node.name = "MetroFloor"
-	floor_node.mesh = floor_mesh
-	floor_node.material_override = floor_mat
-	floor_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(floor_node)
-
-	# 2. Flooded collector water plane for Mayakovskaya
 	if is_mayak:
+		# Split floor cleanly at z=24..28 so the flooded collector canal is genuinely open & visible!
+		var north_mesh := PlaneMesh.new()
+		north_mesh.size = Vector2(float(grid.CELLS) * step, 24.0 * step)
+		var north_node := MeshInstance3D.new()
+		north_node.name = "MetroFloorNorth"
+		north_node.mesh = north_mesh
+		north_node.material_override = floor_mat
+		north_node.position = Vector3(0.0, 0.0, 12.0 * step - grid.HALF_WORLD)
+		north_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(north_node)
+
+		var south_mesh := PlaneMesh.new()
+		south_mesh.size = Vector2(float(grid.CELLS) * step, 20.0 * step)
+		var south_node := MeshInstance3D.new()
+		south_node.name = "MetroFloorSouth"
+		south_node.mesh = south_mesh
+		south_node.material_override = floor_mat
+		south_node.position = Vector3(0.0, 0.0, 38.0 * step - grid.HALF_WORLD)
+		south_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(south_node)
+
+		# 2. Recessed flooded collector canal bed & water plane
+		var half_g: float = float(grid.HALF_WORLD)
+		var canal_cz: float = (26.0 * step) - half_g
+		art.box(Vector3(0.0, -0.68, canal_cz), Vector3(float(grid.CELLS) * step, 0.12, 4.0 * step + 0.4), Color("#071015"))
 		var w_mesh := PlaneMesh.new()
-		w_mesh.size = Vector2(float(grid.CELLS) * step, 4.0 * step)
+		w_mesh.size = Vector2(float(grid.CELLS) * step, 4.0 * step + 0.2)
 		var w_mat := ShaderMaterial.new()
 		w_mat.shader = WaterShader
-		w_mat.set_shader_parameter("deep_water", Color("#0c242e"))
-		w_mat.set_shader_parameter("sky_water", Color("#1b4352"))
-		w_mat.set_shader_parameter("bank_water", Color("#06131a"))
-		w_mat.set_shader_parameter("sun_glint_color", Vector3(0.95, 0.56, 0.22))
+		w_mat.set_shader_parameter("deep_water", Color("#0a2220") if is_gost else Color("#0c242e"))
+		w_mat.set_shader_parameter("sky_water", Color("#163d34") if is_gost else Color("#1b4352"))
+		w_mat.set_shader_parameter("bank_water", Color("#051210") if is_gost else Color("#06131a"))
+		w_mat.set_shader_parameter("sun_glint_color", Vector3(0.42, 0.96, 0.56) if is_gost else Vector3(0.95, 0.56, 0.22))
 		w_mat.set_shader_parameter("night_factor", 0.72)
 		var w_node := MeshInstance3D.new()
 		w_node.name = "FloodedCanal"
 		w_node.mesh = w_mesh
 		w_node.material_override = w_mat
-		w_node.position = Vector3(0.0, -0.06, (26.0 * step) - grid.HALF_WORLD)
+		w_node.position = Vector3(0.0, -0.24, canal_cz)
 		w_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(w_node)
+	else:
+		var floor_mesh := PlaneMesh.new()
+		floor_mesh.size = Vector2(float(grid.CELLS) * step, float(grid.CELLS) * step)
+		var floor_node := MeshInstance3D.new()
+		floor_node.name = "MetroFloor"
+		floor_node.mesh = floor_mesh
+		floor_node.material_override = floor_mat
+		floor_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(floor_node)
 
 	# Collect special cells so we don't draw generic walls over ruins, train, or blast doors
 	var ruin_cells := {}
@@ -412,10 +436,40 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				else:
 					# Outer dark rock/concrete ceiling cap
 					art.box(pos + Vector3(0.0, wall_h * 0.5, 0.0), Vector3(step * 1.02, wall_h, step * 1.02), wall_top_col)
-			elif is_mayak and z >= 24 and z <= 27 and k == grid.Tile.ROAD:
-				# Steel grate bridge deck over flooded canal
-				art.box(pos + Vector3(0.0, 0.06, 0.0), Vector3(step * 0.98, 0.12, step * 0.98), Color("#4c5661"))
-				art.box(pos + Vector3(0.0, 0.13, 0.0), Vector3(step * 0.92, 0.04, 0.16), Color("#d6a438"))
+
+	# 3b. Unified concrete canal embankments & 3 industrial steel girder bridges on Mayakovskaya / GOST-74
+	if is_mayak:
+		var half_g2: float = float(grid.HALF_WORLD)
+		var z_n: float = 24.0 * step - half_g2
+		var z_s: float = 28.0 * step - half_g2
+		var canal_cz2: float = 26.0 * step - half_g2
+		var br_accent := Color("#80ff6e") if is_gost else Color("#ffaa5c")
+		for bank_span: Vector2 in [Vector2(1.0, 5.0), Vector2(9.0, 16.0), Vector2(19.0, 30.0), Vector2(33.0, 47.0)]:
+			var bcx: float = (bank_span.x + bank_span.y) * 0.5 * step - half_g2
+			var blen: float = (bank_span.y - bank_span.x) * step
+			for bz: float in [z_n, z_s]:
+				var in_z: float = 0.24 if bz == z_n else -0.24
+				art.box(Vector3(bcx, -0.28, bz + in_z), Vector3(blen, 0.76, 0.48), Color("#36404a"))
+				art.box(Vector3(bcx, 0.14, bz), Vector3(blen, 0.28, 0.30), Color("#58636e"))
+				art.box(Vector3(bcx, 0.29, bz), Vector3(blen - 0.12, 0.05, 0.14), Color("#d6a438"))
+		var span_z: float = 4.0 * step + 0.48
+		for br_span: Vector2 in [Vector2(5.0, 9.0), Vector2(16.0, 19.0), Vector2(30.0, 33.0)]:
+			var bx: float = (br_span.x + br_span.y) * 0.5 * step - half_g2
+			var bw: float = (br_span.y - br_span.x) * step
+			var half_w: float = bw * 0.5
+			# Continuous steel grate deck + recessed lower I-beams
+			art.box(Vector3(bx, -0.05, canal_cz2), Vector3(bw - 0.08, 0.14, span_z), Color("#3d4650"))
+			art.box(Vector3(bx, 0.03, canal_cz2), Vector3(bw - 0.72, 0.03, span_z - 0.2), Color("#4e5964"))
+			for sx_dir: float in [-1.0, 1.0]:
+				var rx: float = bx + sx_dir * (half_w - 0.18)
+				art.box(Vector3(rx, -0.26, canal_cz2), Vector3(0.32, 0.36, span_z), Color("#252d36"))
+				art.box(Vector3(rx, 0.12, canal_cz2), Vector3(0.24, 0.20, span_z), Color("#d6a438"))
+				art.box(Vector3(rx, 0.52, canal_cz2), Vector3(0.10, 0.10, span_z - 0.2), Color("#6c7885"))
+				for post_z: float in [-3.5, -1.2, 1.2, 3.5]:
+					art.box(Vector3(rx, 0.32, canal_cz2 + post_z), Vector3(0.12, 0.48, 0.12), Color("#2c353e"))
+				for end_z: float in [-3.8, 3.8]:
+					art.part("city_lamp", Vector3(rx, 0.64, canal_cz2 + end_z), Vector3(0.18, 0.16, 0.18), br_accent)
+			art.part("lamp_pool", Vector3(bx, 0.05, canal_cz2), Vector3(bw * 0.9, 0.02, span_z * 0.85), br_accent)
 
 	# 4. Ruin barricades (clearable by Harvester)
 	DistrictArt.ruin_slices.clear()
@@ -506,6 +560,11 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	elif mid == "metro_gost74" and grid.blast_doors.size() > 2:
 		_spawn_vault_laser_gate_at(parent, Vector3(grid.blast_doors[2].center))
 	elif mid == "metro_mayakovskaya":
+		_spawn_pow_cage(parent, grid, Vector2i(18, 30), [
+			["engineer", Vector3(-0.55, 0.0, -0.20), 0.2],
+			["survivor", Vector3(0.55, 0.0, -0.15), -0.25],
+			["survivor", Vector3(0.0, 0.0, 0.45), 0.05]
+		], 1)
 		var steam_root := Node3D.new()
 		steam_root.name = "MayakSteamVents"
 		parent.add_child(steam_root)
@@ -826,10 +885,10 @@ static func animate_door_open(scenery: Node3D, idx: int) -> void:
 			beacon.material_override = mat
 
 
-static func _spawn_pow_cage(parent: Node3D, grid: Node) -> void:
+static func _spawn_pow_cage(parent: Node3D, grid: Node, cell: Vector2i = Vector2i(11, 28), custom_specs: Array = [], team_fac: int = 0) -> void:
 	var cage := Node3D.new()
 	cage.name = "PowCage"
-	cage.position = grid.cell_center(Vector2i(11, 28))
+	cage.position = grid.cell_center(cell)
 	var post_mat := StandardMaterial3D.new()
 	post_mat.albedo_color = Color("#2f3942")
 	post_mat.metallic = 0.65
@@ -862,13 +921,13 @@ static func _spawn_pow_cage(parent: Node3D, grid: Node) -> void:
 	cage.add_child(bars)
 	var captives := Node3D.new()
 	captives.name = "Captives"
-	var cap_specs := [
+	var cap_specs: Array = custom_specs if not custom_specs.is_empty() else [
 		["scout", Vector3(-0.55, 0.0, -0.20), 0.2],
 		["streamer", Vector3(0.55, 0.0, -0.15), -0.25],
 		["streamer", Vector3(0.0, 0.0, 0.45), 0.05]
 	]
 	for cs: Array in cap_specs:
-		var mdl := UnitModels.make(str(cs[0]), 0, 0)
+		var mdl := UnitModels.make(str(cs[0]), team_fac, 0)
 		mdl.position = Vector3(cs[1])
 		mdl.rotation.y = float(cs[2])
 		captives.add_child(mdl)

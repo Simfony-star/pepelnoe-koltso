@@ -116,6 +116,8 @@ func _run_all() -> void:
 				seen_bgs[bgp] = true
 			if mode_k == "briefing":
 				assert(seen_bgs.size() >= 3 and seen_bgs.size() == frames.size(), "Briefing for %s must have >=3 unique CGs with zero repeats (%d/%d)" % [mid, seen_bgs.size(), frames.size()])
+			else:
+				assert(seen_bgs.size() == frames.size(), "%s.%s must have zero repeated CGs (%d/%d)" % [mid, mode_k, seen_bgs.size(), frames.size()])
 
 	# 3. CampaignStore unlock graph + stars check
 	var mock_prog := {"completed": {}, "stars": {}}
@@ -999,6 +1001,14 @@ func _run_all() -> void:
 	var m_f7 := CampaignData.get_mission("f7")
 	for rk_f7: String in ["intro", "act1", "side", "act2", "act3", "on_metro", "on_factory", "on_attack", "on_ruin"]:
 		assert(m_f7.radio_script.has(rk_f7) and not (m_f7.radio_script[rk_f7] as Array).is_empty(), "F7 radio_script missing " + rk_f7)
+	# Verify F7 enemy Citadel starts fully powered & all 6 fortification turrets have autonomous power
+	assert(int(d_f7.economy.supply_by_team[1]) >= int(d_f7.economy.demand_by_team[1]), "F7 RKN Citadel must start with full power (%d/%d)" % [int(d_f7.economy.supply_by_team[1]), int(d_f7.economy.demand_by_team[1])])
+	var f7_turrets := 0
+	for eb_t: Dictionary in d_f7.economy.buildings.values():
+		if int(eb_t.team) == 1 and str(eb_t.kind) == "turret":
+			assert(bool(eb_t.get("autonomous_power", false)), "F7 RKN fortification turrets must have autonomous_power")
+			f7_turrets += 1
+	assert(f7_turrets >= 4, "F7 must spawn >=4 powered RKN fortification turrets")
 	# Verify Allied Truce Beacon reinforcements (1st = Order, 2nd = Syndicate + EMP, 3rd = +500 cr)
 	var pre_beacon_u := _team_unit_count(d_f7.combat, 0)
 	d_f7.economy.metro_points[0].owner = 0
@@ -1063,6 +1073,21 @@ func _run_all() -> void:
 	d_f7.queue_free()
 	await process_frame
 
+	# Verify F7 playable from Order of the Mortgage faction (faction=1) with Syndicate beacons & Artillery recharge
+	var d_f7_ord := _spawn_district(1, 2, "f7")
+	await process_frame
+	var pre_ord_u := _team_unit_count(d_f7_ord.combat, 0)
+	d_f7_ord.economy.metro_points[0].owner = 0
+	d_f7_ord._on_metro_captured(0, 0, Vector3(d_f7_ord.economy.metro_points[0].pos))
+	assert(_team_unit_count(d_f7_ord.combat, 0) >= pre_ord_u + 2, "F7 Order Beacon 1 must spawn Syndicate reinforcements")
+	d_f7_ord.combat.ability_cd[0] = 40.0
+	d_f7_ord.economy.metro_points[1].owner = 0
+	d_f7_ord._on_metro_captured(1, 0, Vector3(d_f7_ord.economy.metro_points[1].pos))
+	assert(float(d_f7_ord.combat.ability_cd[0]) <= 0.01, "F7 Order Beacon 2 must recharge Artillery (Q)")
+	d_f7_ord.sound.silence()
+	d_f7_ord.queue_free()
+	await process_frame
+
 	# 5e-bis. Remaining 8 missions live scene + balance curve + M5/M6 signature checks
 	for rem_id: String in ["z3", "z6", "m1", "m2", "m3", "m4", "m5", "m6"]:
 		var rm: Dictionary = CampaignData.get_mission(rem_id)
@@ -1077,6 +1102,7 @@ func _run_all() -> void:
 			assert(str(rm.get("mission_type", "")) == "sabotage" and d_rm.mission_jammer_ids.size() == 3 and d_rm.economy.enemy_no_base, "M1 must be sabotage with 3 guarded Sound-Stages and enemy_no_base")
 		elif rem_id == "m2":
 			assert(d_rm.economy.player_no_base and d_rm.economy.enemy_no_base and d_rm.mission_pow_mode and d_rm.mission_d6_core_id >= 0 and d_rm.d6_no_qrf, "M2 must be no-base POW rescue + Feeder Core raid without heavy QRF")
+			assert(d_rm.has_node("Scenery/FloodedCanal") and d_rm.has_node("Scenery/MetroFloorNorth") and d_rm.has_node("Scenery/MetroFloorSouth") and d_rm.has_node("Scenery/PowCage"), "M2 must expose open FloodedCanal with split floor and 3D PowCage")
 		elif rem_id == "m3":
 			var pre_m3_u := _team_unit_count(d_rm.combat, 0)
 			d_rm._on_metro_captured(0, 0, Vector3.ZERO)

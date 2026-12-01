@@ -173,7 +173,7 @@ func _on_attacked(team: int, pos: Vector3) -> void:
 		var wp_world: Vector3 = grid.cell_center(_bridge_waypoints[i])
 		if absf(pos.x - wp_world.x) < 14.0 and pos.z < 18.0:
 			_bridge_heat[i] += 1.0
-	var in_base: bool = pos.x > 16.0 and pos.z > 16.0
+	var in_base: bool = (absf(pos.x) < 18.0 and pos.z < -8.0) if (is_instance_valid(grid) and str(grid.map_id) == "kremlin_finale") else (pos.x > 16.0 and pos.z > 16.0)
 	if not in_base:
 		for h: Dictionary in economy.harvesters.values():
 			if int(h.team) == TEAM and Vector3(h.pos).distance_to(pos) <= 10.0:
@@ -562,7 +562,7 @@ func _run_tactics(prof: Dictionary) -> void:
 
 	# 2. Tactical retreat for critically wounded expensive vehicles
 	if bool(prof.retreat):
-		var safe_cell := Vector2i(42, 42)
+		var safe_cell := Vector2i(24, 10) if (is_instance_valid(grid) and str(grid.map_id) == "kremlin_finale") else Vector2i(42, 42)
 		for u: Dictionary in combat.units.values():
 			if u.team != TEAM or combat.DATA[u.kind].facility != "factory":
 				continue
