@@ -901,11 +901,11 @@ static func animate_door_open(scenery: Node3D, idx: int) -> void:
 	var tw := door.create_tween()
 	tw.set_parallel(true)
 	if retract_down:
-		# Sluice gates on canal bridges retract vertically into the bridge deck instead of sliding into open water
-		if leaf_a != null:
-			tw.tween_property(leaf_a, "position:y", -2.60, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		if leaf_b != null:
-			tw.tween_property(leaf_b, "position:y", -2.60, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		# Sluice gates on canal bridges telescope flush down into the bridge deck (zero protruding geometry in water)
+		for leaf: Node3D in [leaf_a, leaf_b]:
+			if leaf != null:
+				tw.tween_property(leaf, "scale:y", 0.03, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				tw.tween_property(leaf, "position:y", 0.02, 0.65).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	else:
 		if leaf_a != null:
 			tw.tween_property(leaf_a, "position:x", leaf_a.position.x - 3.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
