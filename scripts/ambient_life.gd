@@ -261,55 +261,33 @@ func _spawn_river_trams() -> void:
 	var half: float = float(grid.HALF_WORLD)
 	var wz: float = 24.0 * step - half
 	var tram_scene: PackedScene = load("res://assets/models/moscow_river_tram.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_river_tram.glb") else null
-	# Two open river basins strictly BETWEEN bridges (bridges occupy x=11..14, x=22..27, x=34..37)
-	var basins := [
-		[16.2 * step - half, 20.0 * step - half, wz - 0.6], # West basin (stops near River Pier!)
-		[29.0 * step - half, 32.4 * step - half, wz + 0.6]  # East basin (between Bagration & East bridge)
-	]
-	for ti in basins.size():
-		var b_cfg: Array = basins[ti]
+	# Two opposite shipping lanes cruising the entire Moskva River cleanly UNDER all 3 bridges (water y=-1.72, bridge deck bottom y=-0.32)
+	for ti in 2:
 		var boat := Node3D.new()
 		boat.name = "Sinichka_%d" % ti
-		boat.position = Vector3((float(b_cfg[0]) + float(b_cfg[1])) * 0.5, -0.74, float(b_cfg[2]))
-		boat.set_meta("x_min", float(b_cfg[0]))
-		boat.set_meta("x_max", float(b_cfg[1]))
-		boat.set_meta("dir", 1.0 if ti == 0 else -1.0)
-		boat.set_meta("pause", 0.0)
+		var start_x := -half * 0.55 if ti == 0 else half * 0.45
+		boat.position = Vector3(start_x, -1.70, wz + (-1.15 if ti == 0 else 1.15))
+		boat.rotation.y = 0.0 if ti == 0 else PI
 		if tram_scene != null:
 			var inst := tram_scene.instantiate() as Node3D
-			inst.scale = Vector3.ONE * 0.92
+			inst.scale = Vector3.ONE * 0.78
 			boat.add_child(inst)
 		holder.add_child(boat)
 	var scr := GDScript.new()
 	scr.source_code = """extends Node3D
 var t := 0.0
+var half_w := 45.0
 func _process(dt: float) -> void:
 	t += dt
 	for i in get_child_count():
 		var b := get_child(i) as Node3D
 		if b == null: continue
-		var xmin: float = float(b.get_meta("x_min", -14.0))
-		var xmax: float = float(b.get_meta("x_max", -8.0))
-		var dir: float = float(b.get_meta("dir", 1.0))
-		var pause: float = float(b.get_meta("pause", 0.0))
-		if pause > 0.0:
-			b.set_meta("pause", pause - dt)
-		else:
-			b.position.x += dir * 1.45 * dt
-			if b.position.x >= xmax:
-				b.position.x = xmax
-				dir = -1.0
-				b.set_meta("dir", dir)
-				b.set_meta("pause", 2.2)
-			elif b.position.x <= xmin:
-				b.position.x = xmin
-				dir = 1.0
-				b.set_meta("dir", dir)
-				b.set_meta("pause", 2.2)
-		var target_yaw := 0.0 if dir > 0.0 else PI
-		b.rotation.y = lerp_angle(b.rotation.y, target_yaw, clampf(dt * 2.8, 0.0, 1.0))
-		b.position.y = -0.74 + sin(t * 2.2 + float(i) * 1.9) * 0.04
-		b.rotation.x = sin(t * 1.7 + float(i)) * 0.03
+		var dir := 1.0 if i == 0 else -1.0
+		b.position.x += dir * (2.4 + float(i) * 0.45) * dt
+		if b.position.x > half_w: b.position.x = -half_w
+		elif b.position.x < -half_w: b.position.x = half_w
+		b.position.y = -1.70 + sin(t * 2.2 + float(i) * 1.9) * 0.035
+		b.rotation.x = sin(t * 1.7 + float(i)) * 0.025
 """
 	scr.reload()
 	holder.set_script(scr)

@@ -559,7 +559,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	var half: float = grid.HALF_WORLD
 	var pal: Dictionary = THEME_PALETTES.get(mid, THEME_PALETTES["arbat"])
 
-	art.part("ground", Vector3(0.0, -1.86, 0.0), Vector3(1200.0, 0.44, 1200.0), Color(pal.patch))
+	art.part("ground", Vector3(0.0, -2.28 if mid == "moscow_city" else -1.86, 0.0), Vector3(1200.0, 0.44, 1200.0), Color(pal.patch))
 	if not atlas_cache.has(mid):
 		atlas_cache[mid] = _build_atlas(grid)
 
@@ -594,7 +594,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		water_node.name = "Москва-река"
 		water_node.mesh = w_mesh
 		water_node.material_override = flow
-		water_node.position = Vector3((wx0 + ww * 0.5) * step - half, -0.78, (wz + wh * 0.5) * step - half)
+		water_node.position = Vector3((wx0 + ww * 0.5) * step - half, -1.72 if mid == "moscow_city" else -0.78, (wz + wh * 0.5) * step - half)
 		water_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(water_node)
 
@@ -613,7 +613,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				art.box(bpos + Vector3(0.0, -0.14, 0.0), Vector3(9.2, 0.36, span_z), Color("#2d3642"))
 				for sx in [-4.15, 4.15]:
 					for sz in [-2.6, 2.6]:
-						art.box(bpos + Vector3(sx, -0.58, sz), Vector3(0.75, 1.24, 1.45), Color("#586370"))
+						art.box(bpos + Vector3(sx, -1.04, sz), Vector3(0.75, 2.16, 1.45), Color("#586370"))
 				for sx in [-4.45, 4.45]:
 					art.box(bpos + Vector3(sx, 0.28, 0.0), Vector3(0.32, 0.44, span_z), Color("#4e5a68"))
 					art.part("city_lamp", bpos + Vector3(sx * 0.94, 0.53, 0.0), Vector3(0.09, 0.06, span_z - 0.6), Color("#4fe8ff"))
@@ -700,7 +700,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				var slen := float(span.y - span.x) * step
 				for bz: float in [z_north, z_south]:
 					var is_n: bool = bz < (wz + wh * 0.5) * step - half
-					art.box(Vector3(cx, -0.34, bz + (0.28 if is_n else -0.28)), Vector3(slen, 0.96, 0.64), Color("#444d59"))
+					art.box(Vector3(cx, -0.84, bz + (0.28 if is_n else -0.28)), Vector3(slen, 1.96, 0.64), Color("#444d59"))
 					art.box(Vector3(cx, 0.22, bz), Vector3(slen, 0.42, 0.30), Color("#636e7d"))
 					art.part("city_lamp", Vector3(cx, 0.45, bz), Vector3(slen - 0.3, 0.06, 0.09), Color("#4fe8ff"))
 				var lx := float(span.x) * step - half + 2.4
