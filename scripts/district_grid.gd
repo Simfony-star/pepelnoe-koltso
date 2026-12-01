@@ -172,6 +172,12 @@ func is_grass_pos(world_pos: Vector3) -> bool:
 			return not in_promenade
 		return false
 	if map_id in BIOME_MAPS:
+		if map_id in ["arbat", "vdnh_park", "ostankino", "msu_hills", "moscow_city"]:
+			if Rect2(38.6, 4.6, 4.3, 3.0).has_point(p) or Rect2(4.6, 38.1, 3.3, 3.3).has_point(p):
+				return true
+		elif map_id == "kremlin_finale":
+			if Rect2(38.6, 4.6, 4.3, 3.0).has_point(p) or Rect2(4.6, 4.6, 3.8, 2.8).has_point(p):
+				return true
 		if park_rect.size.x <= 0 or not park_rect.has_point(cell):
 			return false
 		if map_id == "vdnh_park" and Rect2(16.8, 20.8, 14.4, 5.4).has_point(p):

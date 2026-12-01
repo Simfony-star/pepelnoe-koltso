@@ -128,6 +128,9 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 		"kremlin_finale":
 			_populate_kremlin_unique(art, grid, step, half)
 
+	# 3b. Moscow Inner-Courtyard Props (substations, gazebos, benches, warm yard lamps) in NE/SW/W/E quarters
+	_populate_courtyards(art, grid, mid, is_safe_sidewalk, used)
+
 	# 4. Dynamic Sky Searchlights (points 10 & 18) on City, Ostankino & Kremlin
 	if mid in ["moscow_city", "ostankino", "kremlin_finale"]:
 		_spawn_sky_searchlights(parent, grid, mid)
@@ -401,6 +404,64 @@ static func _populate_kremlin_unique(art, _grid: Node, step: float, half: float)
 		var hp := Vector3(hx * step - half, 0.0, 20.5 * step - half)
 		art.box(hp + Vector3(0, 0.55, 0), Vector3(0.65, 1.1, 0.65), Color("#26222c"))
 		art.part("city_lamp", hp + Vector3(0, 2.15, 0), Vector3(1.65, 1.85, 0.08), Color("#ff3888"))
+
+
+static func _populate_courtyards(art, grid: Node, mid: String, is_safe: Callable, used: Dictionary) -> void:
+	var is_ind := mid in ["zil_factory", "mkad_highway"]
+	# Courtyard Transformer Substations ("ТП Мосэнерго") / Industrial Utility Kiosks in outer quarters
+	var sub_spots: Array[Vector2i] = [Vector2i(40, 5), Vector2i(6, 39), Vector2i(23, 8), Vector2i(22, 39)]
+	for si in sub_spots.size():
+		var sc: Vector2i = sub_spots[si]
+		if not is_safe.call(sc):
+			continue
+		var p: Vector3 = grid.cell_center(sc)
+		art.frame = Transform3D(Basis(Vector3.UP, PI * 0.5 if si % 2 == 1 else 0.0), p)
+		art.box(Vector3(0.0, 0.78, 0.0), Vector3(1.48, 1.56, 1.12), Color("#a89d8a") if not is_ind else Color("#525a62"))
+		art.box(Vector3(0.0, 1.62, 0.0), Vector3(1.58, 0.14, 1.22), Color("#464e56"))
+		art.box(Vector3(-0.32, 0.68, 0.57), Vector3(0.46, 1.16, 0.05), Color("#36424a"))
+		art.box(Vector3(0.32, 0.68, 0.57), Vector3(0.46, 1.16, 0.05), Color("#36424a"))
+		art.part("city_lamp", Vector3(0.0, 1.38, 0.58), Vector3(0.36, 0.14, 0.04), Color("#f2c84b"))
+		art.frame = Transform3D.IDENTITY
+		used[sc] = true
+
+	# Warm courtyard lamp posts + wooden pergola/benches (residential/park) or pipe-racks (industrial)
+	var yard_spots: Array[Vector2i] = [
+		Vector2i(41, 6), Vector2i(39, 8), Vector2i(5, 39), Vector2i(8, 39),
+		Vector2i(8, 22), Vector2i(40, 21), Vector2i(23, 39)
+	]
+	if mid == "kremlin_finale":
+		yard_spots.append(Vector2i(6, 5))
+		yard_spots.append(Vector2i(5, 6))
+	for yi in yard_spots.size():
+		var yc: Vector2i = yard_spots[yi]
+		if not is_safe.call(yc):
+			continue
+		var yp: Vector3 = grid.cell_center(yc)
+		if is_ind:
+			# Industrial cable reel + hazard crate stack + yard floodlight
+			art.box(yp + Vector3(-0.35, 0.34, 0.0), Vector3(0.72, 0.68, 0.72), Color("#6d553a"))
+			art.part("round", yp + Vector3(0.38, 0.38, 0.18), Vector3(0.62, 0.42, 0.62), Color("#8c6840"), Vector3(PI * 0.5, 0.0, 0.0))
+			art.box(yp + Vector3(0.0, 1.55, -0.48), Vector3(0.10, 3.1, 0.10), Color("#384048"))
+			art.part("city_lamp", yp + Vector3(0.0, 3.12, -0.32), Vector3(0.42, 0.14, 0.18), Color("#ffcb78"))
+			art.part("lamp_pool", yp + Vector3(0.0, 0.05, 0.0), Vector3(4.0, 1.0, 4.0), Color("#ffcb78"))
+		else:
+			if yi % 2 == 0:
+				# Cozy Moscow courtyard wooden gazebo / pergola + bench
+				art.frame = Transform3D(Basis.IDENTITY, yp)
+				for gx: float in [-0.62, 0.62]:
+					for gz: float in [-0.52, 0.52]:
+						art.box(Vector3(gx, 0.78, gz), Vector3(0.10, 1.56, 0.10), Color("#5c402c"))
+				art.box(Vector3(0.0, 1.62, 0.0), Vector3(1.52, 0.14, 1.32), Color("#36664a"))
+				art.box(Vector3(0.0, 0.32, 0.0), Vector3(0.95, 0.10, 0.36), Color("#8a5c3c"))
+				art.frame = Transform3D.IDENTITY
+			else:
+				# Courtyard lantern + planter bed
+				art.box(yp + Vector3(-0.38, 1.45, 0.0), Vector3(0.10, 2.9, 0.10), Color("#242c34"))
+				art.part("city_lamp", yp + Vector3(-0.38, 2.95, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ffd88a"))
+				art.part("lamp_pool", yp + Vector3(0.0, 0.05, 0.0), Vector3(3.8, 1.0, 3.8), Color("#ffd482"))
+				art.box(yp + Vector3(0.35, 0.22, 0.18), Vector3(0.82, 0.44, 0.82), Color("#8f887d"))
+				art.box(yp + Vector3(0.35, 0.52, 0.18), Vector3(0.64, 0.26, 0.64), Color("#46783a"))
+		used[yc] = true
 
 
 static func _spawn_sky_searchlights(parent: Node3D, grid: Node, mid: String) -> void:

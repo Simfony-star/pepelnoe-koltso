@@ -137,11 +137,11 @@ static func build_grid(grid: Node, map_id: String) -> void:
 
 
 static func _clear_base_zones(grid: Node) -> void:
-	var zones: Array[Rect2i] = [Rect2i(0, 0, 11, 11), Rect2i(34, 34, 14, 14)]
+	var zones: Array[Rect2i] = []
 	if str(grid.map_id) == "kremlin_finale":
-		zones.append(Rect2i(16, 9, 16, 10))
-		zones.append(Rect2i(4, 38, 12, 10))
-		zones.append(Rect2i(33, 38, 15, 10))
+		zones = [Rect2i(16, 9, 16, 10), Rect2i(4, 38, 12, 10), Rect2i(33, 38, 15, 10)]
+	else:
+		zones = [Rect2i(0, 0, 11, 11), Rect2i(34, 34, 14, 14)]
 	for rect: Rect2i in zones:
 		for z in range(rect.position.y, mini(grid.CELLS, rect.end.y)):
 			for x in range(rect.position.x, mini(grid.CELLS, rect.end.x)):
@@ -182,10 +182,15 @@ static func _ore_field(grid: Node, preferred: Vector2i) -> void:
 
 
 static func _place_ruin_blocks(grid: Node, candidates: Array) -> void:
+	var is_kr := str(grid.map_id) == "kremlin_finale"
 	for r_v in candidates:
 		var r: Rect2i = r_v
-		if r.intersects(Rect2i(0, 0, 11, 11)) or r.intersects(Rect2i(34, 34, 14, 14)):
-			continue
+		if is_kr:
+			if r.intersects(Rect2i(16, 9, 16, 10)) or r.intersects(Rect2i(4, 38, 12, 10)) or r.intersects(Rect2i(33, 38, 15, 10)):
+				continue
+		else:
+			if r.intersects(Rect2i(0, 0, 11, 11)) or r.intersects(Rect2i(34, 34, 14, 14)):
+				continue
 		var ok := true
 		for z in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
@@ -220,8 +225,16 @@ static func _build_arbat(grid: Node) -> void:
 	grid.crate_spots.assign([Vector2i(19, 17), Vector2i(26, 28), Vector2i(16, 29), Vector2i(27, 18), Vector2i(11, 27), Vector2i(36, 19)])
 	_place_ruin_blocks(grid, [
 		Rect2i(16, 16, 2, 2), Rect2i(29, 17, 2, 2), Rect2i(17, 27, 2, 2), Rect2i(27, 27, 2, 2),
-		Rect2i(16, 5, 3, 2), Rect2i(24, 5, 3, 2), Rect2i(5, 18, 3, 3), Rect2i(5, 25, 3, 3),
-		Rect2i(36, 16, 3, 3), Rect2i(37, 23, 3, 3), Rect2i(17, 36, 3, 3), Rect2i(25, 36, 3, 3)
+		Rect2i(16, 5, 3, 2), Rect2i(24, 5, 3, 2), Rect2i(20, 2, 3, 3), Rect2i(28, 2, 3, 3), Rect2i(28, 7, 3, 3),
+		# NE Historic Arbat courtyard quarter (x=36..46, z=2..10)
+		Rect2i(36, 2, 4, 3), Rect2i(42, 2, 4, 3), Rect2i(36, 7, 3, 3), Rect2i(43, 7, 3, 3),
+		# West & East mid-district mansions
+		Rect2i(1, 18, 3, 3), Rect2i(5, 18, 3, 3), Rect2i(1, 25, 3, 3), Rect2i(5, 25, 3, 3),
+		Rect2i(36, 16, 3, 3), Rect2i(42, 16, 4, 3), Rect2i(37, 23, 3, 3), Rect2i(42, 24, 4, 3),
+		# SW Khamovniki / Sivtsev Vrazhek courtyard quarter (x=2..10, z=35..45)
+		Rect2i(2, 35, 4, 3), Rect2i(7, 35, 3, 3), Rect2i(2, 41, 4, 3), Rect2i(7, 42, 3, 3),
+		# South Arbat residential perimeter
+		Rect2i(17, 36, 3, 3), Rect2i(25, 36, 3, 3), Rect2i(18, 42, 4, 3), Rect2i(25, 42, 4, 3)
 	])
 
 
@@ -294,8 +307,16 @@ static func _build_zil_factory(grid: Node) -> void:
 	grid.corridor_waypoints.assign([Vector2i(12, 22), Vector2i(24, 21), Vector2i(34, 22)])
 	grid.crate_spots.assign([Vector2i(21, 16), Vector2i(26, 27), Vector2i(15, 15), Vector2i(27, 26), Vector2i(8, 25), Vector2i(36, 17)])
 	_place_ruin_blocks(grid, [
-		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 17, 3, 3), Rect2i(4, 24, 3, 3),
-		Rect2i(38, 16, 4, 3), Rect2i(38, 23, 4, 3), Rect2i(16, 35, 3, 3), Rect2i(23, 35, 3, 3),
+		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(20, 2, 3, 2), Rect2i(28, 3, 3, 3),
+		# NE Industrial Depot & Warehouses
+		Rect2i(36, 2, 4, 3), Rect2i(42, 2, 4, 3), Rect2i(36, 7, 4, 3), Rect2i(42, 7, 4, 3),
+		# West & East factory halls
+		Rect2i(4, 17, 3, 3), Rect2i(4, 24, 3, 3),
+		Rect2i(38, 16, 4, 3), Rect2i(38, 23, 4, 3), Rect2i(43, 20, 3, 3),
+		# SW Foundry & Rail Workshops
+		Rect2i(2, 34, 4, 3), Rect2i(7, 34, 3, 3), Rect2i(2, 40, 4, 3), Rect2i(7, 41, 3, 3),
+		# South industrial blocks
+		Rect2i(16, 35, 3, 3), Rect2i(23, 35, 3, 3), Rect2i(15, 41, 4, 3), Rect2i(24, 41, 4, 3),
 		Rect2i(28, 25, 3, 3), Rect2i(27, 13, 2, 2)
 	])
 
@@ -335,11 +356,13 @@ static func _build_mkad_highway(grid: Node) -> void:
 	_place_ruin_blocks(grid, [
 		# North-East Belaya Dacha mega-warehouse park
 		Rect2i(35, 3, 5, 3), Rect2i(41, 3, 5, 3), Rect2i(35, 8, 5, 3), Rect2i(41, 8, 5, 3),
+		Rect2i(29, 2, 3, 2),
 		# Retail strip between IKEA parking and MKAD
 		Rect2i(19, 14, 4, 3), Rect2i(24, 14, 4, 3),
 		# East MKAD logistics block
 		Rect2i(41, 28, 5, 3),
-		# South-West industrial yards
+		# South-West industrial yards & roadside service blocks
+		Rect2i(2, 28, 3, 3), Rect2i(7, 29, 3, 2),
 		Rect2i(2, 33, 4, 3), Rect2i(7, 33, 4, 3), Rect2i(2, 38, 4, 3), Rect2i(2, 43, 5, 3),
 		# Secret Lab BD-14 perimeter security outbuildings
 		Rect2i(17, 29, 3, 3), Rect2i(25, 29, 4, 3), Rect2i(18, 41, 4, 3)
@@ -368,8 +391,16 @@ static func _build_vdnh_park(grid: Node) -> void:
 	grid.corridor_waypoints.assign([Vector2i(12, 23), Vector2i(24, 19), Vector2i(35, 23)])
 	grid.crate_spots.assign([Vector2i(20, 17), Vector2i(26, 28), Vector2i(18, 28), Vector2i(28, 17), Vector2i(8, 21), Vector2i(36, 24)])
 	_place_ruin_blocks(grid, [
-		Rect2i(16, 5, 3, 3), Rect2i(23, 5, 3, 3), Rect2i(4, 17, 3, 3), Rect2i(4, 24, 3, 3),
-		Rect2i(38, 16, 3, 3), Rect2i(38, 24, 3, 3), Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3),
+		Rect2i(16, 5, 3, 3), Rect2i(23, 5, 3, 3), Rect2i(28, 4, 3, 3),
+		# NE Exhibition Pavilions
+		Rect2i(36, 2, 4, 3), Rect2i(42, 2, 4, 3), Rect2i(36, 6, 3, 3), Rect2i(42, 6, 4, 3),
+		# West & East park pavilions
+		Rect2i(4, 17, 3, 3), Rect2i(4, 24, 3, 3),
+		Rect2i(38, 16, 3, 3), Rect2i(43, 16, 3, 3), Rect2i(38, 24, 3, 3), Rect2i(43, 24, 3, 3),
+		# SW Botanical / Park Quarter
+		Rect2i(2, 36, 4, 3), Rect2i(7, 36, 3, 3), Rect2i(2, 41, 4, 3), Rect2i(7, 41, 3, 3),
+		# South exhibition halls
+		Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3), Rect2i(15, 42, 4, 3), Rect2i(25, 42, 4, 3),
 		Rect2i(17, 16, 2, 2), Rect2i(27, 28, 2, 2)
 	])
 
@@ -395,8 +426,16 @@ static func _build_ostankino(grid: Node) -> void:
 	grid.corridor_waypoints.assign([Vector2i(12, 27), Vector2i(23, 27), Vector2i(33, 27)])
 	grid.crate_spots.assign([Vector2i(18, 16), Vector2i(29, 16), Vector2i(21, 28), Vector2i(30, 28), Vector2i(8, 22), Vector2i(39, 22)])
 	_place_ruin_blocks(grid, [
-		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 16, 3, 3), Rect2i(4, 24, 3, 3),
-		Rect2i(38, 16, 3, 3), Rect2i(38, 25, 3, 3), Rect2i(16, 35, 3, 3), Rect2i(24, 35, 3, 3),
+		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(28, 4, 3, 3),
+		# NE Telecenter Technical Quarter
+		Rect2i(36, 2, 4, 3), Rect2i(42, 2, 4, 3), Rect2i(36, 7, 3, 3), Rect2i(42, 7, 4, 3),
+		# West & East district blocks
+		Rect2i(4, 16, 3, 3), Rect2i(4, 24, 3, 3),
+		Rect2i(38, 16, 3, 3), Rect2i(43, 16, 3, 3), Rect2i(38, 25, 3, 3), Rect2i(43, 24, 3, 3),
+		# SW Marfino Quarter
+		Rect2i(2, 35, 4, 3), Rect2i(7, 35, 3, 3), Rect2i(2, 41, 4, 3), Rect2i(7, 41, 3, 3),
+		# South blocks
+		Rect2i(16, 35, 3, 3), Rect2i(24, 35, 3, 3), Rect2i(15, 41, 4, 3), Rect2i(25, 41, 4, 3),
 		Rect2i(27, 15, 2, 2), Rect2i(28, 27, 2, 2)
 	])
 
@@ -422,8 +461,16 @@ static func _build_msu_hills(grid: Node) -> void:
 	grid.corridor_waypoints.assign([Vector2i(12, 24), Vector2i(24, 24), Vector2i(35, 24)])
 	grid.crate_spots.assign([Vector2i(19, 18), Vector2i(29, 18), Vector2i(21, 28), Vector2i(31, 28), Vector2i(8, 21), Vector2i(39, 21)])
 	_place_ruin_blocks(grid, [
-		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 16, 3, 3), Rect2i(4, 24, 3, 3),
-		Rect2i(38, 16, 3, 3), Rect2i(38, 24, 3, 3), Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3),
+		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(28, 4, 3, 3),
+		# NE Faculty Dormitory Quarter
+		Rect2i(36, 2, 4, 3), Rect2i(42, 2, 4, 3), Rect2i(36, 6, 3, 3), Rect2i(42, 6, 4, 3),
+		# West & East campus blocks
+		Rect2i(4, 16, 3, 3), Rect2i(4, 24, 3, 3),
+		Rect2i(38, 16, 3, 3), Rect2i(43, 16, 3, 3), Rect2i(38, 24, 3, 3), Rect2i(43, 24, 3, 3),
+		# SW Ramenki Campus Quarter
+		Rect2i(2, 36, 4, 3), Rect2i(7, 36, 3, 3), Rect2i(2, 41, 4, 3), Rect2i(7, 41, 3, 3),
+		# South campus blocks
+		Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3), Rect2i(15, 42, 4, 3), Rect2i(25, 42, 4, 3),
 		Rect2i(16, 17, 2, 2), Rect2i(28, 27, 2, 2)
 	])
 
@@ -456,8 +503,13 @@ static func _build_kremlin_finale(grid: Node) -> void:
 	grid.corridor_waypoints.assign([Vector2i(10, 22), Vector2i(24, 22), Vector2i(38, 22)])
 	grid.crate_spots.assign([Vector2i(16, 25), Vector2i(31, 25), Vector2i(16, 32), Vector2i(31, 32), Vector2i(4, 26), Vector2i(43, 26)])
 	_place_ruin_blocks(grid, [
+		# NW Manezhnaya / Alexander Garden Flank & NE Kitay-Gorod Flank
+		Rect2i(2, 2, 4, 3), Rect2i(8, 2, 3, 3), Rect2i(2, 7, 4, 3), Rect2i(8, 7, 3, 3),
+		Rect2i(36, 2, 4, 3), Rect2i(42, 2, 4, 3), Rect2i(36, 7, 4, 3), Rect2i(42, 7, 4, 3),
+		# West & East Perimeter Blocks
 		Rect2i(1, 13, 3, 3), Rect2i(44, 13, 3, 3),
 		Rect2i(1, 22, 3, 3), Rect2i(44, 22, 3, 3),
+		Rect2i(1, 30, 2, 3), Rect2i(45, 30, 2, 3),
 		Rect2i(19, 40, 3, 3), Rect2i(26, 40, 3, 3)
 	])
 
@@ -492,6 +544,20 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 	if grid.park_rect.size.x > 0:
 		var pr: Rect2i = grid.park_rect
 		s.append('<rect x="%d" y="%d" width="%d" height="%d" rx="1.2" fill="%s"/>' % [pr.position.x, pr.position.y, pr.size.x, pr.size.y, pal.park])
+
+	# Moscow inner-courtyard pocket-gardens (or industrial concrete aprons on ZIL/MKAD) in outer NE/SW quarters
+	if mid in ["zil_factory", "mkad_highway"]:
+		for cy: Rect2 in [Rect2(35.5, 1.5, 11.0, 9.0), Rect2(1.5, 34.5, 9.5, 10.5)]:
+			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="0.4" fill="#4b5058" opacity="0.62"/>' % [cy.position.x, cy.position.y, cy.size.x, cy.size.y])
+			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="0.4" fill="none" stroke="#d9a838" stroke-width="0.10" stroke-dasharray="0.6 0.35" opacity="0.52"/>' % [cy.position.x, cy.position.y, cy.size.x, cy.size.y])
+	else:
+		var yard_gardens: Array[Rect2] = [Rect2(38.5, 4.5, 4.5, 3.2)]
+		if mid != "kremlin_finale":
+			yard_gardens.append(Rect2(4.5, 38.0, 3.5, 3.5))
+		else:
+			yard_gardens.append(Rect2(4.5, 4.5, 4.0, 3.0))
+		for yg: Rect2 in yard_gardens:
+			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="0.6" fill="%s" stroke="#b5ada0" stroke-width="0.16" opacity="0.92"/>' % [yg.position.x, yg.position.y, yg.size.x, yg.size.y, pal.park])
 
 	# Draw seamless roads onto SVG atlas (outer curb around perimeter, continuous asphalt inside)
 	for z in grid.CELLS:

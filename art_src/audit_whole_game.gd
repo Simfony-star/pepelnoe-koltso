@@ -84,6 +84,22 @@ func _run() -> void:
 				var road_ud := int(grid.kind_at(mc + Vector2i.UP)) == int(grid.Tile.ROAD) and int(grid.kind_at(mc + Vector2i.DOWN)) == int(grid.Tile.ROAD)
 				_check(not road_lr and not road_ud, "%s (%s): capture point %d at %s sits in the middle of a car road!" % [label, map_id, ma, str(mc)])
 
+		# 1d. Verify NO surface map has a barren empty NE or SW corner
+		if not grid.is_underground:
+			var check_quads := {"NE": Rect2i(34, 0, 14, 12)}
+			if map_id != "kremlin_finale":
+				check_quads["SW"] = Rect2i(0, 34, 12, 14)
+			else:
+				check_quads["NW"] = Rect2i(0, 0, 13, 12)
+			for qk: String in check_quads:
+				var qr: Rect2i = check_quads[qk]
+				var solid_cnt := 0
+				for qz in range(qr.position.y, qr.end.y):
+					for qx in range(qr.position.x, qr.end.x):
+						if int(grid.kind_at(Vector2i(qx, qz))) == int(grid.Tile.RUBBLE):
+							solid_cnt += 1
+				_check(solid_cnt >= 9, "%s (%s): barren %s quadrant (%d solid tiles < 9)" % [label, map_id, qk, solid_cnt])
+
 		# 2. Verify biome satire signboards NEVER sit on TILE_ROAD or TILE_WATER
 		if map_id in grid.BIOME_MAPS:
 			var humor := inst.get_node_or_null("Scenery/MoscowHumorProps")
