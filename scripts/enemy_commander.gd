@@ -663,14 +663,16 @@ func _player_turret_near(pos: Vector3, max_d: float) -> bool:
 	return false
 
 
-func base_sites() -> Dictionary:
-	if is_instance_valid(grid) and str(grid.map_id) == "kremlin_finale":
+func base_sites(map_node: Node = null) -> Dictionary:
+	var g: Node = map_node if is_instance_valid(map_node) else grid
+	if is_instance_valid(g) and str(g.map_id) == "kremlin_finale":
 		return KREMLIN_SITES
 	return SITES
 
 
-func turret_sites() -> Array:
-	if is_instance_valid(grid) and str(grid.map_id) == "kremlin_finale":
+func turret_sites(map_node: Node = null) -> Array:
+	var g: Node = map_node if is_instance_valid(map_node) else grid
+	if is_instance_valid(g) and str(g.map_id) == "kremlin_finale":
 		return KREMLIN_TURRET_SITES
 	return TURRET_SITES
 

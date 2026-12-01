@@ -801,6 +801,10 @@ func _run_all() -> void:
 			found_ally_unit = true
 	assert(found_rkn_unit, "F7 enemy must spawn dedicated RKN faction units")
 	assert(found_ally_unit and d_f7.f7_ally_building_ids.size() >= 3, "F7 must spawn active Allied Wing outpost and units")
+	# Verify all RKN enemy buildings spawn strictly in the northern sector (z <= 22), never overlapping southern bases
+	for eb_chk: Dictionary in d_f7.economy.buildings.values():
+		if int(eb_chk.team) == 1:
+			assert(int(eb_chk.rect.position.y) <= 22, "F7 RKN building %s must be in northern base/fortifications, got %s" % [str(eb_chk.kind), str(eb_chk.rect.position)])
 	# Verify Allied units are NOT controllable by player and allied buildings cannot be sold
 	d_f7._handle_army_hotkey(KEY_F2)
 	for sid_f7: int in d_f7.selected:

@@ -342,14 +342,14 @@ func _ready() -> void:
 	if not m_cfg.is_empty() and not pvp_mode and bool(m_cfg.get("fortified_enemy", false)):
 		economy.balances[local_team] = int(m_bal.get("player_credits", 2200))
 		economy.balances[1 - local_team] = int(m_bal.get("enemy_credits", 2000))
-		var e_sites: Dictionary = commander.base_sites()
+		var e_sites: Dictionary = commander.base_sites(grid)
 		var start_kinds := ["generator", "refinery", "barracks", "factory"] if str(grid.map_id) == "kremlin_finale" else ["generator", "barracks", "factory"]
 		for sk: String in start_kinds:
 			var s_pos: Vector2i = e_sites[sk]
 			var rect := Rect2i(s_pos, BaseEconomy.DATA[sk].size)
 			if grid.reserve_footprint(rect, economy._next_id):
 				economy._make_building(sk, rect, 1.0, true, 1)
-		for tc: Vector2i in commander.turret_sites():
+		for tc: Vector2i in commander.turret_sites(grid):
 			var trect := Rect2i(tc, BaseEconomy.DATA.turret.size)
 			if grid.is_walkable(tc) and grid.reserve_footprint(trect, economy._next_id):
 				economy._make_building("turret", trect, 1.0, true, 1)
