@@ -690,7 +690,8 @@ func _run_all() -> void:
 	await process_frame
 	assert(d_z5.mission_timer_mode == "defense" and d_z5.commander.defense_mode, "Z5 must init defense mode")
 	assert(d_z5.economy.balances[0] == 1350, "Z5 player starting credits must match balance table (got %d)" % d_z5.economy.balances[0])
-	assert(d_z5.commander.next_wave_at >= 50.0, "Z5 first defense wave must hold >= 50s")
+	assert(d_z5.commander.next_wave_at >= 28.0 and d_z5.commander.next_wave_at <= 40.0, "Z5 first defense wave must launch around 34s")
+	assert(d_z5.economy.buildings.size() >= 6, "Z5 fortified enemy must start with pre-built base + turrets")
 	for glb_ost: String in [
 		"res://assets/models/ostankino_tv_tower.glb",
 		"res://assets/models/ostankino_studio.glb",
@@ -720,10 +721,25 @@ func _run_all() -> void:
 	var m_z5 := CampaignData.get_mission("z5")
 	for rk_z5: String in ["intro", "act1", "side", "act2", "act3", "on_metro", "on_factory", "on_ruin", "on_attack"]:
 		assert(m_z5.radio_script.has(rk_z5) and not (m_z5.radio_script[rk_z5] as Array).is_empty(), "Z5 radio_script missing " + rk_z5)
+	var z5_pre_eu := _team_unit_count(d_z5.combat, 1)
 	d_z5.commander._spawn_defense_wave()
+	var z5_w1_eu := _team_unit_count(d_z5.combat, 1)
+	assert(z5_w1_eu - z5_pre_eu >= 6, "Z5 wave #1 must spawn >= 6 attackers (got %d)" % (z5_w1_eu - z5_pre_eu))
 	for z5_eu: Dictionary in d_z5.combat.units.values():
 		if int(z5_eu.team) == 1:
 			assert(not (str(z5_eu.kind) in ["neuro", "craft"]), "Z5 wave #1 must not spawn heavy tanks: " + str(z5_eu.kind))
+	d_z5.commander._spawn_defense_wave()
+	d_z5.commander._spawn_defense_wave()
+	var z5_w3_eu := _team_unit_count(d_z5.combat, 1)
+	var z5_has_heavy := false
+	var z5_has_vet := false
+	for z5_eu3: Dictionary in d_z5.combat.units.values():
+		if int(z5_eu3.team) == 1:
+			if str(z5_eu3.kind) in ["craft", "howitzer", "neuro", "carrier", "rkn_firewall", "rkn_obelisk"]:
+				z5_has_heavy = true
+			if int(z5_eu3.get("rank", 0)) >= 1:
+				z5_has_vet = true
+	assert(z5_w3_eu >= 18 and z5_has_heavy and z5_has_vet, "Z5 escalated waves must field >=18 enemies with heavy armor and veterans (cnt=%d heavy=%s vet=%s)" % [z5_w3_eu, str(z5_has_heavy), str(z5_has_vet)])
 	assert(d_z5.weather_rain.forced_rain > 0.7, "Z5 Ostankino must force storm rain")
 	assert(d_z5.troops.rover_enemy_skin and d_z5.panel.rover_enemy_skin, "Z5 must enable enemy rover skin")
 	_ended_count = 0
@@ -786,7 +802,7 @@ func _run_all() -> void:
 		if b.team == 1 and b.kind == "factory": ai_fac += 1
 	assert(ai_turrets >= 4 and ai_fac >= 1, "F7 must prebuild fortified AI base (%d turrets, %d factory)" % [ai_turrets, ai_fac])
 	assert(d_f7.economy.balances[0] == 2200, "F7 player starting credits must be 2200 (got %d)" % d_f7.economy.balances[0])
-	assert(d_f7.commander.next_wave_at >= 84.0, "F7 first wave delay must match balance override (>=84s)")
+	assert(d_f7.commander.next_wave_at >= 44.0 and d_f7.commander.next_wave_at <= 52.0, "F7 first wave delay must match balance override (~48s)")
 	assert(bool(d_f7.objectives_rows["primary_goal"].get("primary", false)) and not bool(d_f7.objectives_rows["metro"].get("primary", true)), "F7 must classify primary_goal as primary and metro as secondary")
 	assert(d_f7.combat.is_unit_allowed("mammoth_zhek") and d_f7.panel.unit_cards.mammoth_zhek.button.visible, "F7 must unlock Mammoth-ZHEK")
 	var built_fac := false

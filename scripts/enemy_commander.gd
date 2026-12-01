@@ -42,20 +42,20 @@ const KREMLIN_TURRET_SITES := [
 ]
 const PROFILES := [
 	{
-		"title": "Спокойный", "first_wave": 105.0, "wave_gap": 78.0, "min_gap": 60.0,
-		"think": 1.85, "turrets": 2, "harvesters": 2, "bonus": 0, "max_wave": 5,
+		"title": "Спокойный", "first_wave": 92.0, "wave_gap": 72.0, "min_gap": 54.0,
+		"think": 1.65, "turrets": 2, "harvesters": 2, "bonus": 60, "max_wave": 6,
 		"generators": 2, "refineries": 1, "factories": 1,
 		"slabs": false, "flank": false, "raids": false, "retreat": false
 	},
 	{
-		"title": "Стандарт", "first_wave": 86.0, "wave_gap": 66.0, "min_gap": 48.0,
-		"think": 1.25, "turrets": 3, "harvesters": 2, "bonus": 120, "max_wave": 9,
-		"generators": 3, "refineries": 2, "factories": 1,
+		"title": "Стандарт", "first_wave": 70.0, "wave_gap": 52.0, "min_gap": 36.0,
+		"think": 1.05, "turrets": 3, "harvesters": 2, "bonus": 280, "max_wave": 11,
+		"generators": 3, "refineries": 2, "factories": 2,
 		"slabs": true, "flank": true, "raids": true, "retreat": true
 	},
 	{
-		"title": "Натиск", "first_wave": 62.0, "wave_gap": 50.0, "min_gap": 36.0,
-		"think": 0.90, "turrets": 4, "harvesters": 3, "bonus": 340, "max_wave": 12,
+		"title": "Натиск", "first_wave": 48.0, "wave_gap": 38.0, "min_gap": 26.0,
+		"think": 0.78, "turrets": 4, "harvesters": 3, "bonus": 560, "max_wave": 15,
 		"generators": 4, "refineries": 2, "factories": 2,
 		"slabs": true, "flank": true, "raids": true, "retreat": true
 	}
@@ -70,7 +70,7 @@ var mission_overrides: Dictionary = {}
 var _active_profile: Dictionary = {}
 var waves_sent := 0
 var elapsed := 0.0
-var next_wave_at := 86.0
+var next_wave_at := 70.0
 var next_raid_at := 54.0
 var wave_history: Array[Dictionary] = []
 var grid: Node
@@ -102,14 +102,14 @@ func setup(map: Node, model: Node, battle: Node, level: int = 1, survival: bool 
 	waves_sent = 0
 	elapsed = 0.0
 	if survival_mode:
-		next_wave_at = 32.0
+		next_wave_at = 28.0
 	elif mission_overrides.has("first_wave"):
 		next_wave_at = float(_active_profile.first_wave)
 	elif defense_mode:
-		next_wave_at = 52.0
+		next_wave_at = 34.0
 	else:
 		next_wave_at = float(_active_profile.first_wave)
-	next_raid_at = 52.0 if difficulty == 2 else 68.0
+	next_raid_at = 44.0 if difficulty == 2 else 58.0
 	_think_at = 0.0
 	_recruit_index = 0
 	_defend_cd = 0.0
@@ -214,73 +214,183 @@ func advance(delta: float) -> void:
 	if elapsed >= next_wave_at:
 		if survival_mode:
 			_spawn_survival_wave()
-			next_wave_at = elapsed + maxf(26.0, 44.0 - waves_sent * 1.8 - difficulty * 4.0)
+			next_wave_at = elapsed + maxf(22.0, 40.0 - waves_sent * 1.8 - difficulty * 4.0)
+		elif defense_mode:
+			_spawn_defense_wave()
+			var held := _player_held_metros()
+			var d_base := float(prof.get("wave_gap", 34.0))
+			var d_min := float(prof.get("min_gap", 24.0))
+			next_wave_at = elapsed + maxf(20.0, maxf(d_min, d_base - waves_sent * 2.0) - float(held) * 2.5)
 		elif _send_wave(prof):
 			var gap_base := float(prof.get("wave_gap", 50.0))
 			var gap_min := float(prof.get("min_gap", 36.0))
-			next_wave_at = elapsed + maxf(gap_min, gap_base - waves_sent * (2.2 if defense_mode else 3.0))
-		elif defense_mode:
-			_spawn_defense_wave()
-			var d_base := float(prof.get("wave_gap", 50.0))
-			var d_min := float(prof.get("min_gap", 36.0))
-			next_wave_at = elapsed + maxf(d_min, d_base - waves_sent * 2.2)
+			next_wave_at = elapsed + maxf(gap_min, gap_base - waves_sent * 3.0)
 		else:
-			next_wave_at = elapsed + 5.0
+			next_wave_at = elapsed + 4.0
+
+
+func _promote_unit(u: Dictionary, rnk: int) -> void:
+	if u.is_empty() or rnk <= int(u.get("rank", 0)):
+		return
+	var diff_r := rnk - int(u.get("rank", 0))
+	u.rank = rnk
+	var bonus_hp := float(combat.DATA[u.kind].hp) * 0.12 * float(diff_r)
+	u.max_hp = float(u.max_hp) + bonus_hp
+	u.hp = float(u.max_hp)
+
+
+func _player_held_metros() -> int:
+	if not is_instance_valid(economy):
+		return 0
+	var held := 0
+	for mp: Dictionary in economy.metro_points:
+		if int(mp.owner) == 0:
+			held += 1
+	return held
 
 
 func _spawn_defense_wave() -> void:
 	waves_sent += 1
 	var side: int = economy.faction_for(TEAM)
-	var raw_pool: Array = []
-	if waves_sent <= 2:
-		raw_pool = ["scout", "streamer", "buggy"] if side == 0 else ["survivor", "barista", "apc"]
+	var held := _player_held_metros()
+	var use_rkn: bool = (side == 2 and combat.is_unit_allowed("rkn_rover"))
+	var light_pool: Array[String]
+	var heavy_kind: String
+	var siege_kind: String
+	var uber_kind: String
+	if use_rkn:
+		light_pool = ["rkn_rover", "rkn_enforcer", "rkn_censor", "rkn_rover"]
+		heavy_kind = "rkn_firewall"
+		siege_kind = "rkn_obelisk"
+		uber_kind = "rkn_obelisk"
+	elif side == 0:
+		light_pool = ["scout", "streamer", "drone", "buggy", "streamer", "buggy"]
+		heavy_kind = "neuro"
+		siege_kind = "carrier"
+		uber_kind = "eva_mech"
 	else:
-		raw_pool = ["scout", "streamer", "drone", "buggy", "neuro"] if side == 0 else ["survivor", "barista", "apc", "craft"]
-	var pool: Array[String] = []
-	for k: String in raw_pool:
-		if combat.is_unit_allowed(k):
-			pool.append(k)
-	if pool.is_empty():
-		return
-	var count := mini(6, 2 + waves_sent)
+		light_pool = ["survivor", "barista", "apc", "survivor", "barista", "apc"]
+		heavy_kind = "craft"
+		siege_kind = "howitzer"
+		uber_kind = "mammoth_zhek"
+	var count := mini(15, 4 + waves_sent * 2 + held)
+	var spawn_kinds: Array[String] = []
+	if waves_sent == 1:
+		for i in count:
+			spawn_kinds.append(light_pool[posmod(i + waves_sent, light_pool.size())])
+	else:
+		var heavy_n := mini(4, waves_sent)
+		for _h in heavy_n:
+			if spawn_kinds.size() < count:
+				spawn_kinds.append(heavy_kind)
+		if waves_sent >= 3:
+			var siege_n := 1 if waves_sent <= 4 else 2
+			for _s in siege_n:
+				if spawn_kinds.size() < count:
+					spawn_kinds.append(siege_kind)
+		if waves_sent >= 6 and spawn_kinds.size() < count:
+			spawn_kinds.append(uber_kind)
+		var li := 0
+		while spawn_kinds.size() < count:
+			spawn_kinds.append(light_pool[posmod(li + waves_sent, light_pool.size())])
+			li += 1
 	var spawn_anchor := Vector2i(42, 41)
 	var ids: Array[int] = []
-	var heavy_spawned := 0
-	for i in count:
-		var kind: String = pool[posmod(i + waves_sent, pool.size())]
-		if waves_sent <= 4 and kind in ["neuro", "craft"]:
-			if heavy_spawned >= 1:
-				kind = "buggy" if side == 0 else "apc"
-			else:
-				heavy_spawned += 1
-		var cell := _nearest_walkable(spawn_anchor + Vector2i(-(i % 4), -(i / 4)))
+	for i in spawn_kinds.size():
+		var kind: String = spawn_kinds[i]
+		var cell := _nearest_walkable(spawn_anchor + Vector2i(-(i % 5), -(i / 5)))
 		var u: Dictionary = combat._spawn(kind, TEAM, cell)
 		if not u.is_empty():
+			if waves_sent >= 3 and i < mini(4, waves_sent - 1):
+				_promote_unit(u, 2 if (waves_sent >= 5 and i == 0) else 1)
 			ids.append(int(u.id))
+	# Fold excess ready base-trained units (> 2 home guards) into the siege push
+	var base_ready: Array[int] = []
+	for u: Dictionary in combat.units.values():
+		var uid := int(u.id)
+		if int(u.team) != TEAM or ids.has(uid) or str(u.order) == "assault" or bool(u.get("retreating", false)):
+			continue
+		if float(combat.DATA[u.kind].damage) <= 0.0 or float(u.hp) < float(u.max_hp) * 0.5:
+			continue
+		base_ready.append(uid)
+	for bi in range(2, base_ready.size()):
+		ids.append(base_ready[bi])
+	var total_launched := ids.size()
+	if ids.is_empty():
+		return
+	# Dispatch a 3-unit relay-hunter strike squad to retake player-held antennas/beacons on Wave 2+
+	if waves_sent >= 2 and held > 0 and ids.size() >= 7:
+		var player_mps: Array[Dictionary] = []
+		for mp: Dictionary in economy.metro_points:
+			if int(mp.owner) == 0:
+				player_mps.append(mp)
+		if not player_mps.is_empty():
+			var target_mp: Dictionary = player_mps[posmod(waves_sent, player_mps.size())]
+			var mcell := _nearest_walkable(grid.world_to_cell(Vector3(target_mp.pos)))
+			var hunters := 0
+			for idx in range(ids.size() - 1, -1, -1):
+				if hunters >= 3:
+					break
+				var hu: Dictionary = combat.units.get(ids[idx], {})
+				if not hu.is_empty() and combat._motion.plan(hu, mcell):
+					hu.dest = mcell
+					hu.order = "intercept"
+					hu.job = "move"
+					ids.remove_at(idx)
+					hunters += 1
 	var wp := _choose_bridge_waypoint(true)
-	if not ids.is_empty():
+	if waves_sent >= 5 and _bridge_waypoints.size() >= 3 and ids.size() >= 9:
+		var g0: Array[int] = []
+		var g1: Array[int] = []
+		var g2: Array[int] = []
+		for k in ids.size():
+			if k % 3 == 0:
+				g0.append(ids[k])
+			elif k % 3 == 1:
+				g1.append(ids[k])
+			else:
+				g2.append(ids[k])
+		combat.launch_wave(g0, _bridge_waypoints[0], "economy")
+		combat.launch_wave(g1, _bridge_waypoints[1], "balanced")
+		combat.launch_wave(g2, _bridge_waypoints[2], "core")
+	elif waves_sent >= 2 and _bridge_waypoints.size() >= 2 and ids.size() >= 6:
+		var split_at := int(ceil(float(ids.size()) * 0.62))
+		var main_ids: Array[int] = ids.slice(0, split_at)
+		var flank_ids: Array[int] = ids.slice(split_at)
+		var alt_wp := _bridge_waypoints[(_last_bridge_idx + 1) % _bridge_waypoints.size()]
+		combat.launch_wave(main_ids, wp, "balanced")
+		combat.launch_wave(flank_ids, alt_wp, "economy")
+	else:
 		combat.launch_wave(ids, wp, "balanced")
 	wave_history.append({"time": elapsed, "ids": ids, "bridge": _last_bridge_idx, "defense": true})
-	economy._notify("ТРЕВОГА · Новая штурмовая волна #%d (%d ед.)!" % [waves_sent, ids.size()])
+	economy._notify("ТРЕВОГА · Массированный штурм #%d (%d ед.)!" % [waves_sent, total_launched])
 
 
 func _spawn_survival_wave() -> void:
 	waves_sent += 1
 	var side: int = economy.faction_for(TEAM)
-	var count := mini(14, 3 + waves_sent + difficulty)
+	var count := mini(16, 5 + waves_sent * 2 + difficulty)
 	var pool := ["streamer", "buggy", "drone", "neuro", "carrier"] if side == 0 else ["survivor", "barista", "apc", "craft", "howitzer"]
 	var spawn_anchor := Vector2i(42, 41)
 	var ids: Array[int] = []
 	for i in count:
 		var tier_max := 2 if waves_sent <= 1 else (4 if waves_sent <= 3 else 5)
 		var kind: String = pool[posmod(i + waves_sent, tier_max)]
-		var cell := _nearest_walkable(spawn_anchor + Vector2i(-(i % 4), -(i / 4)))
+		var cell := _nearest_walkable(spawn_anchor + Vector2i(-(i % 5), -(i / 5)))
 		var u: Dictionary = combat._spawn(kind, TEAM, cell)
 		if not u.is_empty():
+			if waves_sent >= 3 and i < mini(3, waves_sent - 1):
+				_promote_unit(u, 2 if (waves_sent >= 5 and i == 0) else 1)
 			ids.append(int(u.id))
 	var wp := _choose_bridge_waypoint(true)
 	if not ids.is_empty():
-		combat.launch_wave(ids, wp, "balanced")
+		if waves_sent >= 2 and _bridge_waypoints.size() >= 2 and ids.size() >= 6:
+			var split_at := int(ceil(float(ids.size()) * 0.6))
+			var alt_wp := _bridge_waypoints[(_last_bridge_idx + 1) % _bridge_waypoints.size()]
+			combat.launch_wave(ids.slice(0, split_at), wp, "balanced")
+			combat.launch_wave(ids.slice(split_at), alt_wp, "economy")
+		else:
+			combat.launch_wave(ids, wp, "balanced")
 	wave_history.append({"time": elapsed, "ids": ids, "bridge": _last_bridge_idx, "survival": true})
 	economy._notify("ВЫЖИВАНИЕ · Идёт волна #%d (%d врагов)!" % [waves_sent, ids.size()])
 
@@ -316,10 +426,10 @@ func _run_base(prof: Dictionary) -> void:
 		if not built_this_tick and economy.is_building_allowed("turret") and have_turrets < wanted_turrets and (waves_sent >= 1 or difficulty >= 1) and economy.balances[TEAM] >= 185:
 			built_this_tick = _build_turret(prof)
 		# 4. Mid-game economy expansion (2nd refinery)
-		if not commando_mode and not built_this_tick and uses_refinery and int(stock.get("refinery", 0)) < int(prof.refineries) and elapsed >= 95.0 and economy.balances[TEAM] >= 360:
+		if not commando_mode and not built_this_tick and uses_refinery and int(stock.get("refinery", 0)) < int(prof.refineries) and elapsed >= 70.0 and economy.balances[TEAM] >= 320:
 			built_this_tick = _build_at("refinery", base_sites().refinery_2, bool(prof.slabs))
 		# 5. Late-game dual factory production
-		if not commando_mode and not built_this_tick and economy.is_building_allowed("factory") and int(stock.get("factory", 0)) < int(prof.factories) and elapsed >= 165.0 and economy.balances[TEAM] >= 480:
+		if not commando_mode and not built_this_tick and economy.is_building_allowed("factory") and int(stock.get("factory", 0)) < int(prof.factories) and elapsed >= 115.0 and economy.balances[TEAM] >= 380:
 			built_this_tick = _build_at("factory", base_sites().factory_2, bool(prof.slabs))
 
 	if uses_refinery and not stock.has("refinery"):
@@ -397,7 +507,7 @@ func _train_adaptive(stock: Dictionary, prof: Dictionary) -> void:
 				_recruit_index += 1
 				break
 	# Occasional AI tech upgrade when rich
-	if difficulty >= 1 and elapsed > 110.0 and economy.balances[TEAM] >= 420:
+	if difficulty >= 1 and elapsed > 85.0 and economy.balances[TEAM] >= 360:
 		for upg_key: String in ["armor", "weapon", "speed"]:
 			if economy.is_upgrade_allowed(upg_key) and not economy.upgrades[TEAM].has(upg_key):
 				economy.buy_upgrade(upg_key, TEAM)
@@ -648,11 +758,18 @@ func _run_map_control() -> void:
 			if _player_turret_near(mpos, 11.0):
 				continue
 			var mcell := _nearest_walkable(grid.world_to_cell(mpos))
-			var cap_u: Dictionary = guards[guards.size() - 1]
-			if combat._motion.plan(cap_u, mcell):
-				cap_u.dest = mcell
-				cap_u.order = "intercept"
-				cap_u.job = "move"
+			var squad_n := 1 if (dc_economy and elapsed < 30.0) else mini(3, maxi(1, guards.size() - 1))
+			var sent_cap := 0
+			for _si in squad_n:
+				if guards.is_empty():
+					break
+				var cap_u: Dictionary = guards.pop_back()
+				if combat._motion.plan(cap_u, mcell):
+					cap_u.dest = mcell
+					cap_u.order = "intercept"
+					cap_u.job = "move"
+					sent_cap += 1
+			if sent_cap > 0:
 				break
 
 
@@ -753,6 +870,14 @@ func _send_raid() -> bool:
 
 
 func _send_wave(prof: Dictionary) -> bool:
+	if bool(prof.get("citadel_waves", false)):
+		var c_pool: Array = ["rkn_enforcer", "rkn_censor", "rkn_firewall", "rkn_obelisk"] if waves_sent >= 2 else ["rkn_rover", "rkn_enforcer", "rkn_censor", "rkn_firewall"]
+		var c_cnt := mini(6, 3 + waves_sent)
+		for ci in c_cnt:
+			var c_cell := _nearest_walkable(Vector2i(24, 9) + Vector2i((ci % 3) - 1, ci / 3))
+			var cu: Dictionary = combat._spawn(str(c_pool[posmod(ci + waves_sent, c_pool.size())]), TEAM, c_cell)
+			if not cu.is_empty() and waves_sent >= 2 and ci < 2:
+				_promote_unit(cu, 1)
 	var infantry: Array[int] = []
 	var vehicles: Array[int] = []
 	for u: Dictionary in combat.units.values():
@@ -764,18 +889,20 @@ func _send_wave(prof: Dictionary) -> bool:
 			vehicles.append(int(u.id))
 		else:
 			infantry.append(int(u.id))
-	var min_ready := 3 if waves_sent == 0 else 4
-	if infantry.size() + vehicles.size() < min_ready:
+	var reserve := 1 if waves_sent == 0 else 2
+	var min_wave := 3 if (waves_sent == 0 and difficulty == 0) else (4 if waves_sent == 0 else (5 if difficulty <= 1 else 6))
+	if int(prof.get("max_wave", 9)) <= 4:
+		min_wave = mini(min_wave, 3)
+	if infantry.size() + vehicles.size() < min_wave + reserve:
 		return false
 	# Always leave at least 1–2 garrison guards at home base
-	var reserve := 1 if waves_sent == 0 else 2
 	for _r in reserve:
 		if infantry.size() > 1:
 			infantry.pop_front()
 		elif vehicles.size() > 1:
 			vehicles.pop_front()
 
-	var max_size := (3 if difficulty == 0 else 4) if waves_sent == 0 else mini(int(prof.max_wave), 4 + waves_sent + difficulty)
+	var max_size := mini(int(prof.max_wave), (4 if difficulty == 0 else 5) + waves_sent * 2 + difficulty)
 	var ids: Array[int] = []
 	# Combined arms: lead with armor + support infantry
 	while ids.size() < max_size and not (vehicles.is_empty() and infantry.is_empty()):
@@ -783,8 +910,14 @@ func _send_wave(prof: Dictionary) -> bool:
 			ids.append(vehicles.pop_front())
 		if ids.size() < max_size and not infantry.is_empty():
 			ids.append(infantry.pop_front())
-	if ids.size() < 2:
+	if ids.size() < min_wave:
 		return false
+	if difficulty >= 1 and waves_sent >= 2:
+		var lead_rnk := 2 if (difficulty == 2 and waves_sent >= 4) else 1
+		for li in mini(2, ids.size()):
+			var lu: Dictionary = combat.units.get(ids[li], {})
+			if not lu.is_empty():
+				_promote_unit(lu, lead_rnk)
 
 	var wp := _choose_bridge_waypoint(bool(prof.flank))
 	var priorities := ["economy", "power", "core", "balanced"]
