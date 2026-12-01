@@ -1064,10 +1064,23 @@ func _tick_pigeons(ag: Dictionary, dt: float, vis: bool) -> void:
 			var bn: Node3D = b.node
 			if not is_instance_valid(bn):
 				continue
-			var p: float = float(b.phase) + ft * 16.0
-			bn.position = Vector3(b.base) + Vector3(cos(p * 0.08 + float(b.phase)) * ft * 2.2, ft * 4.2, sin(p * 0.08 + float(b.phase)) * ft * 2.2)
-			(b.lw as Node3D).rotation.z = sin(p) * 0.75
-			(b.rw as Node3D).rotation.z = -sin(p) * 0.75
+			var prev_p := bn.position
+			var ang: float = float(b.phase) + ft * 1.15
+			var rad: float = 0.6 + ft * 3.6
+			var next_p := Vector3(b.base) + Vector3(cos(ang) * rad, ft * 2.4 + ft * ft * 0.45, sin(ang) * rad)
+			var vel := next_p - prev_p
+			bn.position = next_p
+			if vel.length_squared() > 0.0001:
+				bn.rotation.y = atan2(vel.x, vel.z)
+				bn.rotation.x = -0.26
+				bn.rotation.z = -0.22
+			var flap_p: float = float(b.phase) + ft * 18.0
+			var lw: Node3D = b.lw
+			var rw: Node3D = b.rw
+			if is_instance_valid(lw):
+				lw.rotation.z = sin(flap_p) * 0.68
+			if is_instance_valid(rw):
+				rw.rotation.z = -sin(flap_p) * 0.68
 		if ft >= 3.8:
 			ag.respawn_cd = 22.0
 			(ag.root as Node3D).visible = false
@@ -1078,7 +1091,14 @@ func _tick_pigeons(ag: Dictionary, dt: float, vis: bool) -> void:
 		if is_instance_valid(bn):
 			var peck := sin(float(ag.phase) * 1.4 + float(b.phase))
 			bn.position = Vector3(b.base) + Vector3(0.0, maxf(0.0, peck) * 0.015, 0.0)
-			bn.rotation.x = maxf(0.0, peck) * 0.28
+			bn.rotation.x = maxf(0.0, peck) * 0.26
+			bn.rotation.z = 0.0
+			var lw: Node3D = b.lw
+			var rw: Node3D = b.rw
+			if is_instance_valid(lw):
+				lw.rotation.z = 0.85
+			if is_instance_valid(rw):
+				rw.rotation.z = -0.85
 	if is_instance_valid(combat):
 		for u: Dictionary in combat.units.values():
 			if pos.distance_to(Vector3(u.pos)) < 5.5:
