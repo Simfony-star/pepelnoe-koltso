@@ -266,12 +266,16 @@ static func _populate_industrial_unique(art, grid: Node, is_safe: Callable, used
 			used[c] = true
 			placed += 1
 	if mid == "mkad_highway":
-		# Bright highway gas station canopy
-		var gs: Vector3 = grid.cell_center(Vector2i(16, 17))
-		art.box(gs + Vector3(0, 2.65, 0), Vector3(5.6, 0.42, 3.6), Color("#e03c28"))
-		art.part("city_lamp", gs + Vector3(0, 2.40, 0), Vector3(5.2, 0.10, 3.2), Color("#fff2cc"))
-		for sx: float in [-2.2, 2.2]:
+		# Bright highway gas station canopy on clean roadside apron (clear of MKAD lanes & NW base)
+		var gs: Vector3 = grid.cell_center(Vector2i(10, 13))
+		art.box(gs + Vector3(0, 2.65, 0), Vector3(5.6, 0.44, 3.4), Color("#e03c28"))
+		art.box(gs + Vector3(0, 2.88, 0), Vector3(5.7, 0.12, 3.5), Color("#f5f2eb"))
+		art.part("city_lamp", gs + Vector3(0, 2.38, 0), Vector3(5.1, 0.10, 2.9), Color("#fff2cc"))
+		for sx: float in [-2.1, 2.1]:
 			art.box(gs + Vector3(sx, 1.3, 0), Vector3(0.32, 2.6, 0.32), Color("#e6e2d8"))
+		for px: float in [-1.0, 1.0]:
+			art.box(gs + Vector3(px, 0.52, 0), Vector3(0.46, 1.04, 0.36), Color("#d8d4cc"))
+			art.part("city_lamp", gs + Vector3(px, 0.72, 0.20), Vector3(0.28, 0.22, 0.04), Color("#4fe8ff"))
 
 
 static func _populate_park_unique(art, grid: Node, step: float, half: float, is_safe: Callable, used: Dictionary, mid: String) -> void:

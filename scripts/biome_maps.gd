@@ -290,12 +290,13 @@ static func _build_zil_factory(grid: Node) -> void:
 
 
 static func _build_mkad_highway(grid: Node) -> void:
-	# Double MKAD ring-road interchange corridors
-	_fill_rect(grid, Rect2i(3, 15, 42, 4), TILE_ROAD)
-	_fill_rect(grid, Rect2i(3, 28, 42, 4), TILE_ROAD)
-	_fill_rect(grid, Rect2i(13, 3, 4, 42), TILE_ROAD)
-	_fill_rect(grid, Rect2i(30, 3, 4, 42), TILE_ROAD)
-	_fill_rect(grid, Rect2i(17, 20, 13, 6), TILE_ROAD) # Central interchange bridge
+	# Continuous edge-to-edge 4-lane MKAD ring-road interchange corridors
+	_fill_rect(grid, Rect2i(0, 15, 48, 4), TILE_ROAD)
+	_fill_rect(grid, Rect2i(0, 28, 48, 4), TILE_ROAD)
+	_fill_rect(grid, Rect2i(13, 0, 4, 48), TILE_ROAD)
+	_fill_rect(grid, Rect2i(30, 0, 4, 48), TILE_ROAD)
+	_fill_rect(grid, Rect2i(17, 19, 13, 9), TILE_ROAD) # Central MKAD interchange plaza
+	_fill_rect(grid, Rect2i(17, 10, 8, 5), TILE_ROAD) # IKEA Belaya Dacha parking apron
 
 	grid.landmark_plots = {
 		"mkad_ikea": Rect2i(18, 6, 6, 4),
@@ -308,9 +309,18 @@ static func _build_mkad_highway(grid: Node) -> void:
 	grid.corridor_waypoints.assign([Vector2i(15, 22), Vector2i(23, 23), Vector2i(31, 22)])
 	grid.crate_spots.assign([Vector2i(20, 19), Vector2i(27, 25), Vector2i(17, 27), Vector2i(29, 19), Vector2i(9, 24), Vector2i(38, 24)])
 	_place_ruin_blocks(grid, [
-		Rect2i(4, 20, 3, 3), Rect2i(8, 20, 3, 3), Rect2i(37, 20, 3, 3), Rect2i(41, 20, 3, 3),
-		Rect2i(20, 12, 3, 2), Rect2i(25, 12, 3, 2), Rect2i(26, 33, 3, 2), Rect2i(11, 36, 2, 3),
-		Rect2i(26, 5, 3, 3), Rect2i(37, 6, 3, 3), Rect2i(4, 34, 3, 3), Rect2i(8, 36, 3, 3)
+		# West industrial logistics yards
+		Rect2i(2, 20, 3, 3), Rect2i(6, 20, 3, 3), Rect2i(2, 24, 3, 3), Rect2i(6, 24, 3, 3),
+		# East Belaya Dacha logistics park
+		Rect2i(36, 20, 3, 3), Rect2i(40, 20, 4, 3), Rect2i(40, 24, 4, 3),
+		# North-East mega-warehouse district
+		Rect2i(36, 4, 4, 3), Rect2i(41, 4, 4, 3), Rect2i(36, 9, 4, 3), Rect2i(41, 9, 4, 3),
+		# IKEA annex storage blocks
+		Rect2i(25, 5, 4, 3), Rect2i(25, 10, 4, 3),
+		# South-West industrial yards
+		Rect2i(2, 34, 4, 3), Rect2i(7, 34, 4, 3), Rect2i(2, 39, 4, 3), Rect2i(7, 39, 4, 3), Rect2i(4, 43, 4, 3),
+		# South-Central secret lab perimeter outbuildings
+		Rect2i(26, 33, 3, 2), Rect2i(18, 41, 4, 3), Rect2i(24, 41, 4, 3)
 	])
 
 
@@ -501,6 +511,18 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		s.append('<rect x="19" y="13" width="11" height="6" fill="#2c455c"/>')
 		s.append('<circle cx="24.5" cy="16.0" r="2.4" fill="#1e5678" stroke="#5ef0ff" stroke-width="0.16" opacity="0.88"/>')
 		s.append('<rect x="22" y="21" width="5" height="6" fill="#325e78"/>')
+	elif mid == "mkad_highway":
+		# IKEA Belaya Dacha parking lot stripes
+		s.append('<rect x="17.2" y="10.2" width="7.6" height="4.5" fill="#464d56" opacity="0.85"/>')
+		for px in range(18, 25):
+			s.append('<rect x="%.2f" y="10.6" width="0.07" height="1.5" fill="#f5c842" opacity="0.72"/>' % float(px))
+			s.append('<rect x="%.2f" y="12.7" width="0.07" height="1.5" fill="#f5c842" opacity="0.72"/>' % float(px))
+		# Central MKAD interchange roundabout lane markings
+		s.append('<circle cx="23.5" cy="23.5" r="3.4" fill="none" stroke="#f5c842" stroke-width="0.11" stroke-dasharray="0.5 0.4" opacity="0.62"/>')
+		s.append('<circle cx="23.5" cy="23.5" r="2.1" fill="#3d434a" stroke="#eaedf0" stroke-width="0.08" opacity="0.72"/>')
+		# Secret Lab bio-hazard concrete compound apron
+		s.append('<rect x="18.2" y="35.2" width="6.6" height="4.6" fill="#36423d" opacity="0.82"/>')
+		s.append('<rect x="18.2" y="35.2" width="6.6" height="4.6" fill="none" stroke="#52ff9a" stroke-width="0.11" stroke-dasharray="0.6 0.35" opacity="0.58"/>')
 
 	# Concrete slabs under starting yards
 	if mid == "kremlin_finale":
@@ -764,16 +786,31 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		for gs: Array in gantry_specs:
 			var gpos := Vector3(float(gs[0]) * step - half, 0.0, float(gs[1]) * step - half)
 			art.place_glb("mkad_highway_gantry", Transform3D(Basis(Vector3.UP, float(gs[2])), gpos))
-		# Parked logistics semi-trucks outside walkable lanes & AI base sites
+		# Parked logistics semi-trucks on IKEA loading bay & highway shoulders (clear of main lanes & AI base sites)
 		var truck_specs: Array = [
 			[19.5, 4.4, PI * 0.5],
 			[22.4, 4.4, -PI * 0.5],
-			[1.7, 17.0, PI * 0.5],
-			[46.3, 30.0, -PI * 0.5]
+			[1.7, 15.6, PI * 0.5],
+			[46.3, 31.4, -PI * 0.5]
 		]
 		for ts: Array in truck_specs:
 			var tpos := Vector3(float(ts[0]) * step - half, 0.0, float(ts[1]) * step - half)
 			art.place_glb("mkad_semi_truck", Transform3D(Basis(Vector3.UP, float(ts[2])), tpos))
+		# Warm-amber MKAD motorway cobra-head streetlamps along highway shoulders
+		for lx_m: float in [4.5, 10.5, 23.5, 37.5, 43.5]:
+			for lz_m: float in [14.7, 19.3, 27.7, 32.3]:
+				if lx_m > 16.0 and lx_m < 31.0 and (lz_m == 19.3 or lz_m == 27.7):
+					continue
+				var mlp := Vector3(lx_m * step - half, 0.0, lz_m * step - half)
+				art.box(mlp + Vector3(0.0, 1.75, 0.0), Vector3(0.11, 3.5, 0.11), Color("#3c434a"))
+				art.part("city_lamp", mlp + Vector3(0.0, 3.52, 0.0), Vector3(0.54, 0.12, 0.22), Color("#ffc468"))
+				art.part("lamp_pool", mlp + Vector3(0.0, 0.06, 0.0), Vector3(4.2, 1.0, 4.2), Color("#ffbe5c"))
+		# Concrete Jersey highway crash barriers along outer MKAD shoulders
+		for bx_m: float in [6.0, 39.5]:
+			for bz_m: float in [14.65, 32.35]:
+				var bp := Vector3(bx_m * step - half, 0.0, bz_m * step - half)
+				art.box(bp + Vector3(0.0, 0.34, 0.0), Vector3(4.8, 0.68, 0.32), Color("#8c9196"))
+				art.box(bp + Vector3(0.0, 0.66, 0.0), Vector3(4.8, 0.10, 0.34), Color("#e6a82e"))
 	elif mid == "ostankino":
 		for i in grid.metro_cells.size():
 			var rel_pos: Vector3 = grid.cell_center(grid.metro_cells[i])

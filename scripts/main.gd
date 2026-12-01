@@ -450,6 +450,22 @@ func _ready() -> void:
 		secret_lab_cell = grid.world_to_cell(secret_lab_pos)
 		for g_entry: Array in lcfg.get("guards", []):
 			combat._spawn(str(g_entry[0]), 1, combat._nearest_free_cell(g_entry[1]))
+		# Guard the 3 MKAD KPP checkpoints with Order highway patrols so they aren't free pickups
+		var kpp_rosters: Array = [
+			["survivor", "barista"],
+			["survivor", "barista", "apc"],
+			["survivor", "barista"]
+		]
+		var kpp_offs: Array[Vector2i] = [Vector2i(-1, -1), Vector2i(1, 1), Vector2i(-1, 1)]
+		for ki in mini(grid.metro_cells.size(), kpp_rosters.size()):
+			var kcell: Vector2i = grid.metro_cells[ki]
+			var kroster: Array = kpp_rosters[ki]
+			for ri in kroster.size():
+				var kgc: Vector2i = combat._nearest_free_cell(kcell + kpp_offs[ri % kpp_offs.size()])
+				var kgu: Dictionary = combat._spawn(str(kroster[ri]), 1, kgc)
+				if not kgu.is_empty():
+					kgu["home"] = grid.cell_center(kcell)
+					kgu["order"] = "guard"
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("jammers"):
 		mission_sabotage_mode = true
 		for jcfg: Dictionary in m_cfg.get("jammers", []):
