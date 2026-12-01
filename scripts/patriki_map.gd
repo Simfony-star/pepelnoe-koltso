@@ -235,11 +235,14 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		s.append('<circle cx="%.1f" cy="%.1f" r="1.15" fill="#414854"/>' % [junc.x, junc.y])
 	s.append('<circle cx="7.0" cy="12.5" r="0.82" fill="#414854"/>')
 	for zx: float in [14.2, 23.5, 32.8]:
+		# Mask dashed centerline under each crosswalk so dashes never poke through zebra bars
+		s.append('<rect x="%.2f" y="12.42" width="1.15" height="0.16" fill="#454c58"/>' % [zx - 0.58])
+		s.append('<rect x="%.2f" y="34.42" width="1.15" height="0.16" fill="#454c58"/>' % [zx - 0.58])
 		for k in range(-3, 4):
 			s.append('<rect x="%.2f" y="%.2f" width="0.45" height="0.10" fill="#eaedf0"/>' % [zx - 0.22, 12.5 + float(k) * 0.21 - 0.05])
 			s.append('<rect x="%.2f" y="%.2f" width="0.45" height="0.10" fill="#eaedf0"/>' % [zx - 0.22, 34.5 + float(k) * 0.21 - 0.05])
-		s.append('<rect x="%.2f" y="11.65" width="0.10" height="0.82" fill="#eaedf0"/>' % [zx - 0.52])
-		s.append('<rect x="%.2f" y="33.65" width="0.10" height="0.82" fill="#eaedf0"/>' % [zx - 0.52])
+		s.append('<rect x="%.2f" y="12.58" width="0.10" height="0.78" fill="#eaedf0"/>' % [zx - 0.52])
+		s.append('<rect x="%.2f" y="34.58" width="0.10" height="0.78" fill="#eaedf0"/>' % [zx - 0.52])
 	# Yellow speed-bump stripes at base driveway & SE outpost entrance
 	s.append('<rect x="6.35" y="10.55" width="1.30" height="0.14" fill="#f0c230"/>')
 	s.append('<rect x="39.20" y="36.05" width="1.60" height="0.14" fill="#f0c230"/>')

@@ -568,33 +568,112 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		for x in grid.CELLS:
 			if grid.kind_at(Vector2i(x, z)) == TILE_ROAD:
 				s.append('<rect x="%.2f" y="%.2f" width="1.02" height="1.02" fill="%s"/>' % [float(x) - 0.01, float(z) - 0.01, pal.road])
-	# Crisp dashed lane lines, crosswalk zebras, stop-lines & bus-lane 'A' markings (car avenues only, never pedestrian plazas!)
+	# Crisp road-center dashed lane lines, symmetrical GOST crosswalk zebras & half-lane stop-lines (car avenues only!)
 	for z in range(2, grid.CELLS - 2):
 		for x in range(2, grid.CELLS - 2):
 			if grid.kind_at(Vector2i(x, z)) != TILE_ROAD or _is_pedestrian_plaza(mid, x, z):
 				continue
-			var l_r: bool = int(grid.kind_at(Vector2i(x - 1, z))) == TILE_ROAD
-			var r_r: bool = int(grid.kind_at(Vector2i(x + 1, z))) == TILE_ROAD
-			var u_r: bool = int(grid.kind_at(Vector2i(x, z - 1))) == TILE_ROAD
-			var d_r: bool = int(grid.kind_at(Vector2i(x, z + 1))) == TILE_ROAD
-			if l_r and r_r and u_r and not d_r:
-				if x % 2 == 0:
-					s.append('<rect x="%.2f" y="%.2f" width="0.56" height="0.06" fill="#eaedf0"/>' % [x + 0.22, float(z) - 0.03])
-				# Crosswalk zebra right before a vertical intersection (2 cells away) — skipped on 100 km/h MKAD motorway
-				if mid != "mkad_highway" and grid.kind_at(Vector2i(x + 2, z + 1)) == TILE_ROAD and grid.kind_at(Vector2i(x + 1, z + 1)) != TILE_ROAD:
-					for zi in 4:
-						s.append('<rect x="%.2f" y="%.2f" width="0.55" height="0.13" fill="#f2f4f7" opacity="0.86"/>' % [float(x) + 0.22, float(z) - 1.85 + float(zi) * 0.65])
-					s.append('<rect x="%.2f" y="%.2f" width="0.09" height="2.6" fill="#f2f4f7" opacity="0.88"/>' % [float(x) - 0.12, float(z) - 1.85])
-				elif mid in ["moscow_city", "kremlin_finale"] and x % 11 == 5:
-					# Dedicated Bus Lane 'A' yellow-white marking
-					s.append('<rect x="%.2f" y="%.2f" width="0.65" height="0.06" fill="#f5c842" opacity="0.72"/>' % [float(x) + 0.18, float(z) + 0.78])
-			elif u_r and d_r and l_r and not r_r:
-				if z % 2 == 0:
-					s.append('<rect x="%.2f" y="%.2f" width="0.06" height="0.56" fill="#eaedf0"/>' % [float(x) - 0.03, z + 0.22])
-				if mid != "mkad_highway" and grid.kind_at(Vector2i(x + 1, z + 2)) == TILE_ROAD and grid.kind_at(Vector2i(x + 1, z + 1)) != TILE_ROAD:
-					for zi in 4:
-						s.append('<rect x="%.2f" y="%.2f" width="0.13" height="0.55" fill="#f2f4f7" opacity="0.86"/>' % [float(x) - 1.85 + float(zi) * 0.65, float(z) + 0.22])
-					s.append('<rect x="%.2f" y="%.2f" width="2.6" height="0.09" fill="#f2f4f7" opacity="0.88"/>' % [float(x) - 1.85, float(z) - 0.12])
+			# A. Horizontal straight avenue (triggered once per column at top curb edge z)
+			if grid.kind_at(Vector2i(x, z - 1)) != TILE_ROAD:
+				var rw := 0
+				while z + rw < grid.CELLS and rw < 5 and grid.kind_at(Vector2i(x, z + rw)) == TILE_ROAD and not _is_pedestrian_plaza(mid, x, z + rw):
+					rw += 1
+				if rw >= 2 and rw <= 4 and z + rw < grid.CELLS:
+					var straight_h: bool = (
+						int(grid.kind_at(Vector2i(x - 1, z))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + 1, z))) == TILE_ROAD
+						and int(grid.kind_at(Vector2i(x - 1, z - 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(x - 1, z + rw))) != TILE_ROAD
+						and int(grid.kind_at(Vector2i(x + 1, z - 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(x + 1, z + rw))) != TILE_ROAD
+					)
+					if straight_h:
+						var y0 := float(z)
+						var y1 := float(z + rw)
+						var yc := y0 + float(rw) * 0.5
+						var west_zebra := false
+						var east_zebra := false
+						if mid != "mkad_highway":
+							if x + 2 < grid.CELLS and int(grid.kind_at(Vector2i(x + 2, z))) == TILE_ROAD:
+								var n_cross: bool = z >= 2 and int(grid.kind_at(Vector2i(x + 2, z - 1))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + 2, z - 2))) == TILE_ROAD
+								var s_cross: bool = z + rw + 1 < grid.CELLS and int(grid.kind_at(Vector2i(x + 2, z + rw))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + 2, z + rw + 1))) == TILE_ROAD
+								west_zebra = n_cross or s_cross
+							if x - 2 >= 0 and int(grid.kind_at(Vector2i(x - 2, z))) == TILE_ROAD:
+								var n_cross_e: bool = z >= 2 and int(grid.kind_at(Vector2i(x - 2, z - 1))) == TILE_ROAD and int(grid.kind_at(Vector2i(x - 2, z - 2))) == TILE_ROAD
+								var s_cross_e: bool = z + rw + 1 < grid.CELLS and int(grid.kind_at(Vector2i(x - 2, z + rw))) == TILE_ROAD and int(grid.kind_at(Vector2i(x - 2, z + rw + 1))) == TILE_ROAD
+								east_zebra = n_cross_e or s_cross_e
+						if west_zebra or east_zebra:
+							var span_y := float(rw) - 0.36
+							var nb := maxi(5, roundi(span_y / 0.34))
+							var step_y := span_y / float(nb)
+							var bar_h := step_y * 0.52
+							for bi in nb:
+								var by := y0 + 0.18 + (float(bi) + 0.5) * step_y - bar_h * 0.5
+								s.append('<rect x="%.2f" y="%.2f" width="0.68" height="%.2f" fill="#f2f4f7" opacity="0.88"/>' % [float(x) + 0.16, by, bar_h])
+							if west_zebra:
+								var st_y := yc + 0.08
+								var st_h := maxf(0.2, (y1 - 0.18) - st_y)
+								s.append('<rect x="%.2f" y="%.2f" width="0.10" height="%.2f" fill="#f2f4f7" opacity="0.90"/>' % [float(x) - 0.18, st_y, st_h])
+							if east_zebra:
+								var st_y_e := y0 + 0.18
+								var st_h_e := maxf(0.2, (yc - 0.08) - st_y_e)
+								s.append('<rect x="%.2f" y="%.2f" width="0.10" height="%.2f" fill="#f2f4f7" opacity="0.90"/>' % [float(x) + 1.08, st_y_e, st_h_e])
+						else:
+							var clear_junc: bool = (
+								int(grid.kind_at(Vector2i(maxi(0, x - 3), z - 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(mini(grid.CELLS - 1, x + 3), z - 1))) != TILE_ROAD
+								and int(grid.kind_at(Vector2i(maxi(0, x - 3), z + rw))) != TILE_ROAD and int(grid.kind_at(Vector2i(mini(grid.CELLS - 1, x + 3), z + rw))) != TILE_ROAD
+							)
+							if clear_junc and x % 2 == 0:
+								s.append('<rect x="%.2f" y="%.2f" width="0.56" height="0.06" fill="#eaedf0"/>' % [float(x) + 0.22, yc - 0.03])
+							elif clear_junc and mid in ["moscow_city", "kremlin_finale"] and x % 11 == 5:
+								s.append('<rect x="%.2f" y="%.2f" width="0.65" height="0.06" fill="#f5c842" opacity="0.72"/>' % [float(x) + 0.18, y1 - 0.22])
+
+			# B. Vertical straight avenue (triggered once per row at left curb edge x)
+			if int(grid.kind_at(Vector2i(x - 1, z))) != TILE_ROAD:
+				var rw_v := 0
+				while x + rw_v < grid.CELLS and rw_v < 5 and int(grid.kind_at(Vector2i(x + rw_v, z))) == TILE_ROAD and not _is_pedestrian_plaza(mid, x + rw_v, z):
+					rw_v += 1
+				if rw_v >= 2 and rw_v <= 4 and x + rw_v < grid.CELLS:
+					var straight_v: bool = (
+						int(grid.kind_at(Vector2i(x, z - 1))) == TILE_ROAD and int(grid.kind_at(Vector2i(x, z + 1))) == TILE_ROAD
+						and int(grid.kind_at(Vector2i(x - 1, z - 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v, z - 1))) != TILE_ROAD
+						and int(grid.kind_at(Vector2i(x - 1, z + 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v, z + 1))) != TILE_ROAD
+					)
+					if straight_v:
+						var x0 := float(x)
+						var x1 := float(x + rw_v)
+						var xc := x0 + float(rw_v) * 0.5
+						var north_zebra := false
+						var south_zebra := false
+						if mid != "mkad_highway":
+							if z + 2 < grid.CELLS and int(grid.kind_at(Vector2i(x, z + 2))) == TILE_ROAD:
+								var w_cross: bool = x >= 2 and int(grid.kind_at(Vector2i(x - 1, z + 2))) == TILE_ROAD and int(grid.kind_at(Vector2i(x - 2, z + 2))) == TILE_ROAD
+								var e_cross: bool = x + rw_v + 1 < grid.CELLS and int(grid.kind_at(Vector2i(x + rw_v, z + 2))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v + 1, z + 2))) == TILE_ROAD
+								north_zebra = w_cross or e_cross
+							if z - 2 >= 0 and int(grid.kind_at(Vector2i(x, z - 2))) == TILE_ROAD:
+								var w_cross_s: bool = x >= 2 and int(grid.kind_at(Vector2i(x - 1, z - 2))) == TILE_ROAD and int(grid.kind_at(Vector2i(x - 2, z - 2))) == TILE_ROAD
+								var e_cross_s: bool = x + rw_v + 1 < grid.CELLS and int(grid.kind_at(Vector2i(x + rw_v, z - 2))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v + 1, z - 2))) == TILE_ROAD
+								south_zebra = w_cross_s or e_cross_s
+						if north_zebra or south_zebra:
+							var span_x := float(rw_v) - 0.36
+							var nb_v := maxi(5, roundi(span_x / 0.34))
+							var step_x := span_x / float(nb_v)
+							var bar_w := step_x * 0.52
+							for bi in nb_v:
+								var bx := x0 + 0.18 + (float(bi) + 0.5) * step_x - bar_w * 0.5
+								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.68" fill="#f2f4f7" opacity="0.88"/>' % [bx, float(z) + 0.16, bar_w])
+							if north_zebra:
+								var st_x := x0 + 0.18
+								var st_w := maxf(0.2, (xc - 0.08) - st_x)
+								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.10" fill="#f2f4f7" opacity="0.90"/>' % [st_x, float(z) - 0.18, st_w])
+							if south_zebra:
+								var st_x_s := xc + 0.08
+								var st_w_s := maxf(0.2, (x1 - 0.18) - st_x_s)
+								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.10" fill="#f2f4f7" opacity="0.90"/>' % [st_x_s, float(z) + 1.08, st_w_s])
+						else:
+							var clear_junc_v: bool = (
+								int(grid.kind_at(Vector2i(x - 1, maxi(0, z - 3)))) != TILE_ROAD and int(grid.kind_at(Vector2i(x - 1, mini(grid.CELLS - 1, z + 3)))) != TILE_ROAD
+								and int(grid.kind_at(Vector2i(x + rw_v, maxi(0, z - 3)))) != TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v, mini(grid.CELLS - 1, z + 3)))) != TILE_ROAD
+							)
+							if clear_junc_v and z % 2 == 0:
+								s.append('<rect x="%.2f" y="%.2f" width="0.06" height="0.56" fill="#eaedf0"/>' % [xc - 0.03, float(z) + 0.22])
 
 	# Biome floor details
 	if mid == "arbat":
