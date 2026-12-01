@@ -10,17 +10,19 @@ uniform float cycle_period = 7.5;
 uniform float brightness = 1.65;
 
 void fragment() {
-	// Per-instance band offset encoded in COLOR.r (0..1) and speed scale in COLOR.g
+	// Per-instance band offset in COLOR.r (0..1), speed scale in COLOR.g, and aspect-correct UV.x span in COLOR.b
 	float phase_off = COLOR.r * 4.0;
-	float spd = scroll_speed * mix(0.75, 1.35, COLOR.g);
+	float span_x = COLOR.b > 0.01 ? COLOR.b : 0.55;
+	float spd = 0.022 + COLOR.g * 0.016;
 	float band_f = floor(mod(TIME / cycle_period + phase_off, 4.0));
 	float band_v0 = band_f * 0.25;
 
 	// Subtle horizontal glitch shimmer during band transition
 	float cycle_frac = fract(TIME / cycle_period + phase_off);
-	float glitch = smoothstep(0.96, 1.0, cycle_frac) * sin(UV.y * 90.0 + TIME * 40.0) * 0.04;
+	float glitch = smoothstep(0.96, 1.0, cycle_frac) * sin(UV.y * 90.0 + TIME * 40.0) * 0.02;
 
-	vec2 uv = vec2(fract(UV.x + TIME * spd + glitch), band_v0 + clamp(UV.y, 0.02, 0.98) * 0.25);
+	float ux = fract(UV.x * span_x + COLOR.r + TIME * spd + glitch);
+	vec2 uv = vec2(ux, band_v0 + clamp(UV.y, 0.04, 0.96) * 0.25);
 	vec3 col = texture(ad_atlas, uv).rgb;
 
 	// Subtle LED dot-matrix / scanline texture for authentic outdoor LED feel

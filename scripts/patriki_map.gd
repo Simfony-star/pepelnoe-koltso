@@ -303,6 +303,13 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	_build_annushka_rails(art)
 
 	# Lithium & ruins (recording ruin_slices so Harvester demolition hides them!)
+	# Pre-register SE outpost & humor prop cells before _ash_detail, trees & street_decals
+	for px in range(38, 43):
+		for pz in range(37, 42):
+			grid.prop_cells[Vector2i(px, pz)] = "se_outpost"
+	for hc: Vector2i in [Vector2i(19, 10), Vector2i(14, 10), Vector2i(13, 17), Vector2i(14, 17), Vector2i(23, 32), Vector2i(22, 10), Vector2i(16, 32)]:
+		grid.prop_cells[hc] = "patriki_humor"
+
 	for z: int in grid.CELLS:
 		for x: int in grid.CELLS:
 			var cell := Vector2i(x, z)

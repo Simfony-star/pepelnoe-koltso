@@ -124,6 +124,22 @@ func _run() -> void:
 			var led_node := inst.get_node_or_null("Scenery/DynamicLEDScreens") as MultiMeshInstance3D
 			if map_id in ["moscow_city", "mkad_highway", "ostankino", "kremlin_finale"]:
 				_check(led_node != null and led_node.multimesh != null and led_node.multimesh.instance_count >= 1, "%s (%s): DynamicLEDScreens missing or empty" % [label, map_id])
+			if led_node != null and led_node.multimesh != null:
+				var led_spans: Array = led_node.get_meta("led_spans", [])
+				_check(led_spans.size() == led_node.multimesh.instance_count, "%s (%s): LED screen spans metadata mismatch (%d vs %d)" % [label, map_id, led_spans.size(), led_node.multimesh.instance_count])
+				for li in led_spans.size():
+					var sp_b: float = float(led_spans[li])
+					_check(sp_b >= 0.14, "%s (%s): LED screen %d missing aspect-correct UV span (span_x=%.3f)" % [label, map_id, li, sp_b])
+
+		# 2c. Verify ZERO sidewalk ground decals overlap any registered 3D street prop cell
+		if not grid.is_underground and ("prop_cells" in grid):
+			var gdec := inst.get_node_or_null("Scenery/StreetDecals/GroundDecals")
+			if gdec != null and gdec.has_meta("sidewalk_decal_cells"):
+				var dcells: Array = gdec.get_meta("sidewalk_decal_cells")
+				var pdict: Dictionary = grid.prop_cells
+				for dc_v in dcells:
+					var dc: Vector2i = dc_v as Vector2i
+					_check(not pdict.has(dc), "%s (%s): sidewalk ground decal at %s overlaps 3D prop (%s)" % [label, map_id, str(dc), str(pdict.get(dc, ""))])
 
 		# 4. Verify units spawned & A* pathing works cleanly across the map
 		var p_units := 0

@@ -32,6 +32,7 @@ var corridor_waypoints: Array[Vector2i] = []
 var crate_spots: Array[Vector2i] = []
 var park_rect: Rect2i = Rect2i()
 var prop_cells: Dictionary = {}
+var led_facade_ruins: Dictionary = {}
 const MoscowPlan := preload("res://scripts/moscow_plan.gd")
 var plan := MoscowPlan.new()
 var landmark_plots: Dictionary = MoscowPlan.PLOTS
@@ -62,6 +63,7 @@ func setup(new_map_id: String = "center") -> void:
 	_claimed_cells.clear()
 	_lots.clear()
 	prop_cells.clear()
+	led_facade_ruins.clear()
 	if is_underground:
 		landmark_plots = {}
 		preload("res://scripts/metro_map.gd").build_grid(self, map_id)

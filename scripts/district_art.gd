@@ -229,6 +229,13 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	var half: float = grid.HALF_WORLD
 	art.part("ground",Vector3(0,-1.86,0),Vector3(1200,0.44,1200),SOIL)
 	preload("res://scripts/moscow_ground.gd").populate(parent,grid,art)
+	# Pre-register transit stops and roadwork cells so _ash_detail, trees & street_decals never overlap them
+	for ts: Dictionary in grid.TRANSIT_STOPS:
+		for tk: String in ["station", "shelter", "taxi"]:
+			if ts.has(tk):
+				grid.prop_cells[ts[tk] as Vector2i] = "transit"
+	for rw_c: Vector2i in [Vector2i(12, 11), Vector2i(13, 11), Vector2i(12, 12)]:
+		grid.prop_cells[rw_c] = "roadwork"
 	var craters := {}
 	for z: int in grid.CELLS:
 		for x: int in grid.CELLS:
@@ -295,10 +302,17 @@ static func hide_ruin(parent: Node3D, ruin_idx: int) -> void:
 static func _ash_detail(a: Pieces, g: Node, cell: Vector2i, p: Vector3) -> void:
 	if g.is_park(cell) or g.is_square(cell) or not _touches_road(g,cell):
 		return
+	if ("prop_cells" in g) and (g.prop_cells as Dictionary).has(cell):
+		return
+	for mc: Vector2i in g.metro_cells:
+		if cell.distance_to(mc) < 2.2:
+			return
 	var is_ind := str(g.get("map_id")) in ["mkad_highway", "zil_factory"]
 	var index := posmod(cell.x*47+cell.y*73+cell.x*cell.y,113)
+	var spawned := false
 	if not is_ind and index < 3 and cell.distance_to(g.SPAWN_CELLS[0]) > 5 and cell.distance_to(g.SPAWN_CELLS[1]) > 5:
 		_toppled_scooter(a,p)
+		spawned = true
 	elif not is_ind and index == 11 and cell.distance_to(g.SPAWN_CELLS[0]) > 5:
 		var bcol := Color("#f5c618") if posmod(cell.x + cell.y, 2) == 0 else Color("#e64588")
 		var byaw := a.rng.randf() * TAU
@@ -308,22 +322,39 @@ static func _ash_detail(a: Pieces, g: Node, cell: Vector2i, p: Vector3) -> void:
 		a.part("paint", Vector3(-0.11, 0.22, -0.20), Vector3(0.05, 0.34, 0.03), IRON)
 		a.part("paint", Vector3(0.11, 0.22, -0.20), Vector3(0.05, 0.34, 0.03), IRON)
 		a.frame = Transform3D.IDENTITY
+		spawned = true
 	elif not is_ind and index == 21:
 		_boulevard_lamp(a,p)
+		spawned = true
 	elif index == 28 and cell.distance_to(g.SPAWN_CELLS[0]) > 5:
 		for sx: float in [-0.26, 0.24]:
 			a.part("paint", p + Vector3(sx, 0.025, sx * 0.4), Vector3(0.26, 0.05, 0.26), IRON)
 			a.part("shard", p + Vector3(sx, 0.21, sx * 0.4), Vector3(0.20, 0.34, 0.20), Color("#ff5b1f"))
+		spawned = true
 	elif index == 35:
 		_rubble(a,p,0.9,3)
+		spawned = true
+	if spawned and ("prop_cells" in g):
+		(g.prop_cells as Dictionary)[cell] = "ash_detail"
 
 static func _toppled_scooter(a: Pieces, p: Vector3) -> void:
+	# Grounded parked Moscow rental e-scooter resting on both wheels & kickstand (never floating sideways!)
 	var brand: Color = [Color("#9638f2"), Color("#f5c418"), Color("#28dec8")][a.rng.randi_range(0, 2)]
 	var yaw := a.rng.randf() * TAU
-	a.frame = Transform3D(Basis.from_euler(Vector3(0.0, yaw, 1.38)), p + Vector3(0, 0.08, 0))
-	a.part("paint", Vector3(0, 0.08, 0), Vector3(0.16, 0.05, 0.72), brand)
-	a.beam(Vector3(0, 0.10, 0.34), Vector3(0, 0.68, 0.26), 0.04, 0.04, brand, "paint")
-	a.part("paint", Vector3(0, 0.69, 0.26), Vector3(0.36, 0.04, 0.04), IRON)
+	a.frame = Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.FORWARD, 0.09), p)
+	# Front & rear rubber wheels touching y = 0.0
+	a.part("round", Vector3(0.0, 0.075, -0.29), Vector3(0.06, 0.15, 0.15), IRON)
+	a.part("round", Vector3(0.0, 0.075, 0.29), Vector3(0.06, 0.15, 0.15), IRON)
+	# Branded deck + dark non-slip grip mat
+	a.part("paint", Vector3(0.0, 0.085, 0.0), Vector3(0.17, 0.045, 0.62), brand)
+	a.part("paint", Vector3(0.0, 0.112, -0.02), Vector3(0.13, 0.015, 0.44), IRON)
+	# Kickstand touching pavement
+	a.beam(Vector3(-0.07, 0.08, -0.08), Vector3(-0.14, 0.01, -0.10), 0.022, 0.022, IRON, "paint")
+	# Steering column + handlebar crossbar + front/rear LEDs
+	a.beam(Vector3(0.0, 0.09, 0.26), Vector3(0.0, 0.82, 0.18), 0.042, 0.042, brand, "paint")
+	a.part("paint", Vector3(0.0, 0.83, 0.18), Vector3(0.36, 0.04, 0.04), IRON)
+	a.part("city_lamp", Vector3(0.0, 0.78, 0.21), Vector3(0.05, 0.05, 0.03), Color("#e8fbff"))
+	a.part("city_lamp", Vector3(0.0, 0.10, -0.32), Vector3(0.05, 0.035, 0.03), Color("#ff3b30"))
 	a.frame = Transform3D.IDENTITY
 
 

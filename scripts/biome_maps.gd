@@ -996,8 +996,6 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				var first: int = art.transforms.get("lamp", []).size()
 				DistrictArt._salvage(art, pos, step)
 				lithium_lamps[cell] = Vector2i(first, art.transforms["lamp"].size() - first)
-			elif k == TILE_ASH:
-				DistrictArt._ash_detail(art, grid, cell, pos)
 
 	# Ruin buildings (recorded into ruin_slices for Harvester demolition)
 	DistrictArt.ruin_slices.clear()
@@ -1021,7 +1019,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				slices[shape_k] = Vector2i(start_i, count_i)
 		DistrictArt.ruin_slices[idx] = slices
 
-	# Pre-register satire signboards and fixed biome props so biome_props & trees never overlap them
+	# Pre-register satire signboards and fixed biome props so biome_props, _ash_detail & trees never overlap them
 	for s_spec: Dictionary in _biome_sign_specs(mid):
 		grid.prop_cells[s_spec.cell] = "sign"
 	if mid == "vdnh_park":
@@ -1032,6 +1030,12 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			grid.prop_cells[mc_p] = "city_prop"
 
 	preload("res://scripts/biome_props.gd").populate(art, parent, grid, mid)
+	# Sidewalk micro-details run AFTER biome_props so scooters/lamps/cones never overlap kiosks, bus stops or LED pylons
+	for z: int in grid.CELLS:
+		for x: int in grid.CELLS:
+			var cell := Vector2i(x, z)
+			if grid.kind_at(cell) == TILE_ASH:
+				DistrictArt._ash_detail(art, grid, cell, grid.cell_center(cell))
 	DistrictArt._periphery(art, grid, half)
 	art.bake(parent)
 	_spawn_monolith_fx(parent, mid)

@@ -234,35 +234,42 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 			var floors := 2 if (south or w < 5.2) and design not in [2, 3] else 3
 			var eaves := 0.34 + floors * 0.94
 
+			var has_front_led: bool = ("led_facade_ruins" in grid) and (grid.led_facade_ruins as Dictionary).has(idx)
 			if is_mkad_wh:
 				# Modern corrugated MKAD logistics warehouses stay crisp without Patriki townhouse shop/street decals
 				continue
 			elif is_cyber:
 				var cyber_h := 3.6
-				var pkey: String = ["poster_sprint", "graffiti_vibe", "poster_concert"][posmod(seed_v, 3)]
-				_add_wall_quad(st, center + Vector3(0.0, cyber_h * 0.42, wz * 0.5 + 0.16), Vector3(0.0, 0.0, 1.0), minf(1.55, wx * 0.45), 1.35, WALL_UVS[pkey], 0.55)
+				if not has_front_led:
+					var pkey: String = ["poster_sprint", "graffiti_vibe", "poster_concert"][posmod(seed_v, 3)]
+					_add_wall_quad(st, center + Vector3(0.0, cyber_h * 0.42, wz * 0.5 + 0.16), Vector3(0.0, 0.0, 1.0), minf(1.55, wx * 0.45), 1.35, WALL_UVS[pkey], 0.55)
+					count_quads += 1
 				_add_wall_quad(st, center + Vector3(wx * 0.5 + 0.16, cyber_h * 0.44, 0.0), Vector3(1.0, 0.0, 0.0), minf(1.55, wz * 0.45), 1.35, WALL_UVS["graffiti_vibe"], 0.65)
-				count_quads += 2
+				count_quads += 1
 			elif is_panel:
 				# Multi-story panel blocks: ground-floor shop fascias + huge gable murals/graffiti!
 				var bframe := Transform3D(Basis(Vector3.UP, PI * 0.5 if rotated else 0.0), center)
 				var f_norm := (bframe.basis * Vector3(0.0, 0.0, 1.0)).normalized()
 				var g_local_dir := Vector3(-1.0 if rotated else 1.0, 0.0, 0.0)
 				var g_norm := (bframe.basis * g_local_dir).normalized()
-				var skey: String = SHOP_KEYS[posmod(seed_v + idx, SHOP_KEYS.size())]
-				_add_wall_quad(st, bframe * Vector3(w * 0.16, 1.18, d * 0.5 + 0.18), f_norm, minf(2.45, w * 0.46), 0.52, WALL_UVS[skey], 0.65)
+				if not has_front_led:
+					var skey: String = SHOP_KEYS[posmod(seed_v + idx, SHOP_KEYS.size())]
+					_add_wall_quad(st, bframe * Vector3(w * 0.16, 1.18, d * 0.5 + 0.18), f_norm, minf(2.45, w * 0.46), 0.52, WALL_UVS[skey], 0.65)
+					count_quads += 1
 				var gkey: String = HERO_GABLE_KEYS[posmod(seed_v * 3 + idx, HERO_GABLE_KEYS.size())]
 				_add_wall_quad(st, bframe * Vector3(g_local_dir.x * (w * 0.5 + 0.16), 2.05, 0.0), g_norm, minf(2.35, d * 0.60), 1.85, WALL_UVS[gkey], 0.0)
-				count_quads += 2
+				count_quads += 1
 			elif is_factory:
 				var fframe := Transform3D(Basis(Vector3.UP, PI * 0.5 if rotated else 0.0), center)
 				var f_norm := (fframe.basis * Vector3(0.0, 0.0, 1.0)).normalized()
 				var g_local_dir := Vector3(-1.0 if rotated else 1.0, 0.0, 0.0)
 				var g_norm := (fframe.basis * g_local_dir).normalized()
-				var fkey: String = ["mural_soviet", "graffiti_tsoi", "poster_tszh", "graffiti_nopark"][posmod(seed_v + idx, 4)]
-				_add_wall_quad(st, fframe * Vector3(0.0, 1.12, d * 0.5 + 0.20), f_norm, minf(1.95, w * 0.48), 1.28, WALL_UVS[fkey], 0.0)
+				if not has_front_led:
+					var fkey: String = ["mural_soviet", "graffiti_tsoi", "poster_tszh", "graffiti_nopark"][posmod(seed_v + idx, 4)]
+					_add_wall_quad(st, fframe * Vector3(0.0, 1.12, d * 0.5 + 0.20), f_norm, minf(1.95, w * 0.48), 1.28, WALL_UVS[fkey], 0.0)
+					count_quads += 1
 				_add_wall_quad(st, fframe * Vector3(g_local_dir.x * (w * 0.5 + 0.18), 1.08, d * 0.18), g_norm, 1.25, 1.25, WALL_UVS["poster_flyers"], 0.0)
-				count_quads += 2
+				count_quads += 1
 			else:
 				# Standard / Patriki / Townhouse 6-archetype blocks (local space transformed cleanly for rotated blocks)
 				var bframe := Transform3D(Basis(Vector3.UP, PI * 0.5 if rotated else 0.0), center)
@@ -284,29 +291,30 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 
 				var front_z := d * 0.5 + 0.165
 
-				# Shopfront fascia or street poster on local +Z facade (decluttered: ~50% clean classic walls)
-				var wall_roll := posmod(seed_v + idx, 5)
-				if wall_roll in [1, 2] and front_avail_w >= 2.0:
-					var skey: String = SHOP_KEYS[posmod(seed_v + idx, SHOP_KEYS.size())]
-					var fw := clampf(front_avail_w * 0.70, 1.45, 2.45)
-					var fy := 1.28 if design != 3 else 1.46
-					_add_wall_quad(st, bframe * Vector3(front_x_shift, fy, front_z), front_norm, fw, 0.50, WALL_UVS[skey], 0.58)
-					count_quads += 1
-				elif wall_roll == 3:
-					var pkey: String = POSTER_KEYS[posmod(seed_v + idx, POSTER_KEYS.size())]
-					var px := front_x_shift + (0.0 if design == 0 else -front_avail_w * 0.22)
-					_add_wall_quad(st, bframe * Vector3(px, 0.94, front_z), front_norm, 1.02, 1.02, WALL_UVS[pkey], 0.0)
-					count_quads += 1
+				# Shopfront fascia or street poster on local +Z facade (skipped if facade LED screen is mounted!)
+				if not has_front_led:
+					var wall_roll := posmod(seed_v + idx, 5)
+					if wall_roll in [1, 2] and front_avail_w >= 2.0:
+						var skey: String = SHOP_KEYS[posmod(seed_v + idx, SHOP_KEYS.size())]
+						var fw := clampf(front_avail_w * 0.70, 1.45, 2.45)
+						var fy := 1.28 if design != 3 else 1.46
+						_add_wall_quad(st, bframe * Vector3(front_x_shift, fy, front_z), front_norm, fw, 0.50, WALL_UVS[skey], 0.58)
+						count_quads += 1
+					elif wall_roll == 3:
+						var pkey: String = POSTER_KEYS[posmod(seed_v + idx, POSTER_KEYS.size())]
+						var px := front_x_shift + (0.0 if design == 0 else -front_avail_w * 0.22)
+						_add_wall_quad(st, bframe * Vector3(px, 0.94, front_z), front_norm, 1.02, 1.02, WALL_UVS[pkey], 0.0)
+						count_quads += 1
 
-				# Enamel Moscow street plaque on corner of local +Z facade
-				if posmod(seed_v + idx * 2, 5) == 0 and front_avail_w >= 2.2:
-					var qkey: String = PLAQUE_KEYS[posmod(seed_v + idx, PLAQUE_KEYS.size())]
-					var qx := front_x_shift + front_avail_w * 0.34
-					var qy := 2.02 if eaves > 2.3 else 1.66
-					if design == 0:
-						qx = w * 0.36 if rotated else -w * 0.36
-					_add_wall_quad(st, bframe * Vector3(qx, qy, front_z), front_norm, 0.90, 0.44, WALL_UVS[qkey], 0.08)
-					count_quads += 1
+					# Enamel Moscow street plaque on corner of local +Z facade
+					if posmod(seed_v + idx * 2, 5) == 0 and front_avail_w >= 2.2:
+						var qkey: String = PLAQUE_KEYS[posmod(seed_v + idx, PLAQUE_KEYS.size())]
+						var qx := front_x_shift + front_avail_w * 0.34
+						var qy := 2.02 if eaves > 2.3 else 1.66
+						if design == 0:
+							qx = w * 0.36 if rotated else -w * 0.36
+						_add_wall_quad(st, bframe * Vector3(qx, qy, front_z), front_norm, 0.90, 0.44, WALL_UVS[qkey], 0.08)
+						count_quads += 1
 
 				# Occasional camera-facing gable mural on blank side walls
 				if posmod(seed_v * 5 + idx, 5) == 0:
@@ -369,6 +377,7 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 	var g_st := SurfaceTool.new()
 	g_st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var g_count := 0
+	var sidewalk_decal_cells: Array[Vector2i] = []
 	var TILE_ASH := 0
 	var TILE_ROAD := 1
 	var spawn0: Vector2i = grid.SPAWN_CELLS[0]
@@ -439,6 +448,15 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 						_add_ground_quad(g_st, pos + d_off, 0.78, 0.56, yaw, GROUND_UVS["road_drain"], 0.90)
 						g_count += 1
 			elif k == TILE_ASH and not grid.is_square(c):
+				if ("prop_cells" in grid) and (grid.prop_cells as Dictionary).has(c):
+					continue
+				var near_metro := false
+				for mc: Vector2i in grid.metro_cells:
+					if c.distance_to(mc) < 2.2:
+						near_metro = true
+						break
+				if near_metro:
+					continue
 				var near_road := false
 				for dvec: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 					if grid.kind_at(c + dvec) == TILE_ROAD:
@@ -446,15 +464,19 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 						break
 				if grid.is_park(c) and h % 11 == 2:
 					_add_ground_quad(g_st, pos, 1.88, 1.88, float(h % 7) * 0.9, GROUND_UVS["walk_leaves"], 0.90)
+					sidewalk_decal_cells.append(c)
 					g_count += 1
 				elif near_road and h % 31 == 9:
 					_add_ground_quad(g_st, pos, 1.52, 1.52, 0.0, GROUND_UVS["walk_scooter_zone"], 0.85)
+					sidewalk_decal_cells.append(c)
 					g_count += 1
 				elif not grid.is_park(c) and near_road and h % 37 == 14:
 					_add_ground_quad(g_st, pos, 1.55, 1.55, 0.08 if h % 2 == 0 else -0.08, GROUND_UVS["walk_hopscotch"], 0.84)
+					sidewalk_decal_cells.append(c)
 					g_count += 1
 				elif near_road and h % 27 == 19:
 					_add_ground_quad(g_st, pos, 1.28, 1.28, float(h % 5) * 1.1, GROUND_UVS["walk_papers"], 0.82)
+					sidewalk_decal_cells.append(c)
 					g_count += 1
 
 	# Extra golden autumn leaf clusters around Patriki pond promenade benches
@@ -465,8 +487,14 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 			Vector2(39.0, 37.2), Vector2(41.5, 39.2)
 		]:
 			var lpos := Vector3(lc_cell.x * 2.0 - 48.0, 0.036, lc_cell.y * 2.0 - 48.0)
+			var lc_grid: Vector2i = grid.world_to_cell(lpos)
+			if ("prop_cells" in grid) and (grid.prop_cells as Dictionary).has(lc_grid):
+				continue
 			_add_ground_quad(g_st, lpos, 1.95, 1.95, lc_cell.x * 0.7, GROUND_UVS["walk_leaves"], 0.92)
+			sidewalk_decal_cells.append(lc_grid)
 			g_count += 1
 
 	if g_count > 0:
-		holder.add_child(_make_mesh_node("GroundDecals", g_st, ground_mat))
+		var g_node := _make_mesh_node("GroundDecals", g_st, ground_mat)
+		g_node.set_meta("sidewalk_decal_cells", sidewalk_decal_cells)
+		holder.add_child(g_node)
