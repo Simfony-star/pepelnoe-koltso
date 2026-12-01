@@ -22,6 +22,12 @@ const MINT := Color("#5cb8ff")
 const COPPER := Color("#ecad7e")
 const RKN_PINK := Color("#ff3578")
 const SIDES := ["Синдикат Самоката","Орден Ипотеки","Роскомнадзор-тян"]
+const EMBLEM_PATHS := [
+	"res://assets/icons/factions/emblem_syndicate.png",
+	"res://assets/icons/factions/emblem_order.png",
+	"res://assets/icons/factions/emblem_rkn.png",
+]
+const EMBLEM_LOCKED := "res://assets/icons/factions/emblem_locked.png"
 const DIFFICULTIES := ["Чилл","Нормис","Душнила"]
 const SKIRMISH_MAPS := [
 	["center", "Центр · Зарядье"],
@@ -321,6 +327,18 @@ func show_start() -> void:
 			var btn := choice(btn_names[i],Vector2(70,508+i*50),460,45,accent,func():
 				if not is_locked:
 					start_requested.emit(i, selected_difficulty, selected_survival))
+			var emb_path: String = EMBLEM_LOCKED if is_locked else EMBLEM_PATHS[i]
+			if ResourceLoader.exists(emb_path):
+				var emb_tex := load(emb_path) as Texture2D
+				if emb_tex != null:
+					var emb := TextureRect.new()
+					emb.texture = emb_tex
+					emb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+					emb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+					emb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					emb.position = Vector2(10, 5)
+					emb.size = Vector2(34, 34)
+					btn.add_child(emb)
 			if is_locked:
 				btn.disabled = true
 				btn.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
@@ -331,13 +349,13 @@ func show_start() -> void:
 				dstyle.set_content_margin_all(0)
 				btn.add_theme_stylebox_override("disabled", dstyle)
 				btn.tooltip_text = "Пройдите сюжетную кампанию, чтобы открыть секретную фракцию"
-				label(btn, "??? · ЗАСЕКРЕЧЕНО", Vector2(16, 2), 390, 23, 18, MUTED.darkened(0.22), "headline")
-				label(btn, "Откроется после прохождения кампании", Vector2(17, 24), 400, 18, 12, MUTED.darkened(0.35), "body")
+				label(btn, "??? · ЗАСЕКРЕЧЕНО", Vector2(52, 2), 360, 23, 18, MUTED.darkened(0.22), "headline")
+				label(btn, "Откроется после прохождения кампании", Vector2(53, 24), 360, 18, 12, MUTED.darkened(0.35), "body")
 				label(btn, "?", Vector2(424, 2), 26, 38, 24, accent, "headline")
 			else:
 				btn.tooltip_text = "Начать матч за фракцию «%s»" % SIDES[i]
-				label(btn,SIDES[i],Vector2(16,2),390,23,19,PAPER,"headline")
-				label(btn,descriptions[i],Vector2(17,24),390,18,12,MUTED,"body")
+				label(btn,SIDES[i],Vector2(52,2),360,23,19,PAPER,"headline")
+				label(btn,descriptions[i],Vector2(53,24),360,18,12,MUTED,"body")
 				label(btn,"›",Vector2(424,2),26,38,30,accent,"headline")
 			faction_buttons.append(btn)
 	var st := StatsStore.load_stats()
@@ -500,8 +518,20 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 	var kicker := "ЗАГРУЗКА ОПЕРАЦИИ   /   %s" % mission_label.to_upper() if not mission_label.is_empty() else "ЗАГРУЗКА МАТЧА   /   МОСКВА"
 	var klbl := label(card, kicker, Vector2(26, 20), 458, 22, 13, loading_accent, "mono")
 	klbl.clip_text = true
-	label(card, SIDES[selected_side], Vector2(26, 48), 458, 44, 34, PAPER, "headline")
-	label(card, "Сложность: %s" % DIFFICULTIES[selected_difficulty], Vector2(26, 94), 458, 24, 15, MUTED, "body")
+	label(card, SIDES[selected_side], Vector2(26, 48), 380, 44, 34, PAPER, "headline")
+	label(card, "Сложность: %s" % DIFFICULTIES[selected_difficulty], Vector2(26, 94), 380, 24, 15, MUTED, "body")
+	var load_emb_p: String = EMBLEM_PATHS[clampi(selected_side, 0, EMBLEM_PATHS.size() - 1)]
+	if ResourceLoader.exists(load_emb_p):
+		var load_emb_tex := load(load_emb_p) as Texture2D
+		if load_emb_tex != null:
+			var lemb := TextureRect.new()
+			lemb.texture = load_emb_tex
+			lemb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			lemb.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			lemb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lemb.position = Vector2(416, 46)
+			lemb.size = Vector2(68, 68)
+			card.add_child(lemb)
 	loading_bar = Control.new()
 	loading_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	loading_bar.position = Vector2(26, 134)
