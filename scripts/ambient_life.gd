@@ -488,17 +488,26 @@ func _build_civilian(root: Node3D, kind: String, ag: Dictionary) -> void:
 
 
 func _build_pigeons(root: Node3D, ag: Dictionary) -> void:
+	var p_scene: PackedScene = load("res://assets/models/moscow_pigeon.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_pigeon.glb") else null
 	var flock: Array[Dictionary] = []
 	for i in 4:
 		var ang := float(i) * TAU / 4.0 + _rng.randf_range(-0.3, 0.3)
-		var rad := _rng.randf_range(0.22, 0.65)
+		var rad := _rng.randf_range(0.24, 0.68)
 		var bird := Node3D.new()
 		bird.position = Vector3(cos(ang) * rad, 0.0, sin(ang) * rad)
 		bird.rotation.y = _rng.randf_range(0.0, TAU)
-		_part(bird, Vector3(0.0, 0.07, 0.0), Vector3(0.10, 0.09, 0.18), Color("#8c969e"))
-		_part(bird, Vector3(0.0, 0.12, 0.09), Vector3(0.06, 0.07, 0.07), Color("#6f7880"))
-		var lw := _part(bird, Vector3(-0.08, 0.08, 0.0), Vector3(0.12, 0.02, 0.11), Color("#adb6bd"))
-		var rw := _part(bird, Vector3(0.08, 0.08, 0.0), Vector3(0.12, 0.02, 0.11), Color("#adb6bd"))
+		var lw: Node3D = null
+		var rw: Node3D = null
+		if p_scene != null:
+			var mdl := p_scene.instantiate() as Node3D
+			mdl.scale = Vector3.ONE * _rng.randf_range(1.15, 1.32)
+			bird.add_child(mdl)
+			lw = mdl.find_child("WingL", true, false) as Node3D
+			rw = mdl.find_child("WingR", true, false) as Node3D
+		else:
+			_part(bird, Vector3(0.0, 0.07, 0.0), Vector3(0.10, 0.09, 0.18), Color("#8c969e"))
+			lw = _part(bird, Vector3(-0.08, 0.08, 0.0), Vector3(0.12, 0.02, 0.11), Color("#adb6bd"))
+			rw = _part(bird, Vector3(0.08, 0.08, 0.0), Vector3(0.12, 0.02, 0.11), Color("#adb6bd"))
 		root.add_child(bird)
 		flock.append({"node": bird, "lw": lw, "rw": rw, "base": bird.position, "phase": _rng.randf_range(0.0, TAU)})
 	ag.birds = flock
