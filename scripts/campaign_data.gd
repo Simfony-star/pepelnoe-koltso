@@ -1220,7 +1220,7 @@ const MISSIONS: Array[Dictionary] = [
 			"pow_guards": [["scout", Vector2i(17, 29)], ["streamer", Vector2i(20, 30)]]
 		},
 		"d6_raid": {
-			"core_kind": "jammer",
+			"core_kind": "metro_feeder",
 			"core_hp": 720,
 			"core_cell": Vector2i(41, 41),
 			"no_qrf": true,
@@ -1234,7 +1234,7 @@ const MISSIONS: Array[Dictionary] = [
 			"crates": [
 				[Vector2i(22, 17), "heal"],
 				[Vector2i(28, 31), "heal"],
-				[Vector2i(35, 36), "rank"]
+				[Vector2i(39, 32), "rank"]
 			]
 		},
 		"map_id": "metro_mayakovskaya",

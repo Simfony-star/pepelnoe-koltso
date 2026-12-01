@@ -417,6 +417,9 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 		"jammer":
 			canonical=Vector2i(2,2)
 			_jammer(root)
+		"metro_feeder":
+			canonical=Vector2i(2,2)
+			_metro_feeder(root)
 		"proxy_core":
 			canonical=Vector2i(3,3)
 			_proxy_core(root)
@@ -477,6 +480,71 @@ static func _jammer(n:Node3D)->void:
 	jw.position = Vector3(0.0, 3.20, -0.35)
 	jw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(jw)
+
+
+static func _metro_feeder(n:Node3D)->void:
+	_foundation(n, 3.84, 3.84, true)
+	# Underground Metro 825V High-Voltage Traction Feeder Substation (no van, no radio dish)
+	for sx: float in [-1.62, 1.62]:
+		for sz: float in [-1.62, 1.62]:
+			_box(n, sx, 0.44, sz, 0.22, 0.40, 0.22, CAUTION)
+	_box(n, 0.0, 0.30, 1.68, 3.05, 0.08, 0.14, CAUTION)
+	_box(n, -1.68, 0.30, 0.0, 0.14, 0.08, 3.05, CAUTION)
+	# Heavy oil-cooled traction transformer tank + bolted lid + cooling radiator fins + conservator drum
+	_box(n, -0.42, 0.94, -0.05, 1.68, 1.32, 1.85, STEEL)
+	_box(n, -0.42, 1.64, -0.05, 1.78, 0.14, 1.94, SLATE)
+	_box(n, -0.42, 1.38, -0.05, 1.72, 0.16, 1.89, SAFFRON)
+	_box(n, -0.42, 0.50, -0.05, 1.72, 0.12, 1.89, Color("#b83a2c"))
+	for fi in 5:
+		var fz: float = -0.68 + float(fi) * 0.34
+		_box(n, -1.32, 0.96, fz - 0.05, 0.22, 1.06, 0.12, ALLOY)
+		_box(n, -0.42 + float(fi - 2) * 0.34, 0.96, -1.04, 0.12, 1.06, 0.20, ALLOY)
+	_part(n, "tube", Vector3(-0.92, 1.92, -0.05), Vector3(0.42, 1.35, 0.42), Color("#3d4a56"), Vector3(PI * 0.5, 0.0, 0.0))
+	# 3 ribbed porcelain high-voltage bushings & copper terminal caps on transformer top
+	var bx_list := [-0.72, -0.34, 0.04]
+	for bi in 3:
+		var bx: float = bx_list[bi]
+		_round(n, bx, 1.78, -0.18, 0.24, 0.18, RUBBER)
+		_round(n, bx, 2.02, -0.18, 0.20, 0.36, Color("#8d4a36"), "bevel")
+		_round(n, bx, 1.98, -0.18, 0.23, 0.08, CHALK)
+		_round(n, bx, 2.12, -0.18, 0.21, 0.08, CHALK)
+		_round(n, bx, 2.26, -0.18, 0.16, 0.14, Color("#d68342"))
+	# Armored 825V switchgear & circuit-breaker cabinet with glowing indicators
+	_box(n, 1.05, 1.24, 0.05, 1.18, 1.96, 2.18, Color("#263038"))
+	_box(n, 1.05, 2.26, 0.05, 1.24, 0.14, 2.26, SLATE)
+	_box(n, 1.05, 1.32, 1.16, 0.96, 1.18, 0.08, RUBBER)
+	_part(n, "box", Vector3(0.84, 1.62, 1.21), Vector3(0.32, 0.16, 0.05), GLOW_AMBER, Vector3.ZERO, true)
+	_part(n, "box", Vector3(1.24, 1.62, 1.21), Vector3(0.30, 0.16, 0.05), Color("#58ffa8"), Vector3.ZERO, true)
+	_part(n, "box", Vector3(1.05, 1.28, 1.21), Vector3(0.68, 0.10, 0.05), Color("#ff4638"), Vector3.ZERO, true)
+	_box(n, 1.05, 0.56, 1.18, 0.98, 0.16, 0.06, CAUTION)
+	# Heavy copper busbars + armored floor cable conduits
+	for ci in 3:
+		var bx: float = bx_list[ci]
+		var bsz: float = -0.45 + float(ci) * 0.45
+		_round(n, 0.72, 2.38, bsz, 0.16, 0.22, Color("#8d4a36"), "bevel")
+		_beam(n, Vector3(bx, 2.28, -0.18), Vector3(0.72, 2.46, bsz), 0.08, 0.06, Color("#d68342"))
+	for kz: float in [-0.60, 0.0, 0.60]:
+		_beam(n, Vector3(1.25, 0.80, kz), Vector3(1.56, 0.22, kz), 0.16, 0.16, RUBBER, "tube")
+		_round(n, 1.56, 0.26, kz, 0.26, 0.14, CAUTION)
+	var beacon := _part(n, "tube", Vector3(1.05, 2.48, 0.05), Vector3(0.30, 0.30, 0.30), Color("#ff4828"), Vector3.ZERO, true)
+	beacon.name = "Beacon"
+	var fw_mesh := TorusMesh.new()
+	fw_mesh.outer_radius = 0.85
+	fw_mesh.inner_radius = 0.77
+	fw_mesh.rings = 32
+	fw_mesh.ring_segments = 6
+	var fw_mat := StandardMaterial3D.new()
+	fw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fw_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	fw_mat.albedo_color = Color(1.0, 0.56, 0.18, 0.62)
+	fw_mesh.material = fw_mat
+	var fw := MeshInstance3D.new()
+	fw.name = "JammerWave"
+	fw.mesh = fw_mesh
+	fw.position = Vector3(-0.36, 2.25, -0.05)
+	fw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(fw)
 
 
 static func _proxy_core(n:Node3D)->void:

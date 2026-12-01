@@ -482,6 +482,28 @@ func find_path(start_world: Vector3, goal_world: Vector3) -> PackedVector3Array:
 	return points
 
 
+func find_path_weighted(start_world: Vector3, goal_world: Vector3, crowded: Dictionary, penalty: float = 3.5) -> PackedVector3Array:
+	var start := world_to_cell(start_world)
+	var goal := world_to_cell(goal_world)
+	var points := PackedVector3Array()
+	if not is_walkable(start) or not is_walkable(goal):
+		return points
+	var touched: Array[Vector2i] = []
+	for key: Variant in crowded.keys():
+		var c: Vector2i = key
+		if c == start or c == goal or not is_inside(c) or _paths.is_point_solid(c):
+			continue
+		var v: Variant = crowded[c]
+		var w: float = float(v) if (v is float or v is int) else penalty
+		_paths.set_point_weight_scale(c, w)
+		touched.append(c)
+	for cell in _paths.get_id_path(start, goal):
+		points.append(cell_center(cell))
+	for tc: Vector2i in touched:
+		_paths.set_point_weight_scale(tc, 1.0)
+	return points
+
+
 func reserve_footprint(rect: Rect2i, owner_id: int) -> bool:
 	if _lots.has(owner_id) or rect.size.x <= 0 or rect.size.y <= 0:
 		return false

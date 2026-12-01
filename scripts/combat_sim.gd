@@ -633,6 +633,7 @@ func _stand(u: Dictionary) -> void:
 	u.retreating = false
 	u.rally_wait = 0.0
 	u["aggro_timer"] = 0.0
+	u["avoid_crowd"] = false
 	(u.waypoints_q as Array).clear()
 
 
@@ -719,7 +720,8 @@ func _go(u: Dictionary, dest: Vector2i, dt: float) -> void:
 	if u.walk_goal!=dest:
 		if u.retry>0: return
 		u.retry = 0.55
-		if not _motion.plan(u,dest):
+		var planned_ok: bool = _motion.plan_around_crowd(u, dest, 3.6) if bool(u.get("avoid_crowd", false)) else _motion.plan(u, dest)
+		if not planned_ok:
 			u.stuck = int(u.stuck)+1
 			# A route cut off behind new walls does not reopen by itself, so the
 			# squad is stopped with a notice instead of standing frozen forever.
@@ -727,8 +729,14 @@ func _go(u: Dictionary, dest: Vector2i, dt: float) -> void:
 				if u.order=="move" and _replace_move_goal(u,dest): return
 				_give_up_move(u)
 			return
+		u["avoid_crowd"] = false
 		u.stuck = 0
 	var status := _motion.walk(u,DATA[u.kind].speed * float(economy.speed_mult(int(u.team))),dt)
+	if status == -1:
+		u.walk_goal = INVALID
+		u.retry = minf(float(u.retry), 0.12)
+		u["avoid_crowd"] = true
+		return
 	if status!=1: return
 	if u.order=="patrol":
 		u.patrol_index = (int(u.patrol_index)+1)%u.patrol.size()
@@ -1043,7 +1051,7 @@ func _act(u: Dictionary,t: Dictionary,dt: float) -> void:
 			to_t.y = 0.0
 			var to_len: float = to_t.length()
 			if to_len > 0.05:
-				var mdir: Vector3 = to_t / to_len
+				var mdir: Vector3 = _motion._steer_around_crowd(u, to_t / to_len, _motion.radius(str(u.kind)))
 				var step_v: Vector3 = mdir * minf(walk_speed * dt, to_len)
 				var cand: Vector3 = Vector3(u.pos) + step_v
 				if grid.is_walkable(grid.world_to_cell(cand)):

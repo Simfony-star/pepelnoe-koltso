@@ -15,7 +15,7 @@ static func radius(kind: String) -> float:
 		return 1.65
 	if kind in ["eva_mech", "mammoth_zhek"]:
 		return 1.18
-	if kind in ["buggy", "neuro", "apc", "craft", "carrier", "howitzer", "harvester"]:
+	if kind in ["buggy", "neuro", "apc", "craft", "carrier", "howitzer", "harvester", "rkn_firewall", "rkn_obelisk"]:
 		return 0.92
 	if kind == "scout":
 		return 0.60
@@ -68,14 +68,40 @@ static func _turn_toward(cur: float, target: float, max_step: float) -> float:
 	var diff: float = angle_difference(cur, target)
 	return cur + clampf(diff, -max_step, max_step)
 
-func _can_stand(pos: Vector3, r: float) -> bool:
+func _can_stand_margin(pos: Vector3, probe: float) -> bool:
 	if not grid.is_walkable(grid.world_to_cell(pos)):
 		return false
-	var probe := r * 0.48
 	for off: Vector3 in [Vector3(probe, 0.0, 0.0), Vector3(-probe, 0.0, 0.0), Vector3(0.0, 0.0, probe), Vector3(0.0, 0.0, -probe)]:
 		if not grid.is_walkable(grid.world_to_cell(pos + off)):
 			return false
 	return true
+
+
+func _can_stand(pos: Vector3, r: float) -> bool:
+	return _can_stand_margin(pos, r * 0.48)
+
+
+func _resolve_pos(from: Vector3, target: Vector3, r: float) -> Vector3:
+	if _can_stand(target, r):
+		return target
+	var sx := Vector3(target.x, from.y, from.z)
+	var sz := Vector3(from.x, from.y, target.z)
+	var ok_sx := _can_stand(sx, r)
+	var ok_sz := _can_stand(sz, r)
+	if ok_sx and ok_sz:
+		return sx if sx.distance_squared_to(from) >= sz.distance_squared_to(from) else sz
+	if ok_sx:
+		return sx
+	if ok_sz:
+		return sz
+	var loose := r * 0.22
+	if _can_stand_margin(target, loose):
+		return target
+	if _can_stand_margin(sx, loose):
+		return sx
+	if _can_stand_margin(sz, loose):
+		return sz
+	return from
 
 func resolve_overlaps(dt: float, harvesters: Dictionary) -> void:
 	_harvesters = harvesters
@@ -133,40 +159,54 @@ func resolve_overlaps(dt: float, harvesters: Dictionary) -> void:
 					nx = dx / dist
 					nz = dz / dist
 				var overlap := min_d - dist
-				var push := minf(overlap * 0.78, max_step)
 				var a_moving := int(a.index) < (a.path as PackedVector3Array).size()
 				var b_moving := int(b.index) < (b.path as PackedVector3Array).size()
-				var wa := 0.35 if (a_moving and not b_moving) else (0.65 if (not a_moving and b_moving) else 0.5)
+				var same_team := int(a.team) == int(b.team)
+				var push := minf(overlap * 0.62, 5.2 * dt) if (same_team and a_moving and b_moving) else minf(overlap * 0.78, max_step)
+				var wa := 0.26 if (same_team and a_moving and not b_moving) else (0.35 if (a_moving and not b_moving) else (0.74 if (same_team and not a_moving and b_moving) else (0.65 if (not a_moving and b_moving) else 0.5)))
 				var wb := 1.0 - wa
 				var dir_v := Vector3(nx, 0.0, nz)
 				var rad_a: Vector3 = Vector3(a.pos) + dir_v * (push * wa)
 				var rad_b: Vector3 = Vector3(b.pos) - dir_v * (push * wb)
 				var cand_a: Vector3 = rad_a
 				var cand_b: Vector3 = rad_b
-				if a_moving and b_moving and overlap > 0.08:
-					var side_v := Vector3(-nz, 0.0, nx) * (push * 0.30)
-					var side_a: Vector3 = rad_a + side_v * wa
-					var side_b: Vector3 = rad_b - side_v * wb
-					if _can_stand(side_a, ra):
-						cand_a = side_a
-					if _can_stand(side_b, rb):
-						cand_b = side_b
-				var ok_a := _can_stand(cand_a, ra)
-				var ok_b := _can_stand(cand_b, rb)
-				if ok_a and ok_b:
-					a.pos = cand_a
-					b.pos = cand_b
-				elif ok_a:
-					var full_a: Vector3 = Vector3(a.pos) + dir_v * push
-					a.pos = full_a if _can_stand(full_a, ra) else cand_a
-				elif ok_b:
-					var full_b: Vector3 = Vector3(b.pos) - dir_v * push
-					b.pos = full_b if _can_stand(full_b, rb) else cand_b
-				a.leg = grid.world_to_cell(Vector3(a.pos))
-				b.leg = grid.world_to_cell(Vector3(b.pos))
+				var side_v := Vector3.ZERO
+				if (a_moving or b_moving) and overlap > 0.04:
+					var perp := Vector3(-nz, 0.0, nx)
+					var side_sign := 1.0 if ((int(a.id) + int(b.id)) % 2 == 0) else -1.0
+					if a_moving and not _can_stand(rad_a + perp * (side_sign * push * 0.55), ra) and _can_stand(rad_a - perp * (side_sign * push * 0.55), ra):
+						side_sign = -side_sign
+					side_v = perp * (side_sign * push * 0.55)
+					cand_a = rad_a + side_v * (1.0 if a_moving else 0.65)
+					cand_b = rad_b - side_v * (1.0 if b_moving else 0.65)
+				var cur_a := Vector3(a.pos)
+				var cur_b := Vector3(b.pos)
+				var res_a: Vector3 = _resolve_pos(cur_a, cand_a, ra)
+				var res_b: Vector3 = _resolve_pos(cur_b, cand_b, rb)
+				var moved_a := res_a.distance_squared_to(cur_a) > 0.00001
+				var moved_b := res_b.distance_squared_to(cur_b) > 0.00001
+				if not moved_a and moved_b:
+					res_b = _resolve_pos(cur_b, cur_b - dir_v * push - side_v * 0.5, rb)
+				elif not moved_b and moved_a:
+					res_a = _resolve_pos(cur_a, cur_a + dir_v * push + side_v * 0.5, ra)
+				a.pos = res_a
+				b.pos = res_b
+				a.leg = grid.world_to_cell(res_a)
+				b.leg = grid.world_to_cell(res_b)
 		var h_step := 7.2 * dt
 		for a: Dictionary in ulist:
 			var ra := radius(str(a.kind))
+			var wall_probe := ra * 0.44
+			var wall_nudge := Vector3.ZERO
+			var apos_n: Vector3 = Vector3(a.pos)
+			for off_dir: Vector3 in [Vector3(1.0, 0.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -1.0)]:
+				if not grid.is_walkable(grid.world_to_cell(apos_n + off_dir * wall_probe)):
+					wall_nudge -= off_dir
+			if wall_nudge.length_squared() > 0.01:
+				var wcand := apos_n + wall_nudge.normalized() * minf(ra * 0.24, 2.8 * dt)
+				if _can_stand_margin(wcand, ra * 0.24):
+					a.pos = wcand
+					a.leg = grid.world_to_cell(wcand)
 			var min_h := ra + 0.96
 			for h: Dictionary in harvesters.values():
 				var dx: float = float(a.pos.x) - float(h.pos.x)
@@ -187,9 +227,9 @@ func resolve_overlaps(dt: float, harvesters: Dictionary) -> void:
 					nz = dz / dist
 				var push := minf((min_h - dist) * 0.72, h_step)
 				var cand: Vector3 = Vector3(a.pos) + Vector3(nx, 0.0, nz) * push
-				if _can_stand(cand, ra):
-					a.pos = cand
-					a.leg = grid.world_to_cell(cand)
+				var resc := _resolve_pos(Vector3(a.pos), cand, ra)
+				a.pos = resc
+				a.leg = grid.world_to_cell(resc)
 
 func mid_leg(u: Dictionary) -> bool:
 	return int(u.index) < (u.path as PackedVector3Array).size()
@@ -218,7 +258,88 @@ func plan(u: Dictionary, goal: Vector2i) -> bool:
 	u.leg = cur_cell
 	u.walk_goal = goal
 	u["stall_t"] = 0.0
+	u["jam_t"] = 0.0
+	u["jam_ref"] = Vector3(INF, 0.0, INF)
 	return true
+
+
+func plan_around_crowd(u: Dictionary, goal: Vector2i, penalty: float = 3.6) -> bool:
+	if not grid.is_walkable(goal):
+		return false
+	var cur_cell: Vector2i = grid.world_to_cell(Vector3(u.pos))
+	var start: Vector3 = grid.cell_center(cur_cell)
+	var crowded: Dictionary = {}
+	var uid := int(u.id)
+	for other: Dictionary in units.values():
+		if int(other.id) == uid:
+			continue
+		var oc: Vector2i = grid.world_to_cell(Vector3(other.pos))
+		var stationary := int(other.index) >= (other.path as PackedVector3Array).size()
+		var w := penalty * (1.45 if stationary else 1.0)
+		crowded[oc] = maxf(float(crowded.get(oc, 0.0)), w)
+		var og: Vector2i = other.walk_goal
+		if og != Vector2i(-1, -1):
+			crowded[og] = maxf(float(crowded.get(og, 0.0)), penalty)
+	for hv: Dictionary in _harvesters.values():
+		var hc: Vector2i = grid.world_to_cell(Vector3(hv.pos))
+		crowded[hc] = maxf(float(crowded.get(hc, 0.0)), penalty * 1.5)
+	var path: PackedVector3Array
+	if grid.has_method("find_path_weighted") and not crowded.is_empty():
+		path = grid.find_path_weighted(start, grid.cell_center(goal), crowded, penalty)
+	else:
+		path = grid.find_path(start, grid.cell_center(goal))
+	if path.is_empty():
+		path = grid.find_path(start, grid.cell_center(goal))
+	if path.is_empty():
+		return false
+	u.path = path
+	u.index = 1 if path.size() > 1 else 0
+	u.leg = cur_cell
+	u.walk_goal = goal
+	u["stall_t"] = 0.0
+	u["jam_t"] = 0.0
+	u["jam_ref"] = Vector3(INF, 0.0, INF)
+	return true
+
+
+func _steer_around_crowd(u: Dictionary, forward: Vector3, ra: float) -> Vector3:
+	if not _hash_ok:
+		rebuild_hash()
+	var pos := Vector3(u.pos)
+	var cx := floori(pos.x / HASH_CELL)
+	var cz := floori(pos.z / HASH_CELL)
+	var uid := int(u.id)
+	var right := Vector3(-forward.z, 0.0, forward.x)
+	var steer := Vector3.ZERO
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			var bucket: Array = _hash.get(_hkey(cx + dx, cz + dz), [])
+			for other: Dictionary in bucket:
+				if int(other.id) == uid:
+					continue
+				var to_other := Vector3(other.pos) - pos
+				to_other.y = 0.0
+				var reach_c := ra + radius(str(other.kind)) + 0.65
+				var d2 := to_other.length_squared()
+				if d2 >= reach_c * reach_c or d2 < 0.0001:
+					continue
+				var d := sqrt(d2)
+				var proj := to_other.dot(forward)
+				if proj <= 0.12 * d:
+					continue
+				var lat := to_other.dot(right)
+				var side_dir: Vector3
+				if absf(lat) < 0.18:
+					var s := 1.0 if ((uid % 2) == 0) else -1.0
+					if not grid.is_walkable(grid.world_to_cell(pos + right * (s * (ra + 0.85)))) and grid.is_walkable(grid.world_to_cell(pos - right * (s * (ra + 0.85)))):
+						s = -s
+					side_dir = right * s
+				else:
+					side_dir = right * (-signf(lat))
+				steer += side_dir * ((1.0 - d / reach_c) * 1.15)
+	if steer.length_squared() <= 0.0004:
+		return forward
+	return (forward + steer.limit_length(0.65)).normalized()
 
 func stop(u: Dictionary) -> void:
 	u.path = PackedVector3Array()
@@ -258,16 +379,21 @@ func walk(u: Dictionary, speed: float, dt: float) -> int:
 		else:
 			u["jam_t"] = float(u.get("jam_t", 0.0)) + dt
 			var attacking_approach := str(u.get("order", "")) == "target" or str(u.get("job", "")) == "attack"
-			var jam_limit := 1.1 if attacking_approach else 0.9
-			if float(u["jam_t"]) >= jam_limit and _near_other(u, here, (ra * 2.4) * (ra * 2.4)):
+			var jam_limit := 0.95 if attacking_approach else 0.75
+			if float(u["jam_t"]) >= jam_limit and _near_other(u, here, (ra * 2.5) * (ra * 2.5)):
 				u["jam_t"] = 0.0
 				u["jam_ref"] = Vector3(INF, 0.0, INF)
-				if attacking_approach:
-					stop(u)
-					return -1
-				u.leg = grid.world_to_cell(here)
-				u.index = (u.path as PackedVector3Array).size()
-				return 1
+				var path_arr: PackedVector3Array = u.path
+				var dist_to_goal := INF
+				if path_arr.size() > 0:
+					var gp: Vector3 = path_arr[path_arr.size() - 1]
+					dist_to_goal = Vector2(here.x - gp.x, here.z - gp.z).length()
+				if not attacking_approach and dist_to_goal <= maxf(3.2, ra * 4.0):
+					u.leg = grid.world_to_cell(here)
+					u.index = path_arr.size()
+					return 1
+				stop(u)
+				return -1
 	return status
 
 func _walk_inner(u: Dictionary, speed: float, dt: float) -> int:
@@ -286,12 +412,26 @@ func _walk_inner(u: Dictionary, speed: float, dt: float) -> int:
 			stop(u)
 			return -1
 		if absi(cell.x - cur_cell.x) == 1 and absi(cell.y - cur_cell.y) == 1:
-			if not grid.is_walkable(Vector2i(cur_cell.x, cell.y)) or not grid.is_walkable(Vector2i(cell.x, cur_cell.y)):
-				stop(u)
-				return -1
+			var c1 := Vector2i(cur_cell.x, cell.y)
+			var c2 := Vector2i(cell.x, cur_cell.y)
+			var ok1: bool = grid.is_walkable(c1)
+			var ok2: bool = grid.is_walkable(c2)
+			if not ok1 or not ok2:
+				if ok1 or ok2:
+					point = grid.cell_center(c1 if ok1 else c2)
+					cell = c1 if ok1 else c2
+					is_last = false
+				else:
+					stop(u)
+					return -1
 		var delta: Vector3 = point - Vector3(u.pos)
 		delta.y = 0.0
 		var length: float = delta.length()
+		if not is_last and idx + 1 < path.size():
+			var next_pt: Vector3 = path[idx + 1]
+			if Vector3(u.pos).distance_to(next_pt) < length + 0.35 and grid.is_walkable(grid.world_to_cell(next_pt)) and grid.is_walkable(grid.world_to_cell(Vector3(u.pos).lerp(next_pt, 0.5))):
+				u.index = idx + 1
+				continue
 		var pass_r: float = 0.0
 		if not is_last:
 			var crowd_check_sq: float = maxf(1.5625, (ra * 1.9) * (ra * 1.9))
@@ -309,7 +449,10 @@ func _walk_inner(u: Dictionary, speed: float, dt: float) -> int:
 				return 1
 		var step := minf(budget, length)
 		if step > 0.0 and length > 0.00001:
-			var move_v := delta * (step / length)
+			var fdir: Vector3 = delta * (1.0 / length)
+			if not is_last or length > 1.8:
+				fdir = _steer_around_crowd(u, fdir, ra)
+			var move_v := fdir * step
 			var next_pos: Vector3 = Vector3(u.pos) + move_v
 			if grid.is_walkable(grid.world_to_cell(next_pos)):
 				u.pos = next_pos
@@ -388,8 +531,16 @@ func approach(u: Dictionary,t: Dictionary, reach: float) -> bool:
 			occupied_now[grid.world_to_cell(other.pos)] = true
 			reserved_goals[other.walk_goal] = true
 	var start: Vector2i = grid.world_to_cell(u.pos)
+	var uid_i := int(u.id)
 	var sort_near_start := func(a: Vector2i, b: Vector2i) -> bool:
-		return a.distance_squared_to(start) < b.distance_squared_to(start)
+		var occ_a := 0
+		var occ_b := 0
+		for n_off: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			if occupied_now.has(a + n_off): occ_a += 1
+			if occupied_now.has(b + n_off): occ_b += 1
+		var sa: float = float(a.distance_squared_to(start)) + float(occ_a) * 3.0 + float(posmod(a.x * 7 + a.y * 13 + uid_i * 5, 11)) * 0.25
+		var sb: float = float(b.distance_squared_to(start)) + float(occ_b) * 3.0 + float(posmod(b.x * 7 + b.y * 13 + uid_i * 5, 11)) * 0.25
+		return sa < sb
 	var pass1: Array[Vector2i] = []
 	var pass2: Array[Vector2i] = []
 	var pass_crowded: Array[Vector2i] = []
@@ -419,7 +570,7 @@ func approach(u: Dictionary,t: Dictionary, reach: float) -> bool:
 			if not clear_shot(grid.cell_center(c), t):
 				continue
 			tried_astar += 1
-			if plan(u, c):
+			if plan_around_crowd(u, c, 3.2):
 				return true
 			if tried_astar >= 12:
 				break

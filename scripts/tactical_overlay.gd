@@ -297,7 +297,7 @@ func _draw() -> void:
 			continue
 		var highlight: bool = pick_type == "building" and pick_id == b.id
 		var bkind_s: String = str(b.kind)
-		var is_jammer: bool = bkind_s in ["jammer", "proxy_core", "gost_breaker"]
+		var is_jammer: bool = bkind_s in ["jammer", "metro_feeder", "proxy_core", "gost_breaker"]
 		if highlight or is_jammer or b.hp < b.max_hp or b.team != int(economy.local_team) or float(b.get("emp_timer", 0.0)) > 0.05:
 			var top: Vector3 = base.footprint_center(b.rect) + Vector3.UP * (float(base.HEIGHT[b.kind])+0.60)
 			_health(top,b,44,highlight)
@@ -306,8 +306,8 @@ func _draw() -> void:
 				if Rect2(Vector2.ZERO, size).has_point(jp):
 					var is_core: bool = bkind_s in ["proxy_core", "gost_breaker"]
 					var mid_b: String = str(economy.grid.map_id) if is_instance_valid(economy.grid) else ""
-					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · САУНД-СЦЕНА" if mid_b == "arbat" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА")))
-					var bw := 154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if mid_b == "metro_mayakovskaya" else (128.0 if mid_b == "arbat" else 110.0)))
+					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · САУНД-СЦЕНА" if mid_b == "arbat" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА"))))
+					var bw := 154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if (bkind_s == "metro_feeder" or mid_b == "metro_mayakovskaya") else (128.0 if mid_b == "arbat" else 110.0)))
 					var jbox := Rect2(jp + Vector2(-bw * 0.5, -24.0), Vector2(bw, 16.0))
 					draw_rect(jbox, Color(0.07, 0.11, 0.08, 0.90) if is_core else Color(0.11, 0.08, 0.06, 0.90))
 					var jpulse := 0.72 + 0.28 * sin(float(Time.get_ticks_msec()) * 0.008)

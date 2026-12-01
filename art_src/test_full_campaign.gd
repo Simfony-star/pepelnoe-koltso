@@ -1147,7 +1147,48 @@ func _run_all() -> void:
 			assert(d_rm.mission_d6_core_id >= 0 and str(d_rm.economy.buildings[d_rm.mission_d6_core_id].kind) == "gost_breaker", "M6 must spawn destructible gost_breaker objective")
 			assert(float(d_rm.combat.ability_cd[0]) <= 0.01, "M6 must start with Artillery Strike Q ready")
 		d_rm.advance_match(0.5)
-		if rem_id == "m4":
+		if rem_id == "m2":
+			assert(str(d_rm.economy.buildings[d_rm.mission_d6_core_id].kind) == "metro_feeder", "M2 must spawn metro_feeder objective instead of outdoor radio jammer")
+			var mf_view: Dictionary = d_rm.base.structures[d_rm.mission_d6_core_id]
+			assert(is_instance_valid(mf_view.get("beacon")) and is_instance_valid(mf_view.get("jwave")) and not is_instance_valid(mf_view.get("head")), "M2 metro_feeder must have Beacon + JammerWave and zero spinning radio dish Head")
+			var steam0 := d_rm.get_node_or_null("Scenery/MayakSteamVents/Steam_0")
+			assert(steam0 != null, "M2 must keep MayakSteamVents/Steam_0")
+			for st_c: Node in steam0.get_children():
+				if st_c is MeshInstance3D and st_c.mesh is SphereMesh:
+					assert((st_c.mesh as SphereMesh).radius <= 0.25, "M2 terminal steam wisps must stay compact (radius <= 0.25)")
+			var has_rank_corridor := false
+			for cr_v: Dictionary in d_rm.economy.crates.values():
+				if Vector2i(cr_v.cell) == Vector2i(39, 32):
+					has_rank_corridor = true
+			assert(has_rank_corridor, "M2 rank crate must sit at (39, 32) clear of terminal (33, 35) bottleneck")
+			d_rm.economy.metro_points[0].owner = 0
+			d_rm._on_metro_captured(0, 0, Vector3(d_rm.economy.metro_points[0].pos))
+			assert(not steam0.visible, "Capturing M2 terminal #0 must still hide MayakSteamVents/Steam_0")
+			for e_id: Variant in d_rm.combat.units.keys():
+				if int(d_rm.combat.units[e_id].team) != 0:
+					d_rm.combat.units.erase(e_id)
+			var order_ids: Array = []
+			for p_id: Variant in d_rm.combat.units.keys():
+				if int(d_rm.combat.units[p_id].team) == 0:
+					order_ids.append(p_id)
+			assert(order_ids.size() == 8, "M2 must have 6 starting + 2 terminal-0 reinforcement Order units (%d)" % order_ids.size())
+			assert(d_rm.combat.command_move(order_ids, Vector2i(22, 31), false, 0), "M2 Order squad move across West sluice bridge must succeed")
+			for _m2_step in 250:
+				d_rm.advance_match(0.1)
+			var dst_world: Vector3 = d_rm.grid.cell_center(Vector2i(22, 31))
+			for p_id: Variant in order_ids:
+				var ou: Dictionary = d_rm.combat.units[p_id]
+				var ocell: Vector2i = d_rm.grid.world_to_cell(Vector3(ou.pos))
+				var odist: float = Vector3(ou.pos).distance_to(dst_world)
+				assert(ocell.y >= 28 and odist <= 9.0, "M2 Order unit %s stuck/short across narrow bridge (cell=%s dist=%.2f)" % [str(ou.kind), str(ocell), odist])
+			var min_pair := 999.0
+			for oi in order_ids.size():
+				for oj in range(oi + 1, order_ids.size()):
+					var pa: Vector3 = Vector3(d_rm.combat.units[order_ids[oi]].pos)
+					var pb: Vector3 = Vector3(d_rm.combat.units[order_ids[oj]].pos)
+					min_pair = minf(min_pair, Vector2(pa.x - pb.x, pa.z - pb.z).length())
+			assert(min_pair >= 0.72, "M2 Order squad must not clump onto the same spot (min_pair=%.2f)" % min_pair)
+		elif rem_id == "m4":
 			d_rm.secret_lab_captured = true
 			d_rm._check_outcome()
 			assert(d_rm.match_ending and d_rm.match_end_won, "M4 capturing Kosmos-66 substation must trigger dual-victory")

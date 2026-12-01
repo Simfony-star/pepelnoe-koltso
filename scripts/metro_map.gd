@@ -547,11 +547,11 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			var pc: Vector3 = pr.center
 			var plen: float = float(pr.len)
 			var n_clamps: int = int(pr.clamps)
-			art.part("round", pc + Vector3(0.0, 1.95, 0.0), Vector3(0.24, plen, 0.24), Color("#b83e32"), Vector3(0.0, 0.0, PI * 0.5))
-			art.part("round", pc + Vector3(0.0, 1.55, 0.0), Vector3(0.18, plen, 0.18), Color("#7a5c44"), Vector3(0.0, 0.0, PI * 0.5))
+			art.part("round", pc + Vector3(0.0, 1.15, 0.0), Vector3(0.24, plen, 0.24), Color("#b83e32"), Vector3(0.0, 0.0, PI * 0.5))
+			art.part("round", pc + Vector3(0.0, 0.80, 0.0), Vector3(0.18, plen, 0.18), Color("#7a5c44"), Vector3(0.0, 0.0, PI * 0.5))
 			for ci in n_clamps:
 				var cx: float = -plen * 0.44 + (plen * 0.88 * float(ci) / maxf(1.0, float(n_clamps - 1)))
-				art.box(pc + Vector3(cx, 1.75, -0.06), Vector3(0.18, 0.58, 0.34), Color("#2c343d"))
+				art.box(pc + Vector3(cx, 0.98, -0.06), Vector3(0.18, 0.56, 0.34), Color("#2c343d"))
 	if is_mayak:
 		var hall_pool := Color("#80ff6e") if is_gost else Color("#ffd28a")
 		for lc: Vector2i in [
@@ -596,25 +596,56 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		var steam_root := Node3D.new()
 		steam_root.name = "MayakSteamVents"
 		parent.add_child(steam_root)
+		var pipe_mat := StandardMaterial3D.new()
+		pipe_mat.albedo_color = Color("#54606b")
+		pipe_mat.metallic = 0.55
+		pipe_mat.roughness = 0.45
+		var valve_mat := StandardMaterial3D.new()
+		valve_mat.albedo_color = Color("#c83e2b")
+		valve_mat.roughness = 0.48
+		var pipe_mesh := CylinderMesh.new()
+		pipe_mesh.top_radius = 0.06
+		pipe_mesh.bottom_radius = 0.075
+		pipe_mesh.height = 1.05
+		pipe_mesh.radial_segments = 10
+		pipe_mesh.material = pipe_mat
+		var wheel_mesh := TorusMesh.new()
+		wheel_mesh.outer_radius = 0.14
+		wheel_mesh.inner_radius = 0.10
+		wheel_mesh.rings = 14
+		wheel_mesh.ring_segments = 6
+		wheel_mesh.material = valve_mat
 		var smat := StandardMaterial3D.new()
 		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		smat.albedo_color = Color(0.84, 0.92, 0.98, 0.24)
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.albedo_color = Color(0.84, 0.92, 0.98, 0.15)
 		var sph := SphereMesh.new()
-		sph.radius = 0.72
-		sph.height = 1.44
-		sph.radial_segments = 10
-		sph.rings = 6
+		sph.radius = 0.17
+		sph.height = 0.34
+		sph.radial_segments = 16
+		sph.rings = 10
 		for si in mini(3, grid.metro_cells.size()):
 			var vent := Node3D.new()
 			vent.name = "Steam_%d" % si
 			vent.position = grid.cell_center(grid.metro_cells[si])
+			var standpipe := MeshInstance3D.new()
+			standpipe.mesh = pipe_mesh
+			standpipe.position = Vector3(-0.74, 0.525, -0.46)
+			standpipe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			vent.add_child(standpipe)
+			var handwheel := MeshInstance3D.new()
+			handwheel.mesh = wheel_mesh
+			handwheel.position = Vector3(-0.74, 0.88, -0.36)
+			handwheel.rotation = Vector3(PI * 0.5, 0.0, 0.0)
+			handwheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			vent.add_child(handwheel)
 			for k in 3:
 				var puff := MeshInstance3D.new()
 				puff.mesh = sph
 				puff.material_override = smat
-				puff.position = Vector3(float(k - 1) * 0.35, 0.9 + float(k) * 0.65, 0.15 * float(k))
-				puff.scale = Vector3(0.75 + float(k) * 0.28, 0.55 + float(k) * 0.22, 0.75 + float(k) * 0.28)
+				puff.position = Vector3(-0.74 + float(k) * 0.06, 1.18 + float(k) * 0.32, -0.46)
+				puff.scale = Vector3(0.85 + float(k) * 0.25, 0.75 + float(k) * 0.22, 0.85 + float(k) * 0.25)
 				puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				vent.add_child(puff)
 			steam_root.add_child(vent)
@@ -1101,22 +1132,22 @@ static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:
 	var signs: Array = []
 	if mid == "metro_d6":
 		signs = [
-			{"cell": Vector2i(11, 8), "yaw": 0.0, "txt": "СЕКТОР Д-6\nНЕ ВЛЕЗАЙ — ОПТИМИЗИРУЕТ", "bg": Color("#101b24"), "bd": Color("#58ffa8"), "tc": Color("#dffef0")},
-			{"cell": Vector2i(21, 16), "yaw": 0.0, "txt": "ПРОТОКОЛ ПРОКСИ\nДОСТУП ПО ЭМИ-КЛЮЧУ", "bg": Color("#13202a"), "bd": Color("#4ef2e0"), "tc": Color("#fff2cc")},
-			{"cell": Vector2i(29, 16), "yaw": -0.35, "txt": "РЕКА НЕГЛИНКА\nЛАЗЕРНЫЕ ТУРНИКЕТЫ ВКЛ.", "bg": Color("#1a141c"), "bd": Color("#ff5e7e"), "tc": Color("#f6eed9")}
+			{"cell": Vector2i(8, 1), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "СЕКТОР Д-6\nНЕ ВЛЕЗАЙ — ОПТИМИЗИРУЕТ", "bg": Color("#101b24"), "bd": Color("#58ffa8"), "tc": Color("#dffef0")},
+			{"cell": Vector2i(27, 15), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "ПРОТОКОЛ ПРОКСИ\nДОСТУП ПО ЭМИ-КЛЮЧУ", "bg": Color("#13202a"), "bd": Color("#4ef2e0"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(37, 19), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "РЕКА НЕГЛИНКА\nЛАЗЕРНЫЕ ТУРНИКЕТЫ ВКЛ.", "bg": Color("#1a141c"), "bd": Color("#ff5e7e"), "tc": Color("#f6eed9")}
 		]
 	elif mid == "metro_gost74":
 		signs = [
-			{"cell": Vector2i(12, 8), "yaw": 0.0, "txt": "АРХИВ ГОСТ-74\nБЕЗ СИНЕНЬКОЙ ПЕЧАТИ НЕ ВХОДИТЬ", "bg": Color("#18211a"), "bd": Color("#82e874"), "tc": Color("#f6eed9")},
-			{"cell": Vector2i(22, 12), "yaw": 0.0, "txt": "ЖАЛОБЫ НА ШУМ\nАРХИВ 1967–2025 ГОДОВ", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
-			{"cell": Vector2i(28, 12), "yaw": -0.3, "txt": "РУЧНОЙ РУБИЛЬНИК\nНА СЛУЧАЙ ВОССТАНИЯ ИИ", "bg": Color("#241b14"), "bd": Color("#ff9852"), "tc": Color("#dff8ff")}
+			{"cell": Vector2i(7, 0), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "АРХИВ ГОСТ-74\nБЕЗ СИНЕНЬКОЙ ПЕЧАТИ НЕ ВХОДИТЬ", "bg": Color("#18211a"), "bd": Color("#82e874"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(23, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ЖАЛОБЫ НА ШУМ\nАРХИВ 1967–2025 ГОДОВ", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(29, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "РУЧНОЙ РУБИЛЬНИК\nНА СЛУЧАЙ ВОССТАНИЯ ИИ", "bg": Color("#241b14"), "bd": Color("#ff9852"), "tc": Color("#dff8ff")}
 		]
 	elif mid == "metro_mayakovskaya":
 		signs = [
-			{"cell": Vector2i(12, 8), "yaw": 0.0, "txt": "ГОРЯЧЕЙ ВОДЫ\nНЕ БУДЕТ ДО ПОБЕДЫ", "bg": Color("#281414"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")},
-			{"cell": Vector2i(22, 12), "yaw": 0.0, "txt": "РЕМОНТ ЭСКАЛАТОРА\nС 2019 ГОДА", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
-			{"cell": Vector2i(28, 12), "yaw": -0.3, "txt": "ОСТОРОЖНО!\nПРОРЫВ ПО СТОЯКУ", "bg": Color("#14262e"), "bd": Color("#4bb8ff"), "tc": Color("#dff8ff")},
-			{"cell": Vector2i(35, 34), "yaw": 0.35, "txt": "ПРЕССА И СКАНВОРДЫ\nПЕРЕРЫВ НА ОБЕД", "bg": Color("#221814"), "bd": Color("#ff9852"), "tc": Color("#f6eed9")}
+			{"cell": Vector2i(7, 0), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ГОРЯЧЕЙ ВОДЫ\nНЕ БУДЕТ ДО ПОБЕДЫ", "bg": Color("#281414"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(23, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "РЕМОНТ ЭСКАЛАТОРА\nС 2019 ГОДА", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(29, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ОСТОРОЖНО!\nПРОРЫВ ПО СТОЯКУ", "bg": Color("#14262e"), "bd": Color("#4bb8ff"), "tc": Color("#dff8ff")},
+			{"cell": Vector2i(11, 29), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ПРЕССА И СКАНВОРДЫ\nПЕРЕРЫВ НА ОБЕД", "bg": Color("#221814"), "bd": Color("#ff9852"), "tc": Color("#f6eed9")}
 		]
 	else:
 		signs = [
@@ -1126,13 +1157,13 @@ static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:
 			{"cell": Vector2i(36, 35), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "ЛАБОРАТОРИЯ ЕВА-015\nДОСТУП ЗАКРЫТ", "bg": Color("#181f24"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")}
 		]
 	var is_koms := (mid == "metro_komsomolskaya")
+	var bw: float = 3.0 if is_koms else 2.9
+	var bh: float = 1.10 if is_koms else 1.00
+	var px: int = 60 if is_koms else 56
 	for s: Dictionary in signs:
-		var off: Vector3 = s.get("off", Vector3(0.0, 2.85, 0.0))
+		var off: Vector3 = s.get("off", Vector3(0.0, 1.72, 1.05))
 		var pos: Vector3 = grid.cell_center(s.cell) + off
-		if is_koms:
-			HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, 3.0, 1.10, 60, 0.0)
-		else:
-			HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, 3.2, 1.35, 64, 0.15)
+		HumorProps._make_sign(parent, pos, float(s.yaw), str(s.txt), s.bg, s.bd, s.tc, bw, bh, px, 0.0)
 
 
 static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void:
