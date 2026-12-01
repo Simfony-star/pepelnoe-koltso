@@ -677,15 +677,26 @@ func _rebuild_dossier() -> void:
 	_make_label(dossier_panel, title_str, Vector2(18, 202), Vector2(392, 28), title_pts, PAPER, "headline")
 	_make_label(dossier_panel, "Кремль · данные недоступны" if fin_secret else ("%s  ·  10–15 мин" % str(m.location)), Vector2(18, 229), Vector2(392, 16), 11, accent, "mono")
 
-	# Summary (mission description)
+	# Summary (mission description) — auto-fit font size & exact wrapped height so it never overlaps tasks
 	var summary_txt := "Центр кольца перекрыт, все частоты заглушены неизвестным сигналом. Завершите любую ветку кампании, чтобы вскрыть досье." if fin_secret else str(m.summary)
 	var body_font: Font = _fonts["body"]
-	var sum_sz := body_font.get_multiline_string_size(summary_txt, HORIZONTAL_ALIGNMENT_LEFT, 392.0, 12, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
 	var sum_lbl := _make_label(dossier_panel, summary_txt, Vector2(18, 248), Vector2(392, 60), 12, PAPER, "body")
 	sum_lbl.name = "SummaryLabel"
 	sum_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sum_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	var sum_h := clampf(maxf(ceilf(sum_sz.y) + 6.0, ceilf(sum_lbl.get_minimum_size().y)), 40.0, 96.0)
+	sum_lbl.add_theme_constant_override("line_spacing", 1)
+	var sum_pts := 12
+	var sum_h := 40.0
+	while sum_pts >= 10:
+		sum_lbl.add_theme_font_size_override("font_size", sum_pts)
+		var lines := maxi(1, sum_lbl.get_line_count())
+		var line_h := ceilf(body_font.get_height(sum_pts)) + 2.0
+		var est_by_lines := float(lines) * line_h + 4.0
+		var sum_sz := body_font.get_multiline_string_size(summary_txt, HORIZONTAL_ALIGNMENT_LEFT, 392.0, sum_pts, -1, TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND)
+		sum_h = maxf(40.0, maxf(est_by_lines, ceilf(sum_sz.y) + float(lines) * 2.0 + 4.0))
+		if sum_h <= 106.0 or sum_pts == 10:
+			break
+		sum_pts -= 1
 	sum_lbl.size = Vector2(392, sum_h)
 
 	if fin_secret:
@@ -735,7 +746,7 @@ func _rebuild_dossier() -> void:
 		return
 
 	# Unified Mission Objectives section (no duplicate bar; yellow = primary, green = secondary)
-	var tasks_y: float = maxf(318.0, 248.0 + sum_h + 10.0)
+	var tasks_y: float = maxf(318.0, 248.0 + sum_h + 8.0)
 	var tasks_hdr := _make_label(dossier_panel, "ЗАДАЧИ МИССИИ", Vector2(18, tasks_y), Vector2(210, 16), 10, MUTED, "mono")
 	tasks_hdr.name = "TasksHeader"
 	var hdr_h: float = maxf(16.0, ceilf(tasks_hdr.get_minimum_size().y))
@@ -785,7 +796,9 @@ func _rebuild_dossier() -> void:
 		olbl.name = "TaskRow_%d" % idx
 		olbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		olbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-		var row_h: float = maxf(18.0, maxf(ceilf(row_sz.y) + 2.0, ceilf(olbl.get_minimum_size().y)))
+		olbl.add_theme_constant_override("line_spacing", 1)
+		var olines := maxi(1, olbl.get_line_count())
+		var row_h: float = maxf(18.0, maxf(float(olines) * (ceilf(body_font.get_height(11)) + 2.0), ceilf(row_sz.y) + float(olines) * 1.5))
 		olbl.size = Vector2(372, row_h)
 		var s_icon := Control.new()
 		s_icon.position = Vector2(20, row_y + 3.0)
@@ -796,13 +809,13 @@ func _rebuild_dossier() -> void:
 		row_y += row_h + 3.0
 
 	# CO Cast portrait strip
-	var cast_y: float = maxf(446.0, row_y + 6.0)
+	var cast_y: float = maxf(438.0, row_y + 6.0)
 	var cast_hdr := _make_label(dossier_panel, "КОМАНДИРЫ В ЭФИРЕ", Vector2(18, cast_y), Vector2(392, 16), 10, MUTED, "mono")
 	cast_hdr.name = "CastHeader"
 	var cast_hdr_h: float = maxf(16.0, ceilf(cast_hdr.get_minimum_size().y))
 	cast_hdr.size = Vector2(392, cast_hdr_h)
 	var cast_box_y: float = cast_y + cast_hdr_h + 2.0
-	var p_sz: float = clampf(512.0 - cast_box_y, 34.0, 42.0)
+	var p_sz: float = clampf(512.0 - cast_box_y, 30.0, 42.0)
 	var cast: Array = m.get("cast", [])
 	for i in mini(cast.size(), 6):
 		var cid := str(cast[i])
