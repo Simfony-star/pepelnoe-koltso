@@ -375,12 +375,10 @@ static func _build_vdnh_park(grid: Node) -> void:
 
 
 static func _build_ostankino(grid: Node) -> void:
-	# Ostankino TV Pond along z=19..24 + crossed bridges + continuous edge-to-edge avenues
+	# Ostankino TV Pond (x=14..31, z=19..24) framed cleanly between West & East Avenues + Central Granite Arch Bridge Promenade
 	grid.park_rect = Rect2i(13, 15, 22, 18)
-	_fill_rect(grid, Rect2i(14, 19, 20, 6), TILE_WATER)
-	_fill_rect(grid, Rect2i(12, 18, 4, 8), TILE_ROAD)
-	_fill_rect(grid, Rect2i(22, 18, 4, 8), TILE_ROAD)
-	_fill_rect(grid, Rect2i(32, 18, 4, 8), TILE_ROAD)
+	_fill_rect(grid, Rect2i(14, 19, 18, 6), TILE_WATER)
+	_fill_rect(grid, Rect2i(23, 17, 2, 14), TILE_ROAD) # Central Park Promenade from Ostankino TV Tower across pond to South Avenue
 	_fill_rect(grid, Rect2i(0, 12, 48, 3), TILE_ROAD)
 	_fill_rect(grid, Rect2i(0, 31, 48, 3), TILE_ROAD)
 	_fill_rect(grid, Rect2i(11, 0, 3, 48), TILE_ROAD)
@@ -394,7 +392,7 @@ static func _build_ostankino(grid: Node) -> void:
 		_fill_rect(grid, p, TILE_RUBBLE)
 
 	grid.metro_cells.assign([Vector2i(14, 10), Vector2i(14, 29), Vector2i(35, 29)])
-	grid.corridor_waypoints.assign([Vector2i(13, 27), Vector2i(23, 27), Vector2i(33, 27)])
+	grid.corridor_waypoints.assign([Vector2i(12, 27), Vector2i(23, 27), Vector2i(33, 27)])
 	grid.crate_spots.assign([Vector2i(18, 16), Vector2i(29, 16), Vector2i(21, 28), Vector2i(30, 28), Vector2i(8, 22), Vector2i(39, 22)])
 	_place_ruin_blocks(grid, [
 		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 16, 3, 3), Rect2i(4, 24, 3, 3),
@@ -550,6 +548,10 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		# Secret Lab BD-14 bio-hazard concrete compound pad (x=19..26, z=34..40)
 		s.append('<rect x="19.2" y="34.2" width="6.6" height="5.4" fill="#36423d" opacity="0.82"/>')
 		s.append('<rect x="19.2" y="34.2" width="6.6" height="5.4" fill="none" stroke="#52ff9a" stroke-width="0.11" stroke-dasharray="0.6 0.35" opacity="0.58"/>')
+	elif mid == "ostankino":
+		# Granite park promenade connecting Ostankino TV Tower plaza across the central arch bridge to South Avenue
+		s.append('<rect x="22.86" y="16.85" width="2.28" height="14.25" fill="#747f8c"/>')
+		s.append('<rect x="23.02" y="16.95" width="1.96" height="14.05" fill="#646f7c"/>')
 
 	# Concrete slabs under starting yards
 	if mid == "kremlin_finale":
@@ -587,9 +589,11 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 	if bool(pal.has_water):
 		var wz := int(pal.water_z)
 		var wh := int(pal.water_h)
-		var wx0 := 14 if mid == "ostankino" else 0
-		var ww := 20 if mid == "ostankino" else 48
-		s.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#ff00ff"/>' % [wx0, wz, ww, wh])
+		if mid == "ostankino":
+			s.append('<rect x="14" y="%d" width="9" height="%d" fill="#ff00ff"/>' % [wz, wh])
+			s.append('<rect x="25" y="%d" width="7" height="%d" fill="#ff00ff"/>' % [wz, wh])
+		else:
+			s.append('<rect x="0" y="%d" width="48" height="%d" fill="#ff00ff"/>' % [wz, wh])
 
 	s.append('</svg>')
 	var img := Image.new()
@@ -632,9 +636,9 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		var wz := float(pal.water_z)
 		var wh := float(pal.water_h)
 		var wx0 := 14.0 if mid == "ostankino" else 0.0
-		var ww := 20.0 if mid == "ostankino" else 48.0
+		var ww := 18.0 if mid == "ostankino" else 48.0
 		var w_mesh := PlaneMesh.new()
-		w_mesh.size = Vector2(ww * step + 1.0, wh * step + 0.6)
+		w_mesh.size = Vector2(ww * step + 0.6, wh * step + 0.6)
 		w_mesh.subdivide_width = 16
 		w_mesh.subdivide_depth = 12
 		var flow := ShaderMaterial.new()
@@ -647,8 +651,8 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		water_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(water_node)
 
-		# Draw bridges across canal
-		var bridge_xs := [13.0, 24.5, 36.0] if mid == "moscow_city" else ([14.0, 24.0, 34.0] if mid == "ostankino" else [13.0, 24.5, 35.0])
+		# Draw bridges across canal / pond
+		var bridge_xs := [13.0, 24.5, 36.0] if mid == "moscow_city" else ([24.0] if mid == "ostankino" else [13.0, 24.5, 35.0])
 		for bx in bridge_xs:
 			var bpos := Vector3(bx * step - half, 0.0, (wz + wh * 0.5) * step - half)
 			if mid == "moscow_city" and absf(bx - 24.5) < 1.0:
@@ -671,18 +675,10 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 						art.part("city_lamp", bpos + Vector3(sx * 0.93, 2.58, sz), Vector3(0.42, 0.12, 0.16), Color("#5ef0ff"))
 						art.part("lamp_pool", bpos + Vector3(sx * 0.62, 0.07, sz), Vector3(3.6, 1.0, 3.6), Color("#4fe8ff"))
 			elif mid == "ostankino":
-				var span_z_ost := wh * step + 2.0
-				art.box(bpos + Vector3(0.0, -0.14, 0.0), Vector3(8.8, 0.34, span_z_ost), Color("#303842"))
-				for sx: float in [-4.05, 4.05]:
-					for sz: float in [-3.6, 3.6]:
-						art.box(bpos + Vector3(sx, -0.58, sz), Vector3(0.70, 1.24, 1.35), Color("#555e68"))
-				for sx: float in [-4.25, 4.25]:
-					art.box(bpos + Vector3(sx, 0.28, 0.0), Vector3(0.28, 0.42, span_z_ost), Color("#49535e"))
-					art.part("city_lamp", bpos + Vector3(sx * 0.94, 0.51, 0.0), Vector3(0.08, 0.06, span_z_ost - 0.6), Color("#5effa8"))
-					for sz: float in [-4.5, 4.5]:
-						art.box(bpos + Vector3(sx, 1.35, sz), Vector3(0.10, 2.15, 0.10), Color("#232c35"))
-						art.part("city_lamp", bpos + Vector3(sx * 0.93, 2.42, sz), Vector3(0.36, 0.12, 0.16), Color("#5effa8"))
-						art.part("lamp_pool", bpos + Vector3(sx * 0.60, 0.07, sz), Vector3(3.4, 1.0, 3.4), Color("#5effa8"))
+				# Bespoke Blender HQ Granite Twin-Arch Park Bridge centered on the Ostankino TV Tower axis
+				art.place_glb("ostankino_pond_bridge", Transform3D(Basis.IDENTITY, bpos))
+				for lz_o: float in [-4.5, 0.0, 4.5]:
+					art.part("lamp_pool", bpos + Vector3(0.0, 0.07, lz_o), Vector3(4.2, 1.0, 3.4), Color("#ffe09e"))
 			elif mid == "kremlin_finale":
 				var span_z_kr := wh * step + 2.0
 				art.box(bpos + Vector3(0.0, -0.14, 0.0), Vector3(9.4, 0.36, span_z_kr), Color("#2c3138"))
@@ -720,25 +716,34 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 					art.box(Vector3(mx_k, 0.90, z_north_kr), Vector3(0.74, 0.09, 0.38), Color("#ded4c3"))
 					mx_k += 1.65
 
-		# Granite & emerald pond embankments along open Ostankino Pond basins (x = 16..22 & 26..32)
+		# Full 4-sided granite & emerald pond embankments framing both open Ostankino Pond basins (x = 14..23 & 25..32)
 		if mid == "ostankino":
 			var z_north_ost := wz * step - half - 0.14
 			var z_south_ost := (wz + wh) * step - half + 0.14
-			for span: Vector2i in [Vector2i(16, 22), Vector2i(26, 32)]:
+			for span: Vector2i in [Vector2i(14, 23), Vector2i(25, 32)]:
 				var cx_o := (float(span.x + span.y) * 0.5) * step - half
 				var slen_o := float(span.y - span.x) * step
 				for bz_o: float in [z_north_ost, z_south_ost]:
 					var is_no: bool = bz_o < (wz + wh * 0.5) * step - half
-					art.box(Vector3(cx_o, -0.34, bz_o + (0.28 if is_no else -0.28)), Vector3(slen_o, 0.96, 0.62), Color("#464e58"))
-					art.box(Vector3(cx_o, 0.22, bz_o), Vector3(slen_o, 0.40, 0.28), Color("#636c77"))
-					art.part("city_lamp", Vector3(cx_o, 0.44, bz_o), Vector3(slen_o - 0.3, 0.06, 0.08), Color("#5effa8"))
-				var lx_o := (float(span.x) + 3.0) * step - half
+					art.box(Vector3(cx_o, -0.34, bz_o + (0.28 if is_no else -0.28)), Vector3(slen_o, 0.96, 0.62), Color("#525b66"))
+					art.box(Vector3(cx_o, 0.22, bz_o), Vector3(slen_o, 0.40, 0.30), Color("#7c8692"))
+					art.part("city_lamp", Vector3(cx_o, 0.44, bz_o), Vector3(slen_o - 0.3, 0.05, 0.07), Color("#5effa8"))
+				var lx_o := (float(span.x + span.y) * 0.5) * step - half
 				for side_o in 2:
 					var bz_o := z_north_ost if side_o == 0 else z_south_ost
 					var arm_o := 0.24 if side_o == 0 else -0.24
 					art.box(Vector3(lx_o, 1.30, bz_o), Vector3(0.10, 2.15, 0.10), Color("#232c35"))
 					art.part("city_lamp", Vector3(lx_o, 2.38, bz_o + arm_o), Vector3(0.16, 0.10, 0.42), Color("#5effa8"))
 					art.part("lamp_pool", Vector3(lx_o, 0.05, bz_o + (-1.1 if side_o == 0 else 1.1)), Vector3(3.6, 1.0, 3.2), Color("#5effa8"))
+			# West (x=14) & East (x=32) granite pond end-walls separating West & East Avenues cleanly from the water
+			var cz_o := (wz + wh * 0.5) * step - half
+			var zlen_o := wh * step + 0.56
+			for end_i in 2:
+				var bx_o := (14.0 * step - half - 0.14) if end_i == 0 else (32.0 * step - half + 0.14)
+				var in_dir := 0.28 if end_i == 0 else -0.28
+				art.box(Vector3(bx_o + in_dir, -0.34, cz_o), Vector3(0.62, 0.96, zlen_o), Color("#525b66"))
+				art.box(Vector3(bx_o, 0.22, cz_o), Vector3(0.30, 0.40, zlen_o), Color("#7c8692"))
+				art.part("city_lamp", Vector3(bx_o, 0.44, cz_o), Vector3(0.07, 0.05, zlen_o - 0.3), Color("#5effa8"))
 
 		# Granite canal embankments, parapets & cyber waterfront lamps along moscow_city banks
 		if mid == "moscow_city":
@@ -1296,7 +1301,7 @@ static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
 		],
 		"ostankino": [
 			{"cell": Vector2i(20, 15), "yaw": 0.0, "txt": "ШОУ «ПУСТЬ ПОДОЖДУТ»\nОШИБКА СОГЛАСОВАНИЯ", "bd": Color("#66f2a1")},
-			{"cell": Vector2i(24, 28), "yaw": 0.2, "txt": "СЕТЕВОЙ СБОЙ\nВСЕ ПОДКЛЮЧЕНЫ", "bd": Color("#78d6ff")}
+			{"cell": Vector2i(26, 28), "yaw": 0.2, "txt": "СЕТЕВОЙ СБОЙ\nВСЕ ПОДКЛЮЧЕНЫ", "bd": Color("#78d6ff")}
 		],
 		"msu_hills": [
 			{"cell": Vector2i(20, 27), "yaw": 0.0, "txt": "КРАСИВЫЙ ВИД\nНА ВЕЧНУЮ ПРОБКУ", "bd": Color("#8fa9ff")},

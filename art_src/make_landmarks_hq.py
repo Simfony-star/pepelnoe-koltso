@@ -1097,6 +1097,100 @@ def build_ostankino_tv_tower():
     export_single_mesh(p, "ostankino_tv_tower.glb")
 
 
+def build_ostankino_pond_bridge():
+    """Sculpted Moscow park granite twin-arch bridge for Ostankino Pond (5.6 x 13.8 x 2.3m):
+    - X = bridge width (-2.80..+2.80), Y = north-south pond span (-6.90..+6.90), Z = height (deck at +0.06, piers to -1.08)
+    - Twin parabolic granite stone arches over central cutwater pier & shore abutments
+    - Light slate-granite flagstone roadway with decorative stone inlay bands & raised granite sidewalks
+    - Open-work cast-iron & granite balustrades + 6 ornate granite lantern pylons with warm park globes
+    """
+    clear_scene()
+    p = []
+    m_deck = make_mat("BrDeck", "#5c6672", 0.08, 0.68)
+    m_gran = make_mat("BrGranite", "#8c959e", 0.08, 0.72)
+    m_grandk = make_mat("BrGraniteDk", "#4e5660", 0.10, 0.76)
+    m_iron = make_mat("BrIron", "#242c34", 0.72, 0.36)
+    m_inlay = make_mat("BrInlay", "#b8c0c8", 0.10, 0.62)
+    m_warm = make_mat("BrWarm", "#ffe09e", 0.08, 0.20, "#ffd88a", 1.15)
+    m_em = make_mat("BrEmerald", "#46f0a8", 0.08, 0.22, "#46f0a8", 0.95)
+
+    # 1. Granite Shore Abutments (Y = +-6.15) & Central Cutwater Pier (Y = 0.0), dipping to Z = -1.08m
+    for sy in (-6.15, 6.15):
+        add_box(p, f"Abut_{sy}", (0.0, sy, -0.52), (5.52, 1.40, 1.12), m_grandk, bevel=0.03)
+        add_box(p, f"AbutCap_{sy}", (0.0, sy, -0.02), (5.66, 1.50, 0.14), m_gran, bevel=0.02)
+    add_box(p, "MidPier", (0.0, 0.0, -0.52), (5.42, 1.28, 1.12), m_grandk, bevel=0.03)
+    add_box(p, "MidPierCap", (0.0, 0.0, -0.02), (5.64, 1.42, 0.14), m_gran, bevel=0.02)
+    for sx in (-2.82, 2.82):
+        add_cyl(p, f"Cutwater_{sx}", (sx, 0.0, -0.54), 0.56, 0.68, 1.08, m_grandk, segs=4, rot=(0, 0, math.pi * 0.25), smooth=False)
+        add_cyl(p, f"CutCap_{sx}", (sx, 0.0, 0.02), 0.18, 0.62, 0.18, m_gran, segs=4, rot=(0, 0, math.pi * 0.25), smooth=False)
+
+    # 2. Twin Parabolic Granite Arch Spans (South span Y=-5.55..-0.55, North span Y=+0.55..+5.55)
+    for span_i, (y_a, y_b) in enumerate(((-5.55, -0.55), (0.55, 5.55))):
+        y_mid = (y_a + y_b) * 0.5
+        half_s = (y_b - y_a) * 0.5
+        segs = 8
+        for sx in (-2.48, 2.48):
+            for si in range(segs):
+                t0 = -1.0 + 2.0 * (si / segs)
+                t1 = -1.0 + 2.0 * ((si + 1) / segs)
+                yy0 = y_mid + t0 * half_s
+                yy1 = y_mid + t1 * half_s
+                zz0 = -0.10 - 0.58 * (t0 * t0)
+                zz1 = -0.10 - 0.58 * (t1 * t1)
+                add_beam(p, f"Arch_{span_i}_{sx}_{si}", (sx, yy0, zz0), (sx, yy1, zz1), 0.26, 0.22, m_gran)
+                # Recessed spandrel panel between arch and deck underside
+                ym = (yy0 + yy1) * 0.5
+                zm = (zz0 + zz1) * 0.5
+                sp_h = max(0.08, -0.02 - zm)
+                add_box(p, f"Span_{span_i}_{sx}_{si}", (sx * 0.94, ym, -0.02 - sp_h * 0.5), (0.18, (y_b - y_a) / segs + 0.04, sp_h), m_grandk)
+                # Subtle emerald under-arch architectural cove light
+                if 2 <= si <= 5:
+                    add_beam(p, f"Cove_{span_i}_{sx}_{si}", (sx * 0.99, yy0, zz0 - 0.10), (sx * 0.99, yy1, zz1 - 0.10), 0.06, 0.06, m_em)
+        # Structural bridge underside soffit slab
+        add_box(p, f"Soffit_{span_i}", (0.0, y_mid, -0.14), (4.72, y_b - y_a + 0.20, 0.22), m_grandk)
+
+    # 3. Light Slate-Granite Flagstone Roadway Deck & Raised Granite Sidewalks (Z = +0.02..+0.14m)
+    add_box(p, "Deck", (0.0, 0.0, 0.01), (4.24, 13.60, 0.10), m_deck)
+    for iy in (-5.4, -3.6, -1.8, 0.0, 1.8, 3.6, 5.4):
+        add_box(p, f"Inlay_{iy}", (0.0, iy, 0.064), (3.80, 0.22, 0.015), m_inlay)
+    for sx in (-2.38, 2.38):
+        add_box(p, f"Walk_{sx}", (sx, 0.0, 0.07), (0.72, 13.64, 0.18), m_gran, bevel=0.02)
+        # Outer granite cornice overhang
+        add_box(p, f"Cornice_{sx}", (sx * 1.11, 0.0, -0.02), (0.24, 13.68, 0.16), m_gran, bevel=0.02)
+
+    # 4. Open-Work Cast-Iron & Granite Park Balustrades (X = +-2.58, Z = 0.16..0.88m)
+    for sx in (-2.58, 2.58):
+        add_box(p, f"RailBot_{sx}", (sx, 0.0, 0.22), (0.18, 12.60, 0.12), m_gran, bevel=0.015)
+        add_box(p, f"RailTop_{sx}", (sx, 0.0, 0.84), (0.22, 12.60, 0.10), m_gran, bevel=0.02)
+        # Intermediate stone posts
+        for py in (-4.30, -2.15, 2.15, 4.30):
+            add_box(p, f"Post_{sx}_{py}", (sx, py, 0.54), (0.24, 0.24, 0.72), m_gran, bevel=0.02)
+        # Wrought-iron vertical balusters (open-work, see-through!)
+        for bi in range(-15, 16):
+            by = bi * 0.40
+            if any(abs(by - py) < 0.24 for py in (-6.45, -4.30, -2.15, 0.0, 2.15, 4.30, 6.45)):
+                continue
+            add_box(p, f"Bal_{sx}_{bi}", (sx, by, 0.53), (0.045, 0.045, 0.52), m_iron)
+        # Horizontal iron bar mid-railing
+        add_box(p, f"IronMid_{sx}", (sx, 0.0, 0.53), (0.04, 12.40, 0.04), m_iron)
+
+    # 5. 4 Corner Granite Obelisk Pylons + 2 Mid-Span Belvedere Lamp Standards with Warm Park Globes
+    for sx in (-2.58, 2.58):
+        for py in (-6.45, 0.0, 6.45):
+            is_end = abs(py) > 1.0
+            ph = 0.94 if is_end else 0.86
+            pw = 0.46 if is_end else 0.38
+            add_box(p, f"PylBase_{sx}_{py}", (sx, py, 0.16 + ph * 0.5), (pw, pw, ph), m_gran, bevel=0.03)
+            add_box(p, f"PylCap_{sx}_{py}", (sx, py, 0.16 + ph + 0.05), (pw + 0.08, pw + 0.08, 0.10), m_gran, bevel=0.02)
+            # Classic Moscow cast-iron park lamp standard & warm glowing globe
+            lz0 = 0.16 + ph + 0.10
+            add_cyl(p, f"LampPost_{sx}_{py}", (sx, py, lz0 + 0.46), 0.045, 0.075, 0.92, m_iron, segs=8)
+            add_cyl(p, f"LampCup_{sx}_{py}", (sx, py, lz0 + 0.96), 0.14, 0.06, 0.10, m_iron, segs=10)
+            add_sphere(p, f"Globe_{sx}_{py}", (sx, py, lz0 + 1.12), 0.17, m_warm, segs=12, rings=8)
+
+    export_single_mesh(p, "ostankino_pond_bridge.glb", anchor_min_z=False)
+
+
 # ==============================================================================
 # 16. SOVIET GOST-74 MAINFRAME BANK (<= 1.8 x 1.2 x 2.6m)
 # ==============================================================================
@@ -1258,6 +1352,8 @@ def main():
     build_ostankino_studio()
     build_ostankino_relay()
     build_ostankino_monolith()
+    build_ostankino_tv_tower()
+    build_ostankino_pond_bridge()
     build_gost_mainframe()
     build_d6_server()
     build_d6_gate()

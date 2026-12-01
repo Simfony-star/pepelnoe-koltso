@@ -696,14 +696,16 @@ func _run_all() -> void:
 		"res://assets/models/ostankino_tv_tower.glb",
 		"res://assets/models/ostankino_studio.glb",
 		"res://assets/models/ostankino_relay_dish.glb",
-		"res://assets/models/ostankino_rkn_monolith.glb"
+		"res://assets/models/ostankino_rkn_monolith.glb",
+		"res://assets/models/ostankino_pond_bridge.glb"
 	]:
 		assert(ResourceLoader.exists(glb_ost), "Missing Ostankino GLB: " + glb_ost)
 	for ost_node: String in [
 		"District_ostankino_tv_tower",
 		"District_ostankino_studio",
 		"District_ostankino_relay_dish",
-		"District_ostankino_rkn_monolith"
+		"District_ostankino_rkn_monolith",
+		"District_ostankino_pond_bridge"
 	]:
 		assert(d_z5.get_node_or_null("Scenery/" + ost_node) is MultiMeshInstance3D, "Z5 Scenery missing MultiMeshInstance3D " + ost_node)
 	assert(d_z5.get_node_or_null("Scenery/District_moscow_metro") == null, "Z5 Ostankino must replace metro pavilions with relay dishes")

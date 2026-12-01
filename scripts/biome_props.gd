@@ -367,7 +367,7 @@ static func _spawn_sky_searchlights(parent: Node3D, grid: Node, mid: String) -> 
 	var spots: Array = (
 		[Vector2(18, 5), Vector2(30, 5), Vector2(10, 21), Vector2(38, 21)] if mid == "kremlin_finale"
 		else ([Vector2(16, 15), Vector2(31, 15), Vector2(16, 30), Vector2(31, 30)] if mid == "moscow_city"
-		else [Vector2(15, 16), Vector2(31, 16), Vector2(24, 29)])
+		else [Vector2(15, 16), Vector2(31, 16), Vector2(21, 29)])
 	)
 	var beam_col := Color("#ff5c98") if mid == "kremlin_finale" else (Color("#5ef0ff") if mid == "moscow_city" else Color("#66f2a1"))
 	var sh := Shader.new()
