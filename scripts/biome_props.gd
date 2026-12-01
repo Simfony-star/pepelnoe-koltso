@@ -59,24 +59,27 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 			var pos: Vector3 = grid.cell_center(c)
 			var h := posmod(x * 89 + z * 151 + x * z * 13, 997)
 			var road_yaw := 0.0 if (u_r or d_r) else PI * 0.5
+			# Orient sidewalk furniture (+Z front) directly TOWARD the adjacent road instead of into buildings
+			var face_road_yaw := 0.0 if d_r else (PI if u_r else (PI * 0.5 if r_r else -PI * 0.5))
+			var is_highway := (mid == "mkad_highway")
 
-			# Intersection corner -> Traffic Light (point 2)
-			if road_adj >= 2 and light_cnt < 14 and h % 3 == 0:
-				_add_traffic_light(art, pos, road_yaw, (x + z) % 2 == 0)
+			# Intersection corner -> Traffic Light (point 2; omitted on 100 km/h MKAD motorway)
+			if not is_highway and road_adj >= 2 and light_cnt < 14 and h % 3 == 0:
+				_add_traffic_light(art, pos, face_road_yaw - PI * 0.5, (x + z) % 2 == 0)
 				used[c] = true
 				light_cnt += 1
 				continue
 
 			# Sidewalk next to straight road
 			if road_adj == 1:
-				if stop_cnt < 4 and h % 47 == 5:
-					# "Московский транспорт" bus stop + scooter parking rack (point 4)
-					_add_bus_stop_and_scooters(art, pos, road_yaw)
+				if not is_highway and stop_cnt < 4 and h % 47 == 5:
+					# "Московский транспорт" bus stop + scooter parking rack facing the street (point 4)
+					_add_bus_stop_and_scooters(art, pos, face_road_yaw)
 					used[c] = true
 					stop_cnt += 1
-				elif car_cnt < 10 and h % 31 == 7:
-					# Parked yellow Moscow taxi or civilian sedan (point 3)
-					_add_parked_car(art, pos, road_yaw, (h % 2 == 0))
+				elif car_cnt < (3 if is_highway else 10) and h % 31 == 7:
+					# Parked yellow Moscow taxi (city) or civilian service car (highway shoulders)
+					_add_parked_car(art, pos, road_yaw, (not is_highway) and (h % 2 == 0))
 					used[c] = true
 					car_cnt += 1
 				elif cafe_cnt < 5 and mid in ["arbat", "vdnh_park", "msu_hills", "kremlin_finale"] and h % 37 == 11:
@@ -84,12 +87,12 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 					if cafe_cnt % 2 == 0:
 						_add_street_cafe(art, pos, h)
 					else:
-						_add_kiosk(art, pos, road_yaw, h % 3 == 0)
+						_add_kiosk(art, pos, face_road_yaw, h % 3 == 0)
 					used[c] = true
 					cafe_cnt += 1
-				elif bench_cnt < 14 and h % 19 == 3:
-					# Sidewalk bench, trash bin & bollards (point 7)
-					_add_bench_and_bollards(art, pos, road_yaw)
+				elif not is_highway and bench_cnt < 14 and h % 19 == 3:
+					# Sidewalk bench, trash bin & bollards facing the street (point 7)
+					_add_bench_and_bollards(art, pos, face_road_yaw)
 					used[c] = true
 					bench_cnt += 1
 				elif wreck_cnt < 5 and h % 53 == 17:
@@ -250,8 +253,45 @@ static func _populate_moscow_city_unique(art, grid: Node, step: float, half: flo
 
 
 static func _populate_industrial_unique(art, grid: Node, is_safe: Callable, used: Dictionary, mid: String) -> void:
-	# Stacked shipping containers & tank cars (point 16)
+	# Stacked shipping containers (point 16): organized logistics yards on MKAD, scattered on ZIL factory
 	var cont_cols := [Color("#b8382c"), Color("#285c94"), Color("#d48a2e"), Color("#366c4e")]
+	if mid == "mkad_highway":
+		var yard_spots: Array[Vector2i] = [
+			Vector2i(36, 6), Vector2i(40, 6),
+			Vector2i(3, 27), Vector2i(6, 27), Vector2i(9, 27),
+			Vector2i(36, 27)
+		]
+		for yi in yard_spots.size():
+			var c: Vector2i = yard_spots[yi]
+			if not is_safe.call(c):
+				continue
+			var p: Vector3 = grid.cell_center(c)
+			var cc: Color = cont_cols[yi % cont_cols.size()]
+			art.box(p + Vector3(0, 0.58, 0), Vector3(1.86, 1.16, 0.92), cc)
+			if yi % 2 == 0:
+				art.box(p + Vector3(0, 1.74, 0), Vector3(1.86, 1.16, 0.92), cont_cols[(yi + 1) % cont_cols.size()])
+			used[c] = true
+		# Bright roadside highway gas station ("АЗС") cleanly on the paved MKAD pull-off forecourt (x=4..9, z=15..17)
+		var gs: Vector3 = grid.cell_center(Vector2i(7, 15))
+		art.box(gs + Vector3(0, 2.65, 0), Vector3(5.4, 0.42, 3.0), Color("#e03c28"))
+		art.box(gs + Vector3(0, 2.88, 0), Vector3(5.5, 0.12, 3.1), Color("#f5f2eb"))
+		art.part("city_lamp", gs + Vector3(0, 2.40, 0), Vector3(4.9, 0.10, 2.6), Color("#fff2cc"))
+		for sx: float in [-2.0, 2.0]:
+			art.box(gs + Vector3(sx, 1.3, 0), Vector3(0.30, 2.6, 0.30), Color("#e6e2d8"))
+		for px: float in [-0.95, 0.95]:
+			art.box(gs + Vector3(px, 0.52, 0), Vector3(0.46, 1.04, 0.36), Color("#d8d4cc"))
+			art.part("city_lamp", gs + Vector3(px, 0.72, 0.20), Vector3(0.28, 0.22, 0.04), Color("#4fe8ff"))
+		# Small roadside gas-station shop booth behind the canopy at (7, 14)
+		var shop_c := Vector2i(7, 14)
+		if is_safe.call(shop_c):
+			var sp: Vector3 = grid.cell_center(shop_c)
+			art.box(sp + Vector3(0, 0.85, 0), Vector3(3.4, 1.70, 1.45), Color("#26303a"))
+			art.part("glass", sp + Vector3(0, 0.82, 0.74), Vector3(2.4, 1.05, 0.06), Color("#4f92b8"))
+			art.box(sp + Vector3(0, 1.76, 0.04), Vector3(3.55, 0.22, 1.60), Color("#e03c28"))
+			art.part("city_lamp", sp + Vector3(0, 1.76, 0.85), Vector3(2.6, 0.12, 0.05), Color("#fff2cc"))
+			for ox in [-1, 0, 1]:
+				used[Vector2i(7 + ox, 14)] = true
+		return
 	var placed := 0
 	for z in range(4, int(grid.CELLS) - 4, 5):
 		for x in range(4, int(grid.CELLS) - 4, 6):
@@ -265,17 +305,6 @@ static func _populate_industrial_unique(art, grid: Node, is_safe: Callable, used
 				art.box(p + Vector3(0, 1.74, 0), Vector3(1.82, 1.16, 0.92), cont_cols[(placed + 1) % cont_cols.size()], 0.06)
 			used[c] = true
 			placed += 1
-	if mid == "mkad_highway":
-		# Bright highway gas station canopy on clean roadside apron (clear of MKAD lanes & NW base)
-		var gs: Vector3 = grid.cell_center(Vector2i(10, 13))
-		art.box(gs + Vector3(0, 2.65, 0), Vector3(5.6, 0.44, 3.4), Color("#e03c28"))
-		art.box(gs + Vector3(0, 2.88, 0), Vector3(5.7, 0.12, 3.5), Color("#f5f2eb"))
-		art.part("city_lamp", gs + Vector3(0, 2.38, 0), Vector3(5.1, 0.10, 2.9), Color("#fff2cc"))
-		for sx: float in [-2.1, 2.1]:
-			art.box(gs + Vector3(sx, 1.3, 0), Vector3(0.32, 2.6, 0.32), Color("#e6e2d8"))
-		for px: float in [-1.0, 1.0]:
-			art.box(gs + Vector3(px, 0.52, 0), Vector3(0.46, 1.04, 0.36), Color("#d8d4cc"))
-			art.part("city_lamp", gs + Vector3(px, 0.72, 0.20), Vector3(0.28, 0.22, 0.04), Color("#4fe8ff"))
 
 
 static func _populate_park_unique(art, grid: Node, step: float, half: float, is_safe: Callable, used: Dictionary, mid: String) -> void:
@@ -414,6 +443,15 @@ static func _spawn_led_media(art, parent: Node3D, grid: Node, mid: String, used:
 			art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.14, fh + 0.14, 0.08), Color("#10151c"))
 			xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
 			colors.append(phase_c)
+		elif mid == "zil_factory":
+			# Low brick ZIL factory hall (1.9..2.2m tall) — mount compact media board safely below eaves
+			var fw := clampf(w * 0.56, 1.8, 2.6)
+			var fh := 0.74
+			var fy := 1.25
+			var fz := rc.z + d * 0.50 + 0.10
+			art.box(Vector3(rc.x, fy, fz - 0.04), Vector3(fw + 0.12, fh + 0.12, 0.08), Color("#12171e"))
+			xforms.append(Transform3D(Basis.from_scale(Vector3(fw, fh, 1.0)), Vector3(rc.x, fy, fz + 0.02)))
+			colors.append(phase_c)
 		else:
 			# Clean facade media board mounted flush on front (+Z) facade below roofline
 			var fw := clampf(w * 0.64, 2.2, 3.4)
@@ -438,45 +476,46 @@ static func _spawn_led_media(art, parent: Node3D, grid: Node, mid: String, used:
 		xforms.append(Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3(2.18, 2.08, 1.0)), cp + Vector3(1.18, 2.85, 0.0)))
 		colors.append(Color(0.0, 0.45, 0.0, 1.0))
 
-	# C. Sleek freestanding vertical Moscow cityformat LED pylons (max 3 per map, strictly clear of all buildings!)
+	# C. Sleek freestanding vertical Moscow cityformat LED pylons (max 3 per map, omitted on MKAD motorway)
 	var street_added := 0
-	for z in range(6, int(grid.CELLS) - 6, 7):
-		for x in range(6, int(grid.CELLS) - 6, 8):
-			if street_added >= 3:
-				break
-			var c := Vector2i(x, z)
-			if not is_safe_sidewalk.call(c):
-				continue
-			# Guarantee 2-cell clearance from any building/ruin/landmark so a pylon can NEVER clip a wall
-			var clear_bldg := true
-			for dz in range(-2, 3):
-				for dx in range(-2, 3):
-					var nc := c + Vector2i(dx, dz)
-					if grid.is_inside(nc) and int(grid.kind_at(nc)) == TILE_RUBBLE:
-						clear_bldg = false
+	if mid != "mkad_highway":
+		for z in range(6, int(grid.CELLS) - 6, 7):
+			for x in range(6, int(grid.CELLS) - 6, 8):
+				if street_added >= 3:
+					break
+				var c := Vector2i(x, z)
+				if not is_safe_sidewalk.call(c):
+					continue
+				# Guarantee 2-cell clearance from any building/ruin/landmark so a pylon can NEVER clip a wall
+				var clear_bldg := true
+				for dz in range(-2, 3):
+					for dx in range(-2, 3):
+						var nc := c + Vector2i(dx, dz)
+						if grid.is_inside(nc) and int(grid.kind_at(nc)) == TILE_RUBBLE:
+							clear_bldg = false
+							break
+					if not clear_bldg:
 						break
 				if not clear_bldg:
-					break
-			if not clear_bldg:
-				continue
-			var adj_road := (
-				int(grid.kind_at(c + Vector2i.LEFT)) == TILE_ROAD or int(grid.kind_at(c + Vector2i.RIGHT)) == TILE_ROAD
-				or int(grid.kind_at(c + Vector2i.UP)) == TILE_ROAD or int(grid.kind_at(c + Vector2i.DOWN)) == TILE_ROAD
-			)
-			if not adj_road:
-				continue
-			var p: Vector3 = grid.cell_center(c)
-			var syaw := 0.0 if (street_added % 2 == 0) else PI * 0.25
-			art.frame = Transform3D(Basis(Vector3.UP, syaw), p)
-			# Matte black plinth + sleek vertical bezel (like Moscow-City digital cityformat!)
-			art.box(Vector3(0, 0.42, 0), Vector3(1.22, 0.84, 0.36), Color("#10141a"))
-			art.box(Vector3(0, 1.78, -0.02), Vector3(1.22, 1.92, 0.20), Color("#0c1015"))
-			art.frame = Transform3D.IDENTITY
-			var fwd := Vector3(sin(syaw), 0.0, cos(syaw))
-			xforms.append(Transform3D(Basis(Vector3.UP, syaw) * Basis.from_scale(Vector3(1.06, 1.74, 1.0)), p + Vector3(0, 1.78, 0) + fwd * 0.10))
-			colors.append(Color(fposmod(float(street_added) * 0.33 + 0.15, 1.0), 0.48, 0.0, 1.0))
-			used[c] = true
-			street_added += 1
+					continue
+				var adj_road := (
+					int(grid.kind_at(c + Vector2i.LEFT)) == TILE_ROAD or int(grid.kind_at(c + Vector2i.RIGHT)) == TILE_ROAD
+					or int(grid.kind_at(c + Vector2i.UP)) == TILE_ROAD or int(grid.kind_at(c + Vector2i.DOWN)) == TILE_ROAD
+				)
+				if not adj_road:
+					continue
+				var p: Vector3 = grid.cell_center(c)
+				var syaw := 0.0 if (street_added % 2 == 0) else PI * 0.25
+				art.frame = Transform3D(Basis(Vector3.UP, syaw), p)
+				# Matte black plinth + sleek vertical bezel (like Moscow-City digital cityformat!)
+				art.box(Vector3(0, 0.42, 0), Vector3(1.22, 0.84, 0.36), Color("#10141a"))
+				art.box(Vector3(0, 1.78, -0.02), Vector3(1.22, 1.92, 0.20), Color("#0c1015"))
+				art.frame = Transform3D.IDENTITY
+				var fwd := Vector3(sin(syaw), 0.0, cos(syaw))
+				xforms.append(Transform3D(Basis(Vector3.UP, syaw) * Basis.from_scale(Vector3(1.06, 1.74, 1.0)), p + Vector3(0, 1.78, 0) + fwd * 0.10))
+				colors.append(Color(fposmod(float(street_added) * 0.33 + 0.15, 1.0), 0.48, 0.0, 1.0))
+				used[c] = true
+				street_added += 1
 
 	if xforms.is_empty():
 		return

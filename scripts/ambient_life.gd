@@ -173,6 +173,8 @@ func setup(grid_node: Node, combat_node: Node, fog_node: Node, tactics_node: Con
 			if Vector2(c).distance_to(s0) < 8.5 or Vector2(c).distance_to(s1) < 8.5:
 				continue
 			var tile: int = int(grid.kind_at(c))
+			if str(grid.map_id) == "mkad_highway" and tile == int(grid.Tile.ROAD):
+				continue
 			var near_road: bool = tile == int(grid.Tile.ROAD)
 			if not near_road:
 				for n: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -195,6 +197,8 @@ func setup(grid_node: Node, combat_node: Node, fog_node: Node, tactics_node: Con
 		plan_kinds = ["metro_worker", "metro_worker", "rat", "rat"]
 	elif is_rkn_robots:
 		plan_kinds = ["babushka", "hipster", "janitor", "babushka", "pigeons"]
+	elif str(grid.map_id) == "mkad_highway":
+		plan_kinds = ["peace_rover", "peace_rover", "janitor", "janitor", "pigeons", "pigeons"]
 	else:
 		plan_kinds = ["peace_rover", "peace_rover", "babushka", "hipster", "janitor", "pigeons", "pigeons"]
 

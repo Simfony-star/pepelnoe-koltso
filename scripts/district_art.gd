@@ -273,10 +273,11 @@ static func hide_ruin(parent: Node3D, ruin_idx: int) -> void:
 static func _ash_detail(a: Pieces, g: Node, cell: Vector2i, p: Vector3) -> void:
 	if g.is_park(cell) or g.is_square(cell) or not _touches_road(g,cell):
 		return
+	var is_ind := str(g.get("map_id")) in ["mkad_highway", "zil_factory"]
 	var index := posmod(cell.x*47+cell.y*73+cell.x*cell.y,113)
-	if index < 3 and cell.distance_to(g.SPAWN_CELLS[0]) > 5 and cell.distance_to(g.SPAWN_CELLS[1]) > 5:
+	if not is_ind and index < 3 and cell.distance_to(g.SPAWN_CELLS[0]) > 5 and cell.distance_to(g.SPAWN_CELLS[1]) > 5:
 		_toppled_scooter(a,p)
-	elif index == 11 and cell.distance_to(g.SPAWN_CELLS[0]) > 5:
+	elif not is_ind and index == 11 and cell.distance_to(g.SPAWN_CELLS[0]) > 5:
 		var bcol := Color("#f5c618") if posmod(cell.x + cell.y, 2) == 0 else Color("#e64588")
 		var byaw := a.rng.randf() * TAU
 		a.frame = Transform3D(Basis(Vector3.UP, byaw), p)
@@ -285,7 +286,7 @@ static func _ash_detail(a: Pieces, g: Node, cell: Vector2i, p: Vector3) -> void:
 		a.part("paint", Vector3(-0.11, 0.22, -0.20), Vector3(0.05, 0.34, 0.03), IRON)
 		a.part("paint", Vector3(0.11, 0.22, -0.20), Vector3(0.05, 0.34, 0.03), IRON)
 		a.frame = Transform3D.IDENTITY
-	elif index == 21:
+	elif not is_ind and index == 21:
 		_boulevard_lamp(a,p)
 	elif index == 28 and cell.distance_to(g.SPAWN_CELLS[0]) > 5:
 		for sx: float in [-0.26, 0.24]:
@@ -896,8 +897,9 @@ static func _touches_road(g: Node, cell: Vector2i) -> bool:
 
 
 static func _periphery(a: Pieces, _g: Node, half: float) -> void:
-	# Polychrome Moscow outer districts (switches to glass skyscrapers around Moscow-City!)
+	# Polychrome Moscow outer districts (glass skyscrapers for City, modern Zamkadye panel slabs & hangars for MKAD/ZIL!)
 	var is_city := is_instance_valid(_g) and str(_g.map_id) == "moscow_city"
+	var is_ind := is_instance_valid(_g) and str(_g.map_id) in ["mkad_highway", "zil_factory"]
 	for side in 4:
 		for layer in 2:
 			for i in 8:
@@ -906,7 +908,7 @@ static func _periphery(a: Pieces, _g: Node, half: float) -> void:
 				var p := Vector3(along, 0, -out).rotated(Vector3.UP, side * PI * 0.5)
 				var w := a.rng.randf_range(5.5, 9.5)
 				var d := a.rng.randf_range(4.2, 6.2)
-				var height := (a.rng.randf_range(12.0, 22.0) + layer * a.rng.randf_range(4.0, 10.0)) if is_city else (a.rng.randf_range(3.6, 8.2) + layer * a.rng.randf_range(2.5, 7.0))
+				var height := (a.rng.randf_range(12.0, 22.0) + layer * a.rng.randf_range(4.0, 10.0)) if is_city else ((a.rng.randf_range(9.5, 16.5) if (i + layer) % 3 != 0 else 4.6) if is_ind else (a.rng.randf_range(3.6, 8.2) + layer * a.rng.randf_range(2.5, 7.0)))
 				a.frame = Transform3D(Basis(Vector3.UP, side * PI * 0.5), p)
 				if is_city:
 					var c_glass: Color = [Color("#286a94"), Color("#2c8480"), Color("#b8823c"), Color("#3e5c8c")][(side + i + layer) % 4]
@@ -915,6 +917,22 @@ static func _periphery(a: Pieces, _g: Node, half: float) -> void:
 					a.part("glass", Vector3(0, height * 0.52, 0), Vector3(w * 0.90, height * 0.92, d * 0.78), c_glass)
 					a.part("city_lamp", Vector3(0, height + 0.14, 0), Vector3(w * 0.88, 0.22, d * 0.88), c_neon)
 					a.part("paint", Vector3(0, height + 1.1, 0), Vector3(w * 0.45, 1.8, d * 0.45), Color("#1e2936"))
+					continue
+				if is_ind:
+					# Modern Zamkadye panel high-rises (flat roof) & corrugated logistics hangars
+					var ind_wall: Color = [Color("#cfd4d9"), Color("#566473"), Color("#b5bcc4"), Color("#365678")][(side + i + layer) % 4]
+					var ind_acc: Color = [Color("#d97e2b"), Color("#f2c629"), Color("#2b72b8"), Color("#8e98a2")][(side + i + layer) % 4]
+					a.part("paint", Vector3(0, height * 0.5, 0), Vector3(w, height, d), ind_wall)
+					a.part("paint", Vector3(0, height - 0.55, 0), Vector3(w + 0.16, 0.52, d + 0.16), ind_acc)
+					a.part("paint", Vector3(0, height + 0.16, 0), Vector3(w + 0.20, 0.28, d + 0.20), Color("#30363d"))
+					if height > 6.0:
+						for h in range(2, floori(height) - 1, 2):
+							for j in 4:
+								if (j + h + i) % 5 == 0: continue
+								var x: float = -w * 0.34 + j * w * 0.22
+								var lit := (j + h + side) % 6 == 0
+								a.part("city_lamp" if lit else "glass", Vector3(x, h, d * 0.5 + 0.05), Vector3(w * 0.11, 0.54, 0.05),
+									Color(1.0, 0.76, 0.36, 0.0) if lit else Color("#243646"))
 					continue
 				var st: Array = MOSCOW_STYLES[(side * 3 + i + layer) % MOSCOW_STYLES.size()]
 				var wall: Color = st[0]
@@ -969,6 +987,7 @@ static func _periphery(a: Pieces, _g: Node, half: float) -> void:
 			var sc := Color("#d93226") if seg % 2 == 0 else Color("#f5f0e6")
 			a.part("paint", stack + Vector3(0, 1.8 + seg * 3.2, 0), Vector3(1.65 - seg * 0.08, 3.2, 1.65 - seg * 0.08), sc)
 
-	# 4. SOUTH SKYLINE: Distant Kremlin Wall & Tower + Orthodox Domes
-	a.place_glb("moscow_kremlin_ruin", Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 2.2), Vector3(-half * 0.22, 0, half + 44.0)))
-	a.place_glb("moscow_church", Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 2.0), Vector3(half * 0.35, 0, half + 42.0)))
+	# 4. SOUTH SKYLINE: Distant Kremlin Wall & Tower + Orthodox Domes (omitted outside MKAD/ZIL industrial belt)
+	if not is_ind:
+		a.place_glb("moscow_kremlin_ruin", Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 2.2), Vector3(-half * 0.22, 0, half + 44.0)))
+		a.place_glb("moscow_church", Transform3D(Basis(Vector3.UP, PI).scaled(Vector3.ONE * 2.0), Vector3(half * 0.35, 0, half + 42.0)))

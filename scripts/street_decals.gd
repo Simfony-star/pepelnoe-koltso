@@ -227,13 +227,17 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 		else:
 			var south := (plot.position.y > 26) if map_kind == "patriki" else ((center.z > 3.0) if map_kind == "center" else ((seed_v % 2) == 0))
 			var is_panel := (map_kind == "center" and center.x > 8.0 and center.z < 1.0)
-			var is_factory := (map_kind == "center" and center.z > 3.0 and center.x < 6.0 and posmod(seed_v, 5) != 0)
+			var is_mkad_wh := (map_kind == "biome" and mid == "mkad_highway")
+			var is_factory := (map_kind == "center" and center.z > 3.0 and center.x < 6.0 and posmod(seed_v, 5) != 0) or (map_kind == "biome" and mid == "zil_factory")
 			var is_cyber := (map_kind == "biome" and mid in ["moscow_city", "ostankino", "kremlin_finale"])
 			var design := posmod(int(hash(seed_v)), 6)
 			var floors := 2 if (south or w < 5.2) and design not in [2, 3] else 3
 			var eaves := 0.34 + floors * 0.94
 
-			if is_cyber:
+			if is_mkad_wh:
+				# Modern corrugated MKAD logistics warehouses stay crisp without Patriki townhouse shop/street decals
+				continue
+			elif is_cyber:
 				var cyber_h := 3.6
 				var pkey: String = ["poster_sprint", "graffiti_vibe", "poster_concert"][posmod(seed_v, 3)]
 				_add_wall_quad(st, center + Vector3(0.0, cyber_h * 0.42, wz * 0.5 + 0.16), Vector3(0.0, 0.0, 1.0), minf(1.55, wx * 0.45), 1.35, WALL_UVS[pkey], 0.55)
