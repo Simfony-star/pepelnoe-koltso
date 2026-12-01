@@ -897,26 +897,163 @@ def build_ostankino_relay():
 
 
 # ==============================================================================
-# 15. OSTANKINO RKN MONOLITH (<= 2.1 x 0.8 x 4.7m)
+# 15. OSTANKINO RKN MONOLITH (<= 2.1 x 0.8 x 4.7m) & HQ OSTANKINO TV TOWER
 # ==============================================================================
 def build_ostankino_monolith():
     clear_scene()
     p = []
     m_obs = make_mat("MonObs", "#10141c", 0.65, 0.24)
     m_frame = make_mat("MonFrm", "#262e3a", 0.78, 0.30)
-    m_red = make_mat("MonRed", "#ff1a58", 0.10, 0.18, "#ff1a58", 3.0)
-    m_em = make_mat("MonEm", "#4effa8", 0.10, 0.18, "#4effa8", 2.6)
+    m_red = make_mat("MonRed", "#d9164c", 0.10, 0.22, "#e81a54", 1.25)
+    m_em = make_mat("MonEm", "#2ad894", 0.10, 0.22, "#34e2a0", 1.15)
 
     add_box(p, "Slab", (0, 0, 2.35), (1.92, 0.52, 4.55), m_obs, bevel=0.06, segs=2)
     for sx in (-0.98, 0.98):
         add_box(p, f"Clamp_{sx}", (sx, 0, 2.35), (0.10, 0.60, 4.25), m_frame, bevel=0.02)
     for sy in (-0.27, 0.27):
-        add_box(p, f"RuneTop_{sy}", (0, sy, 3.65), (1.35, 0.06, 0.14), m_red)
-        add_box(p, f"RuneMid_{sy}", (0, sy, 2.35), (0.88, 0.06, 1.55), m_frame)
-        add_box(p, f"RuneCore_{sy}", (0, sy + (0.03 if sy > 0 else -0.03), 2.35), (0.52, 0.05, 1.15), m_em)
-        add_box(p, f"RuneBot_{sy}", (0, sy, 1.05), (1.35, 0.06, 0.14), m_red)
-    add_cyl(p, "LevCore", (0, 0, 0.10), 0.42, 0.22, 0.20, m_em, segs=8)
+        add_box(p, f"RuneTop_{sy}", (0, sy, 3.65), (1.35, 0.06, 0.12), m_red)
+        add_box(p, f"RuneMid_{sy}", (0, sy, 2.35), (0.76, 0.06, 1.50), m_frame)
+        add_box(p, f"RuneCore_{sy}", (0, sy + (0.03 if sy > 0 else -0.03), 2.35), (0.34, 0.05, 1.05), m_em)
+        add_box(p, f"RuneBot_{sy}", (0, sy, 1.05), (1.35, 0.06, 0.12), m_red)
+    add_cyl(p, "LevCore", (0, 0, 0.10), 0.40, 0.20, 0.20, m_em, segs=8)
     export_single_mesh(p, "ostankino_rkn_monolith.glb")
+
+
+def build_ostankino_tv_tower():
+    """Authentic Nikolai Nikitin 1967 Ostankino TV Tower (footprint <= 5.65x5.65m, height ~24.6m):
+    - Open-air 10-legged parabolic concrete arch base with recessed glazed ground lobby
+    - Slender weathered prestressed concrete shaft with expansion joints, ribs & microwave dish galleries
+    - Sculpted 3-story 'Seventh Heaven' observation & revolving restaurant gondola with vertical mullions
+    - Tall slim stepped red-and-white VHF/UHF broadcast antenna mast with dipole panels & warning beacons
+    Calibrated sRGB->linear PBR colors so sunlight never blows out concrete or turns red bands pink!
+    """
+    clear_scene()
+    p = []
+    m_conc = make_mat("OstConcrete", "#8e959c", 0.05, 0.78)
+    m_concdk = make_mat("OstConcreteDk", "#646b73", 0.06, 0.82)
+    m_gran = make_mat("OstGranite", "#384048", 0.12, 0.64)
+    m_alum = make_mat("OstAlum", "#4a5562", 0.72, 0.36)
+    m_glass = make_mat("OstGlass", "#163244", 0.65, 0.12)
+    m_red = make_mat("OstSpireRed", "#bd241e", 0.22, 0.44)
+    m_white = make_mat("OstSpireWhite", "#cfd5db", 0.22, 0.48)
+    m_dish = make_mat("OstDishWhite", "#bfc7cf", 0.30, 0.42)
+    m_cyan = make_mat("OstGlowCyan", "#2ad8a8", 0.10, 0.22, "#2ad8a8", 0.85)
+    m_warm = make_mat("OstGlowWarm", "#f2b85c", 0.10, 0.24, "#f2b85c", 0.75)
+    m_beacon = make_mat("OstBeaconRed", "#ff2418", 0.10, 0.18, "#ff2418", 1.45)
+
+    # 1. Stepped dark granite excursion plaza (diameter <= 5.60m inside 8x6m plot!) + recessed glazed lobby
+    add_cyl(p, "PlazaStep", (0, 0, 0.14), 2.80, 2.74, 0.28, m_gran, segs=20, smooth=False)
+    add_cyl(p, "PlazaDeck", (0, 0, 0.34), 2.52, 2.48, 0.14, m_concdk, segs=20, smooth=False)
+    # Recessed excursion lobby deep inside the 10-leg ring so open air shows through the arches
+    add_cyl(p, "LobbyGlass", (0, 0, 0.78), 1.38, 1.34, 0.76, m_glass, segs=20)
+    add_cyl(p, "LobbyRoof", (0, 0, 1.20), 1.46, 1.40, 0.12, m_alum, segs=20)
+    for mi in range(10):
+        ma = mi * (math.tau / 10.0) + math.pi / 10.0
+        add_box(p, f"LobMul_{mi}", (math.cos(ma) * 1.38, math.sin(ma) * 1.38, 0.78), (0.06, 0.08, 0.76), m_alum, rot=(0, 0, ma))
+
+    # 2. Open-Air 10-Legged Parabolic Arch Skirt (z = 0.28 .. 4.95m)
+    for li in range(10):
+        ang = li * (math.tau / 10.0)
+        ca, sa = math.cos(ang), math.sin(ang)
+        p0 = (ca * 2.62, sa * 2.62, 0.28)
+        p1 = (ca * 2.15, sa * 2.15, 1.65)
+        p2 = (ca * 1.56, sa * 1.56, 3.10)
+        p3 = (ca * 1.15, sa * 1.15, 4.70)
+        add_beam(p, f"Leg1_{li}", p0, p1, 0.28, 0.42, m_conc)
+        add_beam(p, f"Leg2_{li}", p1, p2, 0.25, 0.36, m_conc)
+        add_beam(p, f"Leg3_{li}", p2, p3, 0.22, 0.30, m_conc)
+        # Footing shoe
+        add_box(p, f"Shoe_{li}", (ca * 2.64, sa * 2.64, 0.38), (0.38, 0.48, 0.24), m_concdk, rot=(0, 0, ang))
+        # Arched spandrel beam bridging adjacent legs at z=2.55m (leaving genuine open air below!)
+        ang_n = (li + 1) * (math.tau / 10.0)
+        a_mid = (ang + ang_n) * 0.5
+        add_beam(p, f"ArchSp_{li}", (ca * 1.82, sa * 1.82, 2.52), (math.cos(ang_n) * 1.82, math.sin(ang_n) * 1.82, 2.52), 0.16, 0.26, m_concdk)
+        add_box(p, f"ArchKey_{li}", (math.cos(a_mid) * 1.72, math.sin(a_mid) * 1.72, 2.70), (0.36, 0.18, 0.22), m_conc, rot=(0, 0, a_mid + math.pi * 0.5))
+
+    # Upper conical prestressed concrete shell above the open arches (z = 2.65 .. 4.95m)
+    add_cyl(p, "ConicalShell", (0, 0, 3.80), 1.68, 1.14, 2.30, m_conc, segs=20)
+    for cz, cr in ((2.72, 1.72), (3.75, 1.44), (4.85, 1.18)):
+        add_cyl(p, f"TensionRing_{cz}", (0, 0, cz), cr, cr, 0.11, m_concdk, segs=20)
+
+    # 3. Slender Tapered Prestressed Concrete Shaft (z = 4.90 .. 15.80m)
+    add_cyl(p, "MainShaft", (0, 0, 10.35), 1.14, 0.50, 10.90, m_conc, segs=24)
+    # Recessed horizontal expansion-joint bands
+    for ji in range(8):
+        jz = 5.6 + ji * 1.30
+        if 11.7 <= jz <= 14.3:
+            continue
+        t = (jz - 4.90) / 10.90
+        jr = 1.14 + (0.50 - 1.14) * t + 0.025
+        add_cyl(p, f"Joint_{ji}", (0, 0, jz), jr, jr, 0.06, m_concdk, segs=24)
+    # 4 vertical structural waveguide risers along cardinal sides
+    for ri in range(4):
+        ra = ri * math.pi * 0.5
+        add_beam(p, f"Riser_{ri}", (math.cos(ra) * 1.13, math.sin(ra) * 1.13, 4.95), (math.cos(ra) * 0.72, math.sin(ra) * 0.72, 11.85), 0.07, 0.07, m_concdk)
+
+    # Two technical steel service galleries (z = 8.0m & 10.1m) + 6 miniature microwave relay dishes
+    for gi, (gz, gr) in enumerate(((8.0, 1.18), (10.1, 1.04))):
+        add_cyl(p, f"GalDeck_{gi}", (0, 0, gz), gr, gr + 0.06, 0.16, m_alum, segs=20)
+        add_cyl(p, f"GalRail_{gi}", (0, 0, gz + 0.24), gr + 0.04, gr + 0.04, 0.05, m_alum, segs=20)
+        for di in range(3):
+            da = di * (math.tau / 3.0) + gi * 1.05
+            dx, dy = math.cos(da) * (gr + 0.14), math.sin(da) * (gr + 0.14)
+            add_cyl(p, f"MWDish_{gi}_{di}", (dx, dy, gz + 0.26), 0.24, 0.06, 0.14, m_dish, segs=12, rot=(math.pi * 0.5, 0, da + math.pi * 0.5))
+
+    # 4. Authentic 3-Story "Seventh Heaven" Observation & Revolving Restaurant Gondola (z = 11.8 .. 15.1m)
+    add_cyl(p, "GonUnder", (0, 0, 12.05), 0.74, 1.42, 0.52, m_alum, segs=24)
+    # 3 distinct stepped glass dining/observation decks (Bronze, Silver, Gold)
+    decks = [(12.46, 1.46, 0.36), (12.96, 1.52, 0.38), (13.46, 1.42, 0.36)]
+    for di, (dz, dr, dh) in enumerate(decks):
+        add_cyl(p, f"DeckGlass_{di}", (0, 0, dz), dr, dr, dh, m_glass, segs=20)
+        add_cyl(p, f"DeckLedge_{di}", (0, 0, dz + dh * 0.5 + 0.06), dr + 0.06, dr + 0.04, 0.12, m_alum, segs=20)
+        # 20 crisp vertical mullions + alternating subtle warm restaurant window panes
+        for mi in range(20):
+            ma = mi * (math.tau / 20.0)
+            mx, my = math.cos(ma) * (dr + 0.015), math.sin(ma) * (dr + 0.015)
+            add_box(p, f"Mul_{di}_{mi}", (mx, my, dz), (0.045, 0.055, dh + 0.04), m_alum, rot=(0, 0, ma))
+            if (mi + di * 2) % 3 == 0:
+                wa = ma + math.pi / 20.0
+                add_box(p, f"WarmW_{di}_{mi}", (math.cos(wa) * (dr + 0.008), math.sin(wa) * (dr + 0.008), dz), (0.16, 0.03, dh * 0.68), m_warm, rot=(0, 0, wa + math.pi * 0.5))
+    # One thin restrained emerald-cyan night accent trim
+    add_cyl(p, "GonAccent", (0, 0, 12.71), 1.56, 1.56, 0.045, m_cyan, segs=24)
+    # Stepped gondola roof + open-air observation safety-cage gallery (z = 13.85 .. 15.25m)
+    add_cyl(p, "GonRoof", (0, 0, 13.86), 1.44, 1.06, 0.34, m_alum, segs=20)
+    add_cyl(p, "ObsFloor", (0, 0, 14.10), 1.10, 1.10, 0.12, m_concdk, segs=20)
+    add_cyl(p, "ObsTopRing", (0, 0, 14.66), 1.08, 1.08, 0.08, m_alum, segs=20)
+    for ci in range(12):
+        ca = ci * (math.tau / 12.0)
+        add_box(p, f"CageBar_{ci}", (math.cos(ca) * 1.06, math.sin(ca) * 1.06, 14.38), (0.045, 0.045, 0.50), m_alum)
+    add_cyl(p, "UpperTech", (0, 0, 15.18), 0.96, 0.86, 0.38, m_alum, segs=18)
+    add_cyl(p, "UpperAccent", (0, 0, 15.18), 0.98, 0.98, 0.04, m_cyan, segs=18)
+
+    # 5. Tall Slender Red-and-White Stepped Broadcast Antenna Mast (z = 15.8 .. 24.6m)
+    mast_tiers = [
+        (15.70, 17.25, 0.42, 0.34, m_red),
+        (17.25, 18.80, 0.34, 0.26, m_white),
+        (18.80, 20.30, 0.26, 0.19, m_red),
+        (20.30, 21.80, 0.19, 0.13, m_white),
+        (21.80, 23.25, 0.13, 0.075, m_red),
+        (23.25, 24.45, 0.075, 0.030, m_white),
+    ]
+    for ti, (z0, z1, r0, r1, tmat) in enumerate(mast_tiers):
+        zm = (z0 + z1) * 0.5
+        add_cyl(p, f"Mast_{ti}", (0, 0, zm), r0, r1, z1 - z0, tmat, segs=14)
+        # 4-sided UHF/VHF vertical dipole panel arrays on lower 3 mast tiers
+        if ti in (0, 1, 2):
+            rm = (r0 + r1) * 0.5 + 0.09
+            for di in range(4):
+                da = di * math.pi * 0.5
+                add_box(p, f"Dipole_{ti}_{di}", (math.cos(da) * rm, math.sin(da) * rm, zm), (0.07, 0.16, (z1 - z0) * 0.72), m_alum, rot=(0, 0, da))
+        # Cross-arm telemetry booms on tiers 2 & 3
+        if ti in (2, 3):
+            arm_l = 1.15 if ti == 2 else 0.82
+            for aa in (0.0, math.pi * 0.5):
+                add_box(p, f"Boom_{ti}_{aa:.1f}", (0, 0, z0 + 0.55), (arm_l, 0.06, 0.06), m_alum, rot=(0, 0, aa))
+
+    # Crisp small aviation red warning beacons
+    for bz, br in ((15.36, 0.07), (19.60, 0.07), (24.56, 0.09)):
+        add_sphere(p, f"Beacon_{bz}", (0, 0, bz), br, m_beacon, segs=8, rings=6)
+    export_single_mesh(p, "ostankino_tv_tower.glb")
 
 
 # ==============================================================================

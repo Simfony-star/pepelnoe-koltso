@@ -1084,7 +1084,6 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(7.4, 1.0, 7.4), Color("#ff8c42"))
 			"ostankino_tower":
 				art.place_glb("ostankino_tv_tower", Transform3D(Basis.IDENTITY, c))
-				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(9.6, 1.0, 8.0), Color("#5effa8"))
 			"ostankino_studio":
 				art.place_glb("ostankino_studio", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(9.6, 1.0, 7.2), Color("#5effa8"))
@@ -1104,13 +1103,19 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.place_glb("kremlin_ai_citadel", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(11.6, 1.0, 11.6), Color("#34f5d8"))
 
-	# Bonus biome atmosphere: floating SEELE cyber monoliths above Ostankino & Kremlin Finale
+	# Bonus biome atmosphere: floating SEELE cyber monoliths flanking Ostankino & Kremlin Finale (clear of tower silhouettes!)
 	if mid in ["ostankino", "kremlin_finale"]:
-		var mon_specs: Array = [
-			[Vector3(-12.0, 8.2, -6.0), 0.25],
-			[Vector3(14.0, 9.2, 4.0), -0.35],
-			[Vector3(4.0, 9.6, -14.0), 0.12]
-		]
+		var mon_specs: Array = (
+			[
+				[Vector3(-17.0, 7.8, -6.0), 0.25],
+				[Vector3(17.0, 8.4, 4.0), -0.35],
+				[Vector3(-15.0, 8.0, 10.0), 0.18]
+			] if mid == "ostankino" else [
+				[Vector3(-14.0, 8.2, -6.0), 0.25],
+				[Vector3(14.0, 9.2, 4.0), -0.35],
+				[Vector3(16.0, 9.0, -14.0), -0.18]
+			]
+		)
 		for ms: Array in mon_specs:
 			art.place_glb("ostankino_rkn_monolith", Transform3D(Basis(Vector3.UP, float(ms[1])), Vector3(ms[0])))
 

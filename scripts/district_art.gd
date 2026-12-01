@@ -192,7 +192,7 @@ class Pieces:
 						if smat.albedo_texture != null:
 							smat.roughness = clampf(smat.roughness, 0.26, 0.68)
 						elif smat.emission_enabled:
-							smat.emission_energy_multiplier = maxf(smat.emission_energy_multiplier, 1.55)
+							smat.emission_energy_multiplier = clampf(smat.emission_energy_multiplier, 0.15, 1.30)
 						else:
 							var c: Color = smat.albedo_color
 							if c.b > c.r * 1.15 and c.get_luminance() < 0.30:
