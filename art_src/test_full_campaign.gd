@@ -571,6 +571,17 @@ func _run_all() -> void:
 	var z3_c0: int = int(d_z3.economy.balances[0])
 	d_z3.advance_match(1.25)
 	assert(int(d_z3.economy.balances[0]) >= z3_c0 + 12, "Z3 captured Data Center must deliver +12 passive credits")
+	# Verify partial enemy capture on an owned Data Center rolls back both unattended and when defended
+	var mp0: Dictionary = d_z3.economy.metro_points[0]
+	mp0.owner = 0
+	mp0.capturing_team = 1
+	mp0.progress = 0.45
+	d_z3.economy.advance_metro_capture({}, 2.5)
+	assert(int(mp0.owner) == 0 and float(mp0.progress) <= 0.001 and int(mp0.capturing_team) == -1, "Unattended partial enemy capture on owned point must decay to 0 (p=%.2f ct=%d)" % [float(mp0.progress), int(mp0.capturing_team)])
+	mp0.capturing_team = 1
+	mp0.progress = 0.45
+	d_z3.economy.advance_metro_capture({0: {"team": 0, "pos": mp0.pos}}, 1.2)
+	assert(int(mp0.owner) == 0 and float(mp0.progress) <= 0.001 and int(mp0.capturing_team) == -1, "Friendly defender on owned point must actively roll back enemy capture progress (p=%.2f ct=%d)" % [float(mp0.progress), int(mp0.capturing_team)])
 	for _z3_i in 44:
 		d_z3.advance_match(0.5)
 	var z3_ai_bld := 0

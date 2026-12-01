@@ -472,19 +472,26 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 				if int(u.team) == 0: c0 += 1
 				else: c1 += 1
 		if c0 > 0 and c1 == 0:
-			if not metro_manual_hack_team0 and int(m.owner) != 0:
-				if int(m.capturing_team) != 0:
-					m.capturing_team = 0
-					m.progress = 0.0
-				m.progress = minf(1.0, float(m.progress) + dt / 5.5)
-				if float(m.progress) >= 1.0 - 0.0001:
-					var was_rival: bool = int(m.owner) == 1
-					m.owner = 0
-					m.progress = 1.0
-					metro_captured.emit(int(m.idx), 0, mpos)
-					_notify_team(0, cap_gain_txt)
-					if was_rival:
-						_notify_team(1, cap_lost_txt)
+			if not metro_manual_hack_team0:
+				if int(m.owner) != 0:
+					if int(m.capturing_team) != 0:
+						m.capturing_team = 0
+						m.progress = 0.0
+					m.progress = minf(1.0, float(m.progress) + dt / 5.5)
+					if float(m.progress) >= 1.0 - 0.0001:
+						var was_rival: bool = int(m.owner) == 1
+						m.owner = 0
+						m.progress = 0.0
+						m.capturing_team = -1
+						metro_captured.emit(int(m.idx), 0, mpos)
+						_notify_team(0, cap_gain_txt)
+						if was_rival:
+							_notify_team(1, cap_lost_txt)
+				elif float(m.progress) > 0.0 and int(m.capturing_team) != 0:
+					m.progress = maxf(0.0, float(m.progress) - dt * 0.45)
+					if float(m.progress) <= 0.001:
+						m.progress = 0.0
+						m.capturing_team = -1
 		elif c1 > 0 and c0 == 0:
 			if int(m.owner) != 1:
 				if int(m.capturing_team) != 1:
@@ -494,15 +501,23 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 				if float(m.progress) >= 1.0 - 0.0001:
 					var was_player: bool = int(m.owner) == 0
 					m.owner = 1
-					m.progress = 1.0
+					m.progress = 0.0
+					m.capturing_team = -1
 					metro_captured.emit(int(m.idx), 1, mpos)
 					_notify_team(1, cap_gain_txt)
 					if was_player:
 						_notify_team(0, cap_lost_txt)
-		elif c0 == 0 and c1 == 0 and int(m.owner) < 0 and not metro_manual_hack_team0:
-			m.progress = maxf(0.0, float(m.progress) - dt * 0.12)
-			if float(m.progress) <= 0.001:
-				m.capturing_team = -1
+			elif float(m.progress) > 0.0 and int(m.capturing_team) != 1 and not metro_manual_hack_team0:
+				m.progress = maxf(0.0, float(m.progress) - dt * 0.45)
+				if float(m.progress) <= 0.001:
+					m.progress = 0.0
+					m.capturing_team = -1
+		elif c0 == 0 and c1 == 0 and not metro_manual_hack_team0:
+			if float(m.progress) > 0.0 and int(m.capturing_team) != int(m.owner):
+				m.progress = maxf(0.0, float(m.progress) - dt * 0.22)
+				if float(m.progress) <= 0.001:
+					m.progress = 0.0
+					m.capturing_team = -1
 
 
 func complete_metro_hack(idx: int, team: int = 0) -> bool:
@@ -510,8 +525,8 @@ func complete_metro_hack(idx: int, team: int = 0) -> bool:
 		return false
 	var m: Dictionary = metro_points[idx]
 	m.owner = team
-	m.progress = 1.0
-	m.capturing_team = team
+	m.progress = 0.0
+	m.capturing_team = -1
 	metro_captured.emit(int(m.idx), team, Vector3(m.pos))
 	return true
 
