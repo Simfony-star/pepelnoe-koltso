@@ -756,6 +756,21 @@ static func _ruined_slab(a: Pieces, p: Vector3, foot: Vector2, style_seed: int) 
 	a.frame = Transform3D.IDENTITY
 
 
+static func place_metro_station_at(a: Pieces, station: Vector3, yaw: float = 0.0) -> void:
+	a.place_glb("moscow_metro", Transform3D(Basis(Vector3.UP, yaw), station + Vector3.UP * 0.09))
+	a.frame = Transform3D(Basis(Vector3.UP, yaw + 0.48), station + Vector3.UP * 0.74)
+	var stem := Color("#3d535a")
+	a.part("paint", Vector3(0, 1.65, 0), Vector3(0.085, 0.58, 0.09), stem)
+	var red := Color(1.0, 0.14, 0.20, 1.0)
+	var m := [Vector3(-0.57, 1.86, 0), Vector3(-0.35, 2.52, 0), Vector3(0, 2.04, 0), Vector3(0.35, 2.52, 0), Vector3(0.57, 1.86, 0)]
+	for i in range(1, m.size()):
+		a.beam(m[i - 1], m[i], 0.17, 0.13, red, "city_lamp")
+	for side: int in [-1, 1]:
+		a.part("city_lamp", Vector3(side * 0.55, 1.87, 0), Vector3(0.30, 0.13, 0.14), red)
+	a.frame = Transform3D.IDENTITY
+	a.part("lamp_pool", station + Vector3(0, 0.035, 0), Vector3(4.2, 0.02, 4.2), Color.WHITE)
+
+
 static func _metro(a: Pieces, grid: Node, idx: int) -> void:
 	var stop: Dictionary = grid.TRANSIT_STOPS[idx]
 	var station: Vector3 = grid.cell_center(stop.station)

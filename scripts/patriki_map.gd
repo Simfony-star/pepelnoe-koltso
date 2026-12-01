@@ -55,8 +55,8 @@ static func build_grid(grid: Node) -> void:
 	for plot: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, plot, TILE_RUBBLE)
 
-	# 4. Two Guarded Strategic 5G Towers
-	grid.metro_cells.assign([Vector2i(28, 15), Vector2i(35, 25)])
+	# 4. Two Guarded Strategic 5G Towers (cleanly on sidewalk/terrace pads, never on asphalt lanes!)
+	grid.metro_cells.assign([Vector2i(28, 15), Vector2i(38, 19)])
 	for mc: Vector2i in grid.metro_cells:
 		grid._tiles[mc.y * cells + mc.x] = TILE_RUBBLE
 		for dz in range(-1, 2):
@@ -64,8 +64,8 @@ static func build_grid(grid: Node) -> void:
 				if dx == 0 and dz == 0:
 					continue
 				var nc := mc + Vector2i(dx, dz)
-				if grid.is_inside(nc) and grid.kind_at(nc) != TILE_WATER and grid.kind_at(nc) != TILE_RUBBLE:
-					grid._tiles[nc.y * cells + nc.x] = TILE_ROAD
+				if grid.is_inside(nc) and grid.kind_at(nc) in [TILE_CRATER, TILE_LITHIUM]:
+					grid._tiles[nc.y * cells + nc.x] = TILE_ASH
 
 	# 5. Eight Balanced Lithium Battery Depots (placed well outside starting base across avenues)
 	var ores := [
@@ -194,6 +194,15 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		])
 		s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#989186"/>' % [
 			plot.position.x - 0.10, plot.position.y - 0.10, plot.size.x + 0.20, plot.size.y + 0.20
+		])
+
+	# Paved telecom pads under 5G towers
+	for mc: Vector2i in grid.metro_cells:
+		s.append('<rect x="%.2f" y="%.2f" width="2.30" height="2.30" rx="0.20" fill="#7d8084" stroke="#c8c2b6" stroke-width="0.10" opacity="0.92"/>' % [
+			float(mc.x) - 0.65, float(mc.y) - 0.65
+		])
+		s.append('<rect x="%.2f" y="%.2f" width="1.22" height="1.22" rx="0.10" fill="#3a3e44" fill-opacity="0.65"/>' % [
+			float(mc.x) - 0.11, float(mc.y) - 0.11
 		])
 
 	# Four main Patriki streets running edge-to-edge + NW base driveway

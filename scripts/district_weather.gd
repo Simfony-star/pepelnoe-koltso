@@ -136,6 +136,16 @@ static func plant(parent: Node3D, cracks: PackedVector3Array, roofs: PackedVecto
 					_add_grass.call(pos + Vector3(rng.randf_range(-0.62, 0.62), 0.03, rng.randf_range(-0.62, 0.62)), 0.72, 1.08)
 			if cell.distance_to(grid.SPAWN_CELLS[0]) < 4.0 or cell.distance_to(grid.SPAWN_CELLS[1]) < 4.0:
 				continue
+			var near_metro := false
+			for st_c: Vector2i in grid.metro_cells:
+				if cell.distance_to(st_c) < 2.6:
+					near_metro = true
+					break
+			if near_metro:
+				continue
+			var corner_roads := int(grid.kind_at(cell + Vector2i.LEFT) == grid.Tile.ROAD) + int(grid.kind_at(cell + Vector2i.RIGHT) == grid.Tile.ROAD) + int(grid.kind_at(cell + Vector2i.UP) == grid.Tile.ROAD) + int(grid.kind_at(cell + Vector2i.DOWN) == grid.Tile.ROAD)
+			if corner_roads >= 2:
+				continue
 			var avenue_tree := verge and (x + z) % 3 == 1 and rng.randf() < 0.28
 			if not park and not avenue_tree and roll > 0.012:
 				continue

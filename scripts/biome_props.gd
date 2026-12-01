@@ -77,7 +77,7 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 					_add_bus_stop_and_scooters(art, pos, face_road_yaw)
 					used[c] = true
 					stop_cnt += 1
-				elif car_cnt < (3 if is_highway else 10) and h % 31 == 7:
+				elif car_cnt < (3 if is_highway else 10) and not grid.is_park(c) and h % 31 == 7:
 					# Parked yellow Moscow taxi (city) or civilian service car (highway shoulders)
 					_add_parked_car(art, pos, road_yaw, (not is_highway) and (h % 2 == 0))
 					used[c] = true
@@ -105,9 +105,9 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 	for m_i in grid.metro_cells.size():
 		var mc: Vector2i = grid.metro_cells[m_i]
 		var mp: Vector3 = grid.cell_center(mc)
-		# Flagpole next to capture node
-		art.box(mp + Vector3(1.15, 1.55, -1.15), Vector3(0.08, 3.1, 0.08), Color("#7d8792"))
-		art.part("city_lamp", mp + Vector3(1.52, 2.75, -1.15), Vector3(0.72, 0.44, 0.05), Color("#4fe8ff") if m_i % 2 == 0 else Color("#ffd27d"))
+		# Flagpole on outer plaza corner next to capture station
+		art.box(mp + Vector3(1.38, 1.55, -1.38), Vector3(0.08, 3.1, 0.08), Color("#7d8792"))
+		art.part("city_lamp", mp + Vector3(1.75, 2.75, -1.38), Vector3(0.72, 0.44, 0.05), Color("#4fe8ff") if m_i % 2 == 0 else Color("#ffd27d"))
 		# Sandbag arcs, FBS concrete blocks & field generator/cable spool on adjacent walkable spots
 		for off: Vector2i in [Vector2i(-2, 1), Vector2i(2, -1)]:
 			var sc := mc + off

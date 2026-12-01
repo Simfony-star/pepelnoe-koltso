@@ -73,6 +73,17 @@ func _run() -> void:
 				var mdist: float = Vector2(grid.metro_cells[ma]).distance_to(Vector2(grid.metro_cells[mb]))
 				_check(mdist >= 10.0, "%s (%s): capture points %d (%s) and %d (%s) too close (%.1f cells)" % [label, map_id, ma, str(grid.metro_cells[ma]), mb, str(grid.metro_cells[mb]), mdist])
 
+		# 1c. Verify surface capture points NEVER sit in the middle of a car road lane
+		if not grid.is_underground and map_id != "center":
+			for ma in grid.metro_cells.size():
+				var mc: Vector2i = grid.metro_cells[ma]
+				var is_ped_center := (map_id == "moscow_city" and mc == Vector2i(24, 16)) or (map_id == "kremlin_finale" and mc == Vector2i(24, 28))
+				if is_ped_center:
+					continue
+				var road_lr := int(grid.kind_at(mc + Vector2i.LEFT)) == int(grid.Tile.ROAD) and int(grid.kind_at(mc + Vector2i.RIGHT)) == int(grid.Tile.ROAD)
+				var road_ud := int(grid.kind_at(mc + Vector2i.UP)) == int(grid.Tile.ROAD) and int(grid.kind_at(mc + Vector2i.DOWN)) == int(grid.Tile.ROAD)
+				_check(not road_lr and not road_ud, "%s (%s): capture point %d at %s sits in the middle of a car road!" % [label, map_id, ma, str(mc)])
+
 		# 2. Verify biome satire signboards NEVER sit on TILE_ROAD or TILE_WATER
 		if map_id in grid.BIOME_MAPS:
 			var humor := inst.get_node_or_null("Scenery/MoscowHumorProps")

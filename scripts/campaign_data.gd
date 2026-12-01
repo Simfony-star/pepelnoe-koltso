@@ -128,13 +128,13 @@ const MISSIONS: Array[Dictionary] = [
 		"landmarks": "Пруд, павильон с 5G-вышкой, коммунальные баррикады и веранды Бронной",
 		"gags": "«МАТЧА 980 руб. / СЪЁМНАЯ КОЙКА 45 000 руб.», золотые столбики парковки",
 		"jammers": [
-			{"cell": Vector2i(23, 11), "guards": [["survivor", Vector2i(22, 13)], ["survivor", Vector2i(25, 12)]]},
-			{"cell": Vector2i(17, 33), "guards": [["survivor", Vector2i(16, 34)], ["survivor", Vector2i(19, 34)], ["survivor", Vector2i(17, 32)]]},
+			{"cell": Vector2i(24, 8), "guards": [["survivor", Vector2i(23, 10)], ["survivor", Vector2i(26, 10)]]},
+			{"cell": Vector2i(18, 37), "guards": [["survivor", Vector2i(17, 36)], ["survivor", Vector2i(20, 36)], ["survivor", Vector2i(19, 39)]]},
 			{"cell": Vector2i(39, 38), "guards": [["survivor", Vector2i(38, 37)], ["survivor", Vector2i(41, 38)], ["survivor", Vector2i(39, 40)]]}
 		],
 		"tower_guards": [
 			[["survivor", Vector2i(26, 15)], ["survivor", Vector2i(30, 15)]],
-			[["survivor", Vector2i(34, 24)], ["survivor", Vector2i(36, 24)]]
+			[["survivor", Vector2i(37, 19)], ["survivor", Vector2i(38, 21)]]
 		],
 		"objectives": [
 			["jammers", "Осн.: Уничтожить глушилки связи (0/3)", true],
@@ -1047,7 +1047,7 @@ const MISSIONS: Array[Dictionary] = [
 		"gags": "Граффити «ЦОЙ ЖИВ, А НЕРВЫ НЕТ», термос как символ стабильности",
 		"jammers": [
 			{"cell": Vector2i(20, 22), "guards": [["scout", Vector2i(19, 20)], ["scout", Vector2i(22, 24)]]},
-			{"cell": Vector2i(13, 32), "guards": [["scout", Vector2i(12, 31)], ["scout", Vector2i(15, 33)], ["scout", Vector2i(13, 35)]]},
+			{"cell": Vector2i(15, 35), "guards": [["scout", Vector2i(14, 34)], ["scout", Vector2i(17, 34)], ["scout", Vector2i(15, 37)]]},
 			{"cell": Vector2i(39, 38), "guards": [["scout", Vector2i(38, 37)], ["scout", Vector2i(41, 38)], ["scout", Vector2i(39, 41)]]}
 		],
 		"tower_guards": [

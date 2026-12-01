@@ -91,7 +91,7 @@ static func build_grid(grid: Node, map_id: String) -> void:
 	# Keep NW Player Base (0..10, 0..10) & SE Enemy AI Base (34..47, 34..47) clear and walkable!
 	_clear_base_zones(grid)
 
-	# 3 Capture Nodes + walkable 3x3 aprons
+	# 3 Capture Nodes + walkable 3x3 plazas (keep sidewalks as TILE_ASH, never overwrite with car road!)
 	for mc: Vector2i in grid.metro_cells:
 		grid._tiles[mc.y * cells + mc.x] = TILE_RUBBLE
 		for dz in range(-1, 2):
@@ -99,8 +99,8 @@ static func build_grid(grid: Node, map_id: String) -> void:
 				if dx == 0 and dz == 0:
 					continue
 				var nc := mc + Vector2i(dx, dz)
-				if grid.is_inside(nc) and grid.kind_at(nc) != TILE_WATER and grid.kind_at(nc) != TILE_RUBBLE:
-					grid._tiles[nc.y * cells + nc.x] = TILE_ROAD
+				if grid.is_inside(nc) and grid.kind_at(nc) in [TILE_CRATER, TILE_LITHIUM]:
+					grid._tiles[nc.y * cells + nc.x] = TILE_ASH
 
 	# 8 Balanced Lithium Deposits (omitted on moscow_city where Data Centers drive economy)
 	if map_id == "kremlin_finale":
@@ -209,17 +209,17 @@ static func _build_arbat(grid: Node) -> void:
 	_fill_rect(grid, Rect2i(21, 15, 4, 16), TILE_ROAD)
 
 	grid.landmark_plots = {
-		"mid_tower": Rect2i(25, 13, 3, 3),
+		"mid_tower": Rect2i(26, 15, 3, 3),
 		"arbat_stage": Rect2i(18, 22, 2, 2)
 	}
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(23, 21), Vector2i(33, 31)])
+	grid.metro_cells.assign([Vector2i(16, 10), Vector2i(26, 19), Vector2i(35, 29)])
 	grid.corridor_waypoints.assign([Vector2i(13, 22), Vector2i(23, 23), Vector2i(32, 22)])
 	grid.crate_spots.assign([Vector2i(19, 17), Vector2i(26, 28), Vector2i(16, 29), Vector2i(27, 18), Vector2i(11, 27), Vector2i(36, 19)])
 	_place_ruin_blocks(grid, [
-		Rect2i(16, 16, 2, 2), Rect2i(28, 17, 2, 2), Rect2i(17, 27, 2, 2), Rect2i(27, 27, 2, 2),
+		Rect2i(16, 16, 2, 2), Rect2i(29, 17, 2, 2), Rect2i(17, 27, 2, 2), Rect2i(27, 27, 2, 2),
 		Rect2i(16, 5, 3, 2), Rect2i(24, 5, 3, 2), Rect2i(5, 18, 3, 3), Rect2i(5, 25, 3, 3),
 		Rect2i(36, 16, 3, 3), Rect2i(37, 23, 3, 3), Rect2i(17, 36, 3, 3), Rect2i(25, 36, 3, 3)
 	])
@@ -255,7 +255,7 @@ static func _build_moscow_city(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(12, 8), Vector2i(24, 16), Vector2i(35, 30)])
+	grid.metro_cells.assign([Vector2i(15, 8), Vector2i(24, 16), Vector2i(37, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 27), Vector2i(24, 27), Vector2i(35, 27)])
 	grid.crate_spots.assign([Vector2i(18, 20), Vector2i(30, 20), Vector2i(18, 27), Vector2i(30, 27), Vector2i(7, 27), Vector2i(40, 18)])
 	_place_ruin_blocks(grid, [
@@ -290,7 +290,7 @@ static func _build_zil_factory(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(24, 22), Vector2i(33, 29)])
+	grid.metro_cells.assign([Vector2i(15, 10), Vector2i(21, 22), Vector2i(36, 28)])
 	grid.corridor_waypoints.assign([Vector2i(12, 22), Vector2i(24, 21), Vector2i(34, 22)])
 	grid.crate_spots.assign([Vector2i(21, 16), Vector2i(26, 27), Vector2i(15, 15), Vector2i(27, 26), Vector2i(8, 25), Vector2i(36, 17)])
 	_place_ruin_blocks(grid, [
@@ -329,7 +329,7 @@ static func _build_mkad_highway(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(14, 13), Vector2i(22, 22), Vector2i(31, 31)])
+	grid.metro_cells.assign([Vector2i(12, 13), Vector2i(22, 22), Vector2i(34, 31)])
 	grid.corridor_waypoints.assign([Vector2i(15, 21), Vector2i(22, 22), Vector2i(31, 21)])
 	grid.crate_spots.assign([Vector2i(21, 11), Vector2i(8, 17), Vector2i(22, 29), Vector2i(15, 32), Vector2i(8, 27), Vector2i(38, 27)])
 	_place_ruin_blocks(grid, [
@@ -364,7 +364,7 @@ static func _build_vdnh_park(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(21, 23), Vector2i(33, 30)])
+	grid.metro_cells.assign([Vector2i(15, 9), Vector2i(19, 20), Vector2i(36, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 23), Vector2i(24, 19), Vector2i(35, 23)])
 	grid.crate_spots.assign([Vector2i(20, 17), Vector2i(26, 28), Vector2i(18, 28), Vector2i(28, 17), Vector2i(8, 21), Vector2i(36, 24)])
 	_place_ruin_blocks(grid, [
@@ -391,7 +391,7 @@ static func _build_ostankino(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(14, 10), Vector2i(14, 29), Vector2i(35, 29)])
+	grid.metro_cells.assign([Vector2i(15, 10), Vector2i(15, 29), Vector2i(36, 29)])
 	grid.corridor_waypoints.assign([Vector2i(12, 27), Vector2i(23, 27), Vector2i(33, 27)])
 	grid.crate_spots.assign([Vector2i(18, 16), Vector2i(29, 16), Vector2i(21, 28), Vector2i(30, 28), Vector2i(8, 22), Vector2i(39, 22)])
 	_place_ruin_blocks(grid, [
@@ -418,7 +418,7 @@ static func _build_msu_hills(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(24, 25), Vector2i(33, 30)])
+	grid.metro_cells.assign([Vector2i(15, 9), Vector2i(27, 21), Vector2i(36, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 24), Vector2i(24, 24), Vector2i(35, 24)])
 	grid.crate_spots.assign([Vector2i(19, 18), Vector2i(29, 18), Vector2i(21, 28), Vector2i(31, 28), Vector2i(8, 21), Vector2i(39, 21)])
 	_place_ruin_blocks(grid, [
@@ -452,7 +452,7 @@ static func _build_kremlin_finale(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(11, 28), Vector2i(24, 28), Vector2i(37, 28)])
+	grid.metro_cells.assign([Vector2i(12, 28), Vector2i(24, 28), Vector2i(35, 28)])
 	grid.corridor_waypoints.assign([Vector2i(10, 22), Vector2i(24, 22), Vector2i(38, 22)])
 	grid.crate_spots.assign([Vector2i(16, 25), Vector2i(31, 25), Vector2i(16, 32), Vector2i(31, 32), Vector2i(4, 26), Vector2i(43, 26)])
 	_place_ruin_blocks(grid, [
@@ -460,6 +460,24 @@ static func _build_kremlin_finale(grid: Node) -> void:
 		Rect2i(1, 22, 3, 3), Rect2i(44, 22, 3, 3),
 		Rect2i(19, 40, 3, 3), Rect2i(26, 40, 3, 3)
 	])
+
+
+static func _is_pedestrian_plaza(mid: String, x: int, z: int) -> bool:
+	var c := Vector2i(x, z)
+	match mid:
+		"arbat":
+			return Rect2i(16, 20, 14, 6).has_point(c) or Rect2i(21, 15, 4, 16).has_point(c)
+		"moscow_city":
+			return Rect2i(19, 13, 11, 6).has_point(c)
+		"vdnh_park":
+			return Rect2i(17, 21, 14, 5).has_point(c) or Rect2i(22, 14, 4, 18).has_point(c)
+		"ostankino":
+			return Rect2i(23, 17, 2, 14).has_point(c)
+		"msu_hills":
+			return Rect2i(16, 22, 16, 4).has_point(c) or Rect2i(22, 14, 4, 18).has_point(c)
+		"kremlin_finale":
+			return Rect2i(16, 24, 16, 8).has_point(c) or Rect2i(17, 5, 14, 4).has_point(c)
+	return false
 
 
 static func _build_atlas(grid: Node) -> ImageTexture:
@@ -484,10 +502,10 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		for x in grid.CELLS:
 			if grid.kind_at(Vector2i(x, z)) == TILE_ROAD:
 				s.append('<rect x="%.2f" y="%.2f" width="1.02" height="1.02" fill="%s"/>' % [float(x) - 0.01, float(z) - 0.01, pal.road])
-	# Crisp dashed lane lines, crosswalk zebras, stop-lines & bus-lane 'A' markings
+	# Crisp dashed lane lines, crosswalk zebras, stop-lines & bus-lane 'A' markings (car avenues only, never pedestrian plazas!)
 	for z in range(2, grid.CELLS - 2):
 		for x in range(2, grid.CELLS - 2):
-			if grid.kind_at(Vector2i(x, z)) != TILE_ROAD:
+			if grid.kind_at(Vector2i(x, z)) != TILE_ROAD or _is_pedestrian_plaza(mid, x, z):
 				continue
 			var l_r: bool = int(grid.kind_at(Vector2i(x - 1, z))) == TILE_ROAD
 			var r_r: bool = int(grid.kind_at(Vector2i(x + 1, z))) == TILE_ROAD
@@ -514,7 +532,8 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 
 	# Biome floor details
 	if mid == "arbat":
-		# Warm historic Old Arbat terracotta cobblestone pedestrian promenade + stage medallion
+		# Warm historic Old Arbat terracotta cobblestone pedestrian promenade + cross-walkway + stage medallion
+		s.append('<rect x="21" y="15" width="4" height="16" fill="#856350"/>')
 		s.append('<rect x="16" y="20" width="14" height="6" fill="#8f6a56"/>')
 		s.append('<rect x="16.25" y="20.25" width="13.5" height="5.5" fill="none" stroke="#d6c3ab" stroke-width="0.16" opacity="0.78"/>')
 		s.append('<circle cx="21.5" cy="23.0" r="1.85" fill="#7a5846" stroke="#e8b86d" stroke-width="0.12" opacity="0.82"/>')
@@ -595,6 +614,15 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 			for j in 9:
 				s.append('<rect x="%.2f" y="%.1f" width="0.03" height="9" fill="#6b6e70"/>' % [depot.x + j, depot.y])
 				s.append('<rect x="%.1f" y="%.2f" width="9" height="0.03" fill="#6b6e70"/>' % [depot.x, depot.y + j])
+
+	# Architectural paved granite/concrete station forecourts under every capture point
+	for mc: Vector2i in grid.metro_cells:
+		s.append('<rect x="%.2f" y="%.2f" width="2.50" height="2.50" rx="0.22" fill="#6b7078" stroke="#b6bcc4" stroke-width="0.10" opacity="0.90"/>' % [
+			float(mc.x) - 0.75, float(mc.y) - 0.75
+		])
+		s.append('<rect x="%.2f" y="%.2f" width="1.26" height="1.26" rx="0.10" fill="#2c3038" fill-opacity="0.62"/>' % [
+			float(mc.x) - 0.13, float(mc.y) - 0.13
+		])
 
 	# AO under landmarks & ruins
 	for plot: Rect2i in grid.landmark_plots.values():
@@ -880,7 +908,17 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			art.part("lamp_pool", kr_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.8, 1.0, 4.8), Color("#ffcf66"))
 	else:
 		for i in grid.metro_cells.size():
-			DistrictArt._metro(art, grid, i)
+			var mc: Vector2i = grid.metro_cells[i]
+			var yaw := 0.0
+			if grid.is_inside(mc + Vector2i(0, 2)) and grid.kind_at(mc + Vector2i(0, 2)) == TILE_ROAD:
+				yaw = 0.0
+			elif grid.is_inside(mc + Vector2i(0, -2)) and grid.kind_at(mc + Vector2i(0, -2)) == TILE_ROAD:
+				yaw = PI
+			elif grid.is_inside(mc + Vector2i(-2, 0)) and grid.kind_at(mc + Vector2i(-2, 0)) == TILE_ROAD:
+				yaw = -PI * 0.5
+			elif grid.is_inside(mc + Vector2i(2, 0)) and grid.kind_at(mc + Vector2i(2, 0)) == TILE_ROAD:
+				yaw = PI * 0.5
+			DistrictArt.place_metro_station_at(art, grid.cell_center(mc), yaw)
 
 	# Lithium & ground props
 	for z: int in grid.CELLS:
