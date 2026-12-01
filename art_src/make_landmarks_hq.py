@@ -900,22 +900,63 @@ def build_ostankino_relay():
 # 15. OSTANKINO RKN MONOLITH (<= 2.1 x 0.8 x 4.7m) & HQ OSTANKINO TV TOWER
 # ==============================================================================
 def build_ostankino_monolith():
+    """Sculpted SEELE/RKN levitating cyber-obelisk (<= 2.2 x 0.9 x 5.4m):
+    - Tapered beveled obsidian-titanium monolith with pyramidal apex & glowing crystal tip
+    - Anti-gravity bottom thruster cone + concentric glowing cyan emitter ring & core orb
+    - Continuous vertical neon crimson-magenta edge channels & side armor status ticks
+    - Dual-sided sculpted RKN Diamond Cyber-Eye / Lock sigil + telemetry cipher bars
+    """
     clear_scene()
     p = []
-    m_obs = make_mat("MonObs", "#10141c", 0.65, 0.24)
-    m_frame = make_mat("MonFrm", "#262e3a", 0.78, 0.30)
-    m_red = make_mat("MonRed", "#d9164c", 0.10, 0.22, "#e81a54", 1.25)
-    m_em = make_mat("MonEm", "#2ad894", 0.10, 0.22, "#34e2a0", 1.15)
+    m_obs = make_mat("MonObs", "#121824", 0.72, 0.20)
+    m_frame = make_mat("MonFrm", "#2d3848", 0.82, 0.26)
+    m_red = make_mat("MonRed", "#ff2468", 0.10, 0.16, "#ff2468", 2.55)
+    m_em = make_mat("MonEm", "#34ffd2", 0.10, 0.16, "#34ffd2", 2.65)
 
-    add_box(p, "Slab", (0, 0, 2.35), (1.92, 0.52, 4.55), m_obs, bevel=0.06, segs=2)
+    # 1. Bottom Anti-Gravity Repulsor Nozzle (z = 0.0 .. 0.60m)
+    add_sphere(p, "LevOrb", (0, 0, 0.14), 0.22, m_em, segs=12, rings=8)
+    add_cyl(p, "LevNozzle", (0, 0, 0.30), 0.50, 0.16, 0.36, m_frame, segs=12, smooth=False)
+    add_cyl(p, "LevRing", (0, 0, 0.48), 0.56, 0.56, 0.10, m_em, segs=16)
+
+    # 2. Main Sculpted Obsidian Obelisk + Chamfered Pyramidal Apex (z = 0.55 .. 5.36m)
+    add_box(p, "Slab", (0, 0, 2.65), (1.88, 0.54, 4.20), m_obs, bevel=0.08, segs=2)
+    add_box(p, "CrownCollar", (0, 0, 4.78), (1.68, 0.48, 0.14), m_frame, bevel=0.02)
+    add_cyl(p, "Apex", (0, 0, 5.02), 0.32, 0.92, 0.44, m_obs, segs=4, rot=(0, 0, math.pi * 0.25), smooth=False)
+    add_cyl(p, "ApexGem", (0, 0, 5.32), 0.04, 0.24, 0.24, m_red, segs=4, rot=(0, 0, math.pi * 0.25), smooth=False)
+
+    # 3. Side Armor Clamps + Continuous Vertical Neon Edge Channels + Side Status Ticks
     for sx in (-0.98, 0.98):
-        add_box(p, f"Clamp_{sx}", (sx, 0, 2.35), (0.10, 0.60, 4.25), m_frame, bevel=0.02)
-    for sy in (-0.27, 0.27):
-        add_box(p, f"RuneTop_{sy}", (0, sy, 3.65), (1.35, 0.06, 0.12), m_red)
-        add_box(p, f"RuneMid_{sy}", (0, sy, 2.35), (0.76, 0.06, 1.50), m_frame)
-        add_box(p, f"RuneCore_{sy}", (0, sy + (0.03 if sy > 0 else -0.03), 2.35), (0.34, 0.05, 1.05), m_em)
-        add_box(p, f"RuneBot_{sy}", (0, sy, 1.05), (1.35, 0.06, 0.12), m_red)
-    add_cyl(p, "LevCore", (0, 0, 0.10), 0.40, 0.20, 0.20, m_em, segs=8)
+        add_box(p, f"Clamp_{sx}", (sx, 0, 2.65), (0.12, 0.62, 3.96), m_frame, bevel=0.02)
+        add_box(p, f"EdgeGlow_{sx}", (sx + (0.04 if sx > 0 else -0.04), 0, 2.65), (0.05, 0.66, 3.68), m_red)
+        for ti in range(5):
+            tz = 1.25 + ti * 0.70
+            add_box(p, f"SideTick_{sx}_{ti}", (sx + (0.07 if sx > 0 else -0.07), 0, tz), (0.04, 0.32, 0.10), m_em)
+
+    # 4. Dual-Sided Sculpted SEELE / RKN Cyber-Eye & Holographic Circuit Frame
+    for sy in (-0.28, 0.28):
+        sgn = 1.0 if sy > 0 else -1.0
+        # Outer crimson neon perimeter frame
+        add_box(p, f"FrmTop_{sy}", (0, sy, 4.28), (1.46, 0.06, 0.12), m_red)
+        add_box(p, f"FrmBot_{sy}", (0, sy, 1.02), (1.46, 0.06, 0.12), m_red)
+        for fx in (-0.69, 0.69):
+            add_box(p, f"FrmSide_{sy}_{fx}", (fx, sy, 2.65), (0.09, 0.06, 3.36), m_red)
+        # Central glowing cyan Diamond Eye / Lock Sigil at z = 2.75
+        d_z = 2.75
+        d_r = 0.56
+        pts = [(0, sy + sgn * 0.02, d_z + d_r), (d_r, sy + sgn * 0.02, d_z),
+               (0, sy + sgn * 0.02, d_z - d_r), (-d_r, sy + sgn * 0.02, d_z)]
+        for ei in range(4):
+            add_beam(p, f"Diam_{sy}_{ei}", pts[ei], pts[(ei + 1) % 4], 0.075, 0.065, m_em)
+        add_cyl(p, f"Iris_{sy}", (0, sy + sgn * 0.02, d_z), 0.30, 0.30, 0.07, m_em, segs=16, rot=(math.pi * 0.5, 0, 0))
+        add_cyl(p, f"PupilBg_{sy}", (0, sy + sgn * 0.035, d_z), 0.19, 0.19, 0.07, m_obs, segs=14, rot=(math.pi * 0.5, 0, 0))
+        add_box(p, f"PupilSlit_{sy}", (0, sy + sgn * 0.055, d_z), (0.07, 0.06, 0.30), m_red)
+        # Upper telemetry header bars
+        for bi, (bz, bw) in enumerate(((3.94, 1.06), (3.76, 0.72), (3.60, 0.94))):
+            add_box(p, f"HdrBar_{sy}_{bi}", (0, sy + sgn * 0.02, bz), (bw, 0.05, 0.07), m_em)
+        # Lower cipher / equalizer ticks
+        for qi, (qx, qh, qm) in enumerate(((-0.42, 0.36, m_em), (-0.14, 0.54, m_red), (0.14, 0.44, m_em), (0.42, 0.32, m_red))):
+            add_box(p, f"EqBar_{sy}_{qi}", (qx, sy + sgn * 0.02, 1.56), (0.14, 0.05, qh), qm)
+
     export_single_mesh(p, "ostankino_rkn_monolith.glb")
 
 

@@ -192,7 +192,8 @@ class Pieces:
 						if smat.albedo_texture != null:
 							smat.roughness = clampf(smat.roughness, 0.26, 0.68)
 						elif smat.emission_enabled:
-							smat.emission_energy_multiplier = clampf(smat.emission_energy_multiplier, 0.15, 1.30)
+							var max_em := 2.65 if glb_name == "ostankino_rkn_monolith" else 1.30
+							smat.emission_energy_multiplier = clampf(smat.emission_energy_multiplier, 0.15, max_em)
 						else:
 							var c: Color = smat.albedo_color
 							if c.b > c.r * 1.15 and c.get_luminance() < 0.30:
@@ -210,6 +211,7 @@ class Pieces:
 				var node := MultiMeshInstance3D.new()
 				node.name = "District_" + glb_name
 				node.multimesh = multi
+				node.set_meta("local_xf", local_xf)
 				parent.add_child(node)
 			inst.free()
 

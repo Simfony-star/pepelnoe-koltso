@@ -894,6 +894,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	preload("res://scripts/biome_props.gd").populate(art, parent, grid, mid)
 	DistrictArt._periphery(art, grid, half)
 	art.bake(parent)
+	_spawn_monolith_fx(parent, mid)
 	Weather.plant(parent, art.weeds, art.roof_sites, grid)
 	_spawn_biome_signs(parent, grid, mid)
 	preload("res://scripts/street_decals.gd").populate(parent, grid, "biome")
@@ -1103,21 +1104,172 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.place_glb("kremlin_ai_citadel", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(11.6, 1.0, 11.6), Color("#34f5d8"))
 
-	# Bonus biome atmosphere: floating SEELE cyber monoliths flanking Ostankino & Kremlin Finale (clear of tower silhouettes!)
-	if mid in ["ostankino", "kremlin_finale"]:
-		var mon_specs: Array = (
-			[
-				[Vector3(-17.0, 7.8, -6.0), 0.25],
-				[Vector3(17.0, 8.4, 4.0), -0.35],
-				[Vector3(-15.0, 8.0, 10.0), 0.18]
-			] if mid == "ostankino" else [
-				[Vector3(-14.0, 8.2, -6.0), 0.25],
-				[Vector3(14.0, 9.2, 4.0), -0.35],
-				[Vector3(16.0, 9.0, -14.0), -0.18]
-			]
-		)
-		for ms: Array in mon_specs:
-			art.place_glb("ostankino_rkn_monolith", Transform3D(Basis(Vector3.UP, float(ms[1])), Vector3(ms[0])))
+	# Bonus biome atmosphere: floating SEELE/RKN cyber monoliths over open park plazas (clear of tower silhouettes & swans!)
+	for ms: Array in _monolith_specs(mid):
+		art.place_glb("ostankino_rkn_monolith", Transform3D(Basis(Vector3.UP, float(ms[1])), Vector3(ms[0])))
+
+
+static func _monolith_specs(mid: String) -> Array:
+	if mid == "ostankino":
+		return [
+			[Vector3(-13.0, 5.2, -14.0), 0.32],
+			[Vector3(12.0, 5.6, -13.0), -0.38],
+			[Vector3(-6.0, 5.2, 5.0), 0.22]
+		]
+	if mid == "kremlin_finale":
+		return [
+			[Vector3(-15.0, 5.4, 6.0), 0.28],
+			[Vector3(15.0, 5.6, 6.0), -0.32],
+			[Vector3(-14.0, 5.6, -26.0), 0.20]
+		]
+	return []
+
+
+static func _spawn_monolith_fx(parent: Node3D, mid: String) -> void:
+	var specs := _monolith_specs(mid)
+	if specs.is_empty():
+		return
+	var mmi := parent.get_node_or_null("District_ostankino_rkn_monolith") as MultiMeshInstance3D
+	if mmi == null or mmi.multimesh == null or mmi.multimesh.instance_count <= 0:
+		return
+
+	var base_positions: Array[Vector3] = []
+	var base_yaws: PackedFloat32Array = PackedFloat32Array()
+	for ms: Array in specs:
+		base_positions.append(Vector3(ms[0]))
+		base_yaws.append(float(ms[1]))
+
+	var local_xf: Transform3D = mmi.get_meta("local_xf", Transform3D.IDENTITY)
+
+	var em_mats: Array[StandardMaterial3D] = []
+	if mmi.multimesh.mesh != null:
+		for si in mmi.multimesh.mesh.get_surface_count():
+			var sm := mmi.multimesh.mesh.surface_get_material(si) as StandardMaterial3D
+			if sm != null and sm.emission_enabled:
+				em_mats.append(sm)
+
+	# 1. Counter-rotating glowing cyber halo ring materials (unshaded additive — zero WebGL2 light cost)
+	var ring_sh := Shader.new()
+	ring_sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+uniform vec3 ring_color = vec3(0.22, 1.0, 0.84);
+uniform float intensity = 1.15;
+void fragment() {
+	float pulse = 0.78 + 0.22 * sin(TIME * 3.2 + UV.x * 18.8495);
+	ALBEDO = ring_color * intensity * pulse;
+	ALPHA = 0.72 * pulse;
+}
+"""
+	var ring_mag_mat := ShaderMaterial.new()
+	ring_mag_mat.shader = ring_sh
+	ring_mag_mat.set_shader_parameter("ring_color", Vector3(1.0, 0.16, 0.46))
+	ring_mag_mat.set_shader_parameter("intensity", 1.10)
+	var ring_cyan_mat := ShaderMaterial.new()
+	ring_cyan_mat.shader = ring_sh
+	ring_cyan_mat.set_shader_parameter("ring_color", Vector3(0.20, 1.0, 0.84))
+	ring_cyan_mat.set_shader_parameter("intensity", 1.20)
+
+	var torus_up := TorusMesh.new()
+	torus_up.inner_radius = 1.24
+	torus_up.outer_radius = 1.38
+	torus_up.rings = 24
+	torus_up.ring_segments = 8
+	var torus_lo := TorusMesh.new()
+	torus_lo.inner_radius = 0.72
+	torus_lo.outer_radius = 0.84
+	torus_lo.rings = 20
+	torus_lo.ring_segments = 8
+
+	# 2. Shimmering downward anti-gravity repulsor beam cone
+	var beam_sh := Shader.new()
+	beam_sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+void fragment() {
+	float edge = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 1.35);
+	float v_fade = smoothstep(0.0, 0.18, UV.y) * smoothstep(1.0, 0.08, UV.y);
+	float wave = 0.62 + 0.38 * sin(UV.y * 22.0 - TIME * 5.2);
+	ALBEDO = mix(vec3(0.20, 1.0, 0.84), vec3(1.0, 0.18, 0.48), UV.y * 0.45);
+	ALPHA = edge * v_fade * wave * 0.44;
+}
+"""
+	var beam_mat := ShaderMaterial.new()
+	beam_mat.shader = beam_sh
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 0.48
+	beam_mesh.bottom_radius = 1.48
+	beam_mesh.height = 5.0
+	beam_mesh.radial_segments = 16
+	beam_mesh.cap_top = false
+	beam_mesh.cap_bottom = false
+
+	# 3. Concentric holographic ground anchor ring directly below each hovering monolith
+	var grd_sh := Shader.new()
+	grd_sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+void fragment() {
+	float r = length(UV - vec2(0.5)) * 2.0;
+	float rings = smoothstep(0.08, 0.0, abs(fract(r * 3.0 - TIME * 0.75) - 0.5)) * smoothstep(1.0, 0.20, r);
+	float core = pow(clamp(1.0 - r, 0.0, 1.0), 2.0) * 0.48;
+	ALBEDO = mix(vec3(0.20, 1.0, 0.84), vec3(1.0, 0.18, 0.48), smoothstep(0.28, 0.86, r));
+	ALPHA = (rings * 0.62 + core) * smoothstep(1.0, 0.82, r);
+}
+"""
+	var grd_mat := ShaderMaterial.new()
+	grd_mat.shader = grd_sh
+	var grd_mesh := PlaneMesh.new()
+	grd_mesh.size = Vector2(4.6, 4.6)
+
+	var holder: Node3D = preload("res://scripts/rkn_monolith_fx.gd").new()
+	holder.name = "RknMonolithFX"
+	var followers: Array[Node3D] = []
+	var upper_rings: Array[Node3D] = []
+	var lower_rings: Array[Node3D] = []
+	var grounds: Array[Node3D] = []
+
+	for i in specs.size():
+		var bp: Vector3 = base_positions[i]
+		var flw := Node3D.new()
+		flw.name = "MonolithFollower_%d" % i
+		flw.transform = Transform3D(Basis(Vector3.UP, base_yaws[i]), bp)
+
+		var ru := MeshInstance3D.new()
+		ru.mesh = torus_up
+		ru.material_override = ring_mag_mat
+		ru.position = Vector3(0.0, 2.70, 0.0)
+		ru.rotation.x = 0.42
+		ru.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flw.add_child(ru)
+
+		var rl := MeshInstance3D.new()
+		rl.mesh = torus_lo
+		rl.material_override = ring_cyan_mat
+		rl.position = Vector3(0.0, 0.30, 0.0)
+		rl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flw.add_child(rl)
+
+		var bm := MeshInstance3D.new()
+		bm.mesh = beam_mesh
+		bm.material_override = beam_mat
+		bm.position = Vector3(0.0, -2.35, 0.0)
+		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		flw.add_child(bm)
+
+		holder.add_child(flw)
+		followers.append(flw)
+		upper_rings.append(ru)
+		lower_rings.append(rl)
+
+		var grd := MeshInstance3D.new()
+		grd.name = "MonolithGround_%d" % i
+		grd.mesh = grd_mesh
+		grd.material_override = grd_mat
+		grd.position = Vector3(bp.x, 0.08, bp.z)
+		grd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(grd)
+		grounds.append(grd)
+
+	holder.setup_fx(mmi, base_positions, base_yaws, local_xf, followers, upper_rings, lower_rings, grounds, em_mats)
+	parent.add_child(holder)
 
 
 static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:

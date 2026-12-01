@@ -707,6 +707,13 @@ func _run_all() -> void:
 	]:
 		assert(d_z5.get_node_or_null("Scenery/" + ost_node) is MultiMeshInstance3D, "Z5 Scenery missing MultiMeshInstance3D " + ost_node)
 	assert(d_z5.get_node_or_null("Scenery/District_moscow_metro") == null, "Z5 Ostankino must replace metro pavilions with relay dishes")
+	var mon_fx := d_z5.get_node_or_null("Scenery/RknMonolithFX")
+	assert(mon_fx != null, "Z5 Ostankino must spawn RknMonolithFX animator & holo rings")
+	var mon_flw0 := mon_fx.get_node_or_null("MonolithFollower_0") as Node3D
+	assert(mon_flw0 != null, "Z5 RknMonolithFX must create MonolithFollower_0")
+	var mon_xf0: Transform3D = mon_flw0.transform
+	mon_fx._process(0.5)
+	assert(not mon_xf0.is_equal_approx(mon_flw0.transform), "Z5 hovering RKN monoliths must animate position/rotation in real time")
 	assert(is_equal_approx(d_z5._ostankino_hack_rate(), 1.0), "Z5 0 relays must run at 1.0x hack speed")
 	d_z5.economy.metro_points[0].owner = 0
 	assert(is_equal_approx(d_z5._ostankino_hack_rate(), 1.20), "Z5 1 relay must boost hack rate to 1.20x")
