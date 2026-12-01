@@ -30,6 +30,16 @@ const SWAN_STARTLE_LINES := [
 	"Кря-га!! Волну не поднимайте, ироды!",
 	"Пернатый патруль отходит к причалу!"
 ]
+const CROC_CALM_LINES := [
+	"Клац-клац! Гена на дежурстве по коллектору!",
+	"Говорили же — не смывайте рептилий в раковину…",
+	"Мосводоканал одобрил, я тут сантехник",
+	"Пальцы в воду не совать — откушу вместе с вайфаем!"
+]
+const CROC_STARTLE_LINES := [
+	"РРР-КЛАЦ!! Кто опять глушит рыбу гранатами?!",
+	"Ухожу на глубину! Всплыву в следующем патче!"
+]
 
 const CIV_CALM_LINES := {
 	"babushka": ["Опять плитку перекладывают, спасу нет…", "Всё по ГОСТу должно быть, не иначе!", "Куда только управа смотрит?!", "Шумят с утра, а совесть где?"],
@@ -49,6 +59,7 @@ static var _mats: Dictionary = {}
 static var _meshes: Dictionary = {}
 static var _model_cache: Dictionary = {}
 static var _swan_scene: PackedScene
+static var _croc_scene: PackedScene
 static var _wake_mesh: TorusMesh
 
 var grid: Node
@@ -73,6 +84,7 @@ static func clear_cache() -> void:
 	_meshes.clear()
 	_model_cache.clear()
 	_swan_scene = null
+	_croc_scene = null
 	_wake_mesh = null
 
 
@@ -239,6 +251,7 @@ func setup(grid_node: Node, combat_node: Node, fog_node: Node, tactics_node: Con
 		if _pond_cells.size() >= 8:
 			for sw_i in 6:
 				_spawn_pond_swan(sw_i >= 4)
+	_spawn_water_crocodiles()
 
 
 func _pick_free_cell() -> Vector2i:
@@ -669,6 +682,254 @@ func _tick_pond_swan(ag: Dictionary, dt: float, _vis: bool) -> void:
 		wake2.position.z = -0.05 - w2 * 0.45
 
 
+func _water_surface_y_for_map(mid: String) -> float:
+	if mid in ["metro_mayakovskaya", "metro_gost74"]:
+		return -0.24
+	if mid == "patriki":
+		return -0.82
+	if mid == "ostankino":
+		return -0.78
+	if mid == "center":
+		return -1.22
+	if mid == "moscow_city":
+		return -1.72
+	return -999.0
+
+
+func _collect_water_basins(pool: Array[Vector2i]) -> Array:
+	var lookup := {}
+	for c: Vector2i in pool:
+		lookup[c] = true
+	var visited := {}
+	var basins: Array = []
+	for seed: Vector2i in pool:
+		if visited.has(seed):
+			continue
+		var comp: Array[Vector2i] = []
+		var q: Array[Vector2i] = [seed]
+		visited[seed] = true
+		while not q.is_empty():
+			var cur: Vector2i = q.pop_back()
+			comp.append(cur)
+			for off: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var nxt := cur + off
+				if lookup.has(nxt) and not visited.has(nxt):
+					visited[nxt] = true
+					q.append(nxt)
+		if comp.size() >= 6:
+			basins.append(comp)
+	basins.sort_custom(func(a: Array, b: Array) -> bool: return a.size() > b.size())
+	return basins
+
+
+func _spawn_water_crocodiles() -> void:
+	if not is_instance_valid(grid):
+		return
+	var mid := str(grid.map_id)
+	var surface_y := _water_surface_y_for_map(mid)
+	if surface_y < -900.0:
+		return
+	var p_rect: Rect2i = grid.park_rect if (mid in ["patriki", "ostankino"] and grid.get("park_rect") != null) else Rect2i()
+	var safe_water: Array[Vector2i] = []
+	var all_water: Array[Vector2i] = []
+	var cells_n: int = int(grid.CELLS)
+	for cy in range(1, cells_n - 1):
+		for cx in range(1, cells_n - 1):
+			var wc := Vector2i(cx, cy)
+			if int(grid.kind_at(wc)) != int(grid.Tile.WATER):
+				continue
+			if p_rect.has_area() and not p_rect.has_point(wc):
+				continue
+			all_water.append(wc)
+			var n_ok := int(grid.kind_at(wc + Vector2i.UP)) == int(grid.Tile.WATER)
+			var s_ok := int(grid.kind_at(wc + Vector2i.DOWN)) == int(grid.Tile.WATER)
+			if n_ok and s_ok:
+				safe_water.append(wc)
+	var basins := _collect_water_basins(safe_water)
+	if basins.is_empty() and all_water.size() >= 10:
+		basins = _collect_water_basins(all_water)
+	if basins.is_empty():
+		return
+	var croc_count := 1 if (mid in ["patriki", "ostankino"]) else 2
+	for ci in croc_count:
+		var basin: Array = basins[ci % basins.size()]
+		_spawn_water_croc(basin, surface_y)
+
+
+func _next_croc_point(basin: Array, from_pos: Vector3, surface_y: float) -> Vector3:
+	if basin.is_empty():
+		return from_pos
+	for _att in 10:
+		var wc: Vector2i = basin[_rng.randi() % basin.size()]
+		var wp: Vector3 = grid.cell_center(wc) + Vector3(_rng.randf_range(-0.35, 0.35), surface_y, _rng.randf_range(-0.35, 0.35))
+		if wp.distance_to(from_pos) >= 4.5:
+			return wp
+	var fb: Vector2i = basin[_rng.randi() % basin.size()]
+	return grid.cell_center(fb) + Vector3(0.0, surface_y, 0.0)
+
+
+func _spawn_water_croc(basin: Array, surface_y: float) -> void:
+	if basin.is_empty():
+		return
+	var start_cell: Vector2i = basin[_rng.randi() % basin.size()]
+	var wp: Vector3 = grid.cell_center(start_cell) + Vector3(_rng.randf_range(-0.30, 0.30), surface_y, _rng.randf_range(-0.30, 0.30))
+	var root := Node3D.new()
+	root.name = "Ambient_water_croc_%d" % agents.size()
+	root.position = wp
+	var yaw := _rng.randf_range(0.0, TAU)
+	root.rotation.y = yaw
+	add_child(root)
+
+	var body := Node3D.new()
+	var sc := _rng.randf_range(0.95, 1.10)
+	body.scale = Vector3.ONE * sc
+	root.add_child(body)
+	if _croc_scene == null and ResourceLoader.exists("res://assets/models/water_crocodile.glb"):
+		_croc_scene = load("res://assets/models/water_crocodile.glb") as PackedScene
+	var head: Node3D = null
+	var jaw: Node3D = null
+	var tail_mid: Node3D = null
+	var tail_tip: Node3D = null
+	if _croc_scene != null:
+		var mdl := _croc_scene.instantiate() as Node3D
+		body.add_child(mdl)
+		head = mdl.find_child("HeadPivot", true, false) as Node3D
+		jaw = mdl.find_child("JawPivot", true, false) as Node3D
+		tail_mid = mdl.find_child("TailMid", true, false) as Node3D
+		tail_tip = mdl.find_child("TailTip", true, false) as Node3D
+	else:
+		_part(body, Vector3(0.0, 0.06, 0.0), Vector3(0.46, 0.24, 1.80), Color("#3b6938"))
+
+	if _wake_mesh == null:
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.34
+		tm.outer_radius = 0.41
+		tm.rings = 16
+		tm.ring_segments = 4
+		var wmat := StandardMaterial3D.new()
+		wmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		wmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		wmat.albedo_color = Color(0.86, 0.96, 1.0, 0.34)
+		tm.material = wmat
+		_wake_mesh = tm
+	var wake1 := MeshInstance3D.new()
+	wake1.mesh = _wake_mesh
+	wake1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wake1.position = Vector3(0.0, 0.015, -0.15)
+	wake1.scale = Vector3(1.25, 0.14, 2.25)
+	root.add_child(wake1)
+	var wake2 := MeshInstance3D.new()
+	wake2.mesh = _wake_mesh
+	wake2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wake2.position = Vector3(0.0, 0.01, -0.45)
+	wake2.scale = Vector3(1.65, 0.14, 2.75)
+	root.add_child(wake2)
+
+	var ag: Dictionary = {
+		"kind": "water_croc",
+		"root": root,
+		"body": body,
+		"head": head,
+		"jaw": jaw,
+		"tail_mid": tail_mid,
+		"tail_tip": tail_tip,
+		"wake1": wake1,
+		"wake2": wake2,
+		"basin": basin,
+		"surface_y": surface_y,
+		"pos": wp,
+		"yaw": yaw,
+		"target": _next_croc_point(basin, wp, surface_y),
+		"state": "calm",
+		"flee_t": 0.0,
+		"chomp_t": 0.0,
+		"chomp_cd": _rng.randf_range(3.5, 8.0),
+		"dive_t": 0.0,
+		"respawn_cd": 0.0,
+		"phase": _rng.randf_range(0.0, TAU),
+		"click_streak": 0,
+		"last_click_ms": 0
+	}
+	agents.append(ag)
+
+
+func _tick_water_croc(ag: Dictionary, dt: float, _vis: bool) -> void:
+	var root := ag.root as Node3D
+	var body := ag.get("body") as Node3D
+	var head := ag.get("head") as Node3D
+	var jaw := ag.get("jaw") as Node3D
+	var tail_mid := ag.get("tail_mid") as Node3D
+	var tail_tip := ag.get("tail_tip") as Node3D
+	var wake1 := ag.get("wake1") as MeshInstance3D
+	var wake2 := ag.get("wake2") as MeshInstance3D
+	var basin: Array = ag.get("basin", [])
+	var surface_y := float(ag.get("surface_y", -0.24))
+
+	var fleeing := false
+	if float(ag.flee_t) > 0.0:
+		ag.flee_t = maxf(0.0, float(ag.flee_t) - dt)
+		fleeing = float(ag.flee_t) > 0.0
+		if not fleeing:
+			ag.state = "calm"
+
+	var pos := Vector3(ag.pos)
+	var to_tgt := Vector3(ag.target) - pos
+	to_tgt.y = 0.0
+	if to_tgt.length() < 0.95:
+		ag.target = _next_croc_point(basin, pos, surface_y)
+		to_tgt = Vector3(ag.target) - pos
+		to_tgt.y = 0.0
+
+	var desired_yaw := atan2(to_tgt.x, to_tgt.z) if to_tgt.length_squared() > 0.002 else float(ag.yaw)
+	ag.yaw = lerp_angle(float(ag.yaw), desired_yaw, clampf(dt * (3.4 if fleeing else 1.2), 0.0, 1.0))
+
+	var spd := 2.35 if fleeing else 0.68
+	var forward := Vector3(sin(float(ag.yaw)), 0.0, cos(float(ag.yaw)))
+	var next_pos := pos + forward * spd * dt
+	next_pos.y = surface_y
+	var next_cell: Vector2i = grid.world_to_cell(next_pos)
+	var nose_cell: Vector2i = grid.world_to_cell(next_pos + forward * 1.15)
+	var next_ok: bool = bool(grid.is_inside(next_cell)) and int(grid.kind_at(next_cell)) == int(grid.Tile.WATER)
+	var nose_ok: bool = bool(grid.is_inside(nose_cell)) and int(grid.kind_at(nose_cell)) == int(grid.Tile.WATER)
+	if next_ok and nose_ok:
+		pos = next_pos
+	else:
+		ag.yaw = float(ag.yaw) + 1.65
+		ag.target = _next_croc_point(basin, pos, surface_y)
+	ag.pos = pos
+	root.position = pos
+	root.rotation.y = float(ag.yaw)
+
+	var ph := float(ag.phase)
+	if is_instance_valid(body):
+		body.position.y = sin(ph * 0.22) * 0.035 - (0.10 if fleeing else 0.0)
+	if is_instance_valid(head):
+		head.rotation.y = -sin(ph * 0.85) * 0.08
+	if is_instance_valid(tail_mid):
+		tail_mid.rotation.y = sin(ph * 0.85) * (0.42 if fleeing else 0.24)
+	if is_instance_valid(tail_tip):
+		tail_tip.rotation.y = sin(ph * 0.85 - 1.05) * (0.52 if fleeing else 0.30)
+
+	# Periodic jaw snap / yawn (and immediate snap when clicked or startled)
+	ag.chomp_cd = float(ag.chomp_cd) - dt
+	if float(ag.chomp_cd) <= 0.0:
+		ag.chomp_cd = _rng.randf_range(5.0, 11.0)
+		ag.chomp_t = maxf(float(ag.chomp_t), 0.75)
+	if float(ag.chomp_t) > 0.0:
+		ag.chomp_t = maxf(0.0, float(ag.chomp_t) - dt)
+	if is_instance_valid(jaw):
+		var chomp_u := clampf(float(ag.chomp_t) / 0.75, 0.0, 1.0)
+		jaw.rotation.x = sin(chomp_u * PI) * 0.42
+
+	if is_instance_valid(wake1) and is_instance_valid(wake2):
+		var w1 := fmod(ph * 0.22, 1.0)
+		var w2 := fmod(ph * 0.22 + 0.5, 1.0)
+		wake1.scale = Vector3(1.1 + w1 * 0.95, 0.14, 1.85 + w1 * 1.45)
+		wake1.position.z = -0.15 - w1 * 0.55
+		wake2.scale = Vector3(1.1 + w2 * 0.95, 0.14, 1.85 + w2 * 1.45)
+		wake2.position.z = -0.15 - w2 * 0.55
+
+
 func _is_safe_ground(cell: Vector2i, require_water_margin: bool = false) -> bool:
 	if not grid.is_inside(cell) or not grid.is_walkable(cell):
 		return false
@@ -866,6 +1127,9 @@ func advance(dt: float) -> void:
 			continue
 		if kind == "pond_swan":
 			_tick_pond_swan(ag, dt, vis)
+			continue
+		if kind == "water_croc":
+			_tick_water_croc(ag, dt, vis)
 			continue
 
 		if float(ag.turbo_t) > 0.0:
@@ -1224,6 +1488,14 @@ func on_explosion(pos: Vector3, heavy: bool) -> void:
 				ag.target = _next_pond_point(Vector3(ag.pos), float(ag.yaw))
 				if _is_visible(ag.pos):
 					_say(ag.pos, SWAN_STARTLE_LINES[_rng.randi() % SWAN_STARTLE_LINES.size()], Color("#d8f0ff"), false)
+		elif kind == "water_croc":
+			if d <= 15.0:
+				ag.state = "flee"
+				ag.flee_t = maxf(float(ag.flee_t), 5.0)
+				ag.chomp_t = maxf(float(ag.chomp_t), 0.8)
+				ag.target = _next_croc_point(ag.get("basin", []) as Array, Vector3(ag.pos), float(ag.get("surface_y", -0.24)))
+				if _is_visible(ag.pos):
+					_say(ag.pos, CROC_STARTLE_LINES[_rng.randi() % CROC_STARTLE_LINES.size()], Color("#98f5a8"), false)
 		elif kind == "peace_rover":
 			if d <= rover_r:
 				_destroy_rover(ag, pos)
@@ -1252,7 +1524,7 @@ func _flee_from(ag: Dictionary, src_pos: Vector3, dur: float) -> void:
 
 func try_click(world_pos: Vector3) -> bool:
 	var best: Dictionary = {}
-	var best_d := 2.05
+	var best_d := 2.35
 	for ag: Dictionary in agents:
 		if float(ag.respawn_cd) > 0.0:
 			continue
@@ -1261,7 +1533,7 @@ func try_click(world_pos: Vector3) -> bool:
 			continue
 		if not _is_visible(ag.pos):
 			continue
-		var limit := 2.05 if ak == "pond_swan" else 1.65
+		var limit := 2.35 if ak == "water_croc" else (2.05 if ak == "pond_swan" else 1.65)
 		var d := Vector2(float(ag.pos.x) - world_pos.x, float(ag.pos.z) - world_pos.z).length()
 		if d <= limit and d < best_d:
 			best_d = d
@@ -1270,6 +1542,15 @@ func try_click(world_pos: Vector3) -> bool:
 		return false
 
 	var kind: String = str(best.kind)
+	if kind == "water_croc":
+		best.state = "flee"
+		best.flee_t = 3.5
+		best.chomp_t = 0.9
+		best.target = _next_croc_point(best.get("basin", []) as Array, Vector3(best.pos), float(best.get("surface_y", -0.24)))
+		if is_instance_valid(sound):
+			sound.play("grunt", -6.5)
+		_say(best.pos, CROC_CALM_LINES[_rng.randi() % CROC_CALM_LINES.size()], Color("#98f5a8"), true)
+		return true
 	if kind == "pond_swan":
 		best.state = "flee"
 		best.flee_t = 3.6

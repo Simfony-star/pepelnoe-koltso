@@ -1188,6 +1188,20 @@ func _run_all() -> void:
 					var pb: Vector3 = Vector3(d_rm.combat.units[order_ids[oj]].pos)
 					min_pair = minf(min_pair, Vector2(pa.x - pb.x, pa.z - pb.z).length())
 			assert(min_pair >= 0.72, "M2 Order squad must not clump onto the same spot (min_pair=%.2f)" % min_pair)
+			var m2_crocs: Array[Dictionary] = []
+			for ag_cr: Dictionary in d_rm.ambient_life.agents:
+				if str(ag_cr.kind) == "water_croc":
+					m2_crocs.append(ag_cr)
+			assert(m2_crocs.size() >= 2, "M2 flooded metro canal must spawn >= 2 swimming crocodiles (got %d)" % m2_crocs.size())
+			d_rm.ambient_life.advance(0.6)
+			for ag_cr: Dictionary in m2_crocs:
+				var cpos := Vector3(ag_cr.pos)
+				assert(absf(cpos.y - (-0.24)) < 0.05, "M2 crocodile must float on flooded canal surface y=-0.24 (got %.2f)" % cpos.y)
+				assert(int(d_rm.grid.kind_at(d_rm.grid.world_to_cell(cpos))) == int(d_rm.grid.Tile.WATER), "M2 crocodile must stay inside Tile.WATER canal")
+			d_rm.fog.add_reveal(Vector3(m2_crocs[0].pos), 3, 5.0)
+			d_rm.fog.refresh()
+			assert(d_rm.ambient_life.try_click(Vector3(m2_crocs[0].pos)), "Clicking revealed M2 canal crocodile must trigger response")
+			assert(float(m2_crocs[0].chomp_t) > 0.0, "Clicking M2 crocodile must trigger jaw snap animation")
 		elif rem_id == "m4":
 			d_rm.secret_lab_captured = true
 			d_rm._check_outcome()
@@ -1213,6 +1227,7 @@ func _run_all() -> void:
 		assert(d_sk.sound.streams.has(s_key), "Missing procedural stream: " + s_key)
 	assert(ResourceLoader.exists("res://assets/models/lithium_node.glb"), "Missing lithium_node.glb pallet model")
 	assert(ResourceLoader.exists("res://assets/models/pond_swan.glb"), "Missing pond_swan.glb model")
+	assert(ResourceLoader.exists("res://assets/models/water_crocodile.glb"), "Missing water_crocodile.glb model")
 	for amb_glb: String in ["delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor", "civ_metro_worker", "supply_crate_credits", "supply_crate_heal", "supply_crate_rank", "eva_mech", "mammoth_zhek", "alisa_hero", "scientist_vault"]:
 		assert(ResourceLoader.exists("res://assets/models/%s.glb" % amb_glb) and load("res://assets/models/%s.glb" % amb_glb) is PackedScene, "Missing or invalid ambient/crate/uber GLB: " + amb_glb)
 	var alisa_inst := (load("res://assets/models/alisa_hero.glb") as PackedScene).instantiate()
@@ -1269,6 +1284,11 @@ func _run_all() -> void:
 	var sw_inst := sw_sc.instantiate()
 	assert(sw_inst.find_child("NeckPivot", true, false) != null and sw_inst.find_child("WingL", true, false) != null and sw_inst.find_child("WingR", true, false) != null, "pond_swan.glb must expose NeckPivot, WingL and WingR")
 	sw_inst.free()
+	var cr_sc := load("res://assets/models/water_crocodile.glb") as PackedScene
+	assert(cr_sc != null, "water_crocodile.glb must load cleanly")
+	var cr_inst := cr_sc.instantiate()
+	assert(cr_inst.find_child("HeadPivot", true, false) != null and cr_inst.find_child("JawPivot", true, false) != null and cr_inst.find_child("TailMid", true, false) != null and cr_inst.find_child("TailTip", true, false) != null, "water_crocodile.glb must expose HeadPivot, JawPivot, TailMid and TailTip")
+	cr_inst.free()
 	assert(d_sk.sound.atten_for(Vector3(d_sk.rig.focus.x + 48.0, 0.0, d_sk.rig.focus.y)) < -4.0, "Distance attenuation must drop far sounds")
 	assert(is_instance_valid(d_sk.sound.ambient_combat) and is_instance_valid(d_sk.sound.ambient_rhythm), "Missing adaptive ambient players")
 	d_sk.sound.muted = false
@@ -1322,12 +1342,15 @@ func _run_all() -> void:
 	d_sk.ambient_life.advance(0.4)
 	var test_civ: Dictionary = {}
 	var test_rover: Dictionary = {}
+	var has_sk_croc := false
 	for ag: Dictionary in d_sk.ambient_life.agents:
 		if str(ag.kind) in ["babushka", "hipster", "janitor"] and test_civ.is_empty():
 			test_civ = ag
 		elif str(ag.kind) == "peace_rover" and test_rover.is_empty():
 			test_rover = ag
-	assert(not test_civ.is_empty() and not test_rover.is_empty(), "Skirmish must have peaceful civilians and peaceful rovers")
+		elif str(ag.kind) == "water_croc" and absf(Vector3(ag.pos).y - (-1.22)) < 0.05:
+			has_sk_croc = true
+	assert(not test_civ.is_empty() and not test_rover.is_empty() and has_sk_croc, "Skirmish must have peaceful civilians, rovers, and Moskva River crocodiles")
 	assert(test_rover.get("lidar") != null and test_rover.get("flag") != null and test_rover.get("hazard") != null and (test_rover.get("wheels", []) as Array).size() == 6, "delivery_rover.glb must expose lidar, flag, hazard and 6 wheels")
 	assert(test_civ.get("leg_l") != null and test_civ.get("leg_r") != null and test_civ.get("head") != null, "Sculpted civilian GLB must expose LegL, LegR and Head pivots")
 	d_sk.fog.add_reveal(Vector3(test_civ.pos), 3, 5.0)
