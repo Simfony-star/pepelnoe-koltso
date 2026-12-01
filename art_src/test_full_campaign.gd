@@ -878,7 +878,7 @@ func _run_all() -> void:
 	d_f7.troops.sync([])
 	var bv_f7: Dictionary = d_f7.troops.views[d_f7.f7_boss_id]
 	assert(not bool(bv_f7.get("is_rover", true)), "Final boss must use giant Roskomnadzor-chan 3D model, not rover skin")
-	assert(is_instance_valid(bv_f7.get("leg_l")) and is_instance_valid(bv_f7.get("leg_r")) and is_instance_valid(bv_f7.get("arm_r")) and is_instance_valid(bv_f7.get("wing_l")), "Articulated rkn_boss.glb must expose LegL, LegR, ArmR, WingL joints")
+	assert(is_instance_valid(bv_f7.get("leg_l")) and is_instance_valid(bv_f7.get("leg_r")) and is_instance_valid(bv_f7.get("arm_r")) and is_instance_valid(bv_f7.get("hair_l")), "Articulated rkn_boss.glb must expose LegL, LegR, ArmR, HairL joints")
 	# Verify Phase 2.5 Overdrive at <= 50% HP + Allied Hero Drop + Golden Dawn on defeat
 	var pre_od_u := _team_unit_count(d_f7.combat, 0)
 	d_f7.combat.ability_cd[0] = 50.0

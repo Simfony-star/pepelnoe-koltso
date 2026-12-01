@@ -479,7 +479,8 @@ func _process(dt:float)->void:
 				arm_l.rotation.x=-step_sin*0.32*mb+sin(now*2.0)*0.05
 				arm_l.rotation.z=0.08+bass*0.10
 			if is_instance_valid(arm_r):
-				arm_r.rotation.x=step_sin*0.24*mb-kick*0.36-0.12
+				# Giant "ЗАБАНЕНО" Banhammer swing on attack + stride counter-sway
+				arm_r.rotation.x=step_sin*0.24*mb+kick*0.85-0.08
 			var wing_l:=view.get("wing_l") as Node3D
 			var wing_r:=view.get("wing_r") as Node3D
 			if is_instance_valid(wing_l) and is_instance_valid(wing_r):
