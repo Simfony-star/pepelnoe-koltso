@@ -236,6 +236,8 @@ func set_rally(building_id: int, cell: Vector2i, team: int = 0) -> bool:
 
 func ability_cooldown_max(team: int = 0) -> float:
 	var f: int = economy.faction_for(team)
+	if is_instance_valid(economy) and economy.player_no_base and team == local_team:
+		return 32.0 if f == 0 else 35.0
 	return 55.0 if f == 0 else (58.0 if f == 2 else 60.0)
 
 
@@ -1390,7 +1392,7 @@ func _damage(type: String,t: Dictionary,amount: float,attacker_id: int = -1) -> 
 func _turret(b: Dictionary,dt: float) -> void:
 	b.cooldown = maxf(0.0,float(b.get("cooldown",0.0))-dt)
 	var at := _motion.target_position(b)
-	var chosen := _scan(at,b.team,11.6,b.rect)
+	var chosen := _scan(at,b.team,11.0,b.rect)
 	if chosen.is_empty(): return
 	var t: Dictionary = chosen.entity
 	var target := _motion.target_position(t)
@@ -1398,9 +1400,10 @@ func _turret(b: Dictionary,dt: float) -> void:
 	var angle := atan2(delta.x,delta.z)
 	b.yaw = rotate_toward(float(b.yaw),angle,4.6*dt)
 	if absf(angle_difference(b.yaw,angle))<0.24 and b.cooldown<=0:
-		b.cooldown = 1.25
+		b.cooldown = 1.35
 		fired.emit(at+Vector3.UP*1.65,target+Vector3.UP*0.9,"shell",economy.color_for(int(b.team)))
-		_damage(chosen.type,t,24)
+		attacker_spotted.emit(at, int(t.get("team", 0)))
+		_damage(chosen.type,t,21)
 
 
 # ---------------------------------------------------------------- PvP replication

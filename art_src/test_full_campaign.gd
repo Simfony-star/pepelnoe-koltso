@@ -810,8 +810,8 @@ func _run_all() -> void:
 			z6_turrets += 1
 			if z6_first_turret.is_empty():
 				z6_first_turret = zb
-	assert(z6_turrets >= 8, "Z6 D-6 must deploy >= 8 active powered turrets (got %d)" % z6_turrets)
-	assert(_team_unit_count(d_z6.combat, 1) >= 20, "Z6 D-6 must deploy >= 20 bunker defenders")
+	assert(z6_turrets >= 6, "Z6 D-6 must deploy >= 6 active powered turrets (got %d)" % z6_turrets)
+	assert(_team_unit_count(d_z6.combat, 1) >= 14, "Z6 D-6 must deploy >= 14 bunker defenders")
 	# Verify Z6 bunker turret actually rotates, fires, and damages a player unit in range
 	var t_probe_cell: Vector2i = d_z6.combat._nearest_free_cell(Rect2i(z6_first_turret.rect).position + Vector2i(0, -3))
 	var t_probe: Dictionary = d_z6.combat._spawn("neuro", 0, t_probe_cell)
@@ -822,9 +822,10 @@ func _run_all() -> void:
 	assert(float(t_probe.hp) < probe_hp0, "Z6 D-6 bunker turret must actively fire and damage player units in range (hp %.1f / %.1f)" % [float(t_probe.hp), probe_hp0])
 	d_z6.combat.units.erase(int(t_probe.id))
 	var start_u_z6 := _team_unit_count(d_z6.combat, 0)
+	d_z6.combat.ability_cd[0] = 20.0
 	d_z6.economy.metro_points[0].owner = 0
 	d_z6._on_metro_captured(0, 0, Vector3(d_z6.economy.metro_points[0].pos))
-	assert(d_z6.grid.blast_doors[0].open and _team_unit_count(d_z6.combat, 0) == start_u_z6 + 2, "Z6 Terminal 0 must open Door 0 and spawn +2 commando reinforcements")
+	assert(d_z6.grid.blast_doors[0].open and _team_unit_count(d_z6.combat, 0) == start_u_z6 + 2 and float(d_z6.combat.ability_cd[0]) <= 0.01, "Z6 Terminal 0 must open Door 0, spawn +2 commando reinforcements, and recharge EMP Q")
 	d_z6.economy.metro_points[1].owner = 0
 	d_z6._on_metro_captured(1, 0, Vector3(d_z6.economy.metro_points[1].pos))
 	d_z6.economy.metro_points[2].owner = 0
@@ -842,6 +843,84 @@ func _run_all() -> void:
 	assert(_ended_count == 1 and _last_won, "Z6 must emit win after 3s outro delay once Proxy Core is destroyed")
 	d_z6.sound.silence()
 	d_z6.queue_free()
+	await process_frame
+
+	# 5f-bis. Automated live-combat Z6 raid playthrough proving Z6 is genuinely beatable with tactics + Q EMP
+	var d_z6_play := _spawn_district(0, 1, "z6")
+	await process_frame
+	var z6_stages: Array = [
+		{"cell": Vector2i(11, 10), "mp": 0, "emp": Vector2i(-1, -1), "max_t": 45.0},
+		{"cell": Vector2i(20, 17), "mp": -1, "emp": Vector2i(20, 15), "max_t": 40.0},
+		{"cell": Vector2i(24, 22), "mp": 1, "emp": Vector2i(29, 25), "max_t": 65.0},
+		{"cell": Vector2i(30, 18), "mp": -1, "emp": Vector2i(-1, -1), "max_t": 22.0},
+		{"cell": Vector2i(35, 22), "mp": 2, "emp": Vector2i(37, 20), "max_t": 65.0},
+		{"cell": Vector2i(39, 33), "mp": -1, "emp": Vector2i(40, 32), "max_t": 55.0},
+		{"cell": Vector2i(40, 39), "mp": -2, "emp": Vector2i(40, 39), "max_t": 85.0}
+	]
+	var z6_sim_t := 0.0
+	for st_v: Variant in z6_stages:
+		var st: Dictionary = st_v
+		if d_z6_play.match_ending or d_z6_play.match_over:
+			break
+		var st_cell: Vector2i = st.cell
+		var st_emp: Vector2i = st.emp
+		var st_mp: int = int(st.mp)
+		var st_t := 0.0
+		var st_max: float = float(st.max_t)
+		var re_cmd := 0.0
+		var emp_used := false
+		while st_t < st_max and not d_z6_play.match_ending and not d_z6_play.match_over:
+			var p_ids: Array[int] = []
+			var near_goal := 0
+			var goal_w: Vector3 = d_z6_play.grid.cell_center(st_cell)
+			for u_v: Variant in d_z6_play.combat.units.values():
+				var u: Dictionary = u_v
+				if int(u.team) == 0:
+					p_ids.append(int(u.id))
+					if Vector3(u.pos).distance_to(goal_w) <= 7.5:
+						near_goal += 1
+			if p_ids.is_empty():
+				break
+			if not emp_used and st_emp.x >= 0 and d_z6_play.combat.can_use_ability(0):
+				var emp_w: Vector3 = d_z6_play.grid.cell_center(st_emp)
+				for pid: int in p_ids:
+					if Vector3(d_z6_play.combat.units[pid].pos).distance_to(emp_w) <= 16.0:
+						d_z6_play.combat.use_ability(emp_w, 0)
+						emp_used = true
+						break
+			if re_cmd <= 0.0:
+				re_cmd = 3.0
+				if st_mp == -2 and near_goal >= 1 and d_z6_play.economy.buildings.has(d_z6_play.mission_d6_core_id):
+					var vault_enemies := 0
+					for eu_v: Variant in d_z6_play.combat.units.values():
+						var eu: Dictionary = eu_v
+						if int(eu.team) == 1 and Vector3(eu.pos).distance_to(goal_w) <= 14.0:
+							vault_enemies += 1
+					if vault_enemies == 0:
+						d_z6_play.combat.command_target(p_ids, "building", d_z6_play.mission_d6_core_id, 0)
+					else:
+						d_z6_play.combat.command_attack_move(p_ids, st_cell, false, 0)
+				else:
+					d_z6_play.combat.command_attack_move(p_ids, st_cell, false, 0)
+			d_z6_play.advance_match(0.25)
+			st_t += 0.25
+			z6_sim_t += 0.25
+			re_cmd -= 0.25
+			if st_mp >= 0 and int(d_z6_play.economy.metro_points[st_mp].owner) == 0:
+				break
+			elif st_mp == -1 and near_goal >= maxi(2, p_ids.size() / 2) and st_t >= 6.0:
+				var foe_near := 0
+				for eu_v2: Variant in d_z6_play.combat.units.values():
+					var eu2: Dictionary = eu_v2
+					if int(eu2.team) == 1 and Vector3(eu2.pos).distance_to(goal_w) <= 11.0:
+						foe_near += 1
+				if foe_near == 0:
+					break
+	var z6_survivors := _team_unit_count(d_z6_play.combat, 0)
+	print("Z6_PLAYTHROUGH won=%s survivors=%d elapsed=%.1fs" % [str(d_z6_play.match_ending and d_z6_play.match_end_won), z6_survivors, z6_sim_t])
+	assert(d_z6_play.match_ending and d_z6_play.match_end_won and z6_survivors >= 3, "Z6 automated live-combat raid must be winnable with >=3 survivors (won=%s surv=%d t=%.1fs)" % [str(d_z6_play.match_ending and d_z6_play.match_end_won), z6_survivors, z6_sim_t])
+	d_z6_play.sound.silence()
+	d_z6_play.queue_free()
 	await process_frame
 
 	# 5e. F7 (Kremlin Finale): Fortified AI base + Uber-Units + self-repair

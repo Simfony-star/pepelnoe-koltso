@@ -616,9 +616,11 @@ func _rally_garrison(pos: Vector3) -> void:
 				focus_id = int(pu.id)
 	var dest_cell := _nearest_walkable(grid.world_to_cell(pos))
 	var pulled := 0
-	var pull_r := 18.0 if (is_instance_valid(grid) and bool(grid.get("is_underground"))) else 22.0
+	var is_under := is_instance_valid(grid) and bool(grid.get("is_underground"))
+	var pull_r := 14.0 if is_under else 22.0
+	var max_pull := 3 if is_under else 4
 	for u: Dictionary in combat.units.values():
-		if pulled >= 4:
+		if pulled >= max_pull:
 			break
 		if int(u.team) != TEAM or float(combat.DATA[u.kind].damage) <= 0.0 or protected.has(int(u.id)):
 			continue

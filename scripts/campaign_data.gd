@@ -872,8 +872,8 @@ const MISSIONS: Array[Dictionary] = [
 		"mission_type_label": "ТАКТИКА БЕЗ БАЗЫ",
 		"unlock_hint": "Новое: Дрононосец и Суперспособность Q (ЭМИ) · Рейд",
 		"star_par_seconds": 420.0,
-		"star_max_losses": 4,
-		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "enemy_no_base": true, "starting_units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier"], "enemy_starting_units": []},
+		"star_max_losses": 6,
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "enemy_no_base": true, "starting_units": ["scout", "streamer", "drone", "drone", "buggy", "neuro", "carrier"], "enemy_starting_units": []},
 		"balance": {"player_credits": 1100, "enemy_credits": 900, "bonus": 0, "first_wave": 110.0, "wave_gap": 88.0, "min_gap": 68.0, "max_wave": 4, "turrets": 1, "harvesters": 1, "raids": false, "allow_ability": false, "commando_cap": 7},
 		"map_id": "metro_d6",
 		"difficulty": 1,
@@ -887,20 +887,21 @@ const MISSIONS: Array[Dictionary] = [
 		"d6_raid": {
 			"core_cell": Vector2i(41, 41),
 			"turrets": [
-				Vector2i(20, 15), Vector2i(20, 21), Vector2i(29, 25), Vector2i(37, 20),
-				Vector2i(40, 32), Vector2i(37, 38), Vector2i(44, 38), Vector2i(38, 43)
+				Vector2i(20, 15), Vector2i(29, 25), Vector2i(37, 20),
+				Vector2i(40, 32), Vector2i(37, 39), Vector2i(44, 39)
 			],
 			"garrison": [
-				["survivor", Vector2i(11, 9)], ["barista", Vector2i(13, 10)], ["apc", Vector2i(17, 7)],
-				["survivor", Vector2i(7, 24)], ["barista", Vector2i(6, 26)], ["apc", Vector2i(11, 28)], ["craft", Vector2i(15, 28)],
-				["survivor", Vector2i(22, 20)], ["barista", Vector2i(26, 20)], ["apc", Vector2i(23, 25)], ["craft", Vector2i(27, 24)], ["howitzer", Vector2i(31, 22)],
-				["barista", Vector2i(34, 21)], ["apc", Vector2i(37, 23)], ["craft", Vector2i(39, 26)], ["barista", Vector2i(39, 31)], ["craft", Vector2i(38, 33)],
-				["apc", Vector2i(38, 39)], ["craft", Vector2i(40, 39)], ["craft", Vector2i(44, 40)], ["howitzer", Vector2i(39, 44)], ["barista", Vector2i(36, 41)], ["survivor", Vector2i(42, 38)]
+				["survivor", Vector2i(11, 9)], ["barista", Vector2i(15, 7)],
+				["survivor", Vector2i(7, 24)], ["apc", Vector2i(11, 28)],
+				["survivor", Vector2i(22, 20)], ["barista", Vector2i(26, 20)], ["apc", Vector2i(23, 25)], ["craft", Vector2i(27, 24)],
+				["barista", Vector2i(34, 21)], ["apc", Vector2i(37, 23)], ["craft", Vector2i(39, 26)], ["survivor", Vector2i(39, 31)],
+				["apc", Vector2i(38, 40)], ["craft", Vector2i(40, 40)], ["barista", Vector2i(44, 41)]
 			],
 			"crates": [
-				[Vector2i(7, 27), "heal"],
-				[Vector2i(20, 27), "rank"],
-				[Vector2i(36, 39), "heal"]
+				[Vector2i(20, 17), "heal"],
+				[Vector2i(7, 27), "rank"],
+				[Vector2i(30, 18), "heal"],
+				[Vector2i(39, 33), "heal"]
 			]
 		},
 		"summary": "Рейд без базы на глубине 85 м в секретном Метро-2 Д-6. Вместе с Инспектором Рилой выжигайте турели ЭМИ-ударом (Q), взламывайте шлюзы и разнесите Прокси-ядро!",
@@ -1681,26 +1682,27 @@ const MISSIONS: Array[Dictionary] = [
 		"mission_type_label": "ТАКТИКА БЕЗ БАЗЫ",
 		"unlock_hint": "Новое: Осадный ЖЭК и Суперспособность Q · Рейд",
 		"star_par_seconds": 420.0,
-		"star_max_losses": 4,
-		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "enemy_no_base": true, "starting_units": ["survivor", "barista", "engineer", "apc", "craft", "howitzer"], "enemy_starting_units": ["scout", "streamer", "buggy", "neuro"]},
+		"star_max_losses": 6,
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "enemy_no_base": true, "starting_units": ["survivor", "barista", "engineer", "apc", "apc", "craft", "howitzer"], "enemy_starting_units": []},
 		"balance": {"player_credits": 1100, "enemy_credits": 900, "bonus": 0, "first_wave": 110.0, "wave_gap": 88.0, "min_gap": 68.0, "max_wave": 4, "turrets": 1, "harvesters": 1, "raids": false, "allow_ability": false, "commando_cap": 7},
 		"d6_raid": {
 			"core_kind": "gost_breaker",
 			"core_cell": Vector2i(41, 41),
 			"turrets": [
-				Vector2i(18, 15), Vector2i(26, 18), Vector2i(22, 30), Vector2i(38, 30),
-				Vector2i(36, 37), Vector2i(44, 38), Vector2i(38, 42)
+				Vector2i(18, 15), Vector2i(26, 18), Vector2i(22, 30),
+				Vector2i(38, 30), Vector2i(37, 38), Vector2i(44, 38)
 			],
 			"garrison": [
 				["scout", Vector2i(11, 9)], ["streamer", Vector2i(13, 10)],
 				["streamer", Vector2i(17, 17)], ["buggy", Vector2i(22, 18)], ["drone", Vector2i(27, 17)], ["neuro", Vector2i(30, 19)],
-				["streamer", Vector2i(16, 30)], ["buggy", Vector2i(20, 31)], ["neuro", Vector2i(29, 31)], ["carrier", Vector2i(39, 28)],
-				["buggy", Vector2i(37, 38)], ["neuro", Vector2i(39, 39)], ["neuro", Vector2i(44, 40)], ["carrier", Vector2i(39, 44)], ["drone", Vector2i(36, 41)]
+				["streamer", Vector2i(16, 30)], ["buggy", Vector2i(20, 31)], ["drone", Vector2i(29, 31)], ["neuro", Vector2i(39, 28)],
+				["buggy", Vector2i(37, 39)], ["neuro", Vector2i(40, 39)], ["drone", Vector2i(44, 40)]
 			],
 			"crates": [
 				[Vector2i(20, 17), "heal"],
 				[Vector2i(26, 21), "rank"],
-				[Vector2i(28, 31), "heal"]
+				[Vector2i(28, 31), "heal"],
+				[Vector2i(35, 36), "heal"]
 			]
 		},
 		"map_id": "metro_gost74",

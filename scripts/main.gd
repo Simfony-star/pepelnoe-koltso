@@ -538,7 +538,7 @@ func _ready() -> void:
 		for gi in d6_glist.size():
 			var g_d6: Array = d6_glist[gi]
 			var gu_d6: Dictionary = combat._spawn(str(g_d6[0]), 1, combat._nearest_free_cell(g_d6[1]))
-			if not gu_d6.is_empty() and gi % 4 == 3:
+			if not gu_d6.is_empty() and gi % 5 == 4:
 				gu_d6.rank = 1
 				var bonus_hp := float(combat.DATA[gu_d6.kind].hp) * 0.12
 				gu_d6.max_hp = float(gu_d6.max_hp) + bonus_hp
@@ -3213,12 +3213,14 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 			commando_reinforced_terminals[idx] = true
 			for u: Dictionary in combat.units.values():
 				if int(u.team) == local_team and float(u.hp) > 0.0:
-					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.35)
+					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.45)
+			if local_team >= 0 and local_team < combat.ability_cd.size():
+				combat.ability_cd[local_team] = 0.0
 			var mc: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
 			var is_syn := economy.faction_for(local_team) == 0
 			var desired_pair: Array = (
-				(["streamer", "drone"] if idx == 0 else (["buggy", "drone"] if idx == 1 else ["neuro", "streamer"])) if is_syn
-				else (["survivor", "barista"] if idx == 0 else (["apc", "engineer"] if idx == 1 else ["craft", "barista"]))
+				(["buggy", "drone"] if idx == 0 else (["neuro", "drone"] if idx == 1 else ["neuro", "buggy"])) if is_syn
+				else (["apc", "barista"] if idx == 0 else (["craft", "engineer"] if idx == 1 else ["craft", "apc"]))
 			)
 			var fallback_k := "streamer" if is_syn else "barista"
 			if not combat.is_unit_allowed(fallback_k):
@@ -3228,8 +3230,8 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				var want_k: String = str(desired_pair[pi])
 				var pick_k: String = want_k if combat.is_unit_allowed(want_k) else fallback_k
 				combat._spawn(pick_k, local_team, combat._nearest_free_cell(mc + offs[pi]))
-			tactics.add_popup(pos + Vector3.UP * 2.4, "+2 ПОДКРЕПЛЕНИЕ И +35% ХП", Color("#4ef2e0"))
-			panel.show_message("Терминал взят! Подкрепление (+2) и +35% лечения отряду!")
+			tactics.add_popup(pos + Vector3.UP * 2.4, "+2 ПОДКРЕПЛЕНИЕ · +45% ХП · Q ГОТОВ!", Color("#4ef2e0"))
+			panel.show_message("Терминал взят! Подкрепление (+2), +45% ХП и Q перезаряжен!")
 	if mission_sabotage_mode and not pvp_mode:
 		if mine:
 			var twr_owned := _towers_owned_by_local()
@@ -3313,7 +3315,7 @@ func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
 		campaign_director.on_door_opened_idx(idx)
 	if mission_d6_core_id >= 0 and not pvp_mode and not d6_gate_qrf_spawned and (is_laser or idx == grid.blast_doors.size() - 1):
 		d6_gate_qrf_spawned = true
-		var qrf_kinds: Array = ["apc", "craft", "barista"] if economy.faction_for(local_team) == 0 else ["buggy", "neuro", "streamer"]
+		var qrf_kinds: Array = ["apc", "survivor"] if economy.faction_for(local_team) == 0 else ["buggy", "streamer"]
 		var qrf_ids: Array[int] = []
 		for qi in qrf_kinds.size():
 			var qc := combat._nearest_free_cell(Vector2i(39 + qi, 37))
@@ -3351,9 +3353,9 @@ func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amoun
 		_last_enemy_bldg_pos = pos
 		if target_id == mission_d6_core_id and not killed and not pvp_mode and not d6_core_surge_spawned and economy.buildings.has(mission_d6_core_id):
 			var cb: Dictionary = economy.buildings[mission_d6_core_id]
-			if float(cb.hp) <= float(cb.max_hp) * 0.55:
+			if float(cb.hp) <= float(cb.max_hp) * 0.45:
 				d6_core_surge_spawned = true
-				var surge_kinds: Array = ["craft", "apc", "barista"] if economy.faction_for(local_team) == 0 else ["neuro", "buggy", "drone"]
+				var surge_kinds: Array = ["survivor", "barista"] if economy.faction_for(local_team) == 0 else ["scout", "streamer"]
 				var s_ids: Array[int] = []
 				for si in surge_kinds.size():
 					var sc := combat._nearest_free_cell(Vector2i(45 - si, 44))
