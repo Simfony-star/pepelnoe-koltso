@@ -358,23 +358,22 @@ def build_rkn_boss():
 
     # 5. RIGHT ARM + ICONIC GIANT STEEL BANHAMMER "ЗАБАНЕНО" (ArmR)
     arm_r_piv = (0.58, 0.0, 4.22)
-    # Build hammer in clean local orientation first, then apply ONE consistent tilt around hand!
-    # Hand grip center = (0.86, -0.68, 3.42)
-    hm_rot = (0.22, -0.18, 0.0)
+    # Tilt Banhammer cleanly outward to the right (+Y tilt) so her face & bangs are 100% unobstructed!
+    hm_rot = (0.10, 0.36, 0.0)
     hm_mat = Euler(hm_rot, 'XYZ').to_matrix()
-    grip = Vector((0.86, -0.68, 3.42))
+    grip = Vector((1.02, -0.52, 3.48))
     def hm_pt(lx, ly, lz):
         return tuple(grip + hm_mat @ Vector((lx, ly, lz)))
 
     arm_r_parts = [
         {"kind": "tube", "segs": 16, "mat": m_coat, "pts": [
             (0.56, 0.00, 4.22, 0.17),
-            (0.70, -0.14, 3.90, 0.15),
-            (0.80, -0.38, 3.62, 0.14),
-            (0.84, -0.58, 3.46, 0.15),
+            (0.76, -0.10, 3.92, 0.15),
+            (0.92, -0.28, 3.66, 0.14),
+            (0.99, -0.44, 3.52, 0.15),
         ]},
-        {"kind": "cyl", "loc": (0.85, -0.60, 3.45), "r1": 0.16, "r2": 0.15, "h": 0.16, "rot": (1.15, -0.14, 0), "verts": 16, "mat": m_trim},
-        {"kind": "cyl", "loc": (0.86, -0.66, 3.43), "r1": 0.15, "r2": 0.15, "h": 0.12, "rot": (1.15, -0.14, 0), "verts": 16, "mat": m_white},
+        {"kind": "cyl", "loc": (1.00, -0.46, 3.51), "r1": 0.16, "r2": 0.15, "h": 0.16, "rot": (1.05, -0.35, 0), "verts": 16, "mat": m_trim},
+        {"kind": "cyl", "loc": (1.01, -0.50, 3.49), "r1": 0.15, "r2": 0.15, "h": 0.12, "rot": (1.05, -0.35, 0), "verts": 16, "mat": m_white},
         {"kind": "sphere", "loc": tuple(grip), "r": 0.14, "mat": m_skin},
 
         # === GIANT STEEL BANHAMMER "ЗАБАНЕНО" (exact aligned local coordinates!) ===
