@@ -152,8 +152,17 @@ func _bind_city_windows() -> void:
 	if not is_instance_valid(p):
 		return
 	var lm := p.get_node_or_null("Scenery/District_city_lamp") as MultiMeshInstance3D
-	if lm != null and lm.material_override is ShaderMaterial:
-		_city_lamp_mat = lm.material_override as ShaderMaterial
+	if lm == null:
+		return
+	var mat: Material = lm.material_override
+	if not (mat is ShaderMaterial) and lm.multimesh != null and lm.multimesh.mesh != null:
+		var msh := lm.multimesh.mesh
+		if msh is PrimitiveMesh and (msh as PrimitiveMesh).material is ShaderMaterial:
+			mat = (msh as PrimitiveMesh).material
+		elif msh.get_surface_count() > 0 and msh.surface_get_material(0) is ShaderMaterial:
+			mat = msh.surface_get_material(0)
+	if mat is ShaderMaterial:
+		_city_lamp_mat = mat as ShaderMaterial
 		_city_lamp_mat.set_shader_parameter("audio_origin", position)
 
 

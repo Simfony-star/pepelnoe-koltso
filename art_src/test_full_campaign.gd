@@ -820,6 +820,9 @@ func _run_all() -> void:
 	for ag_f7: Dictionary in d_f7.ambient_life.agents:
 		assert(str(ag_f7.kind) != "peace_rover", "F7 must not mix peaceful rovers with enemy RKN rovers")
 	assert(is_instance_valid(d_f7.audio_arena) and d_f7.audio_arena._spec_frames > 1000, "F7 AudioReactiveArena must load baked FFT spectrum cleanly")
+	d_f7.audio_arena._process(0.1)
+	assert(d_f7.audio_arena._city_lamp_mat != null, "F7 AudioReactiveArena must bind District_city_lamp ShaderMaterial for music-reactive building windows")
+	assert(float(d_f7.audio_arena._city_lamp_mat.get_shader_parameter("audio_react")) >= 0.4, "F7 building windows must receive active audio_react level")
 	assert(ResourceLoader.exists("res://assets/models/rkn_boss.glb"), "Missing rkn_boss.glb model")
 	for kr_glb: String in ["kremlin_spasskaya.glb", "kremlin_basil.glb", "kremlin_ai_citadel.glb", "kremlin_banner_node.glb"]:
 		assert(ResourceLoader.exists("res://assets/models/" + kr_glb), "Missing Kremlin finale model: " + kr_glb)

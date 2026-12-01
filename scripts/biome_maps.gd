@@ -779,12 +779,32 @@ static func _draw_biome_ruin(art: DistrictArt.Pieces, mid: String, w: float, d: 
 		"zil_factory", "mkad_highway":
 			# Concrete/brick warehouse or shipping containers
 			DistrictArt._factory_hall(art, w, d, seed_v)
-		"ostankino", "kremlin_finale":
+		"ostankino":
 			# High-tech modular pavilion / concrete bunker block
 			var h := 3.6 + float(seed_v % 2) * 1.2
 			art.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color("#3d454d"))
 			art.box(Vector3(0, h + 0.18, 0), Vector3(w * 1.04, 0.36, d * 1.04), Color("#242a30"))
 			art.part("city_lamp", Vector3(0, h * 0.72, d * 0.51), Vector3(w * 0.72, 0.24, 0.08), Color("#68f29e"))
+		"kremlin_finale":
+			# Multi-story Moscow stone facade with audio-reactive window grid on all sides
+			var floors := 3 + (seed_v % 2)
+			var h := float(floors) * 1.55 + 0.9
+			art.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color("#464044"))
+			art.box(Vector3(0, h + 0.18, 0), Vector3(w * 1.05, 0.36, d * 1.05), Color("#2b2428"))
+			for fl in floors:
+				var wy := 1.05 + float(fl) * 1.45
+				var cols := maxi(2, int(w / 1.45))
+				for ci in cols:
+					var wx := -w * 0.36 + (w * 0.72 * float(ci) / maxf(1.0, float(cols - 1)))
+					var wcol := Color(0.95, 0.80, 0.48, 0.85) if ((fl + ci + seed_v) % 2 == 0) else Color(0.32, 0.96, 0.86, 0.85)
+					art.part("city_lamp", Vector3(wx, wy, d * 0.506), Vector3(0.76, 0.72, 0.06), wcol)
+					art.part("city_lamp", Vector3(wx, wy, -d * 0.506), Vector3(0.76, 0.72, 0.06), wcol)
+				var s_cols := maxi(2, int(d / 1.45))
+				for si in s_cols:
+					var wz := -d * 0.36 + (d * 0.72 * float(si) / maxf(1.0, float(s_cols - 1)))
+					var scol := Color(0.95, 0.80, 0.48, 0.85) if ((fl + si + seed_v) % 2 == 0) else Color(0.32, 0.96, 0.86, 0.85)
+					art.part("city_lamp", Vector3(w * 0.506, wy, wz), Vector3(0.06, 0.72, 0.76), scol)
+					art.part("city_lamp", Vector3(-w * 0.506, wy, wz), Vector3(0.06, 0.72, 0.76), scol)
 		_:
 			DistrictArt._street_house(art, w, d, seed_v, (seed_v % 2) == 0, blank_side)
 

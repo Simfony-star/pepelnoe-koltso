@@ -32,21 +32,21 @@ void fragment() {
 	vec3 final_lamp = lamp;
 	float eq_boost = 0.0;
 	if (audio_react > 0.01) {
-		float h_norm = clamp(win_h / 7.0, 0.0, 1.0);
+		float h_norm = clamp(win_h / 6.5, 0.0, 1.0);
 		float w_bass = 1.0 - smoothstep(0.05, 0.45, h_norm);
 		float w_mid = smoothstep(0.15, 0.50, h_norm) * (1.0 - smoothstep(0.55, 0.90, h_norm));
 		float w_high = smoothstep(0.55, 0.92, h_norm);
 		float band = audio_spectrum.x * w_bass + audio_spectrum.y * w_mid + audio_spectrum.z * w_high;
-		float wave = 0.5 + 0.5 * sin(win_dist * 0.42 - TIME * 7.5);
-		eq_boost = (band * 2.1 + audio_spectrum.w * wave * 1.4) * audio_react;
+		float wave = 0.5 + 0.5 * sin(win_dist * 0.36 - TIME * 7.5);
+		eq_boost = (band * 2.6 + audio_spectrum.w * wave * 1.7) * audio_react;
 		vec3 boss_tint = mix(vec3(0.18, 0.98, 0.82), vec3(1.0, 0.22, 0.38), clamp(w_high * 0.65 + wave * 0.35, 0.0, 1.0));
 		vec3 od_tint = mix(vec3(1.0, 0.14, 0.30), vec3(0.86, 0.18, 1.0), wave);
 		vec3 spec_col = mix(boss_tint, od_tint, audio_overdrive);
-		final_lamp = mix(lamp, spec_col, clamp(eq_boost * 0.48, 0.0, 0.82));
-		active = max(active, clamp(eq_boost * 0.52, 0.0, 0.92));
+		final_lamp = mix(lamp, spec_col, clamp(eq_boost * 0.58, 0.0, 0.90));
+		active = max(active, clamp(eq_boost * 0.68, 0.0, 1.0));
 	}
-	ALBEDO = mix(day_glass, final_lamp * 0.42, active);
-	EMISSION = final_lamp * active * (1.35 + eq_boost * 1.45 + 0.08 * sin(TIME * 2.1 + stagger * 6.28));
+	ALBEDO = mix(day_glass, final_lamp * 0.45, active);
+	EMISSION = final_lamp * active * (1.40 + eq_boost * 1.85 + 0.08 * sin(TIME * 2.1 + stagger * 6.28));
 	ROUGHNESS = mix(0.16, 0.40, active);
 	METALLIC = mix(0.55, 0.05, active);
 }
