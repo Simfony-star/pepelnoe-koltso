@@ -46,8 +46,8 @@ ITEMS = [
 def setup_studio(rim_col):
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_EEVEE'
-    scene.render.resolution_x = 96
-    scene.render.resolution_y = 96
+    scene.render.resolution_x = 192
+    scene.render.resolution_y = 192
     scene.render.resolution_percentage = 100
     scene.render.film_transparent = True
     scene.render.image_settings.file_format = 'PNG'

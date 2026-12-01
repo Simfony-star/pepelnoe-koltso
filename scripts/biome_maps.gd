@@ -16,6 +16,8 @@ const GroundShader := preload("res://scripts/moscow_paving.gdshader")
 const FlowShader := preload("res://scripts/moskva_water.gdshader")
 const Grain := preload("res://scripts/district_grain.tres")
 const Weather := preload("res://scripts/district_weather.gd")
+const ContactAO := preload("res://scripts/contact_ao.gdshader")
+static var _landmark_ao_mat: ShaderMaterial
 
 const TILE_ASH := 0
 const TILE_ROAD := 1
@@ -761,8 +763,8 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 						art.part("lamp_pool", Vector3(lx, 0.05, bz + (-1.1 if side_i == 0 else 1.1)), Vector3(3.4, 1.0, 3.0), Color("#4fe8ff"))
 					lx += 7.2
 
-	# Build unique architectural landmarks per biome
-	_build_biome_landmarks(art, grid, mid)
+	# Build unique architectural landmarks per biome + grounded ContactAO pads
+	_build_biome_landmarks(art, grid, mid, parent)
 	if mid == "moscow_city":
 		for i in grid.metro_cells.size():
 			var dc_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
@@ -974,17 +976,31 @@ static func _draw_biome_ruin(art: DistrictArt.Pieces, mid: String, w: float, d: 
 			# Rooftop industrial HVAC unit
 			art.box(Vector3(0, 0.36 + wh + 0.46, 0), Vector3(minf(2.2, w * 0.38), 0.52, minf(1.6, d * 0.38)), c_roof)
 		"ostankino":
-			# High-tech modular pavilion / concrete bunker block
+			# High-tech modular pavilion / broadcast annex with plinth, pilasters, canopy & rooftop HVAC
 			var h := 3.6 + float(seed_v % 2) * 1.2
-			art.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color("#3d454d"))
-			art.box(Vector3(0, h + 0.18, 0), Vector3(w * 1.04, 0.36, d * 1.04), Color("#242a30"))
-			art.part("city_lamp", Vector3(0, h * 0.72, d * 0.51), Vector3(w * 0.72, 0.24, 0.08), Color("#68f29e"))
+			art.box(Vector3(0, 0.24, 0), Vector3(w * 1.04, 0.48, d * 1.04), Color("#2c333b"))
+			art.box(Vector3(0, 0.48 + h * 0.5, 0), Vector3(w, h, d), Color("#3d4650"))
+			art.box(Vector3(0, 0.48 + h + 0.16, 0), Vector3(w * 1.06, 0.32, d * 1.06), Color("#242a32"))
+			for px: float in [-w * 0.42, 0.0, w * 0.42]:
+				art.box(Vector3(px, 0.48 + h * 0.5, d * 0.51), Vector3(0.20, h, 0.12), Color("#56626e"))
+				art.box(Vector3(px, 0.48 + h * 0.5, -d * 0.51), Vector3(0.20, h, 0.12), Color("#56626e"))
+			art.part("glass", Vector3(0, 0.48 + h * 0.48, d * 0.505), Vector3(w * 0.78, h * 0.34, 0.05), Color("#264454"))
+			art.part("city_lamp", Vector3(0, 0.48 + h * 0.76, d * 0.52), Vector3(w * 0.76, 0.20, 0.06), Color("#68f29e"))
+			art.box(Vector3(0, 1.38, d * 0.62), Vector3(minf(1.8, w * 0.45), 0.14, 0.46), Color("#262e36"))
+			art.box(Vector3(0, 0.48 + h + 0.54, 0), Vector3(minf(1.8, w * 0.40), 0.44, minf(1.4, d * 0.40)), Color("#2b323b"))
 		"kremlin_finale":
-			# Multi-story Moscow stone facade with audio-reactive window grid on all sides
+			# Multi-story Moscow stone facade with granite plinth, pilasters, cornice, canopy & audio-reactive windows
 			var floors := 3 + (seed_v % 2)
 			var h := float(floors) * 1.55 + 0.9
-			art.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color("#464044"))
-			art.box(Vector3(0, h + 0.18, 0), Vector3(w * 1.05, 0.36, d * 1.05), Color("#2b2428"))
+			art.box(Vector3(0, 0.32, 0), Vector3(w * 1.05, 0.64, d * 1.05), Color("#363136"))
+			art.box(Vector3(0, h * 0.5, 0), Vector3(w, h, d), Color("#4c454a"))
+			art.box(Vector3(0, h + 0.18, 0), Vector3(w * 1.07, 0.36, d * 1.07), Color("#2e272c"))
+			art.box(Vector3(0, h + 0.44, 0), Vector3(w * 0.94, 0.16, d * 0.94), Color("#6e6468"))
+			art.box(Vector3(0, h + 0.72, 0), Vector3(minf(1.9, w * 0.38), 0.48, minf(1.5, d * 0.38)), Color("#342e33"))
+			for sx_p: float in [-w * 0.47, w * 0.47]:
+				for sz_p: float in [-d * 0.47, d * 0.47]:
+					art.box(Vector3(sx_p, h * 0.5, sz_p), Vector3(0.24, h, 0.24), Color("#665d62"))
+			art.box(Vector3(0, 1.42, d * 0.58), Vector3(minf(1.7, w * 0.42), 0.14, 0.42), Color("#2d262b"))
 			for fl in floors:
 				var wy := 1.05 + float(fl) * 1.45
 				var cols := maxi(2, int(w / 1.45))
@@ -1003,10 +1019,26 @@ static func _draw_biome_ruin(art: DistrictArt.Pieces, mid: String, w: float, d: 
 			DistrictArt._street_house(art, w, d, seed_v, (seed_v % 2) == 0, blank_side)
 
 
-static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: String) -> void:
+static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: String, parent: Node3D = null) -> void:
+	if _landmark_ao_mat == null:
+		_landmark_ao_mat = ShaderMaterial.new()
+		_landmark_ao_mat.shader = ContactAO
+		_landmark_ao_mat.render_priority = 1
+		_landmark_ao_mat.set_shader_parameter("rect_shape", true)
+		_landmark_ao_mat.set_shader_parameter("darkness", 0.54)
 	for lname: String in grid.landmark_plots:
 		var plot: Rect2i = grid.landmark_plots[lname]
 		var c := _plot_center(grid, plot)
+		if is_instance_valid(parent):
+			var ao_mesh := PlaneMesh.new()
+			ao_mesh.size = Vector2(float(plot.size.x) * float(grid.STEP) * 1.14, float(plot.size.y) * float(grid.STEP) * 1.14)
+			var ao := MeshInstance3D.new()
+			ao.name = lname + "_AO"
+			ao.mesh = ao_mesh
+			ao.material_override = _landmark_ao_mat
+			ao.position = Vector3(c.x, 0.024, c.z)
+			ao.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(ao)
 		match lname:
 			"mid_tower":
 				art.place_glb("arbat_mid_tower", Transform3D(Basis.IDENTITY, c))

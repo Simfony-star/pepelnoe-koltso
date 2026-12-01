@@ -176,17 +176,37 @@ class Pieces:
 				var multi := MultiMesh.new()
 				multi.transform_format = MultiMesh.TRANSFORM_3D
 				multi.use_colors = false
-				multi.mesh = mi.mesh
+				var batch_mesh: Mesh = mi.mesh
 				if glb_name == "moscow_metro":
 					# Mount the street-facing M separately so every entrance is legible.
 					var pavilion := mi.mesh.duplicate() as ArrayMesh
 					var old_sign := pavilion.surface_find_by_name("MetroRed")
 					if old_sign >= 0:
 						pavilion.surface_remove(old_sign)
-					multi.mesh = pavilion
+					batch_mesh = pavilion
+				if batch_mesh != null:
+					for si in batch_mesh.get_surface_count():
+						var smat := batch_mesh.surface_get_material(si) as StandardMaterial3D
+						if smat == null:
+							continue
+						if smat.albedo_texture != null:
+							smat.roughness = clampf(smat.roughness, 0.26, 0.68)
+						elif smat.emission_enabled:
+							smat.emission_energy_multiplier = maxf(smat.emission_energy_multiplier, 1.55)
+						else:
+							var c: Color = smat.albedo_color
+							if c.b > c.r * 1.15 and c.get_luminance() < 0.30:
+								smat.roughness = minf(smat.roughness, 0.16)
+								smat.metallic = maxf(smat.metallic, 0.52)
+								smat.metallic_specular = 0.88
+							elif smat.metallic >= 0.70:
+								smat.roughness = clampf(smat.roughness, 0.18, 0.38)
+								smat.metallic_specular = 0.86
+				multi.mesh = batch_mesh
 				multi.instance_count = xforms.size()
+				var local_xf: Transform3D = mi.transform
 				for i in xforms.size():
-					multi.set_instance_transform(i, xforms[i])
+					multi.set_instance_transform(i, xforms[i] * local_xf)
 				var node := MultiMeshInstance3D.new()
 				node.name = "District_" + glb_name
 				node.multimesh = multi

@@ -114,20 +114,31 @@ static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void
 			for s in mesh.get_surface_count():
 				var smat:StandardMaterial3D=mesh.surface_get_material(s) as StandardMaterial3D
 				if smat==null:continue
-				if smat.emission_enabled:
+				var lum:float=smat.albedo_color.get_luminance()
+				if smat.albedo_texture!=null:
+					smat.roughness=clampf(smat.roughness,0.28,0.68)
+				elif smat.emission_enabled:
 					smat.emission_energy_multiplier=maxf(smat.emission_energy_multiplier,2.45)
-				elif smat.albedo_color.b>smat.albedo_color.r*1.15 and smat.albedo_color.get_luminance()<0.28:
-					smat.roughness=0.09
+				elif smat.albedo_color.b>smat.albedo_color.r*1.15 and lum<0.28:
+					smat.roughness=0.10
 					smat.metallic=0.58
-					smat.metallic_specular=0.92
+					smat.metallic_specular=0.90
 					if not _is_web:
 						smat.rim_enabled=true
 						smat.rim=0.28
 						smat.rim_tint=0.45
+				elif lum<0.13 and smat.albedo_color.s<0.22:
+					smat.roughness=0.85
+					smat.metallic=0.04
+					smat.metallic_specular=0.26
+				elif smat.roughness>=0.64 and smat.metallic<=0.16:
+					smat.roughness=clampf(smat.roughness,0.62,0.88)
+					smat.metallic=minf(smat.metallic,0.10)
+					smat.metallic_specular=0.40
 				else:
-					smat.roughness=clampf(smat.roughness*0.72,0.22,0.58)
-					smat.metallic=maxf(smat.metallic,0.38)
-					smat.metallic_specular=0.82
+					smat.roughness=clampf(smat.roughness*0.80,0.24,0.52)
+					smat.metallic=clampf(maxf(smat.metallic,0.28),0.24,0.80)
+					smat.metallic_specular=0.80
 					if not _is_web:
 						smat.rim_enabled=true
 						smat.rim=0.34

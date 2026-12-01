@@ -47,7 +47,7 @@ def add_box(parts: list, name: str, loc, scale, mat, rot=(0.0, 0.0, 0.0), bevel:
     if bevel > 0.0:
         mod = obj.modifiers.new(name="Bevel", type="BEVEL")
         mod.width = bevel
-        mod.segments = 2
+        mod.segments = 1
     assign_mat(obj, mat)
     parts.append(obj)
     return obj
@@ -69,6 +69,13 @@ def export_crate(filename: str, parts: list):
     joined = bpy.context.active_object
     joined.name = "SupplyCrate"
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    if not joined.data.uv_layers:
+        joined.data.uv_layers.new(name="UVMap")
+    min_z = min(v.co.z for v in joined.data.vertices)
+    if abs(min_z) > 1e-4:
+        for v in joined.data.vertices:
+            v.co.z -= min_z
+        joined.data.update()
     for poly in joined.data.polygons:
         poly.use_smooth = False
     dims = joined.dimensions

@@ -27,8 +27,8 @@ for out_name, glbs, elev_deg, yaw_deg in ITEMS:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = 'BLENDER_EEVEE'
-    s.render.resolution_x = 96
-    s.render.resolution_y = 96
+    s.render.resolution_x = 192
+    s.render.resolution_y = 192
     s.render.film_transparent = True
     s.render.image_settings.file_format = 'PNG'
     s.render.image_settings.color_mode = 'RGBA'

@@ -146,19 +146,31 @@ static func _add_traffic_light(art, pos: Vector3, yaw: float, green_on: bool) ->
 
 
 static func _add_parked_car(art, pos: Vector3, yaw: float, is_taxi: bool) -> void:
-	var civ_cols: Array[Color] = [Color("#cfd6de"), Color("#2c3846"), Color("#7d2e2e"), Color("#34546b")]
-	var col: Color = Color("#f2c428") if is_taxi else civ_cols[posmod(int(pos.x * 7 + pos.z * 13), 4)]
-	art.frame = Transform3D(Basis(Vector3.UP, yaw), pos)
-	art.box(Vector3(0, 0.34, 0), Vector3(1.52, 0.42, 0.78), col)
-	art.box(Vector3(-0.08, 0.68, 0), Vector3(0.84, 0.32, 0.68), col.darkened(0.08))
-	art.part("glass", Vector3(-0.08, 0.69, 0), Vector3(0.88, 0.24, 0.71), Color("#1f3444"))
 	if is_taxi:
-		art.part("city_lamp", Vector3(-0.08, 0.89, 0), Vector3(0.26, 0.10, 0.16), Color("#ffcf44"))
+		art.place_glb("moscow_taxi", Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), pos))
+		return
+	var civ_cols: Array[Color] = [Color("#d4dce4"), Color("#2c3846"), Color("#8c3232"), Color("#345c76")]
+	var col: Color = civ_cols[posmod(int(pos.x * 7 + pos.z * 13), 4)]
+	art.frame = Transform3D(Basis(Vector3.UP, yaw), pos)
+	# Lower sill, bumpers & sculpted sedan body (+X front)
+	art.box(Vector3(0, 0.20, 0), Vector3(1.64, 0.14, 0.80), Color("#1c2026"))
+	art.box(Vector3(0, 0.37, 0), Vector3(1.58, 0.28, 0.78), col)
+	art.box(Vector3(0.46, 0.46, 0), Vector3(0.58, 0.12, 0.74), col)
+	art.box(Vector3(-0.56, 0.46, 0), Vector3(0.40, 0.12, 0.74), col)
+	# Cabin greenhouse & tinted angled windshield/rear glass
+	art.box(Vector3(-0.08, 0.68, 0), Vector3(0.84, 0.30, 0.68), col.darkened(0.06))
+	art.part("glass", Vector3(-0.08, 0.69, 0), Vector3(0.82, 0.23, 0.71), Color("#1b3040"))
+	art.part("glass", Vector3(0.34, 0.66, 0), Vector3(0.06, 0.24, 0.62), Color("#233c50"), Vector3(0, 0, 0.32))
+	art.part("glass", Vector3(-0.50, 0.66, 0), Vector3(0.06, 0.22, 0.62), Color("#233c50"), Vector3(0, 0, -0.28))
+	# 4 tires with alloy hubs
 	for wx: float in [-0.48, 0.48]:
 		for wz: float in [-0.39, 0.39]:
-			art.part("round", Vector3(wx, 0.17, wz), Vector3(0.30, 0.14, 0.30), Color("#1a1d21"), Vector3(PI * 0.5, 0, 0))
-	art.part("city_lamp", Vector3(0.77, 0.36, -0.24), Vector3(0.04, 0.10, 0.14), Color("#fff0cc"))
-	art.part("city_lamp", Vector3(0.77, 0.36, 0.24), Vector3(0.04, 0.10, 0.14), Color("#fff0cc"))
+			art.part("round", Vector3(wx, 0.17, wz), Vector3(0.32, 0.14, 0.32), Color("#181b1f"), Vector3(PI * 0.5, 0, 0))
+			art.part("disk", Vector3(wx, 0.17, wz + (0.04 if wz > 0 else -0.04)), Vector3(0.18, 0.06, 0.18), Color("#b8c2cc"), Vector3(PI * 0.5, 0, 0))
+	# Headlights (+X) & taillights (-X)
+	for lz: float in [-0.24, 0.24]:
+		art.part("city_lamp", Vector3(0.80, 0.38, lz), Vector3(0.04, 0.10, 0.15), Color("#fff0cc"))
+		art.part("city_lamp", Vector3(-0.80, 0.38, lz), Vector3(0.04, 0.09, 0.16), Color("#ff3028"))
 	art.frame = Transform3D.IDENTITY
 
 

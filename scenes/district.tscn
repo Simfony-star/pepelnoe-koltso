@@ -73,7 +73,7 @@ light_specular = 0.78
 shadow_enabled = true
 shadow_opacity = 0.78
 directional_shadow_mode = 0
-directional_shadow_max_distance = 125.0
+directional_shadow_max_distance = 106.0
 
 [node name="BounceLight" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.42, 2.25, 0)

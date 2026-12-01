@@ -71,11 +71,10 @@ def add_torus(objs, name, loc, major_r, minor_r, mat, segs=32, minor_segs=10, ro
     return o
 
 
-def add_sculpted_onion_dome(objs, name, base_loc, radius, height, mat_a, mat_b, mat_gold, ribs=12, twist=0.85, striped=True):
+def add_sculpted_onion_dome(objs, name, base_loc, radius, height, mat_a, mat_b, mat_gold, ribs=12, twist=0.85, striped=True, rings=9):
     """True architectural Russian onion dome with S-curve profile, 3D sculpted helical/melon ribs, alternating colors & Orthodox cross."""
     bm_a = bmesh.new()
     bm_b = bmesh.new()
-    rings = 14
     segs = ribs * 2
 
     def profile(t):
@@ -137,7 +136,7 @@ def add_kokoshnik_ring(objs, name, center_xy, z_base, radius, count, w, h, mat_s
         px = center_xy[0] + math.cos(ang) * radius
         py = center_xy[1] + math.sin(ang) * radius
         # Pointed ogee arch silhouette
-        add_box(objs, f"{name}_k_{i}", (px, py, z_base + h * 0.45), (w, 0.16, h * 0.72), mat_stone, rot=(0, 0, ang + math.pi * 0.5), bevel=0.03)
+        add_box(objs, f"{name}_k_{i}", (px, py, z_base + h * 0.45), (w, 0.16, h * 0.72), mat_stone, rot=(0, 0, ang + math.pi * 0.5), bevel=0.0)
         add_cyl(objs, f"{name}_kt_{i}", (px, py, z_base + h * 0.88), w * 0.48, 0.03, h * 0.42, mat_stone, verts=4, rot=(0, 0, ang + math.pi * 0.25))
         add_box(objs, f"{name}_ki_{i}", (px + math.cos(ang) * 0.04, py + math.sin(ang) * 0.04, z_base + h * 0.38), (w * 0.56, 0.14, h * 0.48), mat_brick, rot=(0, 0, ang + math.pi * 0.5))
 
@@ -164,6 +163,8 @@ def add_ruby_star(objs, name, loc, radius, mat_ruby, mat_gold):
 def join_and_export(objs, filename):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
+        if not o.data.uv_layers:
+            o.data.uv_layers.new(name="UVMap")
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     if len(objs) > 1:
@@ -359,7 +360,7 @@ def build_basil():
         ang = i * (math.tau / 8.0)
         add_box(objs, f"CTRib_{i}", (math.cos(ang) * 0.72, math.sin(ang) * 0.72, 7.85), (0.10, 0.12, 3.55), m_green, rot=(0, 0.28, ang))
     add_cyl(objs, "CentDrum", (0, 0, 9.75), 0.36, 0.36, 0.65, m_stone, verts=12)
-    add_sculpted_onion_dome(objs, "CentDome", (0, 0, 10.05), 0.68, 1.25, m_gold, m_gold, m_gold, ribs=12, twist=0.0, striped=False)
+    add_sculpted_onion_dome(objs, "CentDome", (0, 0, 10.05), 0.68, 1.25, m_gold, m_gold, m_gold, ribs=8, twist=0.0, striped=False, rings=8)
 
     # 4 Major Cardinal Chapel Towers (N, S, E, W) with sculpted striped/spiral onion domes
     major_specs = [
@@ -374,14 +375,14 @@ def build_basil():
         add_cyl(objs, f"MajCorn_{idx}", (xy[0], xy[1], 1.90 + th), tr * 1.06, tr * 1.02, 0.24, m_stone, verts=8)
         add_kokoshnik_ring(objs, f"MajK_{idx}", xy, 1.95 + th, tr * 0.92, 8, 0.46, 0.55, m_stone, m_brick)
         drum_z = 2.45 + th
-        add_cyl(objs, f"MajDrum_{idx}", (xy[0], xy[1], drum_z + 0.48), tr * 0.72, tr * 0.70, 1.05, m_stone, verts=12)
+        add_cyl(objs, f"MajDrum_{idx}", (xy[0], xy[1], drum_z + 0.48), tr * 0.72, tr * 0.70, 1.05, m_stone, verts=10)
         # Tall narrow drum windows
         for wi in range(6):
             wa = wi * (math.tau / 6.0)
             wx = xy[0] + math.cos(wa) * (tr * 0.71)
             wy = xy[1] + math.sin(wa) * (tr * 0.71)
             add_box(objs, f"MW_{idx}_{wi}", (wx, wy, drum_z + 0.50), (0.18, 0.08, 0.56), m_win, rot=(0, 0, wa + math.pi * 0.5))
-        add_sculpted_onion_dome(objs, f"MajDome_{idx}", (xy[0], xy[1], drum_z + 0.95), dr, dh, ma, mb, m_gold, ribs=10, twist=tw, striped=True)
+        add_sculpted_onion_dome(objs, f"MajDome_{idx}", (xy[0], xy[1], drum_z + 0.95), dr, dh, ma, mb, m_gold, ribs=8, twist=tw, striped=True, rings=8)
 
     # 4 Minor Diagonal Chapel Towers (NE, NW, SE, SW) with varied colorful domes
     minor_specs = [
@@ -395,8 +396,8 @@ def build_basil():
         add_cyl(objs, f"MinTower_{idx}", (xy[0], xy[1], tz), tr, tr * 0.92, th, m_brick_dk, verts=8)
         add_kokoshnik_ring(objs, f"MinK_{idx}", xy, 1.92 + th, tr * 0.90, 6, 0.38, 0.45, m_stone, m_brick)
         drum_z = 2.32 + th
-        add_cyl(objs, f"MinDrum_{idx}", (xy[0], xy[1], drum_z + 0.36), tr * 0.68, tr * 0.66, 0.78, m_stone, verts=10)
-        add_sculpted_onion_dome(objs, f"MinDome_{idx}", (xy[0], xy[1], drum_z + 0.70), dr, dh, ma, mb, m_gold, ribs=8, twist=tw, striped=True)
+        add_cyl(objs, f"MinDrum_{idx}", (xy[0], xy[1], drum_z + 0.36), tr * 0.68, tr * 0.66, 0.78, m_stone, verts=8)
+        add_sculpted_onion_dome(objs, f"MinDome_{idx}", (xy[0], xy[1], drum_z + 0.70), dr, dh, ma, mb, m_gold, ribs=6, twist=tw, striped=True, rings=7)
 
     return join_and_export(objs, "kremlin_basil.glb")
 
