@@ -1068,6 +1068,13 @@ func _run_all() -> void:
 		assert(d_f7.sound.streams.has(sfx_k) and d_f7.sound.streams[sfx_k] is AudioStream, "SoundCraft stream '%s' must be loaded in SoundBank" % sfx_k)
 	assert(not d_f7.troops.effects._ban_frame_mats.is_empty(), "EffectCraft Ban-Hammer shockwave frame materials must be prebuilt")
 	d_f7.troops.effects.spawn_ban_shockwave(Vector3.ZERO, 3.5)
+	# Verify spherical Moscow HDRI sky panoramas and PanoramaSkyMaterial storm->dawn switching
+	for hdri_k: String in ["moscow_sky_day", "moscow_sky_storm"]:
+		var htex := load("res://assets/textures/%s.hdr" % hdri_k) as Texture2D
+		assert(htex != null and htex.get_width() == 1024 and htex.get_height() == 512, "HDRI sky %s must load as 1024x512 Texture2D" % hdri_k)
+	var f7_env_node := d_f7.get_node("Environment") as WorldEnvironment
+	assert(f7_env_node != null and f7_env_node.environment.sky.sky_material is PanoramaSkyMaterial, "District WorldEnvironment must use PanoramaSkyMaterial HDRI")
+	assert(d_f7.day_night._using_storm_hdri, "F7 Kremlin storm must activate moscow_sky_storm.hdr")
 	# Verify Phase 2.5 Overdrive at <= 50% HP + Allied Hero Drop + Golden Dawn on defeat
 	var pre_od_u := _team_unit_count(d_f7.combat, 0)
 	d_f7.combat.ability_cd[0] = 50.0
@@ -1080,6 +1087,7 @@ func _run_all() -> void:
 	d_f7._check_outcome()
 	assert(d_f7.f7_boss_phase == 2 and d_f7.match_ending and d_f7.match_end_won, "Defeating rkn_boss must win F7 finale")
 	assert(d_f7.weather_rain.forced_rain == 0.0 and d_f7.day_night.hour >= 6.0 and d_f7.day_night.hour <= 6.5, "Defeating F7 boss must clear rain and trigger golden dawn")
+	assert(not d_f7.day_night._using_storm_hdri and d_f7.day_night.pano_sky.panorama == d_f7.day_night._sky_day_tex, "Golden dawn must switch PanoramaSkyMaterial back to moscow_sky_day.hdr")
 	d_f7.advance_match(3.2)
 	assert(_ended_count == 1 and _last_won, "F7 must emit win after 3s outro delay once boss is defeated")
 	d_f7.sound.silence()

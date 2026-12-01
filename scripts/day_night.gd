@@ -25,6 +25,10 @@ var sun: DirectionalLight3D
 var bounce: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
+var pano_sky: PanoramaSkyMaterial
+var _sky_day_tex: Texture2D
+var _sky_storm_tex: Texture2D
+var _using_storm_hdri := false
 var water_mat: ShaderMaterial
 var city_lamp_mat: ShaderMaterial
 var paving_mat: ShaderMaterial
@@ -121,8 +125,14 @@ func setup(sun_node: DirectionalLight3D, world_env: WorldEnvironment, scenery: N
 	fog_node = fog
 	if is_instance_valid(world_env):
 		env = world_env.environment
+		if ResourceLoader.exists("res://assets/textures/moscow_sky_day.hdr"):
+			_sky_day_tex = load("res://assets/textures/moscow_sky_day.hdr") as Texture2D
+		if ResourceLoader.exists("res://assets/textures/moscow_sky_storm.hdr"):
+			_sky_storm_tex = load("res://assets/textures/moscow_sky_storm.hdr") as Texture2D
 		if env != null and env.sky != null:
+			pano_sky = env.sky.sky_material as PanoramaSkyMaterial
 			sky_mat = env.sky.sky_material as ProceduralSkyMaterial
+			_using_storm_hdri = (pano_sky != null and _sky_storm_tex != null and pano_sky.panorama == _sky_storm_tex)
 	weathered_mats.clear()
 	decal_mats.clear()
 	paving_mat = null
@@ -393,10 +403,18 @@ func _apply(h: float, force_sky: bool = false) -> void:
 		bounce.light_color = Color(s.amb_col).lerp(Color("#6b99e6"), 0.40)
 		bounce.light_energy = lerpf(0.28, 0.24, nf)
 
-	# Updating ProceduralSkyMaterial triggers a synchronous cubemap radiance re-bake
-	# in gl_compatibility/WebGL2 (1-2s stall). Only re-bake on explicit preset/phase changes on Web.
+	# Updating SkyMaterial triggers a synchronous cubemap radiance re-bake
+	# in gl_compatibility/WebGL2. Only re-bake on explicit preset/phase changes on Web.
 	var sky_due := force_sky or (not _is_web and absf(h - _last_sky_hour) >= 2.0)
-	if sky_mat != null and sky_due:
+	if pano_sky != null and sky_due:
+		_last_sky_hour = h
+		var want_storm := (nf >= 0.52) or (_rain_amount >= 0.65)
+		var target_tex := _sky_storm_tex if (want_storm and _sky_storm_tex != null) else _sky_day_tex
+		if target_tex != null and pano_sky.panorama != target_tex:
+			pano_sky.panorama = target_tex
+		_using_storm_hdri = want_storm
+		pano_sky.energy_multiplier = lerpf(1.00, 0.76, nf) * (1.0 - _rain_amount * 0.16)
+	elif sky_mat != null and sky_due:
 		_last_sky_hour = h
 		sky_mat.sky_top_color = s.sky_top
 		sky_mat.sky_horizon_color = s.sky_hor
