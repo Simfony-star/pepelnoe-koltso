@@ -36,7 +36,6 @@ var portrait_wave: Control
 var _anon_speaker := false
 var dialog_panel: Panel
 var speaker_lbl: Label
-var role_lbl: Label
 var text_lbl: Label
 var next_btn: Button
 var sfx: RadioSfx
@@ -272,8 +271,7 @@ func _build_ui() -> void:
 	portrait_card.add_child(portrait_wave)
 
 	speaker_lbl = _make_label(dialog_panel, "", Vector2(236, 18), Vector2(720, 30), 22, Color("#5cb8ff"), "headline")
-	role_lbl = _make_label(dialog_panel, "", Vector2(236, 48), Vector2(720, 18), 12, MUTED, "mono")
-	text_lbl = _make_label(dialog_panel, "", Vector2(236, 76), Vector2(736, 108), 18, PAPER, "body")
+	text_lbl = _make_label(dialog_panel, "", Vector2(236, 54), Vector2(736, 130), 18, PAPER, "body")
 	text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
@@ -423,17 +421,15 @@ func _load_frame(idx: int) -> void:
 		_portrait_base_pos = Vector2(1036.0, 466.0)
 		_slide_in_dir = 1.0
 		speaker_lbl.position = Vector2(28, 18)
-		role_lbl.position = Vector2(28, 48)
-		text_lbl.position = Vector2(28, 76)
-		text_lbl.size = Vector2(746, 108)
+		text_lbl.position = Vector2(28, 54)
+		text_lbl.size = Vector2(746, 130)
 		next_btn.position = Vector2(804, 134)
 	else:
 		_portrait_base_pos = Vector2(48.0, 466.0)
 		_slide_in_dir = -1.0
 		speaker_lbl.position = Vector2(236, 18)
-		role_lbl.position = Vector2(236, 48)
-		text_lbl.position = Vector2(236, 76)
-		text_lbl.size = Vector2(736, 108)
+		text_lbl.position = Vector2(236, 54)
+		text_lbl.size = Vector2(736, 130)
 		next_btn.position = Vector2(996, 134)
 	portrait_card.position = _portrait_base_pos
 
@@ -460,7 +456,6 @@ func _load_frame(idx: int) -> void:
 		d_st.border_color = accent
 	speaker_lbl.text = str(fr.get("speaker_override", ch.get("name", "")))
 	speaker_lbl.add_theme_color_override("font_color", accent)
-	role_lbl.text = str(fr.get("role_override", ch.get("role", ""))).to_upper()
 	_full_text = str(fr.get("text", ""))
 	text_lbl.text = ""
 

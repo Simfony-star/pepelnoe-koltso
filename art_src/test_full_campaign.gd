@@ -164,6 +164,7 @@ func _run_all() -> void:
 		cbrief.start_sequence(str(m.id), "briefing", false)
 		if str(m.id) in ["z1", "z6", "m2", "f7"]:
 			assert(is_instance_valid(cbrief.back_btn), "Briefing top bar must include visible BackToMap exit button")
+			assert(not ("role_lbl" in cbrief) and cbrief.text_lbl.position.y <= 56.0, "Briefing must not show role subtitle under speaker name")
 			var mm := InputEventMouseMotion.new()
 			mm.position = Vector2(960, 220)
 			cbrief._input(mm)

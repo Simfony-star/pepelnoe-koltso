@@ -18,7 +18,6 @@ var portrait_rect: TextureRect
 var scanline_overlay: Control
 var eq_ctrl: Control
 var speaker_lbl: Label
-var role_lbl: Label
 var body_lbl: Label
 var close_btn: Button
 var sfx: RadioSfx
@@ -108,8 +107,7 @@ func _build_ui() -> void:
 	portrait_bg.add_child(scanline_overlay)
 
 	speaker_lbl = _make_label(Vector2(108, 10), Vector2(310, 22), 16, PAPER, "headline")
-	role_lbl = _make_label(Vector2(108, 30), Vector2(310, 16), 11, MUTED, "mono")
-	body_lbl = _make_label(Vector2(108, 46), Vector2(414, 72), 13, PAPER, "body")
+	body_lbl = _make_label(Vector2(108, 34), Vector2(414, 84), 13, PAPER, "body")
 	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	body_lbl.clip_text = true
@@ -161,7 +159,7 @@ func enqueue(speaker_id: String, text: String, duration: float = 5.4, mood: Stri
 	if text.strip_edges().is_empty():
 		return
 	var entry := {"speaker": speaker_id, "text": text, "duration": duration, "mood": mood}
-	for k: String in ["speaker_override", "role_override", "silhouette"]:
+	for k: String in ["speaker_override", "silhouette"]:
 		if extra.has(k):
 			entry[k] = extra[k]
 	_queue.append(entry)
@@ -212,7 +210,6 @@ func _pop_next() -> void:
 	portrait_bg.color = accent.darkened(0.65)
 	speaker_lbl.text = str(_current.get("speaker_override", ch.get("name", "Штаб")))
 	speaker_lbl.add_theme_color_override("font_color", accent)
-	role_lbl.text = str(_current.get("role_override", ch.get("role", "ЭФИР"))).to_upper()
 
 	var is_anon := bool(_current.get("silhouette", false))
 	if is_anon:

@@ -829,7 +829,7 @@ func _rebuild_dossier() -> void:
 		box.position = Vector2(18 + i * 52, cast_box_y)
 		box.size = Vector2(p_sz, p_sz)
 		box.color = c_col
-		box.tooltip_text = "%s — %s" % [str(ch.name), str(ch.role)]
+		box.tooltip_text = str(ch.name)
 		dossier_panel.add_child(box)
 		var img := TextureRect.new()
 		img.position = Vector2(2, 2)
