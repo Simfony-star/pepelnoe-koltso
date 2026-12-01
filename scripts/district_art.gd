@@ -234,6 +234,12 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		for tk: String in ["station", "shelter", "taxi"]:
 			if ts.has(tk):
 				grid.prop_cells[ts[tk] as Vector2i] = "transit"
+		if ts.has("bus"):
+			var bus_r: Rect2i = ts.bus
+			if bus_r.has_area():
+				for bz in range(bus_r.position.y, bus_r.end.y):
+					for bx in range(bus_r.position.x, bus_r.end.x):
+						grid.prop_cells[Vector2i(bx, bz)] = "transit"
 	for rw_c: Vector2i in [Vector2i(12, 11), Vector2i(13, 11), Vector2i(12, 12)]:
 		grid.prop_cells[rw_c] = "roadwork"
 	var craters := {}
@@ -807,30 +813,32 @@ static func _metro(a: Pieces, grid: Node, idx: int) -> void:
 	var station: Vector3 = grid.cell_center(stop.station)
 	a.place_glb("moscow_metro", Transform3D(Basis(Vector3.UP, idx * PI * 0.5), station + Vector3.UP * 0.09))
 	var shelter: Vector3 = grid.cell_center(stop.shelter)
+	var sh_dir := signf(shelter.x - station.x)
+	var shelter_pos := shelter + Vector3(sh_dir * 0.22, 0.0, -0.22 if idx == 0 else (0.22 if idx == 2 else 0.0))
 	var shelter_yaw := PI if idx == 2 else 0.0
-	a.frame = Transform3D(Basis(Vector3.UP, shelter_yaw), shelter)
+	a.frame = Transform3D(Basis(Vector3.UP, shelter_yaw), shelter_pos)
 	var rail := Color("#234658")
 	var blue := Color("#15629b")
-	a.part("paint", Vector3(0,0.055,0), Vector3(1.95,0.11,1.43), Color("#81878a"))
+	a.part("paint", Vector3(0,0.055,0), Vector3(1.72,0.11,1.16), Color("#81878a"))
 	for side: int in [-1,1]:
-		a.part("paint", Vector3(side * 0.84,0.68,-0.49), Vector3(0.075,1.25,0.085), rail)
-		a.part("paint", Vector3(side * 0.84,0.68,0.40), Vector3(0.075,1.25,0.085), rail)
-	a.part("shelter_glass", Vector3(0.0,0.75,-0.48), Vector3(1.62,1.03,0.045), Color("#6aabba"))
-	a.part("shelter_glass", Vector3(0.84,0.73,0), Vector3(0.045,1.06,0.81), Color("#6aabba"))
-	a.part("paint", Vector3(-0.36,0.46,-0.21), Vector3(0.79,0.10,0.33), Color("#af7757"))
-	a.part("paint", Vector3(-0.36,0.27,-0.21), Vector3(0.42,0.36,0.15), rail)
-	a.part("paint", Vector3(0.51,0.74,-0.43), Vector3(0.45,0.79,0.07), Color("#f0d483"))
-	a.part("paint", Vector3(0.50,0.76,-0.38), Vector3(0.36,0.18,0.025), Color("#b14c37"), Vector3(0,0,-0.38))
-	a.part("paint", Vector3(0,1.34,-0.02), Vector3(1.95,0.17,1.31), blue)
-	a.part("paint", Vector3(0,1.40,0.63), Vector3(1.92,0.07,0.055), Color("#72d0db"))
+		a.part("paint", Vector3(side * 0.74,0.68,-0.42), Vector3(0.075,1.25,0.085), rail)
+		a.part("paint", Vector3(side * 0.74,0.68,0.34), Vector3(0.075,1.25,0.085), rail)
+	a.part("shelter_glass", Vector3(0.0,0.75,-0.41), Vector3(1.42,1.03,0.045), Color("#6aabba"))
+	a.part("shelter_glass", Vector3(0.74,0.73,-0.04), Vector3(0.045,1.06,0.72), Color("#6aabba"))
+	a.part("paint", Vector3(-0.30,0.46,-0.18), Vector3(0.72,0.10,0.30), Color("#af7757"))
+	a.part("paint", Vector3(-0.30,0.27,-0.18), Vector3(0.38,0.36,0.14), rail)
+	a.part("paint", Vector3(0.45,0.74,-0.36), Vector3(0.42,0.79,0.07), Color("#f0d483"))
+	a.part("paint", Vector3(0.44,0.76,-0.31), Vector3(0.34,0.18,0.025), Color("#b14c37"), Vector3(0,0,-0.38))
+	a.part("paint", Vector3(0,1.34,-0.02), Vector3(1.72,0.17,1.12), blue)
+	a.part("paint", Vector3(0,1.40,0.53), Vector3(1.68,0.07,0.055), Color("#72d0db"))
 	# Blue bus-stop plate with a white bus symbol on both sides.
-	a.part("paint", Vector3(-0.69,1.56,0.42), Vector3(0.35,0.36,0.12), blue)
+	a.part("paint", Vector3(-0.62,1.56,0.36), Vector3(0.35,0.36,0.12), blue)
 	for s: int in [-1,1]:
-		var panel_z := 0.42 + s * 0.064
-		a.part("paint", Vector3(-0.69,1.58,panel_z), Vector3(0.25,0.15,0.022), Color("#eee8d7"))
-		a.part("paint", Vector3(-0.69,1.60,panel_z + s * 0.016), Vector3(0.17,0.045,0.015), blue)
+		var panel_z := 0.36 + s * 0.064
+		a.part("paint", Vector3(-0.62,1.58,panel_z), Vector3(0.25,0.15,0.022), Color("#eee8d7"))
+		a.part("paint", Vector3(-0.62,1.60,panel_z + s * 0.016), Vector3(0.17,0.045,0.015), blue)
 		for side: int in [-1,1]:
-			a.part("paint", Vector3(-0.69 + side * 0.075,1.49,panel_z), Vector3(0.042,0.07,0.024), Color("#eee8d7"))
+			a.part("paint", Vector3(-0.62 + side * 0.075,1.49,panel_z), Vector3(0.042,0.07,0.024), Color("#eee8d7"))
 	a.frame = Transform3D(Basis(Vector3.UP,0.48), station + Vector3.UP * 0.74)
 	var stem := Color("#3d535a")
 	a.part("paint", Vector3(0,1.65,0), Vector3(0.085,0.58,0.09), stem)
@@ -843,12 +851,16 @@ static func _metro(a: Pieces, grid: Node, idx: int) -> void:
 	a.frame = Transform3D.IDENTITY
 	a.part("lamp_pool", station + Vector3(0, 0.035, 0), Vector3(4.2, 0.02, 4.2), Color.WHITE)
 	var taxi: Vector3 = grid.cell_center(stop.taxi)
-	_park_vehicle(a,taxi,0.035 if idx % 2 == 0 else PI - 0.04,false)
-	_afisha_pillar(a,taxi + Vector3(-0.68,0,-0.64))
+	var tx_dir := signf(taxi.x - station.x)
+	var taxi_yaw := PI * 0.5 + (0.04 if idx % 2 == 0 else -0.04)
+	_park_vehicle(a, taxi + Vector3(tx_dir * 0.48, 0.0, 0.0), taxi_yaw, false)
+	var af_off := Vector3(-0.85, 0.0, -1.15) if idx == 0 else (Vector3(1.25, 0.0, 0.85) if idx == 1 else Vector3(-1.25, 0.0, 1.15))
+	_afisha_pillar(a, station + af_off)
 	var bay: Rect2i = stop.bus
 	if bay.has_area():
 		var parking: Vector3 = (grid.cell_center(bay.position) + grid.cell_center(bay.end-Vector2i.ONE)) * 0.5
-		_park_vehicle(a,parking,PI * 0.5 + (0.035 if idx == 0 else -0.07),true)
+		var bus_z_off := 0.48 if idx == 0 else -0.48
+		_park_vehicle(a, parking + Vector3(0.0, 0.0, bus_z_off), PI * 0.5 + (0.02 if idx == 0 else -0.03), true)
 
 
 static func _afisha_pillar(a: Pieces, p: Vector3) -> void:

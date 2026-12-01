@@ -164,7 +164,9 @@ static func _add_traffic_light(art, pos: Vector3, yaw: float, green_on: bool) ->
 
 static func _add_parked_car(art, pos: Vector3, yaw: float, is_taxi: bool) -> void:
 	if is_taxi:
-		art.place_glb("moscow_taxi", Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), pos))
+		var taxi_scale := 0.88
+		var taxi_xf := Transform3D(Basis(Vector3.UP, yaw + PI * 0.5).scaled_local(Vector3.ONE * taxi_scale), pos + Vector3(0.0, 0.34 * taxi_scale, 0.0))
+		art.place_glb("moscow_taxi", taxi_xf)
 		return
 	var civ_cols: Array[Color] = [Color("#d4dce4"), Color("#2c3846"), Color("#8c3232"), Color("#345c76")]
 	var col: Color = civ_cols[posmod(int(pos.x * 7 + pos.z * 13), 4)]

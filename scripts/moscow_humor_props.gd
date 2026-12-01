@@ -291,13 +291,13 @@ static func populate(parent: Node3D, grid: Node) -> void:
 	var shelter0: Vector3 = grid.cell_center(stop0.shelter)
 	var taxi0: Vector3 = grid.cell_center(stop0.taxi)
 	_make_sign(holder, shelter0 + Vector3(-0.65, 1.82, -0.15), 0.62, "САМОКАТЫ\nНЕ БРОСАТЬ!", Color("#123c73"), Color("#63c5ff"), Color("#ffffff"), 1.95, 0.64, 42, 0.0)
-	_make_scooter_pileup(holder, shelter0 + Vector3(-0.78, 0.0, 0.58))
-	_make_shawarma_kiosk(holder, taxi0 + Vector3(0.45, 0.0, -1.45), 0.62)
+	_make_scooter_pileup(holder, shelter0 + Vector3(-1.25, 0.0, -0.45))
+	_make_shawarma_kiosk(holder, taxi0 + Vector3(0.65, 0.0, -1.65), 0.62)
 
 	# Metro 2 (South bank near enemy side): second Shawarma kiosk
 	var stop2: Dictionary = grid.TRANSIT_STOPS[2]
 	var station2: Vector3 = grid.cell_center(stop2.station)
-	_make_shawarma_kiosk(holder, station2 + Vector3(0.25, 0.0, 1.35), 0.45)
+	_make_shawarma_kiosk(holder, station2 + Vector3(-0.45, 0.0, 1.75), 0.45)
 
 	# Roadwork "РЕМОНТ ПЛИТКИ" diorama on the open sunlit sidewalk triangle across the intersection
 	var rw_cell := Vector2i(12, 11)
