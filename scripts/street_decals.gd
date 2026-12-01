@@ -384,9 +384,10 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 				var in_patriki_promenade: bool = (map_kind == "patriki" and (grid.park_rect as Rect2i).has_point(c))
 				var horiz: bool = (int(grid.kind_at(c + Vector2i.LEFT)) == TILE_ROAD and int(grid.kind_at(c + Vector2i.RIGHT)) == TILE_ROAD)
 				var vert: bool = (int(grid.kind_at(c + Vector2i.UP)) == TILE_ROAD and int(grid.kind_at(c + Vector2i.DOWN)) == TILE_ROAD)
+				var is_city_map: bool = str(grid.map_id) == "moscow_city"
 				if horiz and vert:
-					if h % 19 == 3 and not in_patriki_promenade:
-						_add_ground_quad(g_st, pos, 0.96, 0.96, 0.0, GROUND_UVS["road_manhole"], 0.92)
+					if not is_city_map and h % 113 == 3 and not in_patriki_promenade:
+						_add_ground_quad(g_st, pos, 0.82, 0.82, 0.0, GROUND_UVS["road_manhole"], 0.78)
 						g_count += 1
 					continue
 				if not horiz and not vert:
@@ -407,8 +408,8 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 						if int(grid.kind_at(nc + perp_dir)) == TILE_ROAD and int(grid.kind_at(nc - perp_dir)) == TILE_ROAD:
 							clear_lane = false
 							break
-				if h % 29 == 5:
-					_add_ground_quad(g_st, pos + Vector3(0.25, 0.0, -0.25), 0.92, 0.92, yaw, GROUND_UVS["road_manhole"], 0.92)
+				if not is_city_map and h % 131 == 5:
+					_add_ground_quad(g_st, pos + Vector3(0.25, 0.0, -0.25), 0.84, 0.84, yaw, GROUND_UVS["road_manhole"], 0.80)
 					g_count += 1
 				elif clear_lane:
 					_add_ground_quad(g_st, pos, 1.08, 1.08, yaw, GROUND_UVS["road_arrow"], 0.80)

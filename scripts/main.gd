@@ -368,6 +368,29 @@ func _ready() -> void:
 		for bk_i in ["neuro", "craft"]:
 			var c_hint := p_yard + (Vector2i(0, -3) if bk_i == "neuro" else Vector2i(2, -3))
 			combat._spawn(bk_i, local_team, combat._nearest_free_cell(c_hint))
+	elif campaign_mission_id == "z3" and not pvp_mode:
+		# Garrison all 3 Moscow-City Data Centers with Order defenders + perimeter turrets
+		var dc_rosters := [
+			["survivor", "survivor", "barista"],
+			["survivor", "survivor", "barista", "barista"],
+			["survivor", "survivor", "barista", "barista"]
+		]
+		var dc_offs := [Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, 2), Vector2i(0, -2)]
+		for dci in mini(grid.metro_cells.size(), dc_rosters.size()):
+			var mc: Vector2i = grid.metro_cells[dci]
+			var roster: Array = dc_rosters[dci]
+			for ri in roster.size():
+				var gc: Vector2i = combat._nearest_free_cell(mc + dc_offs[ri % dc_offs.size()])
+				var gu: Dictionary = combat._spawn(str(roster[ri]), 1, gc)
+				if not gu.is_empty():
+					gu["home"] = grid.cell_center(mc)
+					gu["order"] = "guard"
+			if dci >= 1:
+				var tc: Vector2i = combat._nearest_free_cell(mc + Vector2i(1, 2))
+				var trect := Rect2i(tc, BaseEconomy.DATA.turret.size)
+				if grid.is_walkable(tc) and grid.reserve_footprint(trect, economy._next_id):
+					economy._make_building("turret", trect, 1.0, true, 1)
+		economy._refresh_power()
 	mission_sabotage_mode = false
 	mission_jammer_ids.clear()
 	mission_jammer_pos.clear()

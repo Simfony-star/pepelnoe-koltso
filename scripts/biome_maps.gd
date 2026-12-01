@@ -215,33 +215,42 @@ static func _build_arbat(grid: Node) -> void:
 
 
 static func _build_moscow_city(grid: Node) -> void:
-	# Cyber river canal along z=22..25 crossed by 3 glass sky-bridges
+	# Authentic Moscow-City Business District:
+	# - Continuous Moskva River canal (z=22..25) flanked by full-width Presnenskaya & Taras Shevchenko embankments
+	# - 3 full-span north-south avenues crossing 3 bridges (West, Central Bagration Glass Bridge, East)
+	# - Afimall / City Plaza in the center surrounded by Federation, Evolution & Mercury skyscrapers
 	_fill_rect(grid, Rect2i(0, 22, 48, 4), TILE_WATER)
-	_fill_rect(grid, Rect2i(11, 21, 4, 6), TILE_ROAD)
-	_fill_rect(grid, Rect2i(22, 21, 5, 6), TILE_ROAD) # Bagration main glass bridge
-	_fill_rect(grid, Rect2i(34, 21, 4, 6), TILE_ROAD)
 
-	_fill_rect(grid, Rect2i(5, 11, 38, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(6, 31, 37, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(11, 4, 3, 38), TILE_ROAD)
-	_fill_rect(grid, Rect2i(34, 6, 3, 38), TILE_ROAD)
+	# Full-width continuous avenues & embankments (edge-to-edge, no cut-off stubs!)
+	_fill_rect(grid, Rect2i(0, 10, 48, 3), TILE_ROAD) # Northern Testovskaya Avenue
+	_fill_rect(grid, Rect2i(0, 19, 48, 3), TILE_ROAD) # Presnenskaya Embankment (North bank)
+	_fill_rect(grid, Rect2i(0, 26, 48, 3), TILE_ROAD) # Taras Shevchenko Embankment (South bank)
+	_fill_rect(grid, Rect2i(0, 33, 48, 3), TILE_ROAD) # Kutuzovsky Approach (South)
+
+	# 3 continuous vertical avenues + 3 bridges across Moskva River
+	_fill_rect(grid, Rect2i(11, 0, 3, 48), TILE_ROAD) # West Avenue & Bridge
+	_fill_rect(grid, Rect2i(22, 0, 5, 48), TILE_ROAD) # Central Bagration Axis & Glass Sky-Bridge
+	_fill_rect(grid, Rect2i(34, 0, 3, 48), TILE_ROAD) # East Avenue & Bridge
+
+	# Central Moscow-City Plaza (Afimall esplanade between Federation & Evolution towers)
+	_fill_rect(grid, Rect2i(19, 13, 11, 6), TILE_ROAD)
 
 	grid.landmark_plots = {
-		"city_fed": Rect2i(16, 15, 3, 3),
-		"city_evo": Rect2i(28, 15, 3, 3),
-		"city_mercury": Rect2i(16, 27, 3, 3)
+		"city_fed": Rect2i(15, 14, 3, 3),
+		"city_evo": Rect2i(30, 14, 3, 3),
+		"city_mercury": Rect2i(15, 29, 3, 3)
 	}
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(12, 9), Vector2i(24, 18), Vector2i(35, 29)])
+	grid.metro_cells.assign([Vector2i(12, 8), Vector2i(24, 16), Vector2i(35, 30)])
 	grid.corridor_waypoints.assign([Vector2i(12, 27), Vector2i(24, 27), Vector2i(35, 27)])
-	grid.crate_spots.assign([Vector2i(15, 19), Vector2i(31, 19), Vector2i(21, 28), Vector2i(28, 28), Vector2i(8, 27), Vector2i(39, 18)])
+	grid.crate_spots.assign([Vector2i(18, 20), Vector2i(30, 20), Vector2i(18, 27), Vector2i(30, 27), Vector2i(7, 27), Vector2i(40, 18)])
 	_place_ruin_blocks(grid, [
-		Rect2i(15, 5, 3, 3), Rect2i(22, 5, 3, 3), Rect2i(28, 5, 3, 3),
-		Rect2i(4, 15, 3, 3), Rect2i(39, 15, 3, 3), Rect2i(4, 27, 3, 3),
-		Rect2i(15, 36, 3, 3), Rect2i(22, 36, 3, 3), Rect2i(28, 36, 3, 3),
-		Rect2i(39, 27, 3, 3)
+		Rect2i(15, 4, 3, 3), Rect2i(28, 4, 3, 3), Rect2i(39, 4, 3, 3),
+		Rect2i(4, 14, 3, 3), Rect2i(39, 14, 3, 3),
+		Rect2i(4, 29, 3, 3), Rect2i(29, 29, 3, 3), Rect2i(39, 29, 3, 3),
+		Rect2i(15, 38, 3, 3), Rect2i(28, 38, 3, 3), Rect2i(4, 38, 3, 3)
 	])
 
 
@@ -461,6 +470,9 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 			s.append('<rect x="%.1f" y="19.7" width="9.0" height="2.6" fill="#3a2a38" opacity="0.85"/>' % fx)
 			s.append('<rect x="%.1f" y="19.7" width="9.0" height="0.16" fill="#d92be8" opacity="0.65"/>' % fx)
 	elif mid == "moscow_city":
+		# Afimall glass plaza & glowing cyan geometric esplanade
+		s.append('<rect x="19" y="13" width="11" height="6" fill="#2c455c"/>')
+		s.append('<circle cx="24.5" cy="16.0" r="2.4" fill="#1e5678" stroke="#5ef0ff" stroke-width="0.16" opacity="0.88"/>')
 		s.append('<rect x="22" y="21" width="5" height="6" fill="#325e78"/>')
 
 	# Concrete slabs under starting yards
@@ -771,11 +783,40 @@ static func _plot_center(grid: Node, plot: Rect2i) -> Vector3:
 static func _draw_biome_ruin(art: DistrictArt.Pieces, mid: String, w: float, d: float, seed_v: int, blank_side: int = 0) -> void:
 	match mid:
 		"moscow_city":
-			# Sleek dark glass office annex
-			var h := 4.4 + float(seed_v % 3) * 1.4
-			art.box(Vector3(0, h * 0.5, 0), Vector3(w * 0.9, h, d * 0.9), Color("#263442"))
-			art.part("glass", Vector3(0, h * 0.52, 0), Vector3(w * 0.93, h * 0.8, d * 0.85), Color("#4688ab"))
-			art.part("city_lamp", Vector3(0, h + 0.12, 0), Vector3(w * 0.85, 0.14, d * 0.85), Color("#4fe8ff"))
+			# Signature Moscow-City high-rise glass skyscraper annex (tiered curtain-wall tower + podium + neon crown)
+			var palettes := [
+				[Color("#1b2a3a"), Color("#3e88b8"), Color("#4fe8ff")], # Imperia / Federation sapphire glass
+				[Color("#24201c"), Color("#c48638"), Color("#ffd27d")], # Mercury golden-bronze glass
+				[Color("#172a28"), Color("#2c8e82"), Color("#5effc8")], # Evolution emerald-teal glass
+				[Color("#1d2330"), Color("#5674a8"), Color("#78c8ff")]  # OKO / Neva steel-blue glass
+			]
+			var pal_c: Array = palettes[posmod(seed_v, palettes.size())]
+			var c_frame: Color = pal_c[0]
+			var c_glass: Color = pal_c[1]
+			var c_neon: Color = pal_c[2]
+			var h := 8.8 + float(seed_v % 4) * 1.55
+			# Granite & glass podium stylobate
+			art.box(Vector3(0, 0.85, 0), Vector3(w * 0.96, 1.7, d * 0.96), Color("#26303c"))
+			art.part("city_lamp", Vector3(0, 1.72, 0), Vector3(w * 0.98, 0.08, d * 0.98), c_neon)
+			# Main tall curtain-wall skyscraper shaft
+			art.box(Vector3(0, 1.7 + h * 0.5, 0), Vector3(w * 0.80, h, d * 0.80), c_frame)
+			art.part("glass", Vector3(0, 1.7 + h * 0.52, 0), Vector3(w * 0.84, h * 0.92, d * 0.74), c_glass)
+			art.part("glass", Vector3(0, 1.7 + h * 0.52, 0), Vector3(w * 0.74, h * 0.92, d * 0.84), c_glass)
+			# Horizontal illuminated floor bands + architectural mullions
+			var bands := int(h / 2.2)
+			for bi in range(1, bands):
+				var by := 1.7 + float(bi) * 2.2
+				art.box(Vector3(0, by, 0), Vector3(w * 0.86, 0.14, d * 0.86), c_frame)
+				if bi % 2 == 1:
+					art.part("city_lamp", Vector3(0, by + 0.35, d * 0.43), Vector3(w * 0.68, 0.14, 0.06), c_neon)
+					art.part("city_lamp", Vector3(0, by + 0.35, -d * 0.43), Vector3(w * 0.68, 0.14, 0.06), c_neon)
+			# Stepped penthouse crown + glowing neon parapet + aviation spire
+			var top_y := 1.7 + h
+			art.box(Vector3(0, top_y + 0.75, 0), Vector3(w * 0.56, 1.5, d * 0.56), c_frame)
+			art.part("glass", Vector3(0, top_y + 0.75, 0), Vector3(w * 0.60, 1.2, d * 0.50), c_glass)
+			art.part("city_lamp", Vector3(0, top_y + 1.54, 0), Vector3(w * 0.60, 0.14, d * 0.60), c_neon)
+			art.box(Vector3(0, top_y + 2.65, 0), Vector3(0.14, 2.2, 0.14), Color("#7a8a9c"))
+			art.part("city_lamp", Vector3(0, top_y + 3.80, 0), Vector3(0.22, 0.22, 0.22), Color("#ff4c58"))
 		"zil_factory", "mkad_highway":
 			# Concrete/brick warehouse or shipping containers
 			DistrictArt._factory_hall(art, w, d, seed_v)

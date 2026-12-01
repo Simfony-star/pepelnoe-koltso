@@ -536,6 +536,13 @@ func _run_all() -> void:
 	await process_frame
 	assert(d_z3.economy.ore_left.is_empty(), "Z3 Moscow-City must have 0 lithium deposits")
 	assert(d_z3.economy.metro_points.size() == 3 and is_equal_approx(d_z3.economy.metro_income_rate(), 12.0), "Z3 must have 3 Data Centers paying 12 cr/s each")
+	for dc_idx in d_z3.economy.metro_points.size():
+		var dc_pos := Vector3(d_z3.economy.metro_points[dc_idx].pos)
+		var dc_guards := 0
+		for uz3: Dictionary in d_z3.combat.units.values():
+			if int(uz3.team) == 1 and Vector3(uz3.pos).distance_to(dc_pos) <= 9.0:
+				dc_guards += 1
+		assert(dc_guards >= 2, "Z3 Data Center #%d must be guarded by Order defenders (found %d)" % [dc_idx, dc_guards])
 	assert(not d_z3.economy.is_building_allowed("refinery"), "Z3 must disallow refinery")
 	assert(not d_z3.panel.cards.refinery.button.visible, "Z3 must hide refinery card")
 	assert(d_z3.panel.order_button.disabled, "Z3 must disable harvester order button")
