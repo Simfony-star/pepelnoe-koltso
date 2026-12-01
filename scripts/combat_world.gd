@@ -100,6 +100,10 @@ func _on_artillery_incoming(pos:Vector3)->void:
 	effects.spawn_artillery_shell(pos)
 
 func _on_boss_pulse(pos:Vector3, _radius:float)->void:
+	for v:Dictionary in views.values():
+		if str(v.kind)=="rkn_boss":
+			v["hammer_swing"]=1.0
+			v["lunge"]=0.8
 	if fog!=null and not fog.world_visible(pos):return
 	effects.burst(pos, true)
 	effects.spawn_emp_sparks(pos + Vector3.UP * 1.8)
@@ -469,18 +473,46 @@ func _process(dt:float)->void:
 			if is_instance_valid(leg_l) and is_instance_valid(leg_r):
 				leg_l.rotation.x=step_sin*0.56*mb
 				leg_r.rotation.x=-step_sin*0.56*mb
+			var hsw:float=maxf(0.0,float(view.get("hammer_swing",0.0))-dt*1.45)
+			view["hammer_swing"]=hsw
+			var swing_arm_x:=0.0
+			var swing_torso_x:=0.0
+			var swing_torso_y:=0.0
+			if hsw>0.001:
+				var sp:=1.0-hsw
+				if sp<0.28:
+					# Fast wind-up: raise Banhammer back behind shoulder
+					var k:=sp/0.28
+					var ease_k:=k*k*(3.0-2.0*k)
+					swing_arm_x=lerpf(0.0,-0.95,ease_k)
+					swing_torso_x=lerpf(0.0,-0.22,ease_k)
+					swing_torso_y=lerpf(0.0,-0.34,ease_k)
+				elif sp<0.55:
+					# Heavy downward Banhammer smash forward!
+					var k:=(sp-0.28)/0.27
+					var ease_k:=k*k
+					swing_arm_x=lerpf(-0.95,1.65,ease_k)
+					swing_torso_x=lerpf(-0.22,0.34,ease_k)
+					swing_torso_y=lerpf(-0.34,0.42,ease_k)
+				else:
+					# Recover back to ready stance
+					var k:=(sp-0.55)/0.45
+					var ease_k:=1.0-(1.0-k)*(1.0-k)
+					swing_arm_x=lerpf(1.65,0.0,ease_k)
+					swing_torso_x=lerpf(0.34,0.0,ease_k)
+					swing_torso_y=lerpf(0.42,0.0,ease_k)
 			var b_torso:=view.get("torso") as Node3D
 			if is_instance_valid(b_torso):
-				b_torso.rotation.x=sin(now*2.2)*0.035+mb*0.09-kick*0.09
-				b_torso.rotation.y=cos(st_b)*0.08*mb
+				b_torso.rotation.x=sin(now*2.2)*0.035+mb*0.09+swing_torso_x
+				b_torso.rotation.y=cos(st_b)*0.08*mb+swing_torso_y
 			var arm_l:=view.get("arm_l") as Node3D
 			var arm_r:=view.get("arm_r") as Node3D
 			if is_instance_valid(arm_l):
-				arm_l.rotation.x=-step_sin*0.32*mb+sin(now*2.0)*0.05
+				arm_l.rotation.x=-step_sin*0.32*mb+sin(now*2.0)*0.05-swing_torso_x*0.6
 				arm_l.rotation.z=0.08+bass*0.10
 			if is_instance_valid(arm_r):
-				# Giant "ЗАБАНЕНО" Banhammer swing on attack + stride counter-sway
-				arm_r.rotation.x=step_sin*0.24*mb+kick*0.85-0.08
+				# Full wind-up + smash Banhammer swing on every attack and EMP pulse!
+				arm_r.rotation.x=step_sin*0.24*mb+swing_arm_x-0.06
 			var wing_l:=view.get("wing_l") as Node3D
 			var wing_r:=view.get("wing_r") as Node3D
 			if is_instance_valid(wing_l) and is_instance_valid(wing_r):
@@ -789,6 +821,10 @@ func _fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 			v.recoil=0.0
 			v.pitch_v=float(v.pitch_v)+2.8
 			v.heave_v=float(v.heave_v)+0.55
+		elif str(v.kind)=="rkn_boss":
+			v["hammer_swing"]=1.0
+			v["lunge"]=0.65
+			v.recoil=1.0
 		else:
 			v.recoil=1.0 if heavy_shot else 0.62
 			var is_veh:bool=v.kind in Models.VEHICLES
