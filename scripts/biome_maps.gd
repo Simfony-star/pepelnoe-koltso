@@ -454,15 +454,33 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		for x in grid.CELLS:
 			if grid.kind_at(Vector2i(x, z)) == TILE_ROAD:
 				s.append('<rect x="%.2f" y="%.2f" width="1.02" height="1.02" fill="%s"/>' % [float(x) - 0.01, float(z) - 0.01, pal.road])
-	# Crisp dashed lane lines along biome main road spans
+	# Crisp dashed lane lines, crosswalk zebras, stop-lines & bus-lane 'A' markings
 	for z in range(2, grid.CELLS - 2):
 		for x in range(2, grid.CELLS - 2):
 			if grid.kind_at(Vector2i(x, z)) != TILE_ROAD:
 				continue
-			if grid.kind_at(Vector2i(x - 1, z)) == TILE_ROAD and grid.kind_at(Vector2i(x + 1, z)) == TILE_ROAD and grid.kind_at(Vector2i(x, z - 1)) == TILE_ROAD and grid.kind_at(Vector2i(x, z + 1)) != TILE_ROAD and x % 2 == 0:
-				s.append('<rect x="%.2f" y="%.2f" width="0.56" height="0.06" fill="#eaedf0"/>' % [x + 0.22, float(z) - 0.03])
-			elif grid.kind_at(Vector2i(x, z - 1)) == TILE_ROAD and grid.kind_at(Vector2i(x, z + 1)) == TILE_ROAD and grid.kind_at(Vector2i(x - 1, z)) == TILE_ROAD and grid.kind_at(Vector2i(x + 1, z)) != TILE_ROAD and z % 2 == 0:
-				s.append('<rect x="%.2f" y="%.2f" width="0.06" height="0.56" fill="#eaedf0"/>' % [float(x) - 0.03, z + 0.22])
+			var l_r: bool = int(grid.kind_at(Vector2i(x - 1, z))) == TILE_ROAD
+			var r_r: bool = int(grid.kind_at(Vector2i(x + 1, z))) == TILE_ROAD
+			var u_r: bool = int(grid.kind_at(Vector2i(x, z - 1))) == TILE_ROAD
+			var d_r: bool = int(grid.kind_at(Vector2i(x, z + 1))) == TILE_ROAD
+			if l_r and r_r and u_r and not d_r:
+				if x % 2 == 0:
+					s.append('<rect x="%.2f" y="%.2f" width="0.56" height="0.06" fill="#eaedf0"/>' % [x + 0.22, float(z) - 0.03])
+				# Crosswalk zebra right before a vertical intersection (2 cells away)
+				if grid.kind_at(Vector2i(x + 2, z + 1)) == TILE_ROAD and grid.kind_at(Vector2i(x + 1, z + 1)) != TILE_ROAD:
+					for zi in 4:
+						s.append('<rect x="%.2f" y="%.2f" width="0.55" height="0.13" fill="#f2f4f7" opacity="0.86"/>' % [float(x) + 0.22, float(z) - 1.85 + float(zi) * 0.65])
+					s.append('<rect x="%.2f" y="%.2f" width="0.09" height="2.6" fill="#f2f4f7" opacity="0.88"/>' % [float(x) - 0.12, float(z) - 1.85])
+				elif mid in ["moscow_city", "mkad_highway", "kremlin_finale"] and x % 11 == 5:
+					# Dedicated Bus Lane 'A' yellow-white marking
+					s.append('<rect x="%.2f" y="%.2f" width="0.65" height="0.06" fill="#f5c842" opacity="0.72"/>' % [float(x) + 0.18, float(z) + 0.78])
+			elif u_r and d_r and l_r and not r_r:
+				if z % 2 == 0:
+					s.append('<rect x="%.2f" y="%.2f" width="0.06" height="0.56" fill="#eaedf0"/>' % [float(x) - 0.03, z + 0.22])
+				if grid.kind_at(Vector2i(x + 1, z + 2)) == TILE_ROAD and grid.kind_at(Vector2i(x + 1, z + 1)) != TILE_ROAD:
+					for zi in 4:
+						s.append('<rect x="%.2f" y="%.2f" width="0.13" height="0.55" fill="#f2f4f7" opacity="0.86"/>' % [float(x) - 1.85 + float(zi) * 0.65, float(z) + 0.22])
+					s.append('<rect x="%.2f" y="%.2f" width="2.6" height="0.09" fill="#f2f4f7" opacity="0.88"/>' % [float(x) - 1.85, float(z) - 0.12])
 
 	# Biome floor details
 	if mid == "vdnh_park":
@@ -805,6 +823,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				slices[shape_k] = Vector2i(start_i, count_i)
 		DistrictArt.ruin_slices[idx] = slices
 
+	preload("res://scripts/biome_props.gd").populate(art, parent, grid, mid)
 	DistrictArt._periphery(art, grid, half)
 	art.bake(parent)
 	Weather.plant(parent, art.weeds, art.roof_sites, grid)
