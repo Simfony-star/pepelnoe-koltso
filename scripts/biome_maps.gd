@@ -393,7 +393,7 @@ static func _build_ostankino(grid: Node) -> void:
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 10), Vector2i(27, 27), Vector2i(33, 30)])
+	grid.metro_cells.assign([Vector2i(14, 10), Vector2i(14, 29), Vector2i(35, 29)])
 	grid.corridor_waypoints.assign([Vector2i(13, 27), Vector2i(23, 27), Vector2i(33, 27)])
 	grid.crate_spots.assign([Vector2i(18, 16), Vector2i(29, 16), Vector2i(21, 28), Vector2i(30, 28), Vector2i(8, 22), Vector2i(39, 22)])
 	_place_ruin_blocks(grid, [

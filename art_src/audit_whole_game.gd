@@ -67,6 +67,12 @@ func _run() -> void:
 			_check(has_w and has_e and has_n and has_s, "%s (%s): avenues must reach all 4 borders (W=%s E=%s N=%s S=%s)" % [label, map_id, str(has_w), str(has_e), str(has_n), str(has_s)])
 			_check(grid.ruins.size() >= 8, "%s (%s): too few ruin blocks (%d)" % [label, map_id, grid.ruins.size()])
 
+		# 1b. Verify capture points / relay antennas are well separated (>= 10 cells / 20m apart)
+		for ma in grid.metro_cells.size():
+			for mb in range(ma + 1, grid.metro_cells.size()):
+				var mdist: float = Vector2(grid.metro_cells[ma]).distance_to(Vector2(grid.metro_cells[mb]))
+				_check(mdist >= 10.0, "%s (%s): capture points %d (%s) and %d (%s) too close (%.1f cells)" % [label, map_id, ma, str(grid.metro_cells[ma]), mb, str(grid.metro_cells[mb]), mdist])
+
 		# 2. Verify biome satire signboards NEVER sit on TILE_ROAD or TILE_WATER
 		if map_id in grid.BIOME_MAPS:
 			var humor := inst.get_node_or_null("Scenery/MoscowHumorProps")
