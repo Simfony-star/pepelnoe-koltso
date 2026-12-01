@@ -638,13 +638,22 @@ func _run_all() -> void:
 	d_z4.queue_free()
 	await process_frame
 
-	# Z4 Dual Victory A: Capturing Secret Lab wins before timer expires
+	# Z4 Dual Victory A: Capturing Secret Lab wins before timer expires (after clearing strong garrison + turrets, triggers QRF alert)
 	var d_z4_lab := _spawn_district(0, 1, "z4")
 	await process_frame
+	var lab_guards_cnt := 0
 	for eid_z4 in d_z4_lab.combat.units.keys():
 		var eu_z4: Dictionary = d_z4_lab.combat.units[eid_z4]
 		if int(eu_z4.team) == 1 and Vector3(eu_z4.pos).distance_to(d_z4_lab.secret_lab_pos) <= 15.0:
+			lab_guards_cnt += 1
 			d_z4_lab.combat.units.erase(eid_z4)
+	var lab_turrets_cnt := 0
+	for bid_lt in d_z4_lab.economy.buildings.keys():
+		var bt_lt: Dictionary = d_z4_lab.economy.buildings[bid_lt]
+		if int(bt_lt.team) == 1 and str(bt_lt.kind) == "turret" and d_z4_lab.grid.cell_center(Rect2i(bt_lt.rect).position).distance_to(d_z4_lab.secret_lab_pos) <= 15.0:
+			lab_turrets_cnt += 1
+			d_z4_lab.economy.remove_building(bid_lt)
+	assert(lab_guards_cnt >= 8 and lab_turrets_cnt >= 2, "Z4 Secret Lab must be heavily guarded (>=8 units, >=2 turrets; got %d, %d)" % [lab_guards_cnt, lab_turrets_cnt])
 	for uid_z4 in d_z4_lab.combat.units.keys():
 		var pu_z4: Dictionary = d_z4_lab.combat.units[uid_z4]
 		if int(pu_z4.team) == 0:
@@ -655,6 +664,7 @@ func _run_all() -> void:
 	_ended_count = 0
 	for _lstep in 14:
 		d_z4_lab.advance_match(0.5)
+	assert(d_z4_lab._secret_lab_alert_cd > 0.0, "Z4 approaching/capturing Secret Lab must trigger Order counter-attack QRF")
 	assert(d_z4_lab.secret_lab_captured and d_z4_lab.match_ending and d_z4_lab.match_end_won and _ended_count == 0, "Z4 capturing Secret Lab must start victory outro")
 	d_z4_lab.advance_match(3.2)
 	assert(_ended_count == 1 and _last_won, "Z4 capturing Secret Lab must win after 3s outro delay")

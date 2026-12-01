@@ -112,6 +112,7 @@ var secret_lab_cell := Vector2i(-1, -1)
 var secret_lab_progress := 0.0
 var secret_lab_captured := false
 var _secret_lab_notified := false
+var _secret_lab_alert_cd := 0.0
 const SECRET_LAB_CAPTURE_S := 6.0
 var pvp_mode := false
 var pvp_is_host := true
@@ -448,8 +449,18 @@ func _ready() -> void:
 		else:
 			secret_lab_pos = grid.cell_center(Vector2i(lcfg.get("cell", Vector2i(21, 37))))
 		secret_lab_cell = grid.world_to_cell(secret_lab_pos)
+		_secret_lab_alert_cd = 0.0
 		for g_entry: Array in lcfg.get("guards", []):
-			combat._spawn(str(g_entry[0]), 1, combat._nearest_free_cell(g_entry[1]))
+			var lg: Dictionary = combat._spawn(str(g_entry[0]), 1, combat._nearest_free_cell(g_entry[1]))
+			if not lg.is_empty():
+				lg["home"] = secret_lab_pos
+				lg["order"] = "guard"
+		for tc_lab: Vector2i in lcfg.get("turrets", []):
+			var ltc: Vector2i = combat._nearest_free_cell(tc_lab)
+			var ltrect := Rect2i(ltc, BaseEconomy.DATA.turret.size)
+			if grid.is_walkable(ltc) and grid.reserve_footprint(ltrect, economy._next_id):
+				economy._make_building("turret", ltrect, 1.0, true, 1)
+		economy._refresh_power()
 		# Guard the 3 MKAD KPP checkpoints with Order highway patrols so they aren't free pickups
 		var kpp_rosters: Array = [
 			["survivor", "barista"],
@@ -1445,15 +1456,27 @@ func _sync_spec_op_markers() -> void:
 func _advance_secret_lab(delta: float) -> void:
 	if secret_lab_captured or not is_instance_valid(combat):
 		return
+	_secret_lab_alert_cd = maxf(0.0, _secret_lab_alert_cd - delta)
 	var f_cnt := 0
+	var assault_cnt := 0
 	var e_cnt := 0
 	for u: Dictionary in combat.units.values():
 		var d: float = Vector3(u.pos).distance_to(secret_lab_pos)
 		if int(u.team) == local_team:
 			if d <= 9.2:
 				f_cnt += 1
+			if d <= 15.5:
+				assault_cnt += 1
 		elif d <= 10.5:
 			e_cnt += 1
+	if is_instance_valid(economy) and is_instance_valid(grid):
+		for b: Dictionary in economy.buildings.values():
+			if int(b.team) != local_team and str(b.kind) == "turret" and bool(b.get("ready", false)):
+				var bpos: Vector3 = grid.cell_center(Rect2i(b.rect).position)
+				if bpos.distance_to(secret_lab_pos) <= 13.0:
+					e_cnt += 1
+	if assault_cnt > 0 and _secret_lab_alert_cd <= 0.0:
+		_dispatch_secret_lab_defense()
 	if f_cnt > 0 and e_cnt == 0:
 		if not _secret_lab_notified:
 			_secret_lab_notified = true
@@ -1483,6 +1506,46 @@ func _advance_secret_lab(delta: float) -> void:
 	if is_instance_valid(tactics):
 		tactics.secret_lab_progress = secret_lab_progress
 		tactics.secret_lab_contested = (f_cnt > 0 and e_cnt > 0)
+
+
+func _dispatch_secret_lab_defense() -> void:
+	_secret_lab_alert_cd = 26.0
+	var enemy_team := 1 - local_team
+	var rally_ids: Array = []
+	for uid: Variant in combat.units:
+		var u: Dictionary = combat.units[uid]
+		if int(u.team) != enemy_team:
+			continue
+		if Vector3(u.pos).distance_to(secret_lab_pos) > 10.5:
+			rally_ids.append(uid)
+			if rally_ids.size() >= 8:
+				break
+	# Dispatch an Order QRF counter-attack squad from enemy base if enemy still has buildings
+	var enemy_alive := false
+	if is_instance_valid(economy):
+		for b: Dictionary in economy.buildings.values():
+			if int(b.team) == enemy_team:
+				enemy_alive = true
+				break
+	if enemy_alive and is_instance_valid(grid):
+		var base_c: Vector2i = grid.SPAWN_CELLS[enemy_team]
+		var qrf_kinds: Array[String] = ["apc", "survivor", "survivor", "barista"]
+		var qrf_offs: Array[Vector2i] = [Vector2i(-3, -2), Vector2i(-2, -3), Vector2i(-4, -1), Vector2i(-1, -4)]
+		for qi in qrf_kinds.size():
+			var sc: Vector2i = combat._nearest_free_cell(base_c + qrf_offs[qi])
+			var qu: Dictionary = combat._spawn(qrf_kinds[qi], enemy_team, sc)
+			if not qu.is_empty():
+				rally_ids.append(qu.id)
+	if not rally_ids.is_empty():
+		combat.command_attack_move(rally_ids, secret_lab_cell, false, enemy_team)
+	if is_instance_valid(hud):
+		hud.add_feed("ТРЕВОГА У БД-14! Орден выслал отряд отбить лабораторию!", Color("#ff6858"), "alert")
+	if is_instance_valid(panel):
+		panel.show_message("Внимание! Противник бросил войска на защиту лаборатории БД-14!")
+	if is_instance_valid(tactics):
+		tactics.add_popup(secret_lab_pos + Vector3.UP * 3.0, "ПОДКРЕПЛЕНИЕ ОРДЕНА!", Color("#ff6858"))
+	if is_instance_valid(sound):
+		sound.play("alert", -4.0)
 
 
 func _advance_spec_op(delta: float) -> void:

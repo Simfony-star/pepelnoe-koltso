@@ -592,10 +592,18 @@ const MISSIONS: Array[Dictionary] = [
 		"secret_lab": {
 			"cell": Vector2i(21, 37),
 			"guards": [
+				["apc", Vector2i(18, 35)],
+				["apc", Vector2i(25, 36)],
 				["survivor", Vector2i(19, 34)],
 				["survivor", Vector2i(23, 34)],
+				["survivor", Vector2i(18, 38)],
 				["barista", Vector2i(21, 35)],
-				["apc", Vector2i(25, 36)]
+				["barista", Vector2i(24, 38)],
+				["barista", Vector2i(21, 39)]
+			],
+			"turrets": [
+				Vector2i(17, 36),
+				Vector2i(25, 38)
 			]
 		},
 		"summary": "Алиса вышла из метро с зашифрованной флешкой учёного — ключи лежат в секретной лабе за МКАДом. Захватите лабу или снесите базу Димона за 8 минут до стирания данных!",
