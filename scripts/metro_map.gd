@@ -71,8 +71,8 @@ static func build_grid(grid: Node, map_id: String) -> void:
 	else:
 		_build_mayakovskaya_grid(grid)
 
-	# Lithium seams near both bases + central platforms (omitted in solo Komsomolskaya spec-op & Metro-2 D-6 raid)
-	if not (map_id in ["metro_komsomolskaya", "metro_d6"]):
+	# Lithium seams near both bases + central platforms (omitted in all no-base underground raids: Z2, Z6, M2 & M6)
+	if not (map_id in ["metro_komsomolskaya", "metro_d6", "metro_mayakovskaya", "metro_gost74"]):
 		var ores := [
 			Vector2i(10, 3), Vector2i(4, 10),
 			Vector2i(24, 19), Vector2i(24, 28) if not is_mayak else Vector2i(29, 31),
@@ -427,12 +427,22 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 					art.box(pos + Vector3(0.0, wall_h * 0.5, 0.0), Vector3(step * 0.99, wall_h, step * 0.99), wall_face_col)
 					art.box(pos + Vector3(0.0, wall_h + 0.06, 0.0), Vector3(step * 1.01, 0.14, step * 1.01), wall_top_col)
 					art.box(pos + Vector3(0.0, 0.24, 0.0), Vector3(step * 1.02, 0.48, step * 1.02), trim_col)
-					if ((x + z) % 4) == 0:
-						var sconce_col: Color = Color("#ffd68c") if not is_mayak else Color("#ff9852")
+					var sconce_col: Color = Color("#ffd68c") if not is_mayak else (Color("#80ff6e") if is_gost else Color("#ffd28a"))
+					if ((x + z) % 3) == 0:
 						var sc_y := 2.35 if is_koms_spec_op else 2.10
 						art.box(pos + Vector3(0.0, sc_y, 0.0), Vector3(0.24, 0.14, 0.24), Color("#7d6232"))
 						art.part("city_lamp", pos + Vector3(0.0, sc_y + 0.15, 0.0), Vector3(0.36, 0.18, 0.36), sconce_col)
-						art.part("lamp_pool", pos + Vector3(0.0, 0.04, 0.0), Vector3(2.8, 0.02, 2.8), sconce_col)
+						art.part("lamp_pool", pos + Vector3(0.0, 0.04, 0.0), Vector3(3.0, 0.02, 3.0), sconce_col)
+					if is_mayak and ((x + z) % 3) == 0:
+						# Project wall-mounted tunnel bulkhead sconces into open South (+Z) / East (+X) walkable corridors
+						if grid.is_inside(cell + Vector2i.DOWN) and int(grid.kind_at(cell + Vector2i.DOWN)) in [TILE_ASH, TILE_ROAD]:
+							art.box(pos + Vector3(0.0, 1.88, step * 0.50 + 0.03), Vector3(0.42, 0.20, 0.10), Color("#252d36"))
+							art.part("city_lamp", pos + Vector3(0.0, 1.88, step * 0.50 + 0.07), Vector3(0.32, 0.12, 0.06), sconce_col)
+							art.part("lamp_pool", pos + Vector3(0.0, 0.04, step * 0.85), Vector3(4.6, 0.02, 4.6), sconce_col)
+						if grid.is_inside(cell + Vector2i.RIGHT) and int(grid.kind_at(cell + Vector2i.RIGHT)) in [TILE_ASH, TILE_ROAD]:
+							art.box(pos + Vector3(step * 0.50 + 0.03, 1.88, 0.0), Vector3(0.10, 0.20, 0.42), Color("#252d36"))
+							art.part("city_lamp", pos + Vector3(step * 0.50 + 0.07, 1.88, 0.0), Vector3(0.06, 0.12, 0.32), sconce_col)
+							art.part("lamp_pool", pos + Vector3(step * 0.85, 0.04, 0.0), Vector3(4.6, 0.02, 4.6), sconce_col)
 				else:
 					# Outer dark rock/concrete ceiling cap
 					art.box(pos + Vector3(0.0, wall_h * 0.5, 0.0), Vector3(step * 1.02, wall_h, step * 1.02), wall_top_col)
@@ -531,9 +541,16 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		# Red utility steam pipes along Mayakovskaya hall walls
 		art.box(grid.cell_center(Vector2i(24, 12)) + Vector3(0.0, 1.8, 0.7), Vector3(26.0, 0.28, 0.28), Color("#b83e32"))
 		art.box(grid.cell_center(Vector2i(24, 28)) + Vector3(0.0, 1.6, -0.7), Vector3(32.0, 0.28, 0.28), Color("#b83e32"))
-		for lx in [19, 25, 29]:
-			var lp: Vector3 = grid.cell_center(Vector2i(lx, 18))
-			art.part("lamp_pool", lp + Vector3(0.0, 0.05, 0.0), Vector3(6.8, 1.0, 6.8), Color("#ffaa5c"))
+	if is_mayak:
+		var hall_pool := Color("#80ff6e") if is_gost else Color("#ffd28a")
+		for lc: Vector2i in [
+			Vector2i(7, 6), Vector2i(7, 17), Vector2i(7, 29),
+			Vector2i(19, 18), Vector2i(24, 18), Vector2i(29, 18),
+			Vector2i(18, 30), Vector2i(24, 31), Vector2i(31, 31),
+			Vector2i(39, 25), Vector2i(39, 32), Vector2i(38, 39), Vector2i(42, 42)
+		]:
+			var lp: Vector3 = grid.cell_center(lc)
+			art.part("lamp_pool", lp + Vector3(0.0, 0.045, 0.0), Vector3(7.4, 0.02, 7.4), hall_pool)
 
 	for i in grid.metro_cells.size():
 		_build_metro_terminal(art, grid, i, is_d6, is_gost, is_mayak)
@@ -1106,30 +1123,39 @@ static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void
 	var specs: Array = []
 	var atten := 1.15
 	if mid == "metro_komsomolskaya":
-		atten = 1.45
+		atten = 1.25
 		specs = [
-			{"cell": Vector2i(9, 7), "y": 2.85, "col": Color("#ffd48a"), "range": 16.5, "energy": 2.15},
-			{"cell": Vector2i(10, 28), "y": 2.75, "col": Color("#ffb878"), "range": 15.5, "energy": 1.9},
-			{"cell": Vector2i(23, 21), "y": 3.05, "col": Color("#ffe2a8"), "range": 18.5, "energy": 2.35},
-			{"cell": Vector2i(38, 25), "y": 2.80, "col": Color("#8ee4ff"), "range": 16.0, "energy": 2.0},
-			{"cell": Vector2i(41, 41), "y": 2.90, "col": Color("#64ffe0"), "range": 17.0, "energy": 2.25}
+			{"cell": Vector2i(9, 7), "y": 3.0, "col": Color("#ffdc9c"), "range": 19.5, "energy": 2.65},
+			{"cell": Vector2i(10, 28), "y": 2.9, "col": Color("#ffc688"), "range": 18.5, "energy": 2.4},
+			{"cell": Vector2i(23, 21), "y": 3.2, "col": Color("#ffe8b8"), "range": 22.0, "energy": 2.85},
+			{"cell": Vector2i(38, 25), "y": 3.0, "col": Color("#9ce8ff"), "range": 19.0, "energy": 2.45},
+			{"cell": Vector2i(41, 41), "y": 3.1, "col": Color("#70ffe4"), "range": 20.0, "energy": 2.75}
 		]
 	elif mid == "metro_d6":
-		atten = 1.35
+		atten = 1.12
 		specs = [
-			{"cell": Vector2i(9, 8), "y": 3.4, "col": Color("#58ffa8"), "range": 17.0, "energy": 2.1},
-			{"cell": Vector2i(7, 25), "y": 3.3, "col": Color("#ffb86c"), "range": 15.5, "energy": 1.9},
-			{"cell": Vector2i(24, 23), "y": 3.7, "col": Color("#58ffa8"), "range": 19.0, "energy": 2.35},
-			{"cell": Vector2i(37, 22), "y": 3.4, "col": Color("#4ef2e0"), "range": 16.5, "energy": 2.0},
-			{"cell": Vector2i(42, 41), "y": 3.8, "col": Color("#58ffa8"), "range": 18.0, "energy": 2.4}
+			{"cell": Vector2i(9, 8), "y": 3.6, "col": Color("#6effb6"), "range": 20.5, "energy": 2.65},
+			{"cell": Vector2i(7, 25), "y": 3.5, "col": Color("#ffc880"), "range": 19.5, "energy": 2.45},
+			{"cell": Vector2i(24, 19), "y": 3.9, "col": Color("#70ffe4"), "range": 22.5, "energy": 2.85},
+			{"cell": Vector2i(24, 28), "y": 3.8, "col": Color("#6effb6"), "range": 21.0, "energy": 2.65},
+			{"cell": Vector2i(37, 22), "y": 3.6, "col": Color("#64f6e8"), "range": 20.5, "energy": 2.55},
+			{"cell": Vector2i(42, 41), "y": 3.9, "col": Color("#70ffa8"), "range": 22.0, "energy": 2.9}
 		]
 	else:
-		var base_col := Color("#80ff6e") if mid == "metro_gost74" else Color("#ffaa5c")
+		# Full 8-zone WebGL2-safe illumination across all halls, bridges & corridors of Mayakovskaya (M2) and GOST-74 (M6)
+		atten = 1.05
+		var warm_main := Color("#90ff7e") if mid == "metro_gost74" else Color("#ffd494")
+		var warm_corridor := Color("#ffcf84") if mid == "metro_gost74" else Color("#ffbe72")
+		var rescue_accent := Color("#ffd98a") if mid == "metro_gost74" else Color("#88f4e2")
 		specs = [
-			{"cell": Vector2i(8, 5), "y": 4.0, "col": base_col, "range": 16.0, "energy": 1.9},
-			{"cell": Vector2i(24, 18), "y": 4.5, "col": base_col, "range": 18.0, "energy": 2.2},
-			{"cell": Vector2i(24, 30), "y": 4.2, "col": base_col, "range": 17.0, "energy": 1.9},
-			{"cell": Vector2i(38, 38), "y": 4.0, "col": base_col, "range": 16.0, "energy": 2.0}
+			{"cell": Vector2i(7, 6), "y": 3.8, "col": warm_main, "range": 21.5, "energy": 2.85},
+			{"cell": Vector2i(7, 22), "y": 3.6, "col": warm_corridor, "range": 21.0, "energy": 2.75},
+			{"cell": Vector2i(18, 17), "y": 4.2, "col": warm_main, "range": 23.0, "energy": 3.05},
+			{"cell": Vector2i(28, 18), "y": 4.2, "col": warm_main, "range": 23.0, "energy": 3.05},
+			{"cell": Vector2i(18, 30), "y": 3.8, "col": rescue_accent, "range": 21.5, "energy": 2.9},
+			{"cell": Vector2i(29, 30), "y": 3.9, "col": warm_main, "range": 22.0, "energy": 2.95},
+			{"cell": Vector2i(39, 26), "y": 3.6, "col": warm_corridor, "range": 20.5, "energy": 2.75},
+			{"cell": Vector2i(41, 41), "y": 4.2, "col": warm_main, "range": 23.5, "energy": 3.15}
 		]
 	for i in specs.size():
 		var sp: Dictionary = specs[i]

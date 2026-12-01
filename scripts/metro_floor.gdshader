@@ -37,8 +37,8 @@ void fragment() {
 	float vein = noise2(uv * 0.65 + vec2(noise2(uv * 1.4) * 1.6));
 	float grit = noise2(uv * 4.5) * 0.06;
 
-	vec3 col_a = theme_id == 0 ? vec3(0.46, 0.36, 0.33) : vec3(0.24, 0.27, 0.31);
-	vec3 col_b = theme_id == 0 ? vec3(0.36, 0.33, 0.32) : vec3(0.18, 0.20, 0.24);
+	vec3 col_a = theme_id == 0 ? vec3(0.46, 0.36, 0.33) : vec3(0.32, 0.36, 0.42);
+	vec3 col_b = theme_id == 0 ? vec3(0.36, 0.33, 0.32) : vec3(0.25, 0.28, 0.34);
 	float border_ring = (mod(tile_id.x, 4.0) < 0.5 || mod(tile_id.y, 4.0) < 0.5) ? 1.0 : 0.0;
 	vec3 col = mix(col_a, col_b, checker * 0.72);
 	if (theme_id == 0) {
