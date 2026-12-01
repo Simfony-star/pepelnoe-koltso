@@ -525,10 +525,10 @@ func _process(dt:float)->void:
 			var wing_r:=view.get("wing_r") as Node3D
 			if is_instance_valid(wing_l) and is_instance_valid(wing_r):
 				var wflap:=sin(now*3.0)*0.08+bass*0.24+beat*0.18
-				wing_l.rotation.y=-wflap
-				wing_r.rotation.y=wflap
-				wing_l.rotation.z=-wflap*0.45
-				wing_r.rotation.z=wflap*0.45
+				wing_l.rotation.y=wflap
+				wing_r.rotation.y=-wflap
+				wing_l.rotation.z=wflap*0.45
+				wing_r.rotation.z=-wflap*0.45
 			var b_head:=view.get("head") as Node3D
 			if is_instance_valid(b_head):
 				b_head.rotation.y=sin(now*1.3+float(view.phase))*0.14
@@ -813,8 +813,8 @@ func _fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 		var eye_l:Vector3
 		var eye_r:Vector3
 		if is_instance_valid(b_head):
-			eye_l=b_head.to_global(Vector3(-0.14,0.44,0.50))
-			eye_r=b_head.to_global(Vector3(0.14,0.44,0.50))
+			eye_l=b_head.to_global(Vector3(-0.112,0.42,0.25))
+			eye_r=b_head.to_global(Vector3(0.112,0.42,0.25))
 		else:
 			var byaw:=float(bv.body.rotation.y)
 			var fwd:=Vector3(sin(byaw),0.0,cos(byaw))
