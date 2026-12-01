@@ -791,8 +791,6 @@ func order_marker(pos:Vector3,attack:bool)->void:
 
 func _fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 	if fog!=null and not fog.segment_visible(origin,target):return
-	effects.fire(origin,target,weapon,faction)
-	if is_instance_valid(sound):sound.play_weapon(weapon, origin)
 	var best_id:int=-1
 	var best_d2:=2.6
 	for id in views:
@@ -800,6 +798,29 @@ func _fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 		if d2<best_d2:
 			best_d2=d2
 			best_id=id
+	var is_boss_shot:bool=best_id>=0 and str(views[best_id].kind)=="rkn_boss"
+	if is_boss_shot:
+		var bv:Dictionary=views[best_id]
+		var b_head:=bv.get("head") as Node3D
+		var eye_l:Vector3
+		var eye_r:Vector3
+		if is_instance_valid(b_head):
+			eye_l=b_head.to_global(Vector3(-0.14,0.44,0.50))
+			eye_r=b_head.to_global(Vector3(0.14,0.44,0.50))
+		else:
+			var byaw:=float(bv.body.rotation.y)
+			var fwd:=Vector3(sin(byaw),0.0,cos(byaw))
+			var right:=Vector3(cos(byaw),0.0,-sin(byaw))
+			var base_e:Vector3=bv.body.global_position+Vector3.UP*4.98+fwd*0.50
+			eye_l=base_e-right*0.14
+			eye_r=base_e+right*0.14
+		# Twin laser beams straight from Roskomnadzor-chan's eyes!
+		effects.fire(eye_l,target,"beam",faction)
+		effects.fire(eye_r,target,"beam",faction)
+		effects.spawn_emp_sparks((eye_l+eye_r)*0.5)
+	else:
+		effects.fire(origin,target,weapon,faction)
+	if is_instance_valid(sound):sound.play_weapon(weapon, origin)
 	if best_id>=0:
 		var v:Dictionary=views[best_id]
 		var d_aim:=Vector3(target.x-origin.x,0.0,target.z-origin.z)
