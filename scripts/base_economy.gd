@@ -23,7 +23,7 @@ const CRATE_SPOTS := [
 
 const Dispatch := preload("res://scripts/haul_dispatch.gd")
 const DATA := {
-	"slab":{"title":"Тротуарная плитка","size":Vector2i(2,2),"cost":40,"seconds":2.5,"hp":0,"power":0},
+	"slab":{"title":"Тротуарная плитка","size":Vector2i(2,2),"cost":40,"seconds":0.0,"hp":0,"power":0},
 	"yard":{"title":"Строительный двор","size":Vector2i(3,3),"cost":460,"seconds":22.0,"hp":1050,"power":8},
 	"generator":{"title":"Генератор","size":Vector2i(2,2),"cost":140,"seconds":7.0,"hp":420,"power":40},
 	"refinery":{"title":"Переработчик","size":Vector2i(3,2),"cost":300,"seconds":12.0,"hp":720,"power":-12},
@@ -342,17 +342,17 @@ func place(kind: String, anchor: Vector2i, team: int = 0) -> bool:
 		for z in range(rect.position.y,rect.end.y):
 			for x in range(rect.position.x,rect.end.x):
 				var c := Vector2i(x,z)
-				if not slabs.has(c) and not slab_jobs.has(c):
-					slab_jobs[c] = {"progress": 0.0, "team": team}
+				slab_jobs.erase(c)
+				slabs[c] = true
 		pay(team,info.cost)
 		ground_cleared.emit(rect)
-		if true:
-			var tile_quips := [
-				"Укладка плитки · %.1f с (весной переложим!)",
-				"Укладка плитки · %.1f с (программа «Моя улица»)",
-				"Укладка плитки · %.1f с (бордюр свежий!)"
-			]
-			_notify_team(team, tile_quips[slabs.size() % tile_quips.size()] % float(DATA.slab.seconds))
+		building_finished.emit(team, "slab")
+		var tile_quips := [
+			"Плитка уложена мгновенно (весной переложим!)",
+			"Плитка уложена · программа «Моя улица»",
+			"Плитка уложена · бордюр свежий!"
+		]
+		_notify_team(team, tile_quips[slabs.size() % tile_quips.size()])
 		return true
 	if not grid.reserve_footprint(rect,_next_id):
 		_notify_team(team, "Площадка занята")
