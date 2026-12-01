@@ -55,7 +55,7 @@ const THEME_PALETTES := {
 	},
 	"kremlin_finale": {
 		"ground": "#847e78", "patch": "#706b66", "curb": "#b5aca0", "road": "#454c57", "dash": "#f06e58",
-		"accent": "#68f29e", "park": "#4b7048", "has_water": true, "water_z": 28, "water_h": 4
+		"accent": "#68f29e", "park": "#4b7048", "has_water": false
 	}
 }
 
@@ -101,7 +101,16 @@ static func build_grid(grid: Node, map_id: String) -> void:
 					grid._tiles[nc.y * cells + nc.x] = TILE_ROAD
 
 	# 8 Balanced Lithium Deposits (omitted on moscow_city where Data Centers drive economy)
-	if map_id != "moscow_city":
+	if map_id == "kremlin_finale":
+		var kr_ores := [
+			Vector2i(12, 12), Vector2i(35, 12),
+			Vector2i(5, 29), Vector2i(42, 29),
+			Vector2i(3, 34), Vector2i(15, 43),
+			Vector2i(32, 43), Vector2i(44, 34)
+		]
+		for center: Vector2i in kr_ores:
+			_ore_field(grid, center)
+	elif map_id != "moscow_city":
 		var ores := [
 			Vector2i(15, 4), Vector2i(4, 15),
 			Vector2i(19, 8), Vector2i(6, 21), Vector2i(40, 17), Vector2i(21, 39),
@@ -117,7 +126,12 @@ static func build_grid(grid: Node, map_id: String) -> void:
 
 
 static func _clear_base_zones(grid: Node) -> void:
-	for rect: Rect2i in [Rect2i(0, 0, 11, 11), Rect2i(34, 34, 14, 14)]:
+	var zones: Array[Rect2i] = [Rect2i(0, 0, 11, 11), Rect2i(34, 34, 14, 14)]
+	if str(grid.map_id) == "kremlin_finale":
+		zones.append(Rect2i(16, 9, 16, 10))
+		zones.append(Rect2i(4, 38, 12, 10))
+		zones.append(Rect2i(33, 38, 15, 10))
+	for rect: Rect2i in zones:
 		for z in range(rect.position.y, mini(grid.CELLS, rect.end.y)):
 			for x in range(rect.position.x, mini(grid.CELLS, rect.end.x)):
 				var c := Vector2i(x, z)
@@ -367,34 +381,36 @@ static func _build_msu_hills(grid: Node) -> void:
 
 
 static func _build_kremlin_finale(grid: Node) -> void:
-	# Grand Red Square + Moskva River canal at z=28..31 with 3 armored bridges + Kremlin Citadel
-	grid.park_rect = Rect2i(14, 14, 14, 10)
-	_fill_rect(grid, Rect2i(0, 28, 48, 4), TILE_WATER)
-	_fill_rect(grid, Rect2i(11, 27, 4, 6), TILE_ROAD)
-	_fill_rect(grid, Rect2i(22, 27, 5, 6), TILE_ROAD)
-	_fill_rect(grid, Rect2i(33, 27, 4, 6), TILE_ROAD)
-
-	_fill_rect(grid, Rect2i(4, 11, 40, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(6, 34, 37, 3), TILE_ROAD)
-	_fill_rect(grid, Rect2i(11, 4, 3, 38), TILE_ROAD)
-	_fill_rect(grid, Rect2i(33, 6, 3, 38), TILE_ROAD)
-	_fill_rect(grid, Rect2i(16, 19, 15, 5), TILE_ROAD) # Red Square
+	# North-vs-South Kremlin Citadel Assault:
+	# - Top Center (z=1..8): Kremlin Citadel + Boss spawn plaza at (24, 7)
+	# - Upper Center (z=10..18): RKN Enemy Base (Yard at 22, 11)
+	# - Upper-Mid Defense Line (z=20..21): 3 Fortified RKN Wall+Turret sectors (West, Center, East)
+	# - Center (z=24..34): Grand Red Square + 3 Kremlin Beacons
+	# - Bottom-Left (z=38..46): Order Base | Bottom-Right (z=38..46): Syndicate Base
+	grid.park_rect = Rect2i(14, 24, 20, 8)
+	_fill_rect(grid, Rect2i(17, 5, 14, 4), TILE_ROAD) # Kremlin Boss Plaza
+	_fill_rect(grid, Rect2i(6, 22, 36, 2), TILE_ROAD) # Approach boulevard before 3 RKN fortifications
+	_fill_rect(grid, Rect2i(16, 24, 16, 8), TILE_ROAD) # Grand Red Square
+	_fill_rect(grid, Rect2i(8, 22, 3, 16), TILE_ROAD) # West Avenue (Order -> West breach)
+	_fill_rect(grid, Rect2i(23, 22, 3, 14), TILE_ROAD) # Central Axis (Red Square -> Kremlin)
+	_fill_rect(grid, Rect2i(37, 22, 3, 16), TILE_ROAD) # East Avenue (Syndicate -> East breach)
+	_fill_rect(grid, Rect2i(7, 35, 34, 3), TILE_ROAD) # Southern Allied Boulevard (Order <-> Syndicate)
 
 	grid.landmark_plots = {
-		"kremlin_spasskaya": Rect2i(16, 15, 3, 3),
-		"kremlin_basil": Rect2i(21, 15, 3, 3),
-		"ai_citadel": Rect2i(28, 21, 4, 4)
+		"kremlin_spasskaya": Rect2i(17, 2, 3, 3),
+		"ai_citadel": Rect2i(22, 1, 4, 4),
+		"kremlin_basil": Rect2i(28, 2, 3, 3)
 	}
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(13, 9), Vector2i(22, 22), Vector2i(35, 33)])
-	grid.corridor_waypoints.assign([Vector2i(12, 26), Vector2i(24, 26), Vector2i(34, 26)])
-	grid.crate_spots.assign([Vector2i(17, 24), Vector2i(26, 18), Vector2i(18, 34), Vector2i(29, 34), Vector2i(7, 21), Vector2i(39, 19)])
+	grid.metro_cells.assign([Vector2i(11, 28), Vector2i(24, 28), Vector2i(37, 28)])
+	grid.corridor_waypoints.assign([Vector2i(10, 22), Vector2i(24, 22), Vector2i(38, 22)])
+	grid.crate_spots.assign([Vector2i(16, 25), Vector2i(31, 25), Vector2i(16, 32), Vector2i(31, 32), Vector2i(4, 26), Vector2i(43, 26)])
 	_place_ruin_blocks(grid, [
-		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(4, 16, 3, 3), Rect2i(4, 22, 3, 3),
-		Rect2i(38, 16, 3, 3), Rect2i(38, 22, 3, 3), Rect2i(16, 38, 3, 3), Rect2i(24, 38, 3, 3),
-		Rect2i(26, 15, 2, 2), Rect2i(15, 33, 2, 2)
+		Rect2i(1, 13, 3, 3), Rect2i(44, 13, 3, 3),
+		Rect2i(1, 22, 3, 3), Rect2i(44, 22, 3, 3),
+		Rect2i(19, 40, 3, 3), Rect2i(26, 40, 3, 3)
 	])
 
 
@@ -435,17 +451,39 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		s.append('<rect x="17" y="21" width="14" height="5" fill="#c9bba3"/>')
 		s.append('<circle cx="24" cy="23.5" r="2.1" fill="#dba944"/>')
 	elif mid == "kremlin_finale":
-		s.append('<rect x="16" y="19" width="15" height="5" fill="#4f3b38"/>')
-		s.append('<circle cx="30" cy="23" r="3.4" fill="#18382c" opacity="0.85"/>')
+		# Top-Center Kremlin Citadel & Boss Spawn Plaza
+		s.append('<circle cx="24" cy="5.2" r="5.6" fill="#4f1622" opacity="0.82"/>')
+		s.append('<circle cx="24" cy="5.2" r="4.8" fill="none" stroke="#b83b4a" stroke-width="0.18" opacity="0.7"/>')
+		# Grand Red Square cobblestone plaza
+		s.append('<rect x="16" y="24" width="16" height="8" fill="#4f3b38"/>')
+		# 3 RKN Fortification line concrete pads (West, Center, East at z=20..21)
+		for fx in [5.5, 19.5, 33.5]:
+			s.append('<rect x="%.1f" y="19.7" width="9.0" height="2.6" fill="#3a2a38" opacity="0.85"/>' % fx)
+			s.append('<rect x="%.1f" y="19.7" width="9.0" height="0.16" fill="#d92be8" opacity="0.65"/>' % fx)
 	elif mid == "moscow_city":
 		s.append('<rect x="22" y="21" width="5" height="6" fill="#325e78"/>')
 
-	# Concrete slabs under NW and SE starting yards
-	for depot: Vector2 in [Vector2(0, 0), Vector2(39, 39)]:
-		s.append('<rect x="%.1f" y="%.1f" width="9" height="9" fill="#9a958d" opacity="0.85"/>' % [depot.x, depot.y])
-		for j in 9:
-			s.append('<rect x="%.2f" y="%.1f" width="0.03" height="9" fill="#6b6e70"/>' % [depot.x + j, depot.y])
-			s.append('<rect x="%.1f" y="%.2f" width="9" height="0.03" fill="#6b6e70"/>' % [depot.x, depot.y + j])
+	# Concrete slabs under starting yards
+	if mid == "kremlin_finale":
+		var kr_depots := [
+			{"r": Rect2(16, 10, 16, 9), "fill": "#6e686d", "trim": "#d92be8"}, # RKN Base (Upper Center)
+			{"r": Rect2(4, 38, 11, 9), "fill": "#9a958d", "trim": "#e03646"},  # Order Base (Bottom Left)
+			{"r": Rect2(34, 38, 11, 9), "fill": "#9a958d", "trim": "#2b6ee8"}  # Syndicate Base (Bottom Right)
+		]
+		for kd: Dictionary in kr_depots:
+			var r: Rect2 = kd.r
+			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" opacity="0.86"/>' % [r.position.x, r.position.y, r.size.x, r.size.y, kd.fill])
+			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="none" stroke="%s" stroke-width="0.22" opacity="0.75"/>' % [r.position.x, r.position.y, r.size.x, r.size.y, kd.trim])
+			for jx in int(r.size.x):
+				s.append('<rect x="%.2f" y="%.1f" width="0.03" height="%.1f" fill="#6b6e70"/>' % [r.position.x + jx, r.position.y, r.size.y])
+			for jz in int(r.size.y):
+				s.append('<rect x="%.1f" y="%.2f" width="%.1f" height="0.03" fill="#6b6e70"/>' % [r.position.x, r.position.y + jz, r.size.x])
+	else:
+		for depot: Vector2 in [Vector2(0, 0), Vector2(39, 39)]:
+			s.append('<rect x="%.1f" y="%.1f" width="9" height="9" fill="#9a958d" opacity="0.85"/>' % [depot.x, depot.y])
+			for j in 9:
+				s.append('<rect x="%.2f" y="%.1f" width="0.03" height="9" fill="#6b6e70"/>' % [depot.x + j, depot.y])
+				s.append('<rect x="%.1f" y="%.2f" width="9" height="0.03" fill="#6b6e70"/>' % [depot.x, depot.y + j])
 
 	# AO under landmarks & ruins
 	for plot: Rect2i in grid.landmark_plots.values():

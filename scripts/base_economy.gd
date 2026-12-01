@@ -159,7 +159,7 @@ func setup(new_grid: Node, new_faction: int = 0, enemy_faction: int = -1, local_
 			continue
 		if enemy_no_base and team != local_team:
 			continue
-		var anchor := Vector2i(2,2) if team==0 else Vector2i(43,43)
+		var anchor: Vector2i = grid.yard_anchor(team, faction_for(team)) if grid.has_method("yard_anchor") else (Vector2i(2,2) if team==0 else Vector2i(43,43))
 		var yard := Rect2i(anchor,DATA.yard.size)
 		if grid.reserve_footprint(yard,_next_id):
 			for z in range(yard.position.y,yard.end.y):

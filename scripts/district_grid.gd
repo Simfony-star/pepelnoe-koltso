@@ -125,6 +125,20 @@ func bridge_at(cell: Vector2i) -> bool:
 	return plan.bridge_index(Vector2(cell)+Vector2(0.5,0.5)) >= 0
 
 
+func yard_anchor(team: int, team_faction: int = 0) -> Vector2i:
+	if map_id == "kremlin_finale":
+		if team == 1:
+			return Vector2i(22, 11)
+		return Vector2i(38, 40) if team_faction == 0 else Vector2i(7, 40)
+	return Vector2i(2, 2) if team == 0 else Vector2i(43, 43)
+
+
+func spawn_cell_for(team: int, team_faction: int = 0) -> Vector2i:
+	if map_id == "kremlin_finale":
+		return yard_anchor(team, team_faction) + Vector2i(1, 1)
+	return SPAWN_CELLS[clampi(team, 0, SPAWN_CELLS.size() - 1)]
+
+
 func is_park(cell: Vector2i) -> bool:
 	if is_underground:
 		return false
@@ -162,7 +176,7 @@ func is_grass_pos(world_pos: Vector3) -> bool:
 			return false
 		if map_id == "vdnh_park" and Rect2(16.8, 20.8, 14.4, 5.4).has_point(p):
 			return false
-		if map_id == "kremlin_finale" and Rect2(15.8, 18.8, 15.4, 5.4).has_point(p):
+		if map_id == "kremlin_finale" and Rect2(15.8, 23.8, 16.4, 8.4).has_point(p):
 			return false
 		return true
 	# Center Moscow map: only actual park turf (off earthen walks) + formal planted flower beds

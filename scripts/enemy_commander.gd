@@ -23,6 +23,23 @@ const TURRET_SITES := [
 	Vector2i(43, 36),
 	Vector2i(35, 38)
 ]
+const KREMLIN_SITES := {
+	"refinery": Vector2i(17, 13),
+	"refinery_2": Vector2i(28, 13),
+	"generator": Vector2i(18, 10),
+	"barracks": Vector2i(17, 16),
+	"factory": Vector2i(27, 15),
+	"factory_2": Vector2i(22, 16),
+	"turret": Vector2i(21, 21)
+}
+const KREMLIN_TURRET_SITES := [
+	Vector2i(7, 21),
+	Vector2i(12, 21),
+	Vector2i(21, 21),
+	Vector2i(26, 21),
+	Vector2i(35, 21),
+	Vector2i(40, 21)
+]
 const PROFILES := [
 	{
 		"title": "Спокойный", "first_wave": 105.0, "wave_gap": 78.0, "min_gap": 60.0,
@@ -300,10 +317,10 @@ func _run_base(prof: Dictionary) -> void:
 			built_this_tick = _build_turret(prof)
 		# 4. Mid-game economy expansion (2nd refinery)
 		if not commando_mode and not built_this_tick and uses_refinery and int(stock.get("refinery", 0)) < int(prof.refineries) and elapsed >= 95.0 and economy.balances[TEAM] >= 360:
-			built_this_tick = _build_at("refinery", SITES.refinery_2, bool(prof.slabs))
+			built_this_tick = _build_at("refinery", base_sites().refinery_2, bool(prof.slabs))
 		# 5. Late-game dual factory production
 		if not commando_mode and not built_this_tick and economy.is_building_allowed("factory") and int(stock.get("factory", 0)) < int(prof.factories) and elapsed >= 165.0 and economy.balances[TEAM] >= 480:
-			built_this_tick = _build_at("factory", SITES.factory_2, bool(prof.slabs))
+			built_this_tick = _build_at("factory", base_sites().factory_2, bool(prof.slabs))
 
 	if uses_refinery and not stock.has("refinery"):
 		return
@@ -623,7 +640,7 @@ func _run_map_control() -> void:
 		for mp: Dictionary in economy.metro_points:
 			if int(mp.owner) != TEAM:
 				targets.append(mp)
-		var ai_home: Vector3 = grid.cell_center(grid.SPAWN_CELLS[TEAM])
+		var ai_home: Vector3 = grid.cell_center(grid.spawn_cell_for(TEAM, economy.faction_for(TEAM)) if grid.has_method("spawn_cell_for") else grid.SPAWN_CELLS[TEAM])
 		targets.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return Vector3(a.pos).distance_squared_to(ai_home) < Vector3(b.pos).distance_squared_to(ai_home))
 		for mp: Dictionary in targets:
@@ -646,12 +663,24 @@ func _player_turret_near(pos: Vector3, max_d: float) -> bool:
 	return false
 
 
+func base_sites() -> Dictionary:
+	if is_instance_valid(grid) and str(grid.map_id) == "kremlin_finale":
+		return KREMLIN_SITES
+	return SITES
+
+
+func turret_sites() -> Array:
+	if is_instance_valid(grid) and str(grid.map_id) == "kremlin_finale":
+		return KREMLIN_TURRET_SITES
+	return TURRET_SITES
+
+
 func _build_turret(prof: Dictionary) -> bool:
 	if economy.balances[TEAM] < economy.DATA.turret.cost:
 		return false
 	# Prioritize the turret site closest to the most recent player attack
 	var ordered: Array[Vector2i] = []
-	for s: Vector2i in TURRET_SITES:
+	for s: Vector2i in turret_sites():
 		ordered.append(s)
 	if elapsed - _last_threat_at < 90.0:
 		ordered.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
@@ -665,7 +694,7 @@ func _build_turret(prof: Dictionary) -> bool:
 func _build(kind: String, with_slab: bool = false) -> bool:
 	if economy.balances[TEAM] < economy.DATA[kind].cost:
 		return false
-	return _build_at(kind, SITES[kind], with_slab)
+	return _build_at(kind, base_sites()[kind], with_slab)
 
 
 func _build_at(kind: String, anchor: Vector2i, with_slab: bool = false) -> bool:

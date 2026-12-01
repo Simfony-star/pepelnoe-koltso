@@ -112,9 +112,18 @@ func setup(map: Node, model: Node) -> void:
 						break
 			while roster.size() > 0 and roster.size() < 3:
 				roster.append(roster[0])
+		var kr_layout: bool = str(grid.map_id) == "kremlin_finale"
+		var kr_anchor: Vector2i = grid.yard_anchor(team, team_side) if kr_layout else Vector2i.ZERO
+		var kr_pad_south := [Vector2i(-1, -2), Vector2i(1, -2), Vector2i(3, -2), Vector2i(0, -3), Vector2i(2, -3), Vector2i(-2, -1)]
+		var kr_pad_north := [Vector2i(-1, 4), Vector2i(1, 4), Vector2i(3, 4), Vector2i(0, 5), Vector2i(2, 5), Vector2i(-2, 3)]
 		for i in roster.size():
-			var base_c: Vector2i = pad[i % pad.size()]
-			var c: Vector2i = base_c if team == 0 else Vector2i(grid.CELLS - 1, grid.CELLS - 1) - base_c
+			var c: Vector2i
+			if kr_layout:
+				var kpad: Array = kr_pad_south if team == 0 else kr_pad_north
+				c = kr_anchor + kpad[i % kpad.size()]
+			else:
+				var base_c: Vector2i = pad[i % pad.size()]
+				c = base_c if team == 0 else Vector2i(grid.CELLS - 1, grid.CELLS - 1) - base_c
 			if not grid.is_walkable(c):
 				c = _nearest_free_cell(c)
 			_spawn(str(roster[i]), team, c)

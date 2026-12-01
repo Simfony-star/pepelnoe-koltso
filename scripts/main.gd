@@ -342,20 +342,31 @@ func _ready() -> void:
 	if not m_cfg.is_empty() and not pvp_mode and bool(m_cfg.get("fortified_enemy", false)):
 		economy.balances[local_team] = int(m_bal.get("player_credits", 2200))
 		economy.balances[1 - local_team] = int(m_bal.get("enemy_credits", 2000))
-		for sk: String in ["generator", "barracks", "factory"]:
-			var s_pos: Vector2i = commander.SITES[sk]
+		var e_sites: Dictionary = commander.base_sites()
+		var start_kinds := ["generator", "refinery", "barracks", "factory"] if str(grid.map_id) == "kremlin_finale" else ["generator", "barracks", "factory"]
+		for sk: String in start_kinds:
+			var s_pos: Vector2i = e_sites[sk]
 			var rect := Rect2i(s_pos, BaseEconomy.DATA[sk].size)
 			if grid.reserve_footprint(rect, economy._next_id):
 				economy._make_building(sk, rect, 1.0, true, 1)
-		for tc: Vector2i in commander.TURRET_SITES:
+		for tc: Vector2i in commander.turret_sites():
 			var trect := Rect2i(tc, BaseEconomy.DATA.turret.size)
 			if grid.is_walkable(tc) and grid.reserve_footprint(trect, economy._next_id):
 				economy._make_building("turret", trect, 1.0, true, 1)
+		if str(grid.map_id) == "kremlin_finale":
+			# 3 horizontal RKN fortification wall bars (West, Center, East) defending the Upper-Center base
+			for wall_span: Vector2i in [Vector2i(6, 13), Vector2i(20, 27), Vector2i(34, 41)]:
+				for wx in range(wall_span.x, wall_span.y + 1):
+					var wc := Vector2i(wx, 20)
+					var wrect := Rect2i(wc, BaseEconomy.DATA.wall.size)
+					if grid.is_walkable(wc) and grid.reserve_footprint(wrect, economy._next_id):
+						economy._make_building("wall", wrect, 1.0, true, 1)
 	if campaign_mission_id == "f7" and not pvp_mode:
 		_setup_f7_ally_wing()
 		economy._refresh_power()
+		var p_yard: Vector2i = grid.yard_anchor(local_team, faction) if grid.has_method("yard_anchor") else Vector2i(6, 5)
 		for bk_i in ["neuro", "craft"]:
-			var c_hint := Vector2i(6, 5) if bk_i == "neuro" else Vector2i(8, 5)
+			var c_hint := p_yard + (Vector2i(0, -3) if bk_i == "neuro" else Vector2i(2, -3))
 			combat._spawn(bk_i, local_team, combat._nearest_free_cell(c_hint))
 	mission_sabotage_mode = false
 	mission_jammer_ids.clear()
@@ -621,8 +632,9 @@ func _ready() -> void:
 
 func go_home() -> void:
 	# Frame the construction yard and its nearest resource field together.
-	var home_off := Vector3(10,0,4) if local_team == 0 else Vector3(-10,0,-4)
-	rig.focus_on(grid.cell_center(DistrictGrid.SPAWN_CELLS[local_team]) + home_off)
+	var home_cell: Vector2i = grid.spawn_cell_for(local_team, economy.faction_for(local_team)) if (is_instance_valid(grid) and is_instance_valid(economy) and grid.has_method("spawn_cell_for")) else DistrictGrid.SPAWN_CELLS[local_team]
+	var home_off := Vector3(0, 0, -5) if (is_instance_valid(grid) and str(grid.map_id) == "kremlin_finale") else (Vector3(10,0,4) if local_team == 0 else Vector3(-10,0,-4))
+	rig.focus_on(grid.cell_center(home_cell) + home_off)
 
 func _set_status(msg: String, col: Color = Color("#f6f1dc"), sticky: bool = false) -> void:
 	if is_instance_valid(status):
@@ -2159,12 +2171,12 @@ func _add_boss_objective_row() -> void:
 func _start_f7_boss_phase() -> void:
 	if f7_boss_phase != 0:
 		return
-	var origin_p := _last_enemy_bldg_pos
+	var origin_p := grid.cell_center(Vector2i(24, 7)) if str(grid.map_id) == "kremlin_finale" else _last_enemy_bldg_pos
 	if origin_p == Vector3.ZERO and (grid.landmark_plots as Dictionary).has("ai_citadel"):
 		var plot: Rect2i = grid.landmark_plots["ai_citadel"]
 		origin_p = (grid.cell_center(plot.position) + grid.cell_center(plot.end - Vector2i.ONE)) * 0.5
 	if origin_p == Vector3.ZERO:
-		origin_p = grid.cell_center(Vector2i(32, 24))
+		origin_p = grid.cell_center(Vector2i(24, 7))
 	var spawn_cell: Vector2i = combat._nearest_free_cell(grid.world_to_cell(origin_p))
 	var boss_u: Dictionary = combat._spawn("rkn_boss", 1 - local_team, spawn_cell)
 	if boss_u.is_empty():
@@ -2280,14 +2292,23 @@ func _setup_f7_ally_wing() -> void:
 	f7_ally_think_cd = 3.5
 	f7_ally_push_announced = false
 	var ally_f: int = 1 - faction
-	var base_anchor := Vector2i(14, 10)
-	f7_ally_anchor = base_anchor
+	# Opposite southern corner base: Order (ally_f == 1) at Bottom-Left (7, 40), Syndicate (ally_f == 0) at Bottom-Right (38, 40)
+	var base_anchor: Vector2i = Vector2i(7, 40) if ally_f == 1 else Vector2i(38, 40)
+	f7_ally_anchor = base_anchor + Vector2i(1, -3)
 	var plans := [
-		["generator", Vector2i(12, 8)],
-		["factory", Vector2i(14, 9)],
-		["barracks", Vector2i(11, 13)],
-		["turret", Vector2i(17, 11)],
-		["turret", Vector2i(14, 14)]
+		["yard", base_anchor],
+		["generator", base_anchor + Vector2i(-2, 3)],
+		["factory", base_anchor + Vector2i(4, 1)],
+		["barracks", base_anchor + Vector2i(-2, 0)],
+		["turret", base_anchor + Vector2i(0, -2)],
+		["turret", base_anchor + Vector2i(3, -2)]
+	] if ally_f == 1 else [
+		["yard", base_anchor],
+		["generator", base_anchor + Vector2i(3, 3)],
+		["factory", base_anchor + Vector2i(-4, 1)],
+		["barracks", base_anchor + Vector2i(3, 0)],
+		["turret", base_anchor + Vector2i(-1, -2)],
+		["turret", base_anchor + Vector2i(2, -2)]
 	]
 	for item: Array in plans:
 		var kind := str(item[0])
@@ -2305,11 +2326,11 @@ func _setup_f7_ally_wing() -> void:
 				b["ally"] = true
 				f7_ally_building_ids.append(bid)
 				if kind == "factory":
-					f7_ally_anchor = c + Vector2i(1, 3)
+					f7_ally_anchor = c + Vector2i(1, -2)
 	economy._refresh_power()
 	var squad := ["apc", "craft", "barista", "engineer"] if ally_f == 1 else ["buggy", "neuro", "streamer", "drone"]
 	for i in squad.size():
-		var sc: Vector2i = combat._nearest_free_cell(f7_ally_anchor + Vector2i(i % 2 * 2, i / 2 * 2))
+		var sc: Vector2i = combat._nearest_free_cell(f7_ally_anchor + Vector2i((i % 2) * 2 - 1, -(i / 2) * 2))
 		if grid.is_walkable(sc):
 			var au: Dictionary = combat._spawn(str(squad[i]), local_team, sc)
 			if not au.is_empty():
