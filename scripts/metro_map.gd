@@ -287,12 +287,12 @@ static func _build_mayakovskaya_grid(grid: Node) -> void:
 	grid.blast_doors.assign([
 		{
 			"idx": 0, "name": "Шлюзовой затвор «Запад»", "terminal_idx": 0, "open": false,
-			"horizontal": true, "cells": [Vector2i(16, 25), Vector2i(17, 25), Vector2i(18, 25)],
+			"horizontal": true, "retract_down": true, "cells": [Vector2i(16, 25), Vector2i(17, 25), Vector2i(18, 25)],
 			"center": grid.cell_center(Vector2i(17, 25))
 		},
 		{
 			"idx": 1, "name": "Шлюзовой затвор «Восток»", "terminal_idx": 1, "open": false,
-			"horizontal": true, "cells": [Vector2i(30, 26), Vector2i(31, 26), Vector2i(32, 26)],
+			"horizontal": true, "retract_down": true, "cells": [Vector2i(30, 26), Vector2i(31, 26), Vector2i(32, 26)],
 			"center": grid.cell_center(Vector2i(31, 26))
 		}
 	])
@@ -538,9 +538,20 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			art.box(bp + Vector3(0.72, 0.22, 0.0), Vector3(0.12, 0.44, 0.44), Color("#262e33"))
 		_populate_komsomolskaya_architecture(art, grid)
 	else:
-		# Red utility steam pipes along Mayakovskaya hall walls
-		art.box(grid.cell_center(Vector2i(24, 12)) + Vector3(0.0, 1.8, 0.7), Vector3(26.0, 0.28, 0.28), Color("#b83e32"))
-		art.box(grid.cell_center(Vector2i(24, 28)) + Vector3(0.0, 1.6, -0.7), Vector3(32.0, 0.28, 0.28), Color("#b83e32"))
+		# Wall-mounted twin cylindrical steam pipes anchored firmly to solid north masonry (+Z faces, never crossing bridges or doorways!)
+		var pipe_runs: Array = [
+			{"center": grid.cell_center(Vector2i(26, 12)) + Vector3(0.0, 0.0, 1.06), "len": 19.0, "clamps": 6},
+			{"center": grid.cell_center(Vector2i(7, 0)) + Vector3(0.0, 0.0, 1.06), "len": 18.0, "clamps": 5}
+		]
+		for pr: Dictionary in pipe_runs:
+			var pc: Vector3 = pr.center
+			var plen: float = float(pr.len)
+			var n_clamps: int = int(pr.clamps)
+			art.part("round", pc + Vector3(0.0, 1.95, 0.0), Vector3(0.24, plen, 0.24), Color("#b83e32"), Vector3(0.0, 0.0, PI * 0.5))
+			art.part("round", pc + Vector3(0.0, 1.55, 0.0), Vector3(0.18, plen, 0.18), Color("#7a5c44"), Vector3(0.0, 0.0, PI * 0.5))
+			for ci in n_clamps:
+				var cx: float = -plen * 0.44 + (plen * 0.88 * float(ci) / maxf(1.0, float(n_clamps - 1)))
+				art.box(pc + Vector3(cx, 1.75, -0.06), Vector3(0.18, 0.58, 0.34), Color("#2c343d"))
 	if is_mayak:
 		var hall_pool := Color("#80ff6e") if is_gost else Color("#ffd28a")
 		for lc: Vector2i in [
@@ -824,6 +835,7 @@ static func _spawn_blast_door(parent: Node3D, door: Dictionary) -> void:
 	var root := Node3D.new()
 	root.name = "MetroBlastDoor_%d" % int(door.idx)
 	root.position = Vector3(door.center)
+	root.set_meta("retract_down", bool(door.get("retract_down", false)))
 	var span := float((door.cells as Array).size()) * 2.0
 
 	var leaf_mat := StandardMaterial3D.new()
@@ -885,12 +897,20 @@ static func animate_door_open(scenery: Node3D, idx: int) -> void:
 		return
 	var leaf_a := door.get_node_or_null("LeafA") as Node3D
 	var leaf_b := door.get_node_or_null("LeafB") as Node3D
+	var retract_down: bool = bool(door.get_meta("retract_down", false))
 	var tw := door.create_tween()
 	tw.set_parallel(true)
-	if leaf_a != null:
-		tw.tween_property(leaf_a, "position:x", leaf_a.position.x - 3.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if leaf_b != null:
-		tw.tween_property(leaf_b, "position:x", leaf_b.position.x + 3.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if retract_down:
+		# Sluice gates on canal bridges retract vertically into the bridge deck instead of sliding into open water
+		if leaf_a != null:
+			tw.tween_property(leaf_a, "position:y", -2.60, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if leaf_b != null:
+			tw.tween_property(leaf_b, "position:y", -2.60, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		if leaf_a != null:
+			tw.tween_property(leaf_a, "position:x", leaf_a.position.x - 3.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		if leaf_b != null:
+			tw.tween_property(leaf_b, "position:x", leaf_b.position.x + 3.6, 0.75).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	for leaf in [leaf_a, leaf_b]:
 		if leaf == null:
 			continue

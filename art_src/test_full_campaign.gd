@@ -1130,6 +1130,7 @@ func _run_all() -> void:
 			assert(d_rm.has_node("Scenery/FloodedCanal") and d_rm.has_node("Scenery/MetroFloorNorth") and d_rm.has_node("Scenery/MetroFloorSouth") and d_rm.has_node("Scenery/PowCage"), "M2 must expose open FloodedCanal with split floor and 3D PowCage")
 			assert(d_rm.base.ore_lights.is_empty(), "M2 must have 0 unused lithium deposits in no-base mode")
 			assert(d_rm.get_node("Scenery/MetroLights").get_child_count() == 8, "M2 must spawn 8-zone OmniLight3D metro lights")
+			assert(bool(d_rm.get_node("Scenery/MetroBlastDoor_0").get_meta("retract_down", false)), "M2 canal-bridge sluice doors must retract vertically")
 		elif rem_id == "m3":
 			var pre_m3_u := _team_unit_count(d_rm.combat, 0)
 			d_rm._on_metro_captured(0, 0, Vector3.ZERO)
