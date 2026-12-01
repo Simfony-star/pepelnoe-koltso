@@ -107,6 +107,9 @@ static func plant(parent: Node3D, cracks: PackedVector3Array, roofs: PackedVecto
 			var cell := Vector2i(x, z)
 			if grid.kind_at(cell) != grid.Tile.ASH or grid.is_square(cell):
 				continue
+			var prop_map: Dictionary = grid.prop_cells if ("prop_cells" in grid) else {}
+			if prop_map.has(cell):
+				continue
 			if cell.distance_to(grid.SPAWN_CELLS[0]) < 2.6 or cell.distance_to(grid.SPAWN_CELLS[1]) < 2.6:
 				continue
 			var park: bool = grid.is_park(cell)
@@ -145,6 +148,20 @@ static func plant(parent: Node3D, cracks: PackedVector3Array, roofs: PackedVecto
 				continue
 			var corner_roads := int(grid.kind_at(cell + Vector2i.LEFT) == grid.Tile.ROAD) + int(grid.kind_at(cell + Vector2i.RIGHT) == grid.Tile.ROAD) + int(grid.kind_at(cell + Vector2i.UP) == grid.Tile.ROAD) + int(grid.kind_at(cell + Vector2i.DOWN) == grid.Tile.ROAD)
 			if corner_roads >= 2:
+				continue
+			var near_prop_or_wall := false
+			for dz in range(-1, 2):
+				for dx in range(-1, 2):
+					var nc := cell + Vector2i(dx, dz)
+					if prop_map.has(nc):
+						near_prop_or_wall = true
+						break
+					if (absi(dx) + absi(dz) == 1) and grid.is_inside(nc) and int(grid.kind_at(nc)) == int(grid.Tile.RUBBLE):
+						near_prop_or_wall = true
+						break
+				if near_prop_or_wall:
+					break
+			if near_prop_or_wall:
 				continue
 			var avenue_tree := verge and (x + z) % 3 == 1 and rng.randf() < 0.28
 			if not park and not avenue_tree and roll > 0.012:

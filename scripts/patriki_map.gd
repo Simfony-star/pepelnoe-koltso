@@ -342,6 +342,9 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	DistrictArt._periphery(art, grid, half)
 	art.bake(parent)
 	_build_krylov_monument(parent, grid)
+	for px in range(38, 43):
+		for pz in range(37, 42):
+			grid.prop_cells[Vector2i(px, pz)] = "se_outpost"
 	Weather.plant(parent, art.weeds, art.roof_sites, grid)
 	_populate_patriki_humor(parent, grid)
 	preload("res://scripts/street_decals.gd").populate(parent, grid, "patriki")

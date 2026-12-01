@@ -110,6 +110,16 @@ func _run() -> void:
 					var skind: int = int(grid.kind_at(scell))
 					_check(skind == int(grid.Tile.ASH), "%s (%s): signboard '%s' at %s sits on non-ASH tile (%d)" % [label, map_id, str(ch.get_meta("prop_title", "")), str(scell), skind])
 
+			# 2b. Verify ZERO trees overlap or clip through any registered 3D street/courtyard prop
+			var veg := inst.get_node_or_null("Scenery/VegetationPlots")
+			if veg != null and ("prop_cells" in grid):
+				var roots: PackedVector3Array = veg.get_meta("tree_roots", PackedVector3Array())
+				for pc_v in (grid.prop_cells as Dictionary).keys():
+					var ppos: Vector3 = grid.cell_center(pc_v as Vector2i)
+					for tp: Vector3 in roots:
+						var tdist := Vector2(tp.x - ppos.x, tp.z - ppos.z).length()
+						_check(tdist >= 1.85, "%s (%s): tree at (%.1f,%.1f) clips prop at %s (dist=%.2fm)" % [label, map_id, tp.x, tp.z, str(pc_v), tdist])
+
 			# 3. Verify DynamicLEDScreens MultiMesh populated cleanly on modern/cyber/industrial biomes
 			var led_node := inst.get_node_or_null("Scenery/DynamicLEDScreens") as MultiMeshInstance3D
 			if map_id in ["moscow_city", "mkad_highway", "ostankino", "kremlin_finale"]:

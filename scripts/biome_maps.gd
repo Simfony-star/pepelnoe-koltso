@@ -1021,6 +1021,16 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				slices[shape_k] = Vector2i(start_i, count_i)
 		DistrictArt.ruin_slices[idx] = slices
 
+	# Pre-register satire signboards and fixed biome props so biome_props & trees never overlap them
+	for s_spec: Dictionary in _biome_sign_specs(mid):
+		grid.prop_cells[s_spec.cell] = "sign"
+	if mid == "vdnh_park":
+		for kc: Vector2i in [Vector2i(30, 18), Vector2i(30, 19), Vector2i(30, 20)]:
+			grid.prop_cells[kc] = "kosmos"
+	elif mid == "moscow_city":
+		for mc_p: Vector2i in [Vector2i(19, 13), Vector2i(19, 14), Vector2i(20, 13), Vector2i(20, 14), Vector2i(18, 21), Vector2i(19, 21)]:
+			grid.prop_cells[mc_p] = "city_prop"
+
 	preload("res://scripts/biome_props.gd").populate(art, parent, grid, mid)
 	DistrictArt._periphery(art, grid, half)
 	art.bake(parent)
@@ -1402,7 +1412,7 @@ void fragment() {
 	parent.add_child(holder)
 
 
-static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
+static func _biome_sign_specs(mid: String) -> Array:
 	var presets := {
 		"arbat": [
 			{"cell": Vector2i(15, 19), "yaw": 0.0, "txt": "ЦОЙ ЖИВ,\nА НЕРВЫ НЕТ", "bd": Color("#ff9852")},
@@ -1430,15 +1440,19 @@ static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
 		],
 		"msu_hills": [
 			{"cell": Vector2i(20, 27), "yaw": 0.0, "txt": "КРАСИВЫЙ ВИД\nНА ВЕЧНУЮ ПРОБКУ", "bd": Color("#8fa9ff")},
-			{"cell": Vector2i(27, 20), "yaw": -0.25, "txt": "СЧЁТ ЗА КАПРЕМОНТ:\n999 ТРЛН РУБ.", "bd": Color("#a8f26b")}
+			{"cell": Vector2i(29, 20), "yaw": -0.25, "txt": "СЧЁТ ЗА КАПРЕМОНТ:\n999 ТРЛН РУБ.", "bd": Color("#a8f26b")}
 		],
 		"kremlin_finale": [
 			{"cell": Vector2i(15, 25), "yaw": 0.0, "txt": "ОБЩЕЕ ПЕРЕМИРИЕ\nДО КОНЦА РЕМОНТА", "bd": Color("#ffd166")},
 			{"cell": Vector2i(32, 25), "yaw": 0.25, "txt": "ВНИМАНИЕ!\nДОСТУП ЗАБЛОКИРОВАН", "bd": Color("#a8f26b")}
 		]
 	}
+	return presets.get(mid, [])
+
+
+static func _spawn_biome_signs(parent: Node3D, grid: Node, mid: String) -> void:
 	var holder := HumorProps.ensure_holder(parent)
-	var s_list: Array = presets.get(mid, [])
+	var s_list: Array = _biome_sign_specs(mid)
 	for s: Dictionary in s_list:
 		var pos: Vector3 = grid.cell_center(s.cell)
 		HumorProps._make_sign(holder, pos, float(s.yaw), str(s.txt), Color("#131a21"), s.bd, Color("#f6eed9"), 2.10, 0.76, 48, 0.85)

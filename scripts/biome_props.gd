@@ -13,7 +13,7 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 	var step: float = float(grid.STEP)
 	var half: float = float(grid.HALF_WORLD)
 	var cells: int = int(grid.CELLS)
-	var used: Dictionary = {}
+	var used: Dictionary = grid.prop_cells
 
 	# Helper to keep props cleanly outside bases, AI sites, roads, ruins & capture zones
 	var is_safe_sidewalk := func(c: Vector2i) -> bool:
@@ -33,6 +33,17 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 		for mc: Vector2i in grid.metro_cells:
 			if c.distance_to(mc) < 2.6:
 				return false
+		return true
+
+	# Bulky structures (kiosks, bus stops, cars, cafes, substations, gazebos) must keep 1-cell clearance from walls
+	var has_wall_clearance := func(c: Vector2i) -> bool:
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				if dx == 0 and dz == 0:
+					continue
+				var nc := c + Vector2i(dx, dz)
+				if grid.is_inside(nc) and int(grid.kind_at(nc)) == TILE_RUBBLE:
+					return false
 		return true
 
 	# 1. Traffic lights on road intersections + parked taxis/cars + bus stops + benches + kiosks
@@ -72,17 +83,18 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 
 			# Sidewalk next to straight road
 			if road_adj == 1:
-				if not is_highway and stop_cnt < 4 and h % 47 == 5:
+				var clear_wall: bool = has_wall_clearance.call(c)
+				if clear_wall and not is_highway and stop_cnt < 4 and h % 47 == 5:
 					# "Московский транспорт" bus stop + scooter parking rack facing the street (point 4)
 					_add_bus_stop_and_scooters(art, pos, face_road_yaw)
 					used[c] = true
 					stop_cnt += 1
-				elif car_cnt < (3 if is_highway else 10) and not grid.is_park(c) and h % 31 == 7:
+				elif clear_wall and car_cnt < (3 if is_highway else 10) and not grid.is_park(c) and h % 31 == 7:
 					# Parked yellow Moscow taxi (city) or civilian service car (highway shoulders)
 					_add_parked_car(art, pos, road_yaw, (not is_highway) and (h % 2 == 0))
 					used[c] = true
 					car_cnt += 1
-				elif cafe_cnt < 5 and mid in ["arbat", "vdnh_park", "msu_hills", "kremlin_finale"] and h % 37 == 11:
+				elif clear_wall and cafe_cnt < 5 and mid in ["arbat", "vdnh_park", "msu_hills", "kremlin_finale"] and h % 37 == 11:
 					# Street cafe umbrella table OR illuminated coffee/print kiosk (points 6 & 8)
 					if cafe_cnt % 2 == 0:
 						_add_street_cafe(art, pos, h)
@@ -95,7 +107,7 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 					_add_bench_and_bollards(art, pos, face_road_yaw)
 					used[c] = true
 					bench_cnt += 1
-				elif wreck_cnt < 5 and h % 53 == 17:
+				elif clear_wall and wreck_cnt < 5 and h % 53 == 17:
 					# Battle-scarred burnt wreck / rubble barricade on neutral curb (point 13)
 					_add_battle_wreck(art, pos, road_yaw + 0.35)
 					used[c] = true
@@ -111,7 +123,7 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 		# Sandbag arcs, FBS concrete blocks & field generator/cable spool on adjacent walkable spots
 		for off: Vector2i in [Vector2i(-2, 1), Vector2i(2, -1)]:
 			var sc := mc + off
-			if is_safe_sidewalk.call(sc):
+			if is_safe_sidewalk.call(sc) and has_wall_clearance.call(sc):
 				_add_tactical_post(art, grid.cell_center(sc), off.x > 0)
 				used[sc] = true
 
@@ -129,7 +141,7 @@ static func populate(art, parent: Node3D, grid: Node, mid: String) -> void:
 			_populate_kremlin_unique(art, grid, step, half)
 
 	# 3b. Moscow Inner-Courtyard Props (substations, gazebos, benches, warm yard lamps) in NE/SW/W/E quarters
-	_populate_courtyards(art, grid, mid, is_safe_sidewalk, used)
+	_populate_courtyards(art, grid, mid, is_safe_sidewalk, has_wall_clearance, used)
 
 	# 4. Dynamic Sky Searchlights (points 10 & 18) on City, Ostankino & Kremlin
 	if mid in ["moscow_city", "ostankino", "kremlin_finale"]:
@@ -330,6 +342,9 @@ static func _populate_industrial_unique(art, grid: Node, is_safe: Callable, used
 			art.part("city_lamp", sp + Vector3(0, 1.76, 0.85), Vector3(2.6, 0.12, 0.05), Color("#fff2cc"))
 			for ox in [-1, 0, 1]:
 				used[Vector2i(7 + ox, 14)] = true
+		for gx in range(4, 10):
+			for gz in range(14, 18):
+				used[Vector2i(gx, gz)] = true
 		return
 	var placed := 0
 	for z in range(4, int(grid.CELLS) - 4, 5):
@@ -406,13 +421,13 @@ static func _populate_kremlin_unique(art, _grid: Node, step: float, half: float)
 		art.part("city_lamp", hp + Vector3(0, 2.15, 0), Vector3(1.65, 1.85, 0.08), Color("#ff3888"))
 
 
-static func _populate_courtyards(art, grid: Node, mid: String, is_safe: Callable, used: Dictionary) -> void:
+static func _populate_courtyards(art, grid: Node, mid: String, is_safe: Callable, has_wall_clearance: Callable, used: Dictionary) -> void:
 	var is_ind := mid in ["zil_factory", "mkad_highway"]
 	# Courtyard Transformer Substations ("ТП Мосэнерго") / Industrial Utility Kiosks in outer quarters
-	var sub_spots: Array[Vector2i] = [Vector2i(40, 5), Vector2i(6, 39), Vector2i(23, 8), Vector2i(22, 39)]
+	var sub_spots: Array[Vector2i] = [Vector2i(40, 5), Vector2i(5, 39), Vector2i(23, 8), Vector2i(22, 39)]
 	for si in sub_spots.size():
 		var sc: Vector2i = sub_spots[si]
-		if not is_safe.call(sc):
+		if not is_safe.call(sc) or not has_wall_clearance.call(sc):
 			continue
 		var p: Vector3 = grid.cell_center(sc)
 		art.frame = Transform3D(Basis(Vector3.UP, PI * 0.5 if si % 2 == 1 else 0.0), p)
@@ -434,7 +449,7 @@ static func _populate_courtyards(art, grid: Node, mid: String, is_safe: Callable
 		yard_spots.append(Vector2i(5, 6))
 	for yi in yard_spots.size():
 		var yc: Vector2i = yard_spots[yi]
-		if not is_safe.call(yc):
+		if not is_safe.call(yc) or not has_wall_clearance.call(yc):
 			continue
 		var yp: Vector3 = grid.cell_center(yc)
 		if is_ind:
