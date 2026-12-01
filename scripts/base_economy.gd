@@ -33,8 +33,8 @@ const DATA := {
 	"wall":{"title":"Баррикада","size":Vector2i(1,1),"cost":25,"seconds":2.0,"hp":280,"power":0},
 	"mine":{"title":"ПТ-мина","size":Vector2i(1,1),"cost":35,"seconds":1.5,"hp":0,"power":0},
 	"jammer":{"title":"Глушилка связи","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
-	"proxy_core":{"title":"Прокси-ядро Д-6","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1450,"power":0},
-	"gost_breaker":{"title":"Рубильник ГОСТ-74","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1450,"power":0}
+	"proxy_core":{"title":"Прокси-ядро Д-6","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":2600,"power":120},
+	"gost_breaker":{"title":"Рубильник ГОСТ-74","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":2600,"power":120}
 }
 const BUILD_REACH := 7
 const MAX_CRATES := 2
@@ -384,7 +384,7 @@ func _refresh_power() -> void:
 		supply_by_team[b.team] += maxi(0,power)
 		demand_by_team[b.team] += maxi(0,-power)
 	for b: Dictionary in buildings.values():
-		b.powered = b.ready and (b.kind != "turret" or demand_by_team[b.team] <= supply_by_team[b.team])
+		b.powered = b.ready and (b.kind != "turret" or bool(b.get("autonomous_power", false)) or (enemy_no_base and int(b.team) == 1) or demand_by_team[b.team] <= supply_by_team[b.team])
 
 
 func allocate_unit_id() -> int:

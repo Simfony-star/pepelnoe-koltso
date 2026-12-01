@@ -886,13 +886,16 @@ const MISSIONS: Array[Dictionary] = [
 		"cast": ["alisa", "serega", "rila", "mosadmin"],
 		"d6_raid": {
 			"core_cell": Vector2i(41, 41),
-			"turrets": [Vector2i(20, 17), Vector2i(29, 25), Vector2i(37, 21), Vector2i(37, 38), Vector2i(44, 38)],
+			"turrets": [
+				Vector2i(20, 15), Vector2i(20, 21), Vector2i(29, 25), Vector2i(37, 20),
+				Vector2i(40, 32), Vector2i(37, 38), Vector2i(44, 38), Vector2i(38, 43)
+			],
 			"garrison": [
-				["survivor", Vector2i(11, 9)], ["barista", Vector2i(13, 10)],
-				["survivor", Vector2i(7, 25)], ["apc", Vector2i(12, 28)],
-				["survivor", Vector2i(23, 21)], ["barista", Vector2i(26, 22)], ["apc", Vector2i(25, 25)],
-				["barista", Vector2i(35, 22)], ["apc", Vector2i(37, 23)],
-				["apc", Vector2i(39, 39)], ["craft", Vector2i(43, 39)], ["barista", Vector2i(38, 43)]
+				["survivor", Vector2i(11, 9)], ["barista", Vector2i(13, 10)], ["apc", Vector2i(17, 7)],
+				["survivor", Vector2i(7, 24)], ["barista", Vector2i(6, 26)], ["apc", Vector2i(11, 28)], ["craft", Vector2i(15, 28)],
+				["survivor", Vector2i(22, 20)], ["barista", Vector2i(26, 20)], ["apc", Vector2i(23, 25)], ["craft", Vector2i(27, 24)], ["howitzer", Vector2i(31, 22)],
+				["barista", Vector2i(34, 21)], ["apc", Vector2i(37, 23)], ["craft", Vector2i(39, 26)], ["barista", Vector2i(39, 31)], ["craft", Vector2i(38, 33)],
+				["apc", Vector2i(38, 39)], ["craft", Vector2i(40, 39)], ["craft", Vector2i(44, 40)], ["howitzer", Vector2i(39, 44)], ["barista", Vector2i(36, 41)], ["survivor", Vector2i(42, 38)]
 			],
 			"crates": [
 				[Vector2i(7, 27), "heal"],
@@ -1684,11 +1687,15 @@ const MISSIONS: Array[Dictionary] = [
 		"d6_raid": {
 			"core_kind": "gost_breaker",
 			"core_cell": Vector2i(41, 41),
-			"turrets": [Vector2i(16, 17), Vector2i(24, 17), Vector2i(36, 36), Vector2i(38, 41)],
+			"turrets": [
+				Vector2i(18, 15), Vector2i(26, 18), Vector2i(22, 30), Vector2i(38, 30),
+				Vector2i(36, 37), Vector2i(44, 38), Vector2i(38, 42)
+			],
 			"garrison": [
-				["scout", Vector2i(14, 18)], ["streamer", Vector2i(21, 18)],
-				["buggy", Vector2i(26, 20)], ["neuro", Vector2i(37, 38)],
-				["buggy", Vector2i(39, 39)], ["neuro", Vector2i(38, 43)]
+				["scout", Vector2i(11, 9)], ["streamer", Vector2i(13, 10)],
+				["streamer", Vector2i(17, 17)], ["buggy", Vector2i(22, 18)], ["drone", Vector2i(27, 17)], ["neuro", Vector2i(30, 19)],
+				["streamer", Vector2i(16, 30)], ["buggy", Vector2i(20, 31)], ["neuro", Vector2i(29, 31)], ["carrier", Vector2i(39, 28)],
+				["buggy", Vector2i(37, 38)], ["neuro", Vector2i(39, 39)], ["neuro", Vector2i(44, 40)], ["carrier", Vector2i(39, 44)], ["drone", Vector2i(36, 41)]
 			],
 			"crates": [
 				[Vector2i(20, 17), "heal"],

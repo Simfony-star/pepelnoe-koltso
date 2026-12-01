@@ -778,6 +778,25 @@ func _run_all() -> void:
 		assert(d_z6.get_node_or_null("Scenery/" + d6_node) is MultiMeshInstance3D, "Z6 Scenery missing " + d6_node)
 	assert(d_z6.get_node_or_null("Scenery/District_metro_column_koms") == null, "Z6 D-6 must not use Komsomolskaya Baroque columns")
 	assert(d_z6.mission_d6_core_id >= 0 and d_z6.economy.buildings.has(d_z6.mission_d6_core_id) and str(d_z6.economy.buildings[d_z6.mission_d6_core_id].kind) == "proxy_core", "Z6 must spawn destructible proxy_core objective")
+	var z6_turrets := 0
+	var z6_first_turret: Dictionary = {}
+	for zb: Dictionary in d_z6.economy.buildings.values():
+		if int(zb.team) == 1 and str(zb.kind) == "turret":
+			assert(bool(zb.powered), "Every Z6 D-6 bunker turret must be powered!")
+			z6_turrets += 1
+			if z6_first_turret.is_empty():
+				z6_first_turret = zb
+	assert(z6_turrets >= 8, "Z6 D-6 must deploy >= 8 active powered turrets (got %d)" % z6_turrets)
+	assert(_team_unit_count(d_z6.combat, 1) >= 20, "Z6 D-6 must deploy >= 20 bunker defenders")
+	# Verify Z6 bunker turret actually rotates, fires, and damages a player unit in range
+	var t_probe_cell: Vector2i = d_z6.combat._nearest_free_cell(Rect2i(z6_first_turret.rect).position + Vector2i(0, -3))
+	var t_probe: Dictionary = d_z6.combat._spawn("neuro", 0, t_probe_cell)
+	t_probe.order = "hold"
+	var probe_hp0 := float(t_probe.hp)
+	for _ts in 8:
+		d_z6.combat.advance(0.25)
+	assert(float(t_probe.hp) < probe_hp0, "Z6 D-6 bunker turret must actively fire and damage player units in range (hp %.1f / %.1f)" % [float(t_probe.hp), probe_hp0])
+	d_z6.combat.units.erase(int(t_probe.id))
 	var start_u_z6 := _team_unit_count(d_z6.combat, 0)
 	d_z6.economy.metro_points[0].owner = 0
 	d_z6._on_metro_captured(0, 0, Vector3(d_z6.economy.metro_points[0].pos))
@@ -787,6 +806,7 @@ func _run_all() -> void:
 	d_z6.economy.metro_points[2].owner = 0
 	d_z6._on_metro_captured(2, 0, Vector3(d_z6.economy.metro_points[2].pos))
 	assert(d_z6.grid.blast_doors[2].open and not d_z6.get_node("Scenery/VaultLaserGate/LaserBeams").visible and bool(d_z6.objectives_done.get("d6_all_terminals", false)), "Z6 capturing all 3 terminals must drop VaultLaserGate and finish d6_all_terminals")
+	assert(d_z6.d6_gate_qrf_spawned, "Opening Z6 VaultLaserGate must trigger bunker QRF counter-attack")
 	var m_z6 := CampaignData.get_mission("z6")
 	for rk_z6: String in ["intro", "act1", "side", "act2", "act3", "on_metro", "on_door", "on_attack"]:
 		assert(m_z6.radio_script.has(rk_z6) and not (m_z6.radio_script[rk_z6] as Array).is_empty(), "Z6 radio_script missing " + rk_z6)

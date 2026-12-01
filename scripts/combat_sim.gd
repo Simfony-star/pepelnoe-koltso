@@ -1390,17 +1390,17 @@ func _damage(type: String,t: Dictionary,amount: float,attacker_id: int = -1) -> 
 func _turret(b: Dictionary,dt: float) -> void:
 	b.cooldown = maxf(0.0,float(b.get("cooldown",0.0))-dt)
 	var at := _motion.target_position(b)
-	var chosen := _scan(at,b.team,10.5,b.rect)
+	var chosen := _scan(at,b.team,11.6,b.rect)
 	if chosen.is_empty(): return
 	var t: Dictionary = chosen.entity
 	var target := _motion.target_position(t)
 	var delta := target-at
 	var angle := atan2(delta.x,delta.z)
-	b.yaw = rotate_toward(float(b.yaw),angle,3.8*dt)
+	b.yaw = rotate_toward(float(b.yaw),angle,4.6*dt)
 	if absf(angle_difference(b.yaw,angle))<0.24 and b.cooldown<=0:
-		b.cooldown = 1.4
+		b.cooldown = 1.25
 		fired.emit(at+Vector3.UP*1.65,target+Vector3.UP*0.9,"shell",economy.color_for(int(b.team)))
-		_damage(chosen.type,t,20)
+		_damage(chosen.type,t,24)
 
 
 # ---------------------------------------------------------------- PvP replication

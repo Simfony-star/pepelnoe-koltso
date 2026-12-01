@@ -222,6 +222,8 @@ var mission_jammers_total := 0
 var mission_towers_total := 0
 var mission_d6_core_id := -1
 var d6_terminals_total := 0
+var d6_gate_qrf_spawned := false
+var d6_core_surge_spawned := false
 var mission_scouts_trained := 0
 var mission_scouts_target := 0
 var commando_reinforced_terminals: Dictionary = {}
@@ -389,8 +391,11 @@ func _ready() -> void:
 			if dci >= 1:
 				var tc: Vector2i = combat._nearest_free_cell(mc + Vector2i(1, 2))
 				var trect := Rect2i(tc, BaseEconomy.DATA.turret.size)
-				if grid.is_walkable(tc) and grid.reserve_footprint(trect, economy._next_id):
+				var z3_tid: int = int(economy._next_id)
+				if grid.is_walkable(tc) and grid.reserve_footprint(trect, z3_tid):
 					economy._make_building("turret", trect, 1.0, true, 1)
+					if economy.buildings.has(z3_tid):
+						economy.buildings[z3_tid]["autonomous_power"] = true
 		economy._refresh_power()
 	mission_sabotage_mode = false
 	mission_jammer_ids.clear()
@@ -399,6 +404,8 @@ func _ready() -> void:
 	mission_towers_total = 0
 	mission_d6_core_id = -1
 	d6_terminals_total = 0
+	d6_gate_qrf_spawned = false
+	d6_core_surge_spawned = false
 	mission_scouts_trained = 0
 	mission_scouts_target = 0
 	commando_reinforced_terminals.clear()
@@ -458,8 +465,11 @@ func _ready() -> void:
 		for tc_lab: Vector2i in lcfg.get("turrets", []):
 			var ltc: Vector2i = combat._nearest_free_cell(tc_lab)
 			var ltrect := Rect2i(ltc, BaseEconomy.DATA.turret.size)
-			if grid.is_walkable(ltc) and grid.reserve_footprint(ltrect, economy._next_id):
+			var lab_tid: int = int(economy._next_id)
+			if grid.is_walkable(ltc) and grid.reserve_footprint(ltrect, lab_tid):
 				economy._make_building("turret", ltrect, 1.0, true, 1)
+				if economy.buildings.has(lab_tid):
+					economy.buildings[lab_tid]["autonomous_power"] = true
 		economy._refresh_power()
 		# Guard the 3 MKAD KPP checkpoints with Order highway patrols so they aren't free pickups
 		var kpp_rosters: Array = [
@@ -505,11 +515,21 @@ func _ready() -> void:
 			mission_d6_core_id = cid
 		for tc_d6: Vector2i in d6c.get("turrets", []):
 			var trect_d6 := Rect2i(tc_d6, BaseEconomy.DATA.turret.size)
-			if grid.is_walkable(tc_d6) and grid.reserve_footprint(trect_d6, economy._next_id):
+			var d6_tid: int = int(economy._next_id)
+			if grid.is_walkable(tc_d6) and grid.reserve_footprint(trect_d6, d6_tid):
 				economy._make_building("turret", trect_d6, 1.0, true, 1)
+				if economy.buildings.has(d6_tid):
+					economy.buildings[d6_tid]["autonomous_power"] = true
 		economy._refresh_power()
-		for g_d6: Array in d6c.get("garrison", []):
-			combat._spawn(str(g_d6[0]), 1, combat._nearest_free_cell(g_d6[1]))
+		var d6_glist: Array = d6c.get("garrison", [])
+		for gi in d6_glist.size():
+			var g_d6: Array = d6_glist[gi]
+			var gu_d6: Dictionary = combat._spawn(str(g_d6[0]), 1, combat._nearest_free_cell(g_d6[1]))
+			if not gu_d6.is_empty() and gi % 4 == 3:
+				gu_d6.rank = 1
+				var bonus_hp := float(combat.DATA[gu_d6.kind].hp) * 0.12
+				gu_d6.max_hp = float(gu_d6.max_hp) + bonus_hp
+				gu_d6.hp = float(gu_d6.max_hp)
 		for cr_d6: Array in d6c.get("crates", []):
 			economy.spawn_crate_at(Vector2i(cr_d6[0]), str(cr_d6[1]), true)
 		combat.ability_cd[local_team] = 0.0
@@ -3180,18 +3200,23 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 			commando_reinforced_terminals[idx] = true
 			for u: Dictionary in combat.units.values():
 				if int(u.team) == local_team and float(u.hp) > 0.0:
-					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.50)
+					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.35)
 			var mc: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
-			var r_cands := ["neuro", "streamer", "scout"] if economy.faction_for(local_team) == 0 else ["craft", "barista", "survivor"]
-			var r_pick := "streamer" if economy.faction_for(local_team) == 0 else "barista"
-			for rc: String in r_cands:
-				if combat.is_unit_allowed(rc):
-					r_pick = rc
-					break
-			for r_off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
-				combat._spawn(r_pick, local_team, combat._nearest_free_cell(mc + r_off))
-			tactics.add_popup(pos + Vector3.UP * 2.4, "+2 ПОДКРЕПЛЕНИЕ И +50% ХП", Color("#4ef2e0"))
-			panel.show_message("Терминал взят! Подкрепление (+2) и +50% лечения отряду!")
+			var is_syn := economy.faction_for(local_team) == 0
+			var desired_pair: Array = (
+				(["streamer", "drone"] if idx == 0 else (["buggy", "drone"] if idx == 1 else ["neuro", "streamer"])) if is_syn
+				else (["survivor", "barista"] if idx == 0 else (["apc", "engineer"] if idx == 1 else ["craft", "barista"]))
+			)
+			var fallback_k := "streamer" if is_syn else "barista"
+			if not combat.is_unit_allowed(fallback_k):
+				fallback_k = "scout" if is_syn else "survivor"
+			var offs := [Vector2i(1, 0), Vector2i(-1, 0)]
+			for pi in 2:
+				var want_k: String = str(desired_pair[pi])
+				var pick_k: String = want_k if combat.is_unit_allowed(want_k) else fallback_k
+				combat._spawn(pick_k, local_team, combat._nearest_free_cell(mc + offs[pi]))
+			tactics.add_popup(pos + Vector3.UP * 2.4, "+2 ПОДКРЕПЛЕНИЕ И +35% ХП", Color("#4ef2e0"))
+			panel.show_message("Терминал взят! Подкрепление (+2) и +35% лечения отряду!")
 	if mission_sabotage_mode and not pvp_mode:
 		if mine:
 			var twr_owned := _towers_owned_by_local()
@@ -3273,6 +3298,19 @@ func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
 	if is_instance_valid(sound): sound.play("build", -4.0)
 	if not is_laser and is_instance_valid(campaign_director):
 		campaign_director.on_door_opened_idx(idx)
+	if mission_d6_core_id >= 0 and not pvp_mode and not d6_gate_qrf_spawned and (is_laser or idx == grid.blast_doors.size() - 1):
+		d6_gate_qrf_spawned = true
+		var qrf_kinds: Array = ["apc", "craft", "barista"] if economy.faction_for(local_team) == 0 else ["buggy", "neuro", "streamer"]
+		var qrf_ids: Array[int] = []
+		for qi in qrf_kinds.size():
+			var qc := combat._nearest_free_cell(Vector2i(39 + qi, 37))
+			var qu: Dictionary = combat._spawn(str(qrf_kinds[qi]), 1, qc)
+			if not qu.is_empty():
+				qrf_ids.append(int(qu.id))
+		if not qrf_ids.is_empty():
+			combat.launch_wave(qrf_ids, grid.world_to_cell(center), "balanced")
+		panel.show_message("ТРЕВОГА БУНКЕРА · Охрана ядра пошла на перехват!")
+		if is_instance_valid(sound): sound.play("alert", -5.5)
 
 func _on_unit_promoted(unit_id: int, rank: int, pos: Vector3) -> void:
 	var u: Dictionary = combat.units.get(unit_id, {})
@@ -3298,6 +3336,22 @@ func _on_vehicle_wrecked(pos: Vector3, _yaw: float, heavy: bool) -> void:
 func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amount: float, team: int, _is_infantry: bool, killed: bool, _hit_dir: Vector3) -> void:
 	if target_type == "building" and team != local_team:
 		_last_enemy_bldg_pos = pos
+		if target_id == mission_d6_core_id and not killed and not pvp_mode and not d6_core_surge_spawned and economy.buildings.has(mission_d6_core_id):
+			var cb: Dictionary = economy.buildings[mission_d6_core_id]
+			if float(cb.hp) <= float(cb.max_hp) * 0.55:
+				d6_core_surge_spawned = true
+				var surge_kinds: Array = ["craft", "apc", "barista"] if economy.faction_for(local_team) == 0 else ["neuro", "buggy", "drone"]
+				var s_ids: Array[int] = []
+				for si in surge_kinds.size():
+					var sc := combat._nearest_free_cell(Vector2i(45 - si, 44))
+					var su: Dictionary = combat._spawn(str(surge_kinds[si]), 1, sc)
+					if not su.is_empty():
+						s_ids.append(int(su.id))
+				if not s_ids.is_empty():
+					combat.launch_wave(s_ids, Vector2i(39, 39), "balanced")
+				tactics.add_popup(pos + Vector3.UP * 2.4, "АВАРИЙНЫЙ ПРОТОКОЛ!", Color("#ff5e78"))
+				panel.show_message("Внимание! Аварийный протокол ядра выпустил резервных боевых дроидов!")
+				if is_instance_valid(sound): sound.play("alert", -5.0)
 	if target_type == "building" and is_instance_valid(base):
 		base.trigger_building_hit(target_id, clampf(amount / 45.0, 0.4, 1.0))
 	elif target_type == "harvester" and is_instance_valid(base):
