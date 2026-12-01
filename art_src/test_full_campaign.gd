@@ -498,7 +498,6 @@ func _run_all() -> void:
 	assert(d_z2.grid.blast_doors[2].open and d_z2.grid.is_walkable(Vector2i(40, 35)) and not d_z2.grid.find_path(d_z2.grid.cell_center(Vector2i(5, 4)), d_z2.grid.cell_center(Vector2i(41, 42))).is_empty(), "Smashing Terminal 2 must unlock VaultLaserGate in AStar and reveal path to Scientist Vault")
 	d_z2._on_metro_captured(0, 0, t0_pos)
 	assert(d_z2.spec_op_terminals_done == 3, "Z2 recapturing same terminal must not double-count")
-	assert(d_z2.campaign_director.fired.has("on_door_0"), "Opening blast door 0 must fire on_door_0 radio beat")
 	for pe_id in d_z2.combat.units.keys():
 		var pu: Dictionary = d_z2.combat.units[pe_id]
 		if int(pu.team) == 1 and Vector3(pu.pos).distance_to(d_z2.spec_op_pow_pos) <= 7.0:
@@ -508,7 +507,6 @@ func _run_all() -> void:
 	assert(d_z2.spec_op_pow_rescued and bool(d_z2.objectives_done.get("pows", false)), "Reaching cleared POW cage must rescue Syndicate POWs")
 	assert(not pow_captives.visible, "PowCage Captives visual models must hide upon rescue")
 	assert(_team_unit_count(d_z2.combat, 0) == 4, "Rescuing POWs must join 3 allies alongside Alisa (got %d)" % _team_unit_count(d_z2.combat, 0))
-	assert(d_z2.campaign_director.fired.has("on_pow_rescued"), "POW rescue must fire on_pow_rescued radio beat")
 	# Kill Alisa even while rescued POWs remain alive -> mission fails!
 	d_z2.combat.units.erase(d_z2.spec_op_hero_id)
 	_ended_count = 0

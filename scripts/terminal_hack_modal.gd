@@ -571,7 +571,7 @@ func open_terminal(idx: int, door_title: String = "") -> void:
 		if is_instance_valid(_sub_lbl):
 			_sub_lbl.text = "ИИ: Мои 10 000 видеокарт не прошли это за 4 года! Смертным не пройти!"
 		if is_instance_valid(_help_lbl):
-			_help_lbl.text = "Отметьте все светофоры, поставьте галочку и нажмите «Проверить»"
+			_help_lbl.text = "Выберите светофоры"
 		_btn_left.text = "Подсказка"
 		_btn_mid.text = "Проверить"
 	elif idx == 1:
@@ -583,7 +583,7 @@ func open_terminal(idx: int, door_title: String = "") -> void:
 		if is_instance_valid(_sub_lbl):
 			_sub_lbl.text = "ИИ: Светофоры — это баг! Но у людей 6 пальцев — реле тебе не замкнуть!"
 		if is_instance_valid(_help_lbl):
-			_help_lbl.text = "ЛКМ — поворот на 90° · ПКМ — обратно · Запитайте УЗЕЛ и ЗАТВОР"
+			_help_lbl.text = "ЛКМ/ПКМ — поворот"
 		_btn_left.text = "Сбросить"
 		_btn_mid.text = "Подсказка"
 	else:
@@ -595,7 +595,7 @@ func open_terminal(idx: int, door_title: String = "") -> void:
 		if is_instance_valid(_sub_lbl):
 			_sub_lbl.text = "ИИ: ВСЁ, ХВАТИТ! Реши 11-мерный тензор ипотеки за 0.004 с или уходи!"
 		if is_instance_valid(_help_lbl):
-			_help_lbl.text = "Выберите любой вариант ответа внизу — или решайте как настоящий технарь"
+			_help_lbl.text = ""
 		_btn_left.text = "Подсказка"
 		_btn_mid.text = "Сдать ответ"
 

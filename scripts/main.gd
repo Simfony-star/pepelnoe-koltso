@@ -1485,11 +1485,9 @@ func _advance_spec_op(delta: float) -> void:
 			if is_instance_valid(troops) and is_instance_valid(troops.effects):
 				troops.effects.spawn_crate_pickup(spec_op_pow_pos, "heal")
 			if is_instance_valid(tactics):
-				tactics.add_popup(spec_op_pow_pos + Vector3.UP * 2.0, "ПЛЕННЫЕ ОСВОБОЖДЕНЫ! (+%d)" % spec_op_pow_units.size(), Color("#4ae08a"))
+				tactics.add_popup(spec_op_pow_pos + Vector3.UP * 2.0, "ПЛЕННЫЕ ОСВОБОЖДЕНЫ (+%d)" % spec_op_pow_units.size(), Color("#4ae08a"))
 			if is_instance_valid(hud):
-				hud.add_feed("Пленные курьеры освобождены (+%d бойцов)!" % spec_op_pow_units.size(), Color("#88f5c8"), "kill")
-			if is_instance_valid(panel):
-				panel.show_message("Пленные бойцы Синдиката освобождены и присоединились к отряду!")
+				hud.add_feed("Пленные освобождены (+%d)" % spec_op_pow_units.size(), Color("#88f5c8"), "kill")
 			if is_instance_valid(sound):
 				sound.play("ready", -4.0)
 			if is_instance_valid(campaign_director):
@@ -2954,7 +2952,7 @@ func _on_terminal_hack_cancelled(idx: int) -> void:
 		economy.metro_points[idx].progress = 0.0
 		economy.metro_points[idx].capturing_team = -1
 	_set_hack_open(false)
-	_set_status("Взлом прерван · подойдите снова или нажмите ПКМ по терминалу", Color("#ffd95e"))
+	_set_status("Взлом прерван", Color("#ffd95e"))
 
 func _begin_ability() -> void:
 	if not combat.ability_unlocked:
@@ -3015,11 +3013,9 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				if int(u.team) == local_team and float(u.hp) > 0.0:
 					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.35)
 			objectives_done["terminals"] = spec_op_terminals_done >= spec_op_terminals_target
-			tactics.add_popup(pos + Vector3.UP * 2.4, "ТЕРМИНАЛ ВЗЛОМАН · +35% ХП", Color("#4ef2e0"))
+			tactics.add_popup(pos + Vector3.UP * 2.4, "ТЕРМИНАЛ %d/%d · +35%% ХП" % [spec_op_terminals_done, spec_op_terminals_target], Color("#4ef2e0"))
 			if prev_done < spec_op_terminals_done:
-				panel.show_message("Терминал взломан (%d/%d)! Затвор открыт, отряду +35%% ХП!" % [spec_op_terminals_done, spec_op_terminals_target])
-			else:
-				panel.show_message("Дополнительный терминал взломан! Обзор открыт, отряду +35%% ХП!")
+				panel.show_message("Терминал %d/%d открыт" % [spec_op_terminals_done, spec_op_terminals_target])
 			_refresh_objectives()
 		return
 	if mine and economy.player_no_base and not pvp_mode:
@@ -3482,7 +3478,6 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 					troops.order_marker(mpos, false)
 					if is_instance_valid(sound): sound.play("order", -6.0)
 					_bark(false)
-					_set_status("Алиса направляется ко взлому терминала #%d…" % (midx + 1), Color("#4ef2e0"))
 					return
 	var cell := grid.world_to_cell(hit.position)
 	var exploring := grid.is_inside(cell) and not fog.cell_visible(cell)
