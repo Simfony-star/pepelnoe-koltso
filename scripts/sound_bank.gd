@@ -1,7 +1,7 @@
 extends Node
 
 const RATE := 22050
-const POOL := 20
+const POOL := 28
 
 var streams: Dictionary = {}
 var voice_streams: Dictionary = {}
@@ -125,9 +125,10 @@ func play_infantry_scream(world_pos: Vector3 = Vector3.ZERO) -> void:
 func play_hit(is_infantry: bool, heavy: bool, world_pos: Vector3 = Vector3.ZERO) -> void:
 	var att := atten_for(world_pos)
 	if is_infantry:
-		play("grunt", (-4.5 if heavy else -6.5) + att, _rng.randf_range(0.88, 1.14), 0.11)
+		play("grunt", (-4.0 if heavy else -6.0) + att, _rng.randf_range(0.90, 1.12), 0.11, "grunt")
 	else:
-		play("hit_armor", (-5.0 if heavy else -7.5) + att, _rng.randf_range(0.86, 1.16), 0.09)
+		var hk := "hit_armor_2" if _rng.randf() < 0.5 else "hit_armor_1"
+		play(hk, (-4.5 if heavy else -6.8) + att, _rng.randf_range(0.90, 1.12), 0.09, "hit_armor")
 
 func set_sfx_volume(v: float) -> void:
 	sfx_volume = clampf(v, 0.0, 1.0)
@@ -215,13 +216,14 @@ func _exit_tree() -> void:
 	ambient_combat = null
 	ambient_rhythm = null
 
-func play(name_: String, vol_db: float = -5.0, pitch: float = 1.0, min_gap: float = 0.045) -> void:
+func play(name_: String, vol_db: float = -5.0, pitch: float = 1.0, min_gap: float = 0.045, cooldown_key: String = "") -> void:
 	if muted or sfx_volume <= 0.01 or not streams.has(name_):
 		return
+	var cd_key := name_ if cooldown_key.is_empty() else cooldown_key
 	var now := Time.get_ticks_msec() * 0.001
-	if now < float(cooldowns.get(name_, 0.0)):
+	if now < float(cooldowns.get(cd_key, 0.0)):
 		return
-	cooldowns[name_] = now + min_gap
+	cooldowns[cd_key] = now + min_gap
 	var p := players[_next_player]
 	_next_player = (_next_player + 1) % POOL
 	p.stream = streams[name_]
@@ -234,23 +236,39 @@ func play_weapon(weapon: String, world_pos: Vector3 = Vector3.ZERO) -> void:
 		notify_combat()
 	var att := atten_for(world_pos)
 	match weapon:
-		"shell": play("shell", -3.0 + att, 1.0, 0.08)
-		"beam": play("beam", -4.5 + att, 1.0, 0.08)
-		"flame": play("flame", -6.5 + att, 1.0, 0.12)
-		"pulse": play("pulse", -6.0 + att, 1.0, 0.065)
-		"blade": play("blade", -5.2 + att, 1.0, 0.075)
-		"repair", "capture": play("repair", -11.0 + att, 1.0, 0.22)
-		_: play("rifle", -7.0 + att, 1.0, 0.055)
+		"shell":
+			var sk := "shell_2" if _rng.randf() < 0.5 else "shell_1"
+			play(sk, -3.5 + att, 1.0, 0.09, "shell")
+		"beam":
+			play("beam", -4.5 + att, 1.0, 0.09, "beam")
+		"flame":
+			play("flame", -7.0 + att, 1.0, 0.14, "flame")
+		"pulse":
+			play("pulse", -2.5 + att, 1.0, 0.075, "pulse")
+		"blade":
+			play("blade", -5.0 + att, 1.0, 0.085, "blade")
+		"repair", "capture":
+			play("repair", -11.0 + att, 1.0, 0.22, "repair")
+		_:
+			var rk: String = ["rifle_1", "rifle_2", "rifle_3"][_rng.randi_range(0, 2)]
+			play(rk, -5.5 + att, 1.0, 0.065, "rifle")
 
 func play_burst(heavy: bool, world_pos: Vector3 = Vector3.ZERO) -> void:
 	notify_combat(0.55 if heavy else 0.32)
 	var att := atten_for(world_pos)
 	if heavy:
-		play("burst_heavy", -1.0 + att, 1.0, 0.10)
-		play("shock", -4.5 + att, 1.0, 0.10)
+		var hk := "burst_heavy_2" if _rng.randf() < 0.5 else "burst_heavy_1"
+		play(hk, -4.5 + att, 1.0, 0.12, "burst_heavy")
+		play("shock", -5.0 + att, 1.0, 0.11, "shock")
 	else:
-		play("burst_small", -4.0 + att, 1.0, 0.075)
-		play("shock", -10.5 + att, 1.18, 0.09)
+		var bk := "burst_small_2" if _rng.randf() < 0.5 else "burst_small_1"
+		play(bk, -2.5 + att, 1.0, 0.085, "burst_small")
+		play("shock", -10.0 + att, 1.14, 0.10, "shock")
+
+func play_water_splash(heavy: bool, world_pos: Vector3 = Vector3.ZERO) -> void:
+	notify_combat(0.18 if heavy else 0.08)
+	var wk := "water_splash_2" if (heavy or _rng.randf() < 0.5) else "water_splash_1"
+	play(wk, (-2.5 if heavy else -5.5) + atten_for(world_pos), 0.90 if heavy else 1.04, 0.14, "water_splash")
 
 func play_unit_voice(category: String, faction: int = 0) -> void:
 	if muted or sfx_volume <= 0.01 or not is_instance_valid(voice_player) or voice_streams.is_empty():
@@ -325,110 +343,39 @@ func _build_streams() -> void:
 			var st := load(vp) as AudioStream
 			if st != null:
 				voice_streams[vk] = st
-	# Snappy 3-round tactical rifle burst with mechanical click & air crack
-	streams["rifle"] = _make_wav(0.22, func(t: float, _d: float, st: Array) -> float:
-		var pulse_i := int(floor(t / 0.068))
-		if pulse_i > 2:
-			return 0.0
-		var lt := t - float(pulse_i) * 0.068
-		var env := exp(-lt * 46.0)
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, 0.52)
-		var snap := n * exp(-lt * 130.0) * 0.55
-		var body := sin(TAU * lerpf(320.0, 95.0, clampf(lt * 32.0, 0.0, 1.0)) * lt) * 0.45
-		return clampf((st[0] * 0.72 + body + snap) * env, -1.0, 1.0)
-	)
-	# Punchy tank cannon boom + metallic breech ring + rolling tail
-	streams["shell"] = _make_wav(0.54, func(t: float, _d: float, st: Array) -> float:
-		var sub_env := exp(-t * 6.8)
-		var freq := lerpf(145.0, 32.0, clampf(t * 7.5, 0.0, 1.0))
-		st[1] += TAU * freq / RATE
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, lerpf(0.28, 0.05, clampf(t * 2.5, 0.0, 1.0)))
-		var breech := (sin(TAU * 410.0 * t) * 0.25 + sin(TAU * 635.0 * t) * 0.14) * exp(-t * 22.0)
-		var crack := n * exp(-t * 58.0) * 0.50
-		return clampf(sin(st[1]) * 0.78 * sub_env + st[0] * 0.78 * exp(-t * 5.2) + breech + crack, -1.0, 1.0)
-	)
-	# Crackling RA3 Tesla / Neuro high-voltage arc discharge
-	streams["beam"] = _make_wav(0.32, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var freq := lerpf(980.0, 210.0, pow(u, 0.7))
-		st[0] += TAU * freq / RATE
-		var buzz := sin(TAU * 100.0 * t) * 0.40 + sin(TAU * 200.0 * t) * 0.22
-		var crackle := _rng.randf_range(-1.0, 1.0) * (0.48 if _rng.randf() < 0.35 else 0.14)
-		var sweep := sin(st[0]) * 0.60 + sin(st[0] * 2.03) * 0.30
-		var env := sin(minf(1.0, u * 16.0) * PI * 0.5) * exp(-u * 3.4)
-		return clampf((sweep + buzz + crackle) * env, -1.0, 1.0)
-	)
-	# Futuristic rail / pulse energy burst
-	streams["pulse"] = _make_wav(0.20, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var freq := lerpf(640.0, 130.0, pow(u, 0.65))
-		st[0] += TAU * freq / RATE
-		var punch := sin(TAU * lerpf(210.0, 58.0, u) * t) * 0.45 * exp(-u * 9.0)
-		var shimmer := (sin(st[0]) * 0.62 + sin(st[0] * 1.52) * 0.28) * exp(-u * 4.5)
-		return clampf(shimmer + punch, -1.0, 1.0)
-	)
-	# Pressurized napalm jet with turbulent low-mid roar & ember pops
-	streams["flame"] = _make_wav(0.38, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var env := sin(minf(1.0, u * 5.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.15) * 2.8)
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, 0.22)
-		st[1] = lerpf(st[1], st[0], 0.30)
-		var roar: float = float(st[1]) * 1.15 + sin(TAU * 92.0 * t) * 0.20
-		var pop := (_rng.randf_range(-1.0, 1.0) * 0.32) if _rng.randf() < 0.04 else 0.0
-		return clampf((roar + pop) * env, -1.0, 1.0)
-	)
-	# Electric shock-baton slash + high-voltage spark snap
-	streams["blade"] = _make_wav(0.16, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, 0.68)
-		var whoosh: float = float(st[0]) * 0.65 * sin(u * PI)
-		var zap := (sin(TAU * lerpf(1500.0, 520.0, u) * t) * 0.35 + n * 0.28) * exp(-u * 8.5)
-		var thwack := sin(TAU * lerpf(240.0, 72.0, u) * t) * 0.55 * exp(-u * 10.0)
-		return clampf(whoosh * 0.72 + zap * 0.95 + thwack, -1.0, 1.0)
-	)
+	# Real CC0 acoustic combat, weapon, explosion, impact & water SFX (22050 Hz mono WAV)
+	for sfx_key: String in [
+		"rifle_1", "rifle_2", "rifle_3",
+		"shell_1", "shell_2",
+		"burst_small_1", "burst_small_2",
+		"burst_heavy_1", "burst_heavy_2",
+		"shock", "beam", "pulse", "flame", "blade",
+		"hit_armor_1", "hit_armor_2", "grunt",
+		"ruin_collapse", "wood_shatter", "build", "emp",
+		"water_splash_1", "water_splash_2",
+	]:
+		var sfx_path := "res://assets/audio/sfx_%s.wav" % sfx_key
+		if ResourceLoader.exists(sfx_path):
+			var loaded_sfx := load(sfx_path) as AudioStream
+			if loaded_sfx != null:
+				streams[sfx_key] = loaded_sfx
+	for alias_pair: Array in [
+		["rifle", "rifle_1"],
+		["shell", "shell_1"],
+		["burst_small", "burst_small_1"],
+		["burst_heavy", "burst_heavy_1"],
+		["hit_armor", "hit_armor_1"],
+		["explosion", "burst_small_1"],
+		["water_splash", "water_splash_1"],
+	]:
+		var dst_k := str(alias_pair[0])
+		var src_k := str(alias_pair[1])
+		if streams.has(src_k):
+			streams[dst_k] = streams[src_k]
 	streams["repair"] = _make_wav(0.22, func(t: float, d: float, _st: Array) -> float:
 		var u := t / d
 		var env := sin(u * PI)
 		return (sin(TAU * 580.0 * t) * 0.42 + sin(TAU * 870.0 * t) * 0.28 + _rng.randf_range(-0.12, 0.12)) * env * 0.65
-	)
-	# Layered small blast: supersonic crack + bass thump + fireball roar
-	streams["burst_small"] = _make_wav(0.68, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var freq := lerpf(125.0, 28.0, pow(u, 0.48))
-		st[1] += TAU * freq / RATE
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, lerpf(0.36, 0.045, u))
-		var crack := n * exp(-t * 55.0) * 0.65
-		var debris := (n * 0.30) if (u > 0.12 and u < 0.62 and _rng.randf() < 0.06) else 0.0
-		var env := exp(-u * 4.4)
-		return clampf((sin(st[1]) * 0.72 + st[0] * 0.95) * env + crack + debris, -1.0, 1.0)
-	)
-	# Massive RA3 heavy explosion: chest-thump sub + debris clatter + rolling blast
-	streams["burst_heavy"] = _make_wav(1.38, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var freq := lerpf(96.0, 22.0, pow(u, 0.40))
-		st[1] += TAU * freq / RATE
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, lerpf(0.26, 0.03, u))
-		var crack := n * exp(-t * 42.0) * 0.80
-		var crackle := (n * 0.42) if (u > 0.08 and u < 0.65 and _rng.randf() < 0.10) else 0.0
-		var env := exp(-u * 3.0)
-		return clampf((sin(st[1]) * 0.88 + st[0] * 1.10) * env + crack + crackle, -1.0, 1.0)
-	)
-	# Deep air-compression shockwave thump & pressure whoosh
-	streams["shock"] = _make_wav(0.56, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var freq := lerpf(72.0, 22.0, pow(u, 0.50))
-		st[1] += TAU * freq / RATE
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, 0.08)
-		var sub := sin(st[1]) * 0.90 * exp(-u * 3.8)
-		var air: float = float(st[0]) * 0.55 * sin(minf(1.0, u * 4.0) * PI * 0.5) * exp(-u * 4.6)
-		return clampf(sub + air, -1.0, 1.0)
 	)
 	streams["click"] = _make_wav(0.05, func(t: float, d: float, _st: Array) -> float:
 		var u := t / d
@@ -446,13 +393,10 @@ func _build_streams() -> void:
 		var squelch := _rng.randf_range(-0.22, 0.22) * exp(-u * 16.0)
 		return clampf((sin(TAU * freq * t) * 0.52 + sin(TAU * freq * 1.5 * t) * 0.24) * exp(-u * 5.0) + squelch, -1.0, 1.0)
 	)
-	streams["build"] = _make_wav(0.28, func(t: float, d: float, st: Array) -> float:
+	streams["alert"] = _make_wav(0.42, func(t: float, d: float, _st: Array) -> float:
 		var u := t / d
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, 0.14)
-		var thump := sin(TAU * lerpf(150.0, 48.0, u) * t) * 0.78
-		var clank := (sin(TAU * 420.0 * t) * 0.22 + sin(TAU * 690.0 * t) * 0.14) * exp(-u * 14.0)
-		return clampf((thump + st[0] * 0.45) * exp(-u * 6.5) + clank, -1.0, 1.0)
+		var pulse_env := sin(fmod(u * 2.0, 1.0) * PI)
+		return (sin(TAU * 680.0 * t) * 0.58 + sin(TAU * 1020.0 * t) * 0.24) * pulse_env * 0.48
 	)
 	streams["ready"] = _make_wav(0.34, func(t: float, d: float, _st: Array) -> float:
 		var u := t / d
@@ -468,11 +412,6 @@ func _build_streams() -> void:
 		var dec := exp(-lt * (18.0 if note == 0 else 11.5))
 		var body := sin(TAU * freq * lt) * 0.34 + sin(TAU * freq * 2.0 * lt) * 0.08
 		return clampf(body * att * dec, -1.0, 1.0)
-	)
-	streams["alert"] = _make_wav(0.42, func(t: float, d: float, _st: Array) -> float:
-		var u := t / d
-		var pulse_env := sin(fmod(u * 2.0, 1.0) * PI)
-		return (sin(TAU * 680.0 * t) * 0.58 + sin(TAU * 1020.0 * t) * 0.24) * pulse_env * 0.48
 	)
 	# Soft, warm, click-free 6.4s Moscow city breeze bed with crossfaded seamless loop
 	streams["wind"] = _make_soft_wind(6.4)
@@ -541,15 +480,7 @@ func _build_streams() -> void:
 		var body: float = float(st[0]) * 1.6 + sin(TAU * 62.0 * t) * 0.15 + sin(TAU * 93.0 * t) * 0.09
 		return clampf(body * sin(u * PI) * 0.42, -1.0, 1.0)
 	)
-	streams["emp"] = _make_wav(0.75, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var freq := lerpf(960.0, 44.0, pow(u, 0.68))
-		st[0] += TAU * freq / RATE
-		var buzz := sin(st[0]) * 0.72 + sin(st[0] * 1.5) * 0.28 + sin(TAU * 48.0 * t) * 0.35 * exp(-u * 2.6)
-		var crackle := _rng.randf_range(-0.32, 0.32) if (u < 0.45 and _rng.randf() < 0.25) else 0.0
-		return clampf((buzz * (0.72 + 0.28 * sin(TAU * 24.0 * t)) + crackle) * exp(-u * 2.8), -1.0, 1.0)
-	)
-	# Formant-filtered visceral combat screams (3 distinct voices)
+	# Formant-filtered visceral combat screams (4 distinct voices)
 	streams["scream_1"] = _make_wav(0.52, func(t: float, d: float, st: Array) -> float:
 		var u := t / d
 		var pitch := lerpf(320.0, 138.0, pow(u, 0.65)) + sin(TAU * 22.0 * t) * 14.0
@@ -584,35 +515,6 @@ func _build_streams() -> void:
 		st[1] = s1
 		var env := sin(minf(1.0, u * 14.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.10) * 4.1)
 		return clampf((glottal * 0.85 + s1 * 0.30) * env, -1.0, 1.0)
-	)
-	# Short visceral flesh impact & grunt
-	streams["grunt"] = _make_wav(0.17, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var thud := sin(TAU * lerpf(165.0, 58.0, u) * t) * 0.68
-		var s0 := lerpf(float(st[0]), _rng.randf_range(-1.0, 1.0), 0.35)
-		st[0] = s0
-		return clampf((thud + s0 * 0.45) * exp(-u * 6.2), -1.0, 1.0)
-	)
-	# Metallic armor ricochet & hull crunch
-	streams["hit_armor"] = _make_wav(0.16, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var clang := sin(TAU * 620.0 * t) * 0.42 + sin(TAU * 1380.0 * t) * 0.24
-		var ping := sin(TAU * lerpf(1950.0, 740.0, u) * t) * 0.30
-		var s0 := lerpf(float(st[0]), _rng.randf_range(-1.0, 1.0), 0.55)
-		st[0] = s0
-		return clampf((clang + ping + s0 * 0.32) * exp(-u * 8.5), -1.0, 1.0)
-	)
-	# Building ruin collapse shatter & heavy stone rumble
-	streams["ruin_collapse"] = _make_wav(1.20, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var n := _rng.randf_range(-1.0, 1.0)
-		var s0 := lerpf(float(st[0]), n, lerpf(0.28, 0.04, u))
-		var s1 := lerpf(float(st[1]), s0, 0.10)
-		st[0] = s0
-		st[1] = s1
-		var sub := sin(TAU * lerpf(58.0, 24.0, u) * t) * 0.65 * exp(-u * 2.2)
-		var rocks := (n * 0.52) if (u > 0.08 and _rng.randf() < 0.09) else 0.0
-		return clampf((sub + s1 * 1.45) * exp(-u * 2.0) + rocks * exp(-u * 1.8), -1.0, 1.0)
 	)
 	# Underground subway drone bed (seamless 4.8s loop)
 	var metro_bed := _make_wav(4.8, func(t: float, d: float, st: Array) -> float:
@@ -720,18 +622,6 @@ func _build_streams() -> void:
 		var u := clampf(lt / maxf(0.01, dur), 0.0, 1.0)
 		var chord := sin(TAU * 220.0 * lt) * 0.44 + sin(TAU * 330.0 * lt) * 0.32 + sin(TAU * 440.0 * lt) * 0.24
 		return clampf(chord * sin(minf(1.0, u * 12.0) * PI * 0.5) * exp(-u * 4.5), -1.0, 1.0)
-	)
-	# Snapping timber & foliage shatter crackle
-	streams["wood_shatter"] = _make_wav(0.32, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var n := _rng.randf_range(-1.0, 1.0)
-		var s0 := lerpf(float(st[0]), n, 0.58)
-		var s1 := lerpf(float(st[1]), s0, 0.22)
-		st[0] = s0
-		st[1] = s1
-		var hp := s0 - s1
-		var snap := (sin(TAU * 460.0 * t) * 0.32 + sin(TAU * 890.0 * t) * 0.18) * exp(-fmod(t, 0.08) * 38.0)
-		return clampf((hp * 1.35 + snap) * exp(-u * 5.2), -1.0, 1.0)
 	)
 	# Monumental seismic horn + hydraulic charge sweep for Uber-Units
 	streams["uber_deploy"] = _make_wav(1.15, func(t: float, d: float, st: Array) -> float:

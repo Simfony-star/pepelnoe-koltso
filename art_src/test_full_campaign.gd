@@ -1244,8 +1244,23 @@ func _run_all() -> void:
 	assert(not d_sk.panel.cards.factory.button.visible == false, "Skirmish must show factory")
 
 	# Audio streams + adaptive combat bed + battle rhythm + victory/defeat fanfares + honk + GLB checks
-	for s_key: String in ["scream_1", "scream_2", "scream_3", "scream_4", "grunt", "hit_armor", "ruin_collapse", "combat_bed", "battle_rhythm", "metro_bed", "distant_battle", "siren_far", "promotion", "streak", "wood_shatter", "uber_deploy", "victory", "defeat", "honk"]:
-		assert(d_sk.sound.streams.has(s_key), "Missing procedural stream: " + s_key)
+	for s_key: String in ["scream_1", "scream_2", "scream_3", "scream_4", "grunt", "hit_armor", "ruin_collapse", "combat_bed", "battle_rhythm", "metro_bed", "distant_battle", "siren_far", "promotion", "streak", "wood_shatter", "uber_deploy", "victory", "defeat", "honk", "explosion", "water_splash"]:
+		assert(d_sk.sound.streams.has(s_key), "Missing sound stream: " + s_key)
+	for wav_key: String in [
+		"rifle_1", "rifle_2", "rifle_3", "shell_1", "shell_2",
+		"burst_small_1", "burst_small_2", "burst_heavy_1", "burst_heavy_2",
+		"shock", "beam", "pulse", "flame", "blade",
+		"hit_armor_1", "hit_armor_2", "grunt",
+		"ruin_collapse", "wood_shatter", "build", "emp",
+		"water_splash_1", "water_splash_2",
+	]:
+		assert(ResourceLoader.exists("res://assets/audio/sfx_%s.wav" % wav_key), "Missing mastered WAV asset: sfx_" + wav_key)
+		assert(d_sk.sound.streams.has(wav_key) and d_sk.sound.streams[wav_key] is AudioStream, "SoundBank must load sfx_%s.wav" % wav_key)
+	d_sk.sound.play_weapon("rifle", Vector3.ZERO)
+	d_sk.sound.play_weapon("shell", Vector3.ZERO)
+	d_sk.sound.play_burst(true, Vector3.ZERO)
+	d_sk.sound.play_hit(false, true, Vector3.ZERO)
+	d_sk.sound.play_water_splash(true, Vector3.ZERO)
 	assert(ResourceLoader.exists("res://assets/models/lithium_node.glb"), "Missing lithium_node.glb pallet model")
 	assert(ResourceLoader.exists("res://assets/models/pond_swan.glb"), "Missing pond_swan.glb model")
 	assert(ResourceLoader.exists("res://assets/models/water_crocodile.glb"), "Missing water_crocodile.glb model")

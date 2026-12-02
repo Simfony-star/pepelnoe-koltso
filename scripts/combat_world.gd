@@ -962,6 +962,7 @@ func _explode(pos:Vector3,heavy:bool)->void:
 					break
 		if in_water:
 			effects.spawn_water_splash(Vector3(pos.x, -0.06, pos.z), heavy)
+			if is_instance_valid(sound): sound.play_water_splash(heavy, pos)
 	if is_instance_valid(sound):sound.play_burst(heavy, pos)
 	var blast_rad:float=10.5 if heavy else 4.5
 	var blast_pow:float=4.6 if heavy else 1.9

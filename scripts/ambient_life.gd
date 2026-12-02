@@ -1501,6 +1501,8 @@ func on_explosion(pos: Vector3, heavy: bool) -> void:
 				ag.target = _next_croc_point(ag.get("basin", []) as Array, Vector3(ag.pos), float(ag.get("surface_y", -0.24)))
 				if is_instance_valid(effects) and _is_visible(ag.pos):
 					effects.spawn_water_splash(Vector3(ag.pos.x, float(ag.get("surface_y", -0.24)) + 0.14, ag.pos.z), heavy)
+				if is_instance_valid(sound) and _is_visible(ag.pos):
+					sound.play_water_splash(heavy, Vector3(ag.pos))
 				if _is_visible(ag.pos):
 					_say(ag.pos, CROC_STARTLE_LINES[_rng.randi() % CROC_STARTLE_LINES.size()], Color("#98f5a8"), false)
 		elif kind == "peace_rover":
@@ -1557,6 +1559,7 @@ func try_click(world_pos: Vector3) -> bool:
 		if is_instance_valid(effects) and _is_visible(best.pos):
 			effects.spawn_water_splash(Vector3(best.pos.x, float(best.get("surface_y", -0.24)) + 0.14, best.pos.z), false)
 		if is_instance_valid(sound):
+			sound.play_water_splash(false, Vector3(best.pos))
 			sound.play("grunt", -6.5)
 		_say(best.pos, CROC_CALM_LINES[_rng.randi() % CROC_CALM_LINES.size()], Color("#98f5a8"), true)
 		return true
