@@ -1326,6 +1326,8 @@ func _run_all() -> void:
 		"rkn_censor", "rkn_enforcer", "rkn_firewall", "rkn_rover", "alisa_hero",
 		"turret_base_0", "turret_head_0", "turret_base_1", "turret_head_1",
 		"supply_crate_credits", "supply_crate_heal", "supply_crate_rank",
+		"water_crocodile", "delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor",
+		"civ_metro_worker", "pond_swan", "moscow_pigeon", "supply_crate",
 	]:
 		var lm_sc := load("res://assets/models/%s.glb" % lm_glb) as PackedScene
 		assert(lm_sc != null, "Missing upgraded landmark GLB: " + lm_glb)
