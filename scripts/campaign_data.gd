@@ -1863,7 +1863,7 @@ const MISSIONS: Array[Dictionary] = [
 			"core_kind": "gost_breaker",
 			"core_cell": Vector2i(41, 41),
 			"turrets": [
-				Vector2i(18, 15), Vector2i(26, 18), Vector2i(22, 30),
+				Vector2i(18, 18), Vector2i(26, 18), Vector2i(22, 30),
 				Vector2i(38, 30), Vector2i(37, 38), Vector2i(44, 38)
 			],
 			"garrison": [

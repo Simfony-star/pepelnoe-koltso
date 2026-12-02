@@ -46,6 +46,16 @@ static func _d6_prop_cells() -> Dictionary:
 	return p
 
 
+static func _gost74_prop_cells() -> Dictionary:
+	var p := {}
+	for c: Vector2i in [
+		Vector2i(18, 15), Vector2i(22, 15), Vector2i(26, 15), Vector2i(30, 15),
+		Vector2i(24, 22)
+	]:
+		p[c] = true
+	return p
+
+
 static func build_grid(grid: Node, map_id: String) -> void:
 	var cells: int = grid.CELLS
 	grid._tiles.fill(TILE_RUBBLE)
@@ -104,6 +114,9 @@ static func build_grid(grid: Node, map_id: String) -> void:
 			grid._tiles[pc.y * cells + pc.x] = TILE_RUBBLE
 	elif map_id == "metro_d6":
 		for pc: Vector2i in _d6_prop_cells():
+			grid._tiles[pc.y * cells + pc.x] = TILE_RUBBLE
+	elif map_id == "metro_gost74":
+		for pc: Vector2i in _gost74_prop_cells():
 			grid._tiles[pc.y * cells + pc.x] = TILE_RUBBLE
 
 
@@ -397,7 +410,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	for mc: Vector2i in grid.metro_cells:
 		metro_set[mc] = true
 	var is_koms_spec_op := (mid == "metro_komsomolskaya")
-	var prop_cells: Dictionary = _komsomolskaya_prop_cells() if is_koms_spec_op else (_d6_prop_cells() if is_d6 else {})
+	var prop_cells: Dictionary = _komsomolskaya_prop_cells() if is_koms_spec_op else (_d6_prop_cells() if is_d6 else (_gost74_prop_cells() if is_gost else {}))
 	var train_rect := Rect2i(17, 17, 2, 14) if is_koms_spec_op else (Rect2i(17, 19, 2, 10) if (not is_mayak and not is_d6) else Rect2i())
 
 	var wall_h := 3.35 if (is_koms_spec_op or is_d6) else 2.84
