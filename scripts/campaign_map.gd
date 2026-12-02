@@ -179,6 +179,7 @@ func _build_shell() -> void:
 
 func refresh() -> void:
 	progress = CampaignStore.load_progress()
+	f7_faction = clampi(int(progress.get("last_faction", f7_faction)), 0, 1)
 	if selected_id.is_empty() or not bool(CampaignData.get_mission(selected_id).get("playable", false)):
 		selected_id = str(progress.get("last_mission", "z1"))
 		if not bool(CampaignData.get_mission(selected_id).get("playable", false)):

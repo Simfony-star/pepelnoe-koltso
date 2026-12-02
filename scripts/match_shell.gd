@@ -79,6 +79,11 @@ func _ready() -> void:
 	menu.menu_requested.connect(open_menu)
 	menu.campaign_next_requested.connect(func(next_id: String) -> void:
 		menu.hide()
+		if next_id == "f7":
+			var next_side := clampi(faction, 0, 1)
+			if is_instance_valid(campaign_map):
+				campaign_map.f7_faction = next_side
+			CampaignStore.set_last(next_side, next_id)
 		_set_campaign_music_for(next_id, "briefing")
 		music_context = "briefing"
 		_apply_music(true)
@@ -238,6 +243,8 @@ func start_campaign_mission(mid: String) -> void:
 	campaign_mission_id = mid
 	var chosen_f7: int = campaign_map.f7_faction if is_instance_valid(campaign_map) else int(CampaignStore.load_progress().get("last_faction", 0))
 	var side := clampi(chosen_f7, 0, 1) if int(m.faction) == 2 else int(m.faction)
+	if int(m.faction) != 2 and is_instance_valid(campaign_map):
+		campaign_map.f7_faction = clampi(side, 0, 1)
 	CampaignStore.set_last(side, mid)
 	if is_instance_valid(campaign_map):
 		campaign_map.hide()
