@@ -25,7 +25,7 @@ const SHORT_NAMES := {
 	"rkn_enforcer": "Блок-бот",
 	"rkn_firewall": "Файрвол",
 	"rkn_obelisk": "Банхаммер",
-	"rkn_boss": "Колосс"
+	"rkn_boss": "РКН-тян"
 }
 
 const PAPER := Color("#f6f1dc")
@@ -214,7 +214,7 @@ func _build_dock() -> void:
 	for g in range(1, 6):
 		var num := g
 		var gx := x + float(g - 1) * 26.0
-		var gb := _make_btn(Vector2(gx, 4), Vector2(24, 34), "Группа %d (клик — выбрать, 2× — камера)" % num, func() -> void: _on_group_btn(num))
+		var gb := _make_btn(Vector2(gx, 4), Vector2(24, 34), TranslationServer.translate("Группа %d (клик — выбрать, 2× — камера)") % num, func() -> void: _on_group_btn(num))
 		gb.name = "Grp_%d" % num
 		var gl := _lbl(gb, str(num), Vector2(0, 2), Vector2(24, 14), 11, PAPER, "display")
 		gl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -450,7 +450,7 @@ func sync_state(selected_ids: Array, groups_dict: Dictionary, cmd_mode: String, 
 					var fill: ColorRect = slot.hp_fill
 					fill.size.x = maxf(1.0, 38.0 * ratio)
 					fill.color = ALERT if ratio < 0.25 else (LOW if ratio < 0.55 else MINT)
-					ub.tooltip_text = "%s · %d/%d HP (клик — фокус, Shift — выбрать этот тип)" % [str(combat.DATA[u.kind].title), ceili(float(u.hp)), ceili(float(u.max_hp))]
+					ub.tooltip_text = TranslationServer.translate("%s · %d/%d HP (клик — фокус, Shift — выбрать этот тип)") % [str(combat.DATA[u.kind].title), ceili(float(u.hp)), ceili(float(u.max_hp))]
 					shown += 1
 					last_vis_slot = i
 					continue

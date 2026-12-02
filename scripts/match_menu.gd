@@ -7,6 +7,7 @@ signal menu_requested()
 signal campaign_next_requested(mission_id: String)
 signal campaign_map_requested()
 signal music_toggled()
+signal locale_toggled()
 signal pvp_quick_requested(faction: int)
 signal pvp_create_requested(faction: int)
 signal pvp_join_requested(code: String, faction: int)
@@ -21,14 +22,14 @@ const MUTED := Color("#c6d1cb")
 const MINT := Color("#5cb8ff")
 const COPPER := Color("#ecad7e")
 const RKN_PINK := Color("#ff3578")
-const SIDES := ["Синдикат Самоката","Орден Ипотеки","Контур РКН"]
+const SIDES := ["Синдикат Самоката","Орден Ипотеки","Роскомнадзор-тян"]
 const EMBLEM_PATHS := [
 	"res://assets/icons/factions/emblem_syndicate.png",
 	"res://assets/icons/factions/emblem_order.png",
 	"res://assets/icons/factions/emblem_rkn.png",
 ]
 const EMBLEM_LOCKED := "res://assets/icons/factions/emblem_locked.png"
-const DIFFICULTIES := ["Лёгкий","Средний","Сложный"]
+const DIFFICULTIES := ["Чилл","Нормис","Душнила"]
 const SKIRMISH_MAPS := [
 	["center", "Центр · Зарядье"],
 	["patriki", "Патриаршие пруды"],
@@ -61,6 +62,11 @@ var music_button: Button
 var music_label: Label
 var music_icon: Control
 var music_muted := false
+var lang_button: Button
+var lang_label: Label
+var current_locale := "ru"
+var _last_result_args: Dictionary = {}
+var _last_campaign_summary: Dictionary = {}
 var content: Control
 var bg_rect: TextureRect
 var bg_mat: ShaderMaterial
@@ -193,6 +199,10 @@ func prepare() -> void:
 	loading_status_label = null
 	loading_pct_label = null
 	loading_bar = null
+	lang_button = choice("LangToggle",Vector2(972,656),96,38,COPPER if current_locale == "en" else MINT,func(): locale_toggled.emit())
+	lang_label = label(lang_button,"Lang: EN" if current_locale == "en" else "Язык: RU",Vector2(0,0),96,36,14,PAPER,"headline")
+	lang_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lang_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	music_button = choice("MusicToggle",Vector2(1078,656),152,38,MINT if not music_muted else COPPER,func(): music_toggled.emit())
 	music_icon = Control.new()
 	music_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -226,6 +236,21 @@ func set_music_muted(is_muted: bool) -> void:
 		music_label.add_theme_color_override("font_color", MUTED if music_muted else PAPER)
 	if is_instance_valid(music_icon):
 		music_icon.queue_redraw()
+
+func set_locale_state(loc: String) -> void:
+	current_locale = "en" if loc == "en" else "ru"
+	if is_instance_valid(lang_label):
+		lang_label.text = "Lang: EN" if current_locale == "en" else "Язык: RU"
+	if content == null or loading_screen:
+		return
+	if end_screen:
+		if not _last_campaign_summary.is_empty():
+			show_campaign_result(_last_campaign_summary)
+		elif not _last_result_args.is_empty():
+			var r := _last_result_args
+			show_result(bool(r.won), int(r.faction), float(r.elapsed), int(r.delivered), int(r.waves), r.extra)
+	else:
+		show_start()
 
 func fit_content() -> void:
 	if content == null: return
@@ -281,7 +306,7 @@ func show_start() -> void:
 	prepare()
 	label(content,"ПЕПЕЛЬНОЕ",Vector2(66,126),520,90,77,PAPER,"headline")
 	label(content,"КОЛЬЦО",Vector2(66,196),470,92,81,PAPER,"headline")
-	label(content,"Обесточенная Москва расколота на сектора.\nЗахватите запасы лития и удержите кольцо.",Vector2(70,295),490,56,17,MUTED,"body")
+	label(content,"В руинах Москвы не осталось ни Wi-Fi, ни скидок на кофе.\nДелите последний литий и выясните, чьё поколение право.",Vector2(70,295),490,56,17,MUTED,"body")
 	label(content,"РЕЖИМ И СЛОЖНОСТЬ ПРОТИВНИКА" if not selected_pvp else "РЕЖИМ · ОНЛАЙН 1×1",Vector2(70,356),490,20,13,MINT,"mono")
 	var mode_names := ["Кампания", "Схватка", "Выживание", "PvP 1×1"]
 	for m in 4:
@@ -306,7 +331,7 @@ func show_start() -> void:
 			show_start())
 		var pl := label(m_prev, "‹", Vector2(0, -2), 38, 28, 20, PAPER, "headline")
 		pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var map_lbl := label(content, "КАРТА: %s" % str(SKIRMISH_MAPS[selected_map_idx][1]), Vector2(114, map_row_y + 4), 372, 22, 13, PAPER, "mono")
+		var map_lbl := label(content, tr("КАРТА: %s") % tr(str(SKIRMISH_MAPS[selected_map_idx][1])), Vector2(114, map_row_y + 4), 372, 22, 13, PAPER, "mono")
 		map_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		var m_next := choice("MapNext", Vector2(492, map_row_y), 38, 28, MINT, func():
 			selected_map_idx = (selected_map_idx + 1) % SKIRMISH_MAPS.size()
@@ -315,9 +340,9 @@ func show_start() -> void:
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label(content,"ВЫБЕРИТЕ ФРАКЦИЮ ДЛЯ НАЧАЛА МАТЧА",Vector2(70,486),490,18,12,COPPER,"mono")
 		var descriptions := [
-			"Мобильная разведка, дроны, ЭМИ и перехват маршрутов",
-			"Тяжёлая броня, огнемётные отряды и укреплённая оборона",
-			"Автономные роверы, лазерные барьеры и Протокол 451"
+			"Влетают на самокатах, стримят бой и кидают дроны",
+			"Платили ипотеку 30 лет — не отдадут ни метра",
+			"Роверы, лазеры и протокол «Блокировка 451»"
 		]
 		var btn_names := ["SyndicateStart", "OrderStart", "RknStart"]
 		var rkn_unlocked := CampaignStore.is_rkn_unlocked()
@@ -353,7 +378,7 @@ func show_start() -> void:
 				label(btn, "Откроется после прохождения кампании", Vector2(53, 24), 360, 18, 12, MUTED.darkened(0.35), "body")
 				label(btn, "?", Vector2(424, 2), 26, 38, 24, accent, "headline")
 			else:
-				btn.tooltip_text = "Начать матч за фракцию «%s»" % SIDES[i]
+				btn.tooltip_text = tr("Начать матч за фракцию «%s»") % tr(SIDES[i])
 				label(btn,SIDES[i],Vector2(52,2),360,23,19,PAPER,"headline")
 				label(btn,descriptions[i],Vector2(53,24),360,18,12,MUTED,"body")
 				label(btn,"›",Vector2(424,2),26,38,30,accent,"headline")
@@ -362,7 +387,7 @@ func show_start() -> void:
 	var best_t := "—" if int(st.best_time_s) <= 0 else ("%d:%02d" % [int(st.best_time_s) / 60, int(st.best_time_s) % 60])
 	var show_rkn_stats: bool = CampaignStore.is_rkn_unlocked() or int(st.get("wins_2", 0)) > 0
 	var wins_txt := "%d / %d / %d" % [int(st.wins_0), int(st.wins_1), int(st.get("wins_2", 0))] if show_rkn_stats else "%d / %d" % [int(st.wins_0), int(st.wins_1)]
-	label(content,"РЕКОРДЫ: Победы %s  ·  Лучшее время %s  ·  Выживание: волна %d" % [wins_txt, best_t, int(st.best_survival_wave)],
+	label(content,tr("РЕКОРДЫ: Победы %s  ·  Лучшее время %s  ·  Выживание: волна %d") % [wins_txt, best_t, int(st.best_survival_wave)],
 		Vector2(70, 662), 620, 22, 13, MUTED, "mono")
 
 func _select_mode(m: int) -> void:
@@ -432,7 +457,7 @@ func _build_pvp_panel() -> void:
 		else:
 			label(card,"ПОИСК СОПЕРНИКА",Vector2(22,14),420,22,13,MINT,"mono")
 			label(card,"Ищем соперника…" if pvp_state != "connecting" else "Подключаемся к серверу…",Vector2(22,46),420,44,28,PAPER,"headline")
-			label(card,"Фракция: %s" % SIDES[pvp_faction],Vector2(22,98),420,24,15,MUTED,"body")
+			label(card,tr("Фракция: %s") % tr(SIDES[pvp_faction]),Vector2(22,98),420,24,15,MUTED,"body")
 		var cancel := choice("PvpCancel",Vector2(70,430+190-48),180,38,COPPER,func(): _pvp_cancel())
 		label(cancel,"Отмена",Vector2(0,1),180,36,16,PAPER,"headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
@@ -502,6 +527,8 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 	prepare()
 	if is_instance_valid(music_button):
 		music_button.hide()
+	if is_instance_valid(lang_button):
+		lang_button.hide()
 	var card := Panel.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.position = Vector2(70, 250)
@@ -517,11 +544,11 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 	card.add_theme_stylebox_override("panel", style)
 	content.add_child(card)
 	stripe(card, Vector2.ZERO, Vector2(4, 214), loading_accent)
-	var kicker := "ЗАГРУЗКА ОПЕРАЦИИ   /   %s" % mission_label.to_upper() if not mission_label.is_empty() else "ЗАГРУЗКА МАТЧА   /   МОСКВА"
+	var kicker := tr("ЗАГРУЗКА ОПЕРАЦИИ   /   %s") % tr(mission_label).to_upper() if not mission_label.is_empty() else tr("ЗАГРУЗКА МАТЧА   /   МОСКВА")
 	var klbl := label(card, kicker, Vector2(26, 20), 458, 22, 13, loading_accent, "mono")
 	klbl.clip_text = true
 	label(card, SIDES[selected_side], Vector2(26, 48), 380, 44, 34, PAPER, "headline")
-	label(card, "Сложность: %s" % DIFFICULTIES[selected_difficulty], Vector2(26, 94), 380, 24, 15, MUTED, "body")
+	label(card, tr("Сложность: %s") % tr(DIFFICULTIES[selected_difficulty]), Vector2(26, 94), 380, 24, 15, MUTED, "body")
 	var load_emb_p: String = EMBLEM_PATHS[clampi(selected_side, 0, EMBLEM_PATHS.size() - 1)]
 	if ResourceLoader.exists(load_emb_p):
 		var load_emb_tex := load(load_emb_p) as Texture2D
@@ -540,7 +567,7 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 	loading_bar.size = Vector2(458, 18)
 	loading_bar.draw.connect(_draw_loading_bar)
 	card.add_child(loading_bar)
-	loading_status_label = label(card, "Развёртывание сектора Москвы…", Vector2(26, 162), 376, 26, 15, PAPER, "body")
+	loading_status_label = label(card, "Разворачиваем карту Москвы…", Vector2(26, 162), 376, 26, 15, PAPER, "body")
 	loading_status_label.clip_text = true
 	loading_pct_label = label(card, "%d%%" % roundi(loading_progress * 100.0), Vector2(410, 162), 74, 26, 14, loading_accent, "mono")
 	loading_pct_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -589,38 +616,40 @@ func _draw_loading_bar() -> void:
 func show_result(won: bool, faction: int, elapsed: float, delivered: int, waves: int, extra: Dictionary = {}) -> void:
 	end_screen = true
 	loading_screen = false
+	_last_campaign_summary = {}
+	_last_result_args = {"won": won, "faction": faction, "elapsed": elapsed, "delivered": delivered, "waves": waves, "extra": extra}
 	won_round = won
 	selected_side = clampi(faction,0,2)
 	prepare()
 	var accent: Color = (RKN_PINK if selected_side == 2 else MINT) if won else COPPER
 	stripe(content,Vector2(70,110),Vector2(37,3),accent)
 	label(content,"ПЕПЕЛЬНОЕ КОЛЬЦО   /   ИТОГ МАТЧА",Vector2(70,125),460,27,14,accent,"mono")
-	label(content,"Победа" if won else "Поражение",Vector2(66,177),492,92,76,PAPER,"headline")
+	label(content,"Победа!" if won else "Район слит",Vector2(66,177),492,92,76,PAPER,"headline")
 	label(content,SIDES[selected_side],Vector2(69,272),456,35,27,PAPER,"headline")
 	var verdict := ""
 	var v_idx := floori(elapsed) % 3
 	if won:
 		var z_wins := [
-			"Линии связи восстановлены. Синдикат установил контроль над узлами сектора.",
-			"Передовые отряды прорвали оборону — месторождения лития перешли под ваш контроль.",
-			"ЭМИ-завеса сняла вражескую защиту, гарнизон противника полностью подавлен."
+			"Миллениалы отменены! Самокаты безраздельно правят Садовым.",
+			"Стрим набрал миллион донатов! Все хрущёвки сданы в каршеринг.",
+			"Нейросети победили ипотеку: на Арбате теперь сплошной коворкинг."
 		]
 		var m_wins := [
-			"Бронегруппа смяла фланги противника. Сектор зачищен и взят под охрану.",
-			"Укреплённый периметр устоял; линии снабжения Синдиката отрезаны.",
-			"Противник отброшен за Садовое кольцо — энергосеть района под нашим контролем."
+			"Ипотека закрыта досрочно! На районе тихо и пахнет лавандовым рафом.",
+			"Самокаты разрядились, ЖКХ выставило счёт: победа строго по ГОСТу!",
+			"Вражеский бунт подавлен — все на корпоратив с оливье!"
 		]
 		var rkn_wins := [
-			"Протокол 451 исполнен. Периметр заблокирован, весь несанкционированный трафик подавлен.",
-			"Автономные расчёты зачистили квартал — узел связи переведён в закрытый контур.",
-			"Огневые точки РКН удержали сектор. Внешние частоты заглушены."
+			"Протокол 451 исполнен! Район переведён в суверенный интранет по реестру.",
+			"Банхаммер очистил квартал — несертифицированный трафик заблокирован!",
+			"Порты закрыты, жалобы отклонены: порядок наведён строго по предписанию."
 		]
 		verdict = rkn_wins[v_idx] if selected_side == 2 else (z_wins[v_idx] if selected_side == 0 else m_wins[v_idx])
 	else:
 		var loses := [
-			"Командный узел разрушен. Остатки отряда отступают к ближайшей станции.",
-			"Противник прорвал периметр и захватил запасы лития. База потеряна.",
-			"Энергоснабжение штаба прервано, связь с сектором потеряна."
+			"Вашу базу снесли под реновацию. Придётся искать новую хрущёвку.",
+			"Управляющая компания отключила свет и отобрала литий за неуплату.",
+			"Ваш штаб отменили в комментариях и закатали в свежую плитку."
 		]
 		verdict = loses[v_idx]
 	label(content,verdict,Vector2(70,309),490,48,17,MUTED,"body")
@@ -662,6 +691,8 @@ func _draw_vector_star(ctrl: Control, center: Vector2, r_out: float, r_in: float
 func show_campaign_result(summary: Dictionary) -> void:
 	end_screen = true
 	loading_screen = false
+	_last_result_args = {}
+	_last_campaign_summary = summary.duplicate(true)
 	var won: bool = bool(summary.get("won", false))
 	won_round = won
 	selected_side = clampi(int(summary.get("faction", 0)), 0, 1)
@@ -675,11 +706,11 @@ func show_campaign_result(summary: Dictionary) -> void:
 	var stars: int = clampi(int(summary.get("stars", 0)), 0, 3)
 	var prev_stars: int = clampi(int(summary.get("best_stars_prev", 0)), 0, 3)
 	stripe(content, Vector2(70, 52), Vector2(44, 3), accent)
-	label(content, "ПЕПЕЛЬНОЕ КОЛЬЦО   /   ИТОГИ МИССИИ · %s" % code, Vector2(70, 62), 480, 22, 13, accent, "mono")
+	label(content, tr("ПЕПЕЛЬНОЕ КОЛЬЦО   /   ИТОГИ МИССИИ · %s") % code, Vector2(70, 62), 480, 22, 13, accent, "mono")
 	if won and stars > prev_stars:
 		label(content, "НОВЫЙ РЕКОРД!", Vector2(560, 62), 180, 22, 13, gold, "mono")
 	label(content, "Миссия выполнена!" if won else "Миссия провалена", Vector2(68, 88), 580, 62, 54, PAPER, "headline")
-	label(content, "%s · %s" % [mtitle, SIDES[selected_side]], Vector2(70, 154), 600, 28, 21, MUTED, "headline")
+	label(content, "%s · %s" % [tr(mtitle), tr(SIDES[selected_side])], Vector2(70, 154), 600, 28, 21, MUTED, "headline")
 
 	var star_box := Panel.new()
 	star_box.name = "CampaignStarsPanel"
@@ -715,7 +746,7 @@ func show_campaign_result(summary: Dictionary) -> void:
 	elif stars == 1:
 		grade = "ЗАДАЧА ВЫПОЛНЕНА"
 	label(star_box, grade, Vector2(214, 12), 360, 26, 20, gold if stars > 0 else COPPER, "headline")
-	label(star_box, "Оценка: %d из 3 звёзд" % stars, Vector2(214, 40), 360, 20, 13, MUTED, "mono")
+	label(star_box, tr("Оценка: %d из 3 звёзд") % stars, Vector2(214, 40), 360, 20, 13, MUTED, "mono")
 
 	var criteria: Array = summary.get("star_criteria", [])
 	for ci in mini(criteria.size(), 3):
@@ -790,8 +821,8 @@ func show_campaign_result(summary: Dictionary) -> void:
 		fin_banner.add_theme_stylebox_override("panel", fst)
 		content.add_child(fin_banner)
 		label(fin_banner, "КАМПАНИЯ «ПЕПЕЛЬНОЕ КОЛЬЦО» ПРОЙДЕНА!", Vector2(14, 6), 560, 20, 14, gold, "mono")
-		label(fin_banner, "Пройдено миссий: %d / 13   ·   Собрано звёзд: %d / 39   ·   Москва свободна!" % [comp_dict.size(), total_stars], Vector2(14, 27), 560, 20, 13, PAPER, "body")
-		label(fin_banner, "ОТКРЫТО: 3-я фракция «Контур РКН» в режимах Схватка и Выживание.", Vector2(14, 49), 560, 20, 13, RKN_PINK.lightened(0.18), "headline")
+		label(fin_banner, tr("Пройдено миссий: %d / 13   ·   Собрано звёзд: %d / 39   ·   Москва свободна!") % [comp_dict.size(), total_stars], Vector2(14, 27), 560, 20, 13, PAPER, "body")
+		label(fin_banner, "ОТКРЫТО: 3-я фракция «Роскомнадзор-тян» в режимах Схватка и Выживание!", Vector2(14, 49), 560, 20, 13, RKN_PINK.lightened(0.18), "headline")
 
 	var next_id := str(summary.get("next_id", ""))
 	if won and not next_id.is_empty():

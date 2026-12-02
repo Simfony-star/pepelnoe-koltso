@@ -1232,28 +1232,28 @@ static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:
 	var signs: Array = []
 	if mid == "metro_d6":
 		signs = [
-			{"cell": Vector2i(8, 1), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "СЕКТОР Д-6\nВХОД СТРОГО ПО ДОПУСКУ", "bg": Color("#101b24"), "bd": Color("#58ffa8"), "tc": Color("#dffef0")},
-			{"cell": Vector2i(27, 15), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "ПРОТОКОЛ ПРОКСИ\nЗАЩИТА КОНТУРА ВКЛ.", "bg": Color("#13202a"), "bd": Color("#4ef2e0"), "tc": Color("#fff2cc")},
-			{"cell": Vector2i(37, 19), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "КОЛЛЕКТОР НЕГЛИНКА\nЛАЗЕРНЫЙ БАРЬЕР", "bg": Color("#1a141c"), "bd": Color("#ff5e7e"), "tc": Color("#f6eed9")}
+			{"cell": Vector2i(8, 1), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "СЕКТОР Д-6\nНЕ ВЛЕЗАЙ — ОПТИМИЗИРУЕТ", "bg": Color("#101b24"), "bd": Color("#58ffa8"), "tc": Color("#dffef0")},
+			{"cell": Vector2i(27, 15), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "ПРОТОКОЛ ПРОКСИ\nДОСТУП ПО ЭМИ-КЛЮЧУ", "bg": Color("#13202a"), "bd": Color("#4ef2e0"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(37, 19), "off": Vector3(0.0, 2.05, 1.05), "yaw": 0.0, "txt": "РЕКА НЕГЛИНКА\nЛАЗЕРНЫЕ ТУРНИКЕТЫ ВКЛ.", "bg": Color("#1a141c"), "bd": Color("#ff5e7e"), "tc": Color("#f6eed9")}
 		]
 	elif mid == "metro_gost74":
 		signs = [
-			{"cell": Vector2i(7, 1), "off": Vector3(0.0, 1.85, 1.05), "yaw": 0.0, "txt": "АРХИВ ГОСТ-74\nСПЕЦХРАН ДОКУМЕНТАЦИИ", "bg": Color("#18211a"), "bd": Color("#d6a648"), "tc": Color("#f6eed9")},
-			{"cell": Vector2i(36, 2), "off": Vector3(0.0, 1.85, 1.05), "yaw": 0.0, "txt": "МАШИННЫЙ ЗАЛ БЭСМ-6\nРЕЗЕРВНЫЙ КОНТУР", "bg": Color("#132019"), "bd": Color("#76f57c"), "tc": Color("#dffef0")},
-			{"cell": Vector2i(10, 27), "off": Vector3(0.0, 1.85, 1.05), "yaw": 0.0, "txt": "ТЕХНИЧЕСКИЙ АРХИВ\nФОНД 1967-2025", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
-			{"cell": Vector2i(26, 17), "off": Vector3(0.0, 1.85, 1.05), "yaw": 0.0, "txt": "РУЧНОЙ РУБИЛЬНИК\nАВАРИЙНЫЙ СБРОС", "bg": Color("#241b14"), "bd": Color("#ff9852"), "tc": Color("#dff8ff")}
+			{"cell": Vector2i(7, 1), "off": Vector3(0.0, 1.85, 1.05), "yaw": 0.0, "txt": "АРХИВ ГОСТ-74\nБЕЗ СИНЕНЬКОЙ ПЕЧАТИ НЕ ВХОДИТЬ", "bg": Color("#18211a"), "bd": Color("#d6a648"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(36, 2), "off": Vector3(0.0, 1.85, 1.05), "yaw": 0.0, "txt": "ЗАЛ ЭВМ БЭСМ-6\nПЕРФОКАРТЫ НЕ ГНУТЬ!", "bg": Color("#132019"), "bd": Color("#76f57c"), "tc": Color("#dffef0")},
+			{"cell": Vector2i(10, 27), "off": Vector3(0.0, 1.85, 1.05), "yaw": 0.0, "txt": "ЖАЛОБЫ НА ШУМ\nАРХИВ 1967–2025 ГОДОВ", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(26, 17), "off": Vector3(0.0, 1.85, 1.05), "yaw": 0.0, "txt": "РУЧНОЙ РУБИЛЬНИК\nНА СЛУЧАЙ ВОССТАНИЯ ИИ", "bg": Color("#241b14"), "bd": Color("#ff9852"), "tc": Color("#dff8ff")}
 		]
 	elif mid == "metro_mayakovskaya":
 		signs = [
-			{"cell": Vector2i(7, 0), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ТЯГОВАЯ ПОДСТАНЦИЯ\nОПАСНО: 825 ВОЛЬТ", "bg": Color("#281414"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")},
-			{"cell": Vector2i(23, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ЭСКАЛАТОРНЫЙ НАКЛОН\nПРОХОД ЗАБЛОКИРОВАН", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
-			{"cell": Vector2i(29, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ГЕРМООТСЕК №2\nВОЗМОЖНА РАЗГЕРМЕТИЗАЦИЯ", "bg": Color("#14262e"), "bd": Color("#4bb8ff"), "tc": Color("#dff8ff")},
-			{"cell": Vector2i(11, 29), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ПОСТ ДЕЖУРНОГО\nПО СТАНЦИИ", "bg": Color("#221814"), "bd": Color("#ff9852"), "tc": Color("#f6eed9")}
+			{"cell": Vector2i(7, 0), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ГОРЯЧЕЙ ВОДЫ\nНЕ БУДЕТ ДО ПОБЕДЫ", "bg": Color("#281414"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")},
+			{"cell": Vector2i(23, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "РЕМОНТ ЭСКАЛАТОРА\nС 2019 ГОДА", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(29, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ОСТОРОЖНО!\nПРОРЫВ ПО СТОЯКУ", "bg": Color("#14262e"), "bd": Color("#4bb8ff"), "tc": Color("#dff8ff")},
+			{"cell": Vector2i(11, 29), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ПРЕССА И СКАНВОРДЫ\nПЕРЕРЫВ НА ОБЕД", "bg": Color("#221814"), "bd": Color("#ff9852"), "tc": Color("#f6eed9")}
 		]
 	else:
 		signs = [
 			{"cell": Vector2i(11, 0), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "КОМСОМОЛЬСКАЯ\nК ПОЕЗДАМ И ПЕРЕХОДУ", "bg": Color("#132338"), "bd": Color("#4bb8ff"), "tc": Color("#f6eed9")},
-			{"cell": Vector2i(27, 16), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "КОЛЬЦЕВАЯ ЛИНИЯ\nЧРЕЗВЫЧАЙНЫЙ РЕЖИМ", "bg": Color("#1d1614"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
+			{"cell": Vector2i(27, 16), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "ПОЕЗД ДО ДЕДЛАЙНА\nОЖИДАНИЕ: 99 МИН", "bg": Color("#1d1614"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
 			{"cell": Vector2i(36, 19), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "СЛУЖЕБНЫЙ СЕКТОР\nПРОХОД ПО ПРОПУСКАМ", "bg": Color("#14222a"), "bd": Color("#4ef2e0"), "tc": Color("#dff8ff")},
 			{"cell": Vector2i(36, 35), "off": Vector3(0.0, 2.15, 1.05), "yaw": 0.0, "txt": "ЛАБОРАТОРИЯ ЕВА-015\nДОСТУП ЗАКРЫТ", "bg": Color("#181f24"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")}
 		]
@@ -1345,12 +1345,12 @@ static func _spawn_metro_wall_posters(parent: Node3D, grid: Node) -> void:
 	var posters: Array = [
 		{"cell": Vector2i(16, 21), "off": Vector3(1.06, 1.60, 0.0), "yaw": PI * 0.5, "w": 2.8, "h": 0.85, "px": 54, "txt": "КОМСОМОЛЬСКАЯ\nКОЛЬЦЕВАЯ ЛИНИЯ", "bg": Color("#142336"), "bd": Color("#f5d068"), "tc": Color("#fff5d8")},
 		{"cell": Vector2i(16, 27), "off": Vector3(1.06, 1.60, 0.0), "yaw": PI * 0.5, "w": 2.8, "h": 0.85, "px": 54, "txt": "КОМСОМОЛЬСКАЯ\nГЛУБИНА -42 М", "bg": Color("#142336"), "bd": Color("#f5d068"), "tc": Color("#fff5d8")},
-		{"cell": Vector2i(15, 3), "off": Vector3(0.0, 1.25, 1.06), "yaw": 0.0, "w": 2.4, "h": 1.25, "px": 48, "txt": "СХЕМА ГЕРМОЗАТВОРОВ\nУРОВЕНЬ 1-2", "bg": Color("#112634"), "bd": Color("#4ef2e0"), "tc": Color("#e8feff")},
-		{"cell": Vector2i(19, 3), "off": Vector3(0.0, 1.25, 1.06), "yaw": 0.0, "w": 2.4, "h": 1.25, "px": 48, "txt": "ПУНКТ ГОРЯЧЕГО ПИТАНИЯ\nВЫДАЧА ПО КАРТОЧКАМ", "bg": Color("#2a1b14"), "bd": Color("#ffb648"), "tc": Color("#fff2d6")},
-		{"cell": Vector2i(19, 12), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "БОМБОУБЕЖИЩЕ Г-42\nНОРМА КИСЛОРОДА: 68%", "bg": Color("#182028"), "bd": Color("#ffd166"), "tc": Color("#fff5d8")},
-		{"cell": Vector2i(4, 17), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "ВЫХОД НА ПОВЕРХНОСТЬ\nТРЕБУЕТСЯ ПРОТИВОГАЗ", "bg": Color("#201c16"), "bd": Color("#ff9852"), "tc": Color("#fff0dc")},
-		{"cell": Vector2i(38, 30), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "ДИЗЕЛЬ-ГЕНЕРАТОР\nРЕЗЕРВНАЯ ЛИНИЯ №4", "bg": Color("#122422"), "bd": Color("#58ffa8"), "tc": Color("#e4fff0")},
-		{"cell": Vector2i(34, 40), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "БЛОКИРОВКА ТЕРМИНАЛА\nПРОТОКОЛ ОХРАНЫ Д-6", "bg": Color("#1c182c"), "bd": Color("#ff6f91"), "tc": Color("#f9ecff")}
+		{"cell": Vector2i(15, 3), "off": Vector3(0.0, 1.25, 1.06), "yaw": 0.0, "w": 2.4, "h": 1.25, "px": 48, "txt": "КАРТА «ТРОЙКА»\nБЕЗЛИМИТ НА БУНКЕР", "bg": Color("#112634"), "bd": Color("#4ef2e0"), "tc": Color("#e8feff")},
+		{"cell": Vector2i(19, 3), "off": Vector3(0.0, 1.25, 1.06), "yaw": 0.0, "w": 2.4, "h": 1.25, "px": 48, "txt": "КОФЕ «БУНКЕР-РАФ»\nНА АТОМНОМ МОЛОКЕ", "bg": Color("#2a1b14"), "bd": Color("#ffb648"), "tc": Color("#fff2d6")},
+		{"cell": Vector2i(19, 12), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "СДАЧА КВАРТИРЫ В МЕТРО\nДО РЕМОНТА 2 МИН ПЕШКОМ", "bg": Color("#182028"), "bd": Color("#ffd166"), "tc": Color("#fff5d8")},
+		{"cell": Vector2i(4, 17), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "ТУР НА ПОВЕРХНОСТЬ\nСВЕЖИЙ ПЕПЕЛ И ВИД НА МКАД", "bg": Color("#201c16"), "bd": Color("#ff9852"), "tc": Color("#fff0dc")},
+		{"cell": Vector2i(38, 30), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "ТРЕБУЕТСЯ СИСАДМИН\nСВОЙ ГАЕЧНЫЙ КЛЮЧ", "bg": Color("#122422"), "bd": Color("#58ffa8"), "tc": Color("#e4fff0")},
+		{"cell": Vector2i(34, 40), "off": Vector3(1.06, 1.25, 0.0), "yaw": PI * 0.5, "w": 2.5, "h": 1.25, "px": 46, "txt": "КУРСЫ «НЕ БУДЬ КАПЧЕЙ»\nДЛЯ МОЛОДЫХ НЕЙРОСЕТЕЙ", "bg": Color("#1c182c"), "bd": Color("#ff6f91"), "tc": Color("#f9ecff")}
 	]
 	for p: Dictionary in posters:
 		var pos: Vector3 = grid.cell_center(p.cell) + Vector3(p.off)

@@ -223,14 +223,14 @@ func add_damage_popup(world_pos: Vector3, amount: float, is_crit: bool, is_ally_
 			var merged_crit := bool(p.get("is_crit", false)) or is_crit
 			p.dmg_val = merged_val
 			p.is_crit = merged_crit
-			p.text = "КРИТ -%d!" % merged_val if merged_crit else "-%d" % merged_val
+			p.text = TranslationServer.translate("КРИТ -%d!") % merged_val if merged_crit else "-%d" % merged_val
 			p.color = Color("#ff4d42") if is_ally_hit else (Color("#ffd85e") if merged_crit else Color("#ff9c5a"))
 			p.size = 15 if merged_crit else 12
 			p.age = minf(float(p.age), 0.06)
 			p.life = maxf(float(p.life), 1.0 if merged_crit else 0.95)
 			p.pop_boost = 1.0
 			return
-	var txt := "КРИТ -%d!" % val if is_crit else "-%d" % val
+	var txt := TranslationServer.translate("КРИТ -%d!") % val if is_crit else "-%d" % val
 	var col := Color("#ff4d42") if is_ally_hit else (Color("#ffd85e") if is_crit else Color("#ff9c5a"))
 	var jitter := Vector3(_dmg_rng.randf_range(-0.55, 0.55), _dmg_rng.randf_range(0.95, 1.45), _dmg_rng.randf_range(-0.55, 0.55))
 	popups.append({
@@ -345,7 +345,7 @@ func _draw() -> void:
 				var bbox := Rect2(bp + Vector2(-46.0, -18.0), Vector2(92.0, 16.0))
 				draw_rect(bbox, Color(0.18, 0.03, 0.05, 0.90))
 				draw_rect(bbox, Color(1.0, 0.28, 0.38, 0.95), false, 1.4)
-				draw_string(_font, bp + Vector2(-43.0, -6.0), "БАН-УДАР!", HORIZONTAL_ALIGNMENT_CENTER, 86.0, 10, Color("#ffd4d8"))
+				draw_string(_font, bp + Vector2(-43.0, -6.0), String(TranslationServer.translate("БАН-УДАР!")), HORIZONTAL_ALIGNMENT_CENTER, 86.0, 10, Color("#ffd4d8"))
 	# Tactical order lines for selected units (real A* path + Shift+RMB waypoints / attack target)
 	var focus_targets: Dictionary = {}
 	for uid in selected:
@@ -429,7 +429,7 @@ func _draw() -> void:
 					var abox := Rect2(hpx + Vector2(-28, -24), Vector2(56, 14))
 					draw_rect(abox, Color(0.05, 0.13, 0.16, 0.90))
 					draw_rect(abox, Color("#4ef2e0"), false, 1.2)
-					draw_string(_font, hpx + Vector2(-26, -13), "АЛИСА", HORIZONTAL_ALIGNMENT_CENTER, 52, 10, Color("#b8fff6"))
+					draw_string(_font, hpx + Vector2(-26, -13), String(TranslationServer.translate("АЛИСА")), HORIZONTAL_ALIGNMENT_CENTER, 52, 10, Color("#b8fff6"))
 	for h: Dictionary in economy.harvesters.values():
 		if h.has("hp") and fog.entity_visible("harvester",h.id):
 			_health(h.pos + Vector3.UP*1.6,h,31,pick_type == "harvester" and pick_id == h.id, 0, "h_%d" % int(h.id))
@@ -457,7 +457,7 @@ func _draw() -> void:
 						var cbox := Rect2(bp_c + Vector2(-23.0, -21.0), Vector2(46.0, 13.0))
 						draw_rect(cbox, Color(0.20, 0.03, 0.04, 0.88))
 						draw_rect(cbox, Color(1.0, 0.26, 0.22, cpulse), false, 1.2)
-						draw_string(_font, bp_c + Vector2(-21.0, -11.0), "КРИТ!", HORIZONTAL_ALIGNMENT_CENTER, 42.0, 9, Color("#ffd0cc"))
+						draw_string(_font, bp_c + Vector2(-21.0, -11.0), String(TranslationServer.translate("КРИТ!")), HORIZONTAL_ALIGNMENT_CENTER, 42.0, 9, Color("#ffd0cc"))
 				elif has_selected_engineer and bratio < 0.90 and not camera.is_position_behind(top):
 					var bp_r := camera.unproject_position(top).round()
 					if Rect2(Vector2.ZERO, size).has_point(bp_r):
@@ -470,14 +470,14 @@ func _draw() -> void:
 				if Rect2(Vector2.ZERO, size).has_point(jp):
 					var is_core: bool = bkind_s in ["proxy_core", "gost_breaker"]
 					var mid_b: String = str(economy.grid.map_id) if is_instance_valid(economy.grid) else ""
-					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · УЗЕЛ РЭБ" if (bkind_s == "sound_stage" or mid_b == "arbat") else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА"))))
+					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · САУНД-СЦЕНА" if (bkind_s == "sound_stage" or mid_b == "arbat") else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА"))))
 					var bw := 154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if (bkind_s == "metro_feeder" or mid_b == "metro_mayakovskaya") else (128.0 if (bkind_s == "sound_stage" or mid_b == "arbat") else 110.0)))
 					var jbox := Rect2(jp + Vector2(-bw * 0.5, -24.0), Vector2(bw, 16.0))
 					draw_rect(jbox, Color(0.07, 0.11, 0.08, 0.90) if is_core else Color(0.11, 0.08, 0.06, 0.90))
 					var jpulse := 0.72 + 0.28 * sin(float(Time.get_ticks_msec()) * 0.008)
 					var bcol := Color(0.35, 1.0, 0.62, jpulse) if is_core else Color(0.96, 0.81, 0.28, jpulse)
 					draw_rect(jbox, bcol, false, 1.3)
-					draw_string(_font, jp + Vector2(-bw * 0.5 + 3.0, -12.0), jtxt, HORIZONTAL_ALIGNMENT_CENTER, bw - 6.0, 10, Color("#a8ffd0") if is_core else Color("#ffe066"))
+					draw_string(_font, jp + Vector2(-bw * 0.5 + 3.0, -12.0), String(TranslationServer.translate(jtxt)), HORIZONTAL_ALIGNMENT_CENTER, bw - 6.0, 10, Color("#a8ffd0") if is_core else Color("#ffe066"))
 		if highlight and b.team == int(economy.local_team) and combat.rally_points.has(b.id):
 			var rcell: Vector2i = combat.rally_points[b.id]
 			var from_w: Vector3 = base.footprint_center(b.rect) + Vector3.UP * 0.4
@@ -500,11 +500,11 @@ func _draw() -> void:
 		if spec_op_terminals_mode:
 			var t_done := own == lt_m
 			var t_col := Color("#4ef2e0") if t_done else (Color("#ffd95e") if sin(float(Time.get_ticks_msec()) * 0.0045) > 0.0 else Color("#4ae08a"))
-			var t_txt := "ТЕРМИНАЛ #%d · ОТКРЫТ" % (int(m.idx) + 1) if t_done else "ТЕРМИНАЛ #%d · ВЗЛОМ" % (int(m.idx) + 1)
+			var t_txt := TranslationServer.translate("ТЕРМИНАЛ #%d · ОТКРЫТ") % (int(m.idx) + 1) if t_done else TranslationServer.translate("ТЕРМИНАЛ #%d · ВЗЛОМ") % (int(m.idx) + 1)
 			draw_rect(Rect2(mp - Vector2(77, 12), Vector2(154, 17)), Color(0.06, 0.10, 0.12, 0.90))
 			draw_rect(Rect2(mp - Vector2(77, 12), Vector2(154, 17)), t_col, false, 1.3)
 			if _font != null:
-				draw_string(_font, mp + Vector2(-74, 1), t_txt, HORIZONTAL_ALIGNMENT_CENTER, 148, 10, t_col)
+				draw_string(_font, mp + Vector2(-74, 1), String(TranslationServer.translate(t_txt)), HORIZONTAL_ALIGNMENT_CENTER, 148, 10, t_col)
 			var cap_t: float = float(m.progress)
 			if not t_done and cap_t > 0.01 and cap_t < 0.999:
 				draw_rect(Rect2(mp + Vector2(-77, 7), Vector2(154, 3)), BACK)
@@ -526,7 +526,7 @@ func _draw() -> void:
 		var is_vdnh: bool = mid_m == "vdnh_park"
 		var prefix := "5G" if is_5g else ("ДЦ" if is_dc else ("КПП" if is_mkad else ("ЭФИР" if is_ost else ("МГУ" if is_msu else ("Д-6" if is_d6 else ("ГОСТ" if is_gost else ("ЩИТ" if (is_mayak or is_arbat) else ("МАЯК" if is_krem else ("ДИСП" if is_zil else ("УЗЕЛ" if is_vdnh else "М"))))))))))
 		var rate_i: int = roundi(economy.metro_income_rate()) if is_instance_valid(economy) else 5
-		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else ("%s  ВРАГ" % prefix if own >= 0 else "%s  НЕЙТР." % prefix)
+		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else (TranslationServer.translate("%s  ВРАГ") % prefix if own >= 0 else TranslationServer.translate("%s  НЕЙТР.") % prefix)
 		var badge_w := 80.0 if prefix.length() >= 4 else (72.0 if prefix.length() == 3 else 64.0)
 		if m3_garage_mode and is_zil:
 			var garage_ready: bool = not m3_garages_unlocked.has(int(m.get("idx", -1)))
@@ -536,13 +536,13 @@ func _draw() -> void:
 				if own < 0:
 					col = Color("#ffd878")
 			else:
-				label_txt = "ГАРАЖ  +%d" % rate_i if own == lt_m else ("ГАРАЖ  ВРАГ" if own >= 0 else "ГАРАЖ  НЕЙТР.")
+				label_txt = TranslationServer.translate("ГАРАЖ  +%d") % rate_i if own == lt_m else ("ГАРАЖ  ВРАГ" if own >= 0 else "ГАРАЖ  НЕЙТР.")
 				badge_w = 88.0
 		var half_bw := badge_w * 0.5
 		draw_rect(Rect2(mp - Vector2(half_bw, 12.0), Vector2(badge_w, 16.0)), Color(0.08, 0.13, 0.15, 0.86))
 		draw_rect(Rect2(mp - Vector2(half_bw, 12.0), Vector2(badge_w, 16.0)), col, false, 1.2)
 		if _font != null:
-			draw_string(_font, mp + Vector2(-half_bw + 2.0, 0.0), label_txt, HORIZONTAL_ALIGNMENT_CENTER, badge_w - 4.0, 10, col)
+			draw_string(_font, mp + Vector2(-half_bw + 2.0, 0.0), String(TranslationServer.translate(label_txt)), HORIZONTAL_ALIGNMENT_CENTER, badge_w - 4.0, 10, col)
 		var cap_p: float = float(m.progress)
 		if cap_p > 0.01 and cap_p < 0.999:
 			var cap_c := ALLY if int(m.capturing_team) == int(economy.local_team) else FOE
@@ -580,8 +580,8 @@ func _draw() -> void:
 			draw_rect(Rect2(tl + Vector2(5, 14.0 - fill_h), Vector2(6, fill_h)), col)
 			if _font != null:
 				var txt := "%d" % int(st.remaining)
-				draw_string(_font, tl + Vector2(15, 14), txt, HORIZONTAL_ALIGNMENT_CENTER, 39, 11, Color(0, 0, 0, 0.85 * alpha_scale))
-				draw_string(_font, tl + Vector2(14, 13), txt, HORIZONTAL_ALIGNMENT_CENTER, 39, 11, col)
+				draw_string(_font, tl + Vector2(15, 14), String(TranslationServer.translate(txt)), HORIZONTAL_ALIGNMENT_CENTER, 39, 11, Color(0, 0, 0, 0.85 * alpha_scale))
+				draw_string(_font, tl + Vector2(14, 13), String(TranslationServer.translate(txt)), HORIZONTAL_ALIGNMENT_CENTER, 39, 11, col)
 			draw_rect(Rect2(tl + Vector2(0, 19), Vector2(56, 2.5)), Color(0.05, 0.08, 0.07, 0.88 * alpha_scale))
 			draw_rect(Rect2(tl + Vector2(0, 19), Vector2(56.0 * ratio, 2.5)), col)
 	# Floating type indicators above visible supply crates (credits / heal / rank)
@@ -616,7 +616,7 @@ func _draw() -> void:
 				draw_circle(Vector2(ic_x, ic_y), 4.0, c_col)
 				draw_circle(Vector2(ic_x, ic_y), 1.6, Color(0.18, 0.14, 0.04))
 			if _font != null:
-				draw_string(_font, Vector2(tl_c.x + 15.0, tl_c.y + 12.5), lbl_s, HORIZONTAL_ALIGNMENT_CENTER, bw - 17.0, 10, c_col)
+				draw_string(_font, Vector2(tl_c.x + 15.0, tl_c.y + 12.5), String(TranslationServer.translate(lbl_s)), HORIZONTAL_ALIGNMENT_CENTER, bw - 17.0, 10, c_col)
 	# Damaged / broken Moskva bridge indicators
 	for st: Dictionary in economy.grid.bridge_state:
 		if not bool(st.broken) and float(st.hp) >= float(st.max_hp) - 0.5:
@@ -625,12 +625,12 @@ func _draw() -> void:
 		if camera.is_position_behind(bp): continue
 		var px := camera.unproject_position(bp).round()
 		if not Rect2(Vector2.ZERO, size).has_point(px): continue
-		var txt := "МОСТ СЛОМАН · %d с" % ceili(float(st.rebuild_cd)) if bool(st.broken) else "МОСТ %d%%" % roundi(100.0 * float(st.hp) / maxf(1.0, float(st.max_hp)))
+		var txt := TranslationServer.translate("МОСТ СЛОМАН · %d с") % ceili(float(st.rebuild_cd)) if bool(st.broken) else TranslationServer.translate("МОСТ %d%%") % roundi(100.0 * float(st.hp) / maxf(1.0, float(st.max_hp)))
 		var bc := FOE if bool(st.broken) else LOW
 		draw_rect(Rect2(px - Vector2(58, 10), Vector2(116, 17)), Color(0.08, 0.11, 0.13, 0.88))
 		draw_rect(Rect2(px - Vector2(58, 10), Vector2(116, 17)), bc, false, 1.2)
 		if _font != null:
-			draw_string(_font, px + Vector2(-56, 2), txt, HORIZONTAL_ALIGNMENT_CENTER, 112, 10, bc)
+			draw_string(_font, px + Vector2(-56, 2), String(TranslationServer.translate(txt)), HORIZONTAL_ALIGNMENT_CENTER, 112, 10, bc)
 	# Damaged destructible ruins indicators
 	if is_instance_valid(economy) and is_instance_valid(economy.grid):
 		for r_idx: Variant in economy.grid.ruin_hp:
@@ -664,12 +664,12 @@ func _draw() -> void:
 				var hbox := Rect2(bpx + Vector2(-62, -14), Vector2(124, 16))
 				draw_rect(hbox, Color(0.10, 0.09, 0.06, 0.90))
 				draw_rect(hbox, Color("#ffd95e"), false, 1.2)
-				draw_string(_font, bpx + Vector2(-59, -2), "ПКМ · СНЕСТИ (+ЛОМ)", HORIZONTAL_ALIGNMENT_CENTER, 118, 10, Color("#ffd95e"))
+				draw_string(_font, bpx + Vector2(-59, -2), String(TranslationServer.translate("ПКМ · СНЕСТИ (+ЛОМ)")), HORIZONTAL_ALIGNMENT_CENTER, 118, 10, Color("#ffd95e"))
 			elif fog.cell_visible(bcell):
 				var bbox := Rect2(bpx + Vector2(-42, -14), Vector2(84, 15))
 				draw_rect(bbox, Color(0.08, 0.09, 0.11, 0.80))
 				draw_rect(bbox, Color("#a39475"), false, 1.0)
-				draw_string(_font, bpx + Vector2(-40, -3), "БАРРИКАДА", HORIZONTAL_ALIGNMENT_CENTER, 80, 9, Color("#d4c59e"))
+				draw_string(_font, bpx + Vector2(-40, -3), String(TranslationServer.translate("БАРРИКАДА")), HORIZONTAL_ALIGNMENT_CENTER, 80, 9, Color("#d4c59e"))
 	# Z2 Solo Spec-Op objective badges (POW cage + Scientist Flash Drive)
 	if is_instance_valid(economy) and is_instance_valid(economy.grid) and _font != null:
 		if spec_op_pow_active and fog.cell_explored(economy.grid.world_to_cell(spec_op_pow_pos)):
@@ -681,7 +681,7 @@ func _draw() -> void:
 					draw_rect(pbox, Color(0.05, 0.14, 0.10, 0.90))
 					draw_rect(pbox, Color("#4ae08a"), false, 1.2)
 					var is_mayak_p := str(economy.grid.map_id) == "metro_mayakovskaya"
-					draw_string(_font, ppx + Vector2(-59, -2), "СЛЕСАРИ · ГЕРМООТСЕК" if is_mayak_p else "ПЛЕННЫЕ · СИНДИКАТ", HORIZONTAL_ALIGNMENT_CENTER, 118, 9, Color("#aef5c8"))
+					draw_string(_font, ppx + Vector2(-59, -2), String(TranslationServer.translate("СЛЕСАРИ · ГЕРМООТСЕК" if is_mayak_p else "ПЛЕННЫЕ · СИНДИКАТ")), HORIZONTAL_ALIGNMENT_CENTER, 118, 9, Color("#aef5c8"))
 		if spec_op_vault_active and fog.cell_explored(economy.grid.world_to_cell(spec_op_vault_pos)):
 			var vw := spec_op_vault_pos + Vector3.UP * 2.85
 			if not camera.is_position_behind(vw):
@@ -691,7 +691,7 @@ func _draw() -> void:
 					var vbox := Rect2(vpx + Vector2(-78, -15), Vector2(156, 17))
 					draw_rect(vbox, Color(0.11, 0.09, 0.05, 0.92))
 					draw_rect(vbox, Color(1.0, 0.82, 0.30, vpulse), false, 1.3)
-					draw_string(_font, vpx + Vector2(-75, -2), "УЧЁНЫЙ · ФЛЕШКА «ЕВА-015»", HORIZONTAL_ALIGNMENT_CENTER, 150, 9, Color("#ffe68a"))
+					draw_string(_font, vpx + Vector2(-75, -2), String(TranslationServer.translate("УЧЁНЫЙ · ФЛЕШКА «ЕВА-015»")), HORIZONTAL_ALIGNMENT_CENTER, 150, 9, Color("#ffe68a"))
 		if secret_lab_active:
 			var lw := secret_lab_pos + Vector3.UP * 5.2
 			if not camera.is_position_behind(lw):
@@ -700,12 +700,12 @@ func _draw() -> void:
 					var lpulse := 0.74 + 0.26 * sin(float(Time.get_ticks_msec()) * 0.007)
 					var lcol := Color("#ff7966") if secret_lab_contested else Color(0.32, 1.0, 0.60, lpulse)
 					var is_vdnh_l := str(economy.grid.map_id) == "vdnh_park"
-					var ltxt := ("БОЙ У «КОСМОСА» · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ОТКЛЮЧЕНИЕ · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · ПОДСТАНЦИЯ «КОСМОС-66»")) if is_vdnh_l else ("БОЙ У ОБЪЕКТА · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ЗАХВАТ УЗЛА · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · ЛАБОРАТОРИЯ БД-14"))
+					var ltxt := ("БОЙ У «КОСМОСА» · ЗАЧИСТИТЕ!" if secret_lab_contested else (TranslationServer.translate("ОТКЛЮЧЕНИЕ · %d%%") % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · ПОДСТАНЦИЯ «КОСМОС-66»")) if is_vdnh_l else ("БОЙ У ЛАБЫ · ЗАЧИСТИТЕ!" if secret_lab_contested else (TranslationServer.translate("ЗАХВАТ ЛАБЫ · %d%%") % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · СЕКРЕТНАЯ ЛАБА БД-14"))
 					var lw_box := 192.0 if is_vdnh_l else 176.0
 					var lbox := Rect2(lpx + Vector2(-lw_box * 0.5, -15), Vector2(lw_box, 17))
 					draw_rect(lbox, Color(0.05, 0.11, 0.09, 0.92))
 					draw_rect(lbox, lcol, false, 1.3)
-					draw_string(_font, lpx + Vector2(-lw_box * 0.5 + 3.0, -2), ltxt, HORIZONTAL_ALIGNMENT_CENTER, lw_box - 6.0, 9, Color("#b8ffd8") if not secret_lab_contested else Color("#ffd2c8"))
+					draw_string(_font, lpx + Vector2(-lw_box * 0.5 + 3.0, -2), String(TranslationServer.translate(ltxt)), HORIZONTAL_ALIGNMENT_CENTER, lw_box - 6.0, 9, Color("#b8ffd8") if not secret_lab_contested else Color("#ffd2c8"))
 					if secret_lab_progress > 0.01:
 						draw_rect(Rect2(lpx + Vector2(-lw_box * 0.5, 5), Vector2(lw_box, 3)), BACK)
 						draw_rect(Rect2(lpx + Vector2(-lw_box * 0.5, 5), Vector2(lw_box * clampf(secret_lab_progress, 0.0, 1.0), 3)), Color("#52ff9a"))
@@ -718,7 +718,7 @@ func _draw() -> void:
 				var is_mkad_c := is_instance_valid(economy) and is_instance_valid(economy.grid) and str(economy.grid.map_id) == "mkad_highway"
 				draw_rect(Rect2(cpx - Vector2(50, 10), Vector2(100, 17)), Color(0.10, 0.12, 0.08, 0.90))
 				draw_rect(Rect2(cpx - Vector2(50, 10), Vector2(100, 17)), Color("#ffd95e"), false, 1.3)
-				draw_string(_font, cpx + Vector2(-48, 2), "ФУРА +300" if is_mkad_c else "ЭЛЕКТРОБУС +300", HORIZONTAL_ALIGNMENT_CENTER, 96, 10, Color("#ffd95e"))
+				draw_string(_font, cpx + Vector2(-48, 2), String(TranslationServer.translate("ФУРА +300" if is_mkad_c else "ЭЛЕКТРОБУС +300")), HORIZONTAL_ALIGNMENT_CENTER, 96, 10, Color("#ffd95e"))
 	var placed_pops: Array = []
 	for p_idx in range(popups.size() - 1, -1, -1):
 		var pop: Dictionary = popups[p_idx]
@@ -740,8 +740,8 @@ func _draw() -> void:
 			var sc := Color(0, 0, 0, col.a * 0.85)
 			var base_p := px + Vector2(-w * 0.5, 0.0)
 			for off_v: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
-				draw_string(_font, base_p + off_v, txt, HORIZONTAL_ALIGNMENT_CENTER, w, fsize, sc)
-			draw_string(_font, base_p, txt, HORIZONTAL_ALIGNMENT_CENTER, w, fsize, col)
+				draw_string(_font, base_p + off_v, String(TranslationServer.translate(txt)), HORIZONTAL_ALIGNMENT_CENTER, w, fsize, sc)
+			draw_string(_font, base_p, String(TranslationServer.translate(txt)), HORIZONTAL_ALIGNMENT_CENTER, w, fsize, col)
 	if damage_vignette > 0.01:
 		var total_edge := 16.0 + damage_vignette * 30.0
 		var band_w := total_edge / 3.0
@@ -781,7 +781,7 @@ func _draw() -> void:
 		var wing_b := clamped + dnorm * 12.0 - perp * 5.0
 		draw_colored_polygon(PackedVector2Array([tip, wing_a, wing_b]), acol)
 		if _font != null:
-			draw_string(_font, clamped + Vector2(-6, 5), str(al.label), HORIZONTAL_ALIGNMENT_CENTER, 12, 13, acol)
+			draw_string(_font, clamped + Vector2(-6, 5), String(TranslationServer.translate(str(al.label))), HORIZONTAL_ALIGNMENT_CENTER, 12, 13, acol)
 	if command_mode.is_empty() and not selected.is_empty() and is_instance_valid(combat) and is_instance_valid(economy) and is_instance_valid(fog) and pointer_pos.x > 0.0 and pointer_pos.x < size.x - 350.0 and pointer_pos.y < size.y - 74.0:
 		var has_armed := false
 		for uid in selected:
@@ -828,7 +828,7 @@ func _draw() -> void:
 				var hpulse := hover_rad + 2.0 * sin(float(Time.get_ticks_msec()) * 0.011)
 				_draw_lock_brackets(hover_sp, hpulse, Color("#ff5038"), Color("#fff0cc"))
 				if _font != null:
-					draw_string(_font, hover_sp + Vector2(-24.0, -hpulse - 5.0), "АТАКА", HORIZONTAL_ALIGNMENT_CENTER, 48.0, 10, Color("#ffd8a8"))
+					draw_string(_font, hover_sp + Vector2(-24.0, -hpulse - 5.0), String(TranslationServer.translate("АТАКА")), HORIZONTAL_ALIGNMENT_CENTER, 48.0, 10, Color("#ffd8a8"))
 	if command_mode in ["attack_move", "ability"] and pointer_pos.x > 0.0 and pointer_pos.x < size.x - 350.0 and pointer_pos.y < size.y - 74.0:
 		if command_mode == "attack_move":
 			var cc := Color("#ff6b4a")
@@ -857,7 +857,7 @@ func _draw() -> void:
 		draw_circle(circle_center, 4.0, ALLY)
 		if _font != null and circle_count > 0:
 			var badge_y := maxf(24.0, circle_center.y - circle_radius - 10.0)
-			draw_string(_font, Vector2(circle_center.x - 60.0, badge_y), "ВЫБРАНО: %d" % circle_count, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12, Color("#dff6ff"))
+			draw_string(_font, Vector2(circle_center.x - 60.0, badge_y), TranslationServer.translate("ВЫБРАНО: %d") % circle_count, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12, Color("#dff6ff"))
 
 func _health(world_pos: Vector3, actor: Dictionary, width: int, highlighted: bool, group_num: int = 0, trail_key: String = "") -> void:
 	if camera.is_position_behind(world_pos):
@@ -915,7 +915,7 @@ func _health(world_pos: Vector3, actor: Dictionary, width: int, highlighted: boo
 			var badge := Rect2(pixel + Vector2(-28, -28), Vector2(56, 13))
 			draw_rect(badge, Color(0.04, 0.09, 0.14, 0.90))
 			draw_rect(badge, border_c, false, 1.1)
-			draw_string(_font, pixel + Vector2(-26, -18), "ЭМИ-СБОЙ", HORIZONTAL_ALIGNMENT_CENTER, 52, 9, Color("#e8fbff"))
+			draw_string(_font, pixel + Vector2(-26, -18), String(TranslationServer.translate("NO WI-FI!")), HORIZONTAL_ALIGNMENT_CENTER, 52, 9, Color("#e8fbff"))
 
 func _draw_lock_brackets(center: Vector2, rad: float, outer_col: Color, tick_col: Color) -> void:
 	var arm: float = maxf(5.5, rad * 0.42)
@@ -946,3 +946,8 @@ func _draw_world_circle(center: Vector3, radius: float, col: Color, width: float
 				draw_line(pts[k], pts[k + 1], col, width, true)
 		else:
 			draw_polyline(pts, col, width, true)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		queue_redraw()

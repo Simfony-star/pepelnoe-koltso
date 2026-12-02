@@ -1694,36 +1694,36 @@ void fragment() {
 static func _biome_sign_specs(mid: String) -> Array:
 	var presets := {
 		"arbat": [
-			{"cell": Vector2i(15, 19), "yaw": 0.0, "txt": "КОМЕНДАНТСКИЙ ЧАС\nС 23:00 ДО 05:00", "bd": Color("#ff9852")},
-			{"cell": Vector2i(20, 15), "yaw": -0.3, "txt": "УЗЕЛ РАДИОПОМЕХ\nСЕКТОР СТАРЫЙ АРБАТ", "bd": Color("#ff6f52")}
+			{"cell": Vector2i(15, 19), "yaw": 0.0, "txt": "ЦОЙ ЖИВ,\nА НЕРВЫ НЕТ", "bd": Color("#ff9852")},
+			{"cell": Vector2i(20, 15), "yaw": -0.3, "txt": "ТИШИНА ПОСЛЕ 23:00\nШТРАФ: ПЕРЦОВКА", "bd": Color("#ff6f52")}
 		],
 		"moscow_city": [
-			{"cell": Vector2i(18, 18), "yaw": 0.0, "txt": "ДЕЛОВОЙ КВАРТАЛ\nСЕКТОР ОБЕСТОЧЕН", "bd": Color("#4fe8ff")},
-			{"cell": Vector2i(30, 18), "yaw": 0.35, "txt": "ВЫЧИСЛИТЕЛЬНЫЙ УЗЕЛ\nДОСТУП ПО ПРОПУСКАМ", "bd": Color("#5cb8ff")}
+			{"cell": Vector2i(18, 18), "yaw": 0.0, "txt": "КРИПТА УПАЛА\nСТАВКА ВЫРОСЛА", "bd": Color("#4fe8ff")},
+			{"cell": Vector2i(30, 18), "yaw": 0.35, "txt": "КОУЧИНГ-ЦЕНТР\nУСПЕШНЫЙ УСПЕХ 24/7", "bd": Color("#5cb8ff")}
 		],
 		"zil_factory": [
-			{"cell": Vector2i(19, 16), "yaw": 0.0, "txt": "ПРОМЗОНА ЗИЛ\nСЕКТОР СБОРКИ", "bd": Color("#f5a342")},
-			{"cell": Vector2i(27, 24), "yaw": 0.4, "txt": "ОПАСНАЯ ЗОНА\nПРОЕЗД ТЕХНИКИ", "bd": Color("#ff6f52")}
+			{"cell": Vector2i(19, 16), "yaw": 0.0, "txt": "ЖК СЧАСТЬЕ У МКАДА\nСДАЧА В 202... Г.", "bd": Color("#f5a342")},
+			{"cell": Vector2i(27, 24), "yaw": 0.4, "txt": "КАСКИ НАДЕТЬ!\nИПОТЕКА СДАНА", "bd": Color("#ff6f52")}
 		],
 		"mkad_highway": [
-			{"cell": Vector2i(18, 11), "yaw": 0.0, "txt": "ЛОГИСТИЧЕСКИЙ ХАБ\nКПП СЕВЕР", "bd": Color("#4aa8ff")},
-			{"cell": Vector2i(28, 27), "yaw": -0.25, "txt": "МКАД · 14-Й КИЛОМЕТР\nПЕЧАТНИКИ — БЕЛАЯ ДАЧА", "bd": Color("#ffd166")}
+			{"cell": Vector2i(18, 11), "yaw": 0.0, "txt": "ИКЕА · ВРЕМЕННО\nНАВСЕГДА", "bd": Color("#4aa8ff")},
+			{"cell": Vector2i(28, 27), "yaw": -0.25, "txt": "МКАД 14 КМ\nДАЛЬШЕ ЖИЗНИ НЕТ", "bd": Color("#ffd166")}
 		],
 		"vdnh_park": [
-			{"cell": Vector2i(20, 20), "yaw": 0.0, "txt": "ЦЕНТРАЛЬНАЯ АЛЛЕЯ\nУЗЕЛ ЭНЕРГОСЕТИ", "bd": Color("#f2b844")},
-			{"cell": Vector2i(28, 15), "yaw": -0.35, "txt": "ПАВИЛЬОН КОСМОС\nРЕЗЕРВНЫЙ ГЕНЕРАТОР", "bd": Color("#ff9852")}
+			{"cell": Vector2i(20, 20), "yaw": 0.0, "txt": "ФОНТАН ДРУЖБЫ\nТАРИФОВ ЖКХ", "bd": Color("#f2b844")},
+			{"cell": Vector2i(28, 15), "yaw": -0.35, "txt": "УЛЕТЕТЬ ИЗ ИПОТЕКИ\nНЕ ПОЛУЧИТСЯ", "bd": Color("#ff9852")}
 		],
 		"ostankino": [
-			{"cell": Vector2i(20, 15), "yaw": 0.0, "txt": "ТЕЛЕЦЕНТР ОСТАНКИНО\nРЕТРАНСЛЯТОР №1", "bd": Color("#66f2a1")},
-			{"cell": Vector2i(26, 28), "yaw": 0.2, "txt": "ПЕРИМЕТР РКН\nГЛУШЕНИЕ ЧАСТОТ", "bd": Color("#78d6ff")}
+			{"cell": Vector2i(20, 15), "yaw": 0.0, "txt": "ШОУ «ПУСТЬ ПОДОЖДУТ»\nОШИБКА СОГЛАСОВАНИЯ", "bd": Color("#66f2a1")},
+			{"cell": Vector2i(26, 28), "yaw": 0.2, "txt": "СЕТЕВОЙ СБОЙ\nВСЕ ПОДКЛЮЧЕНЫ", "bd": Color("#78d6ff")}
 		],
 		"msu_hills": [
-			{"cell": Vector2i(20, 27), "yaw": 0.0, "txt": "ВОРОБЬЁВЫ ГОРЫ\nОГНЕВОЙ РУБЕЖ", "bd": Color("#8fa9ff")},
-			{"cell": Vector2i(18, 20), "yaw": -0.25, "txt": "ГЛАВНЫЙ КОРПУС МГУ\nУКРЕПРАЙОН ОРДЕНА", "bd": Color("#a8f26b")}
+			{"cell": Vector2i(20, 27), "yaw": 0.0, "txt": "КРАСИВЫЙ ВИД\nНА ВЕЧНУЮ ПРОБКУ", "bd": Color("#8fa9ff")},
+			{"cell": Vector2i(18, 20), "yaw": -0.25, "txt": "СЧЁТ ЗА КАПРЕМОНТ:\n999 ТРЛН РУБ.", "bd": Color("#a8f26b")}
 		],
 		"kremlin_finale": [
-			{"cell": Vector2i(15, 25), "yaw": 0.0, "txt": "ЦЕНТР КОЛЬЦА\nКРЕМЛЁВСКИЙ ПЕРИМЕТР", "bd": Color("#ffd166")},
-			{"cell": Vector2i(32, 25), "yaw": 0.25, "txt": "КОНТУР БЛОКИРОВКИ\nЗОНА ОТЧУЖДЕНИЯ", "bd": Color("#a8f26b")}
+			{"cell": Vector2i(15, 25), "yaw": 0.0, "txt": "ОБЩЕЕ ПЕРЕМИРИЕ\nДО КОНЦА РЕМОНТА", "bd": Color("#ffd166")},
+			{"cell": Vector2i(32, 25), "yaw": 0.25, "txt": "ВНИМАНИЕ!\nДОСТУП ЗАБЛОКИРОВАН", "bd": Color("#a8f26b")}
 		]
 	}
 	return presets.get(mid, [])

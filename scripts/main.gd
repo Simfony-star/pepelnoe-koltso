@@ -10,6 +10,7 @@ signal audio_mute_changed(is_muted: bool)
 signal radio_duck_changed(duck: bool)
 signal boss_phase_started()
 signal campaign_map_requested()
+signal locale_changed(loc: String)
 
 const DistrictGrid = preload("res://scripts/district_grid.gd")
 const CameraRig = preload("res://scripts/rts_camera.gd")
@@ -58,53 +59,53 @@ var boss_hp_fill: ColorRect
 var boss_hp_label: Label
 var boss_hud_style: StyleBoxFlat
 var match_end_banner: Panel
-const PVP_TAUNTS := ["Сектор зачищен.", "Держим периметр.", "Перекрываю маршрут снабжения.", "Конец связи."]
+const PVP_TAUNTS := ["Го 1×1 у Кремля!", "Где плитка?!", "Отключаю воду!", "GG WP!"]
 const FIRST_PROMPT := "Маршрут · выберите начальную клетку левой кнопкой"
-const ZOOMER_MOVE := ["Принято!","Выдвигаемся!","Понял, на точку.","Идём по маршруту","Батарея в норме","В движении","Занимаем сектор"]
-const ZOOMER_ATK := ["Огонь!","Цель на прицеле!","Подавить противника!","Открываю огонь!","Работаю по цели!","Держим линию огня!"]
-const MILLEN_MOVE := ["Принято, выдвигаемся","Выхожу на рубеж","Понял, держу строй","Маршрут проложен","Выходим на позицию","Приказ принят"]
-const MILLEN_ATK := ["Открыть огонь!","Веду огонь на поражение!","Держать сектор!","Подавляем узел!","Прикрываю фланг!","Цель в прицеле!"]
+const ZOOMER_MOVE := ["Вайб!","Летим на фулл!","Скип!","Го туда!","Батарея 11%","Ща порешаем","На чилле"]
+const ZOOMER_ATK := ["Кринж!","Лови дизлайк!","Отменяем!","Стрим пошёл!","Репорт!","Без шансов!"]
+const MILLEN_MOVE := ["Ща созвонимся","Спина болит…","По ГОСТу!","Кофеин на нуле","Идём в офис","Ок, принято"]
+const MILLEN_ATK := ["Сделай потише!","В 2007-м и не такое видели!","Оформляем акт!","Выгораю!","За ипотеку!","Закрываем тикет!"]
 const UNIT_BARKS := {
-	"scout": {"move": ["Проезжаю по переулку!", "Тяга в норме, успею!", "Объезжаю завалы!", "Выдвигаюсь на разведку!"], "atk": ["Сбиваю расчёт!", "Атакую с фланга!", "Короткий заход — огонь!"]},
-	"drone": {"move": ["GPS под помехами — лечу визуально!", "Борт на высоте!", "Разведка сектора!"], "atk": ["Цель в перекрестье!", "Сброс заряда точно в цель!", "Работаю по координатам!"]},
-	"streamer": {"move": ["Корректирую частоту!", "Передатчик на связи — выходим!", "Глушу помехи!"], "atk": ["Срыв сигнала! Огонь!", "Привязка цели — накрываем!", "Перегружаю частоту!", "РЭБ-удар по точке!"]},
-	"buggy": {"move": ["Ходовая на пределе, держим курс!", "Прорываемся по дворам!", "Скорость максимальная!"], "atk": ["Турель работает на ходу!", "Поливаю с правого борта!", "Заходим на скорости!"]},
-	"neuro": {"move": ["Курс просчитан!", "Обновляю тактическую карту!", "Наведение за 0.3 секунды…"], "atk": ["Бронебойный заряд пошёл!", "Цель зафиксирована — залп!", "Прямое попадание!"]},
-	"carrier": {"move": ["Ангар открыт — выдвигаемся!", "Дроны на стартовой платформе!", "Бронированный транспорт в пути!"], "atk": ["Выпускаю рой ударных дронов!", "Заход с воздуха!", "Полное подавление квадрата!"]},
-	"survivor": {"move": ["Проверяю угол…", "Патроны на месте, идём", "Держим дистанцию по стене"], "atk": ["Короткой очередью!", "Ослепляю расчёт!", "Не подпускай ближе!"]},
-	"barista": {"move": ["Давление в баллонах в норме", "Огнесмесь проверена…", "Выходим на ближнюю дистанцию"], "atk": ["Выжигаю укрытие!", "Температура 900 градусов!", "Огненная завеса по цели!"]},
-	"engineer": {"move": ["Ремкомплект готов", "К выходу на узел", "Оцениваю повреждения…"], "atk": ["Перехватываю управление!", "Переключаю питание узла!", "Ломаю замок периметра!"]},
-	"apc": {"move": ["Дизель ровно, двигаемся!", "Колонна выходит на проспект!", "Броня держит улицу!"], "atk": ["Подавляем пулемётным огнём!", "Работай из амбразур!", "Прорываем оборону!"]},
-	"craft": {"move": ["Баки полны, погнали!", "Тяжёлая гусеница на марше!", "Идём через центр!"], "atk": ["Бронебойным в борт!", "Тяжёлый залп!", "Разносим укрепление!"]},
-	"howitzer": {"move": ["Тягач на позиции!", "Меняем огневую точку!", "Орудие к бою!"], "atk": ["Осколочно-фугасным — огонь!", "152-мм по координатам!", "Накрытие квадрата!"]},
-	"eva_mech": {"move": ["Синхронизация 100%, шагаю в сектор!", "Преодолеваю завалы!", "Экзокостюм «ЕВА-015» на марше!"], "atk": ["Рельсотрон заряжен — огонь!", "Силовой пробой брони!", "Дистанция открыта, 015-й работает!"]},
-	"alisa_hero": {"move": ["Сканер на 5 ГГц — путь чист!", "Иду бесшумно по перегону", "Подхожу к шлюзу охраны"], "atk": ["ЭМИ-заряд по узлу!", "Перекрываю сектор огнём!", "Цель подавлена!"]},
-	"mammoth_zhek": {"move": ["Сверхтанк вышел на рубеж!", "Ротор прогрет, пробиваем завалы!", "Тяжёлая колонна в движении!"], "atk": ["Два калибра 152 мм — залп!", "Разносим укрепления в пыль!", "Сквозь любую броню!"]},
-	"rkn_rover": {"move": ["Сканирую периметр.", "Следую по маршруту патруля.", "Обнаружение цели…"], "atk": ["Цель выявлена. Блокирую.", "Открываю подавляющий огонь.", "Передача сигнала пресечена."]},
-	"rkn_censor": {"move": ["Набор высоты для сканирования.", "Оптический контроль сектора.", "Линия под наблюдением."], "atk": ["Уничтожение цели лучом.", "Объект подлежит зачистке.", "Глушу передатчик."]},
-	"rkn_enforcer": {"move": ["Выдвижение на кордон.", "Щит блокировки активирован.", "Занимаю рубеж обороны."], "atk": ["Проход запрещён.", "Применение силы по протоколу 451.", "Объект нейтрализован."]},
-	"rkn_firewall": {"move": ["Бронекордон на марше.", "Изолирую квадрат.", "Все шлюзы под защитой."], "atk": ["Разрыв цепи!", "Подавление бронебойным!", "Сектор закрыт."]},
-	"rkn_obelisk": {"move": ["Тяжёлый излучатель в пути.", "Колонна подавления движется.", "Готов к обнулению цели."], "atk": ["Высоковольтный разряд!", "Узел зачищен.", "Полное отключение цели."]},
-	"rkn_boss": {"move": ["ПРОТОКОЛ 451: ПОЛНАЯ ИЗОЛЯЦИЯ СЕКТОРА.", "КРЕМЛЬ ПОД КОНТРОЛЕМ СИСТЕМЫ.", "СОПРОТИВЛЕНИЕ ПОДАВЛЯЕТСЯ."], "atk": ["ВЕЧНАЯ БЛОКИРОВКА ПЕРИМЕТРА.", "СЕКТОР ПОДЛЕЖИТ ЗАЧИСТКЕ.", "СВЯЗЬ ОБНУЛЕНА НАВСЕГДА."]}
+	"scout": {"move": ["На тротуаре не жмись!", "Батарея 11%, успею!", "Звоночек сломан!", "По встречке быстрее!"], "atk": ["Лови рулём по коленям!", "Скипнул тебя!", "Подрезаю по-московски!"]},
+	"drone": {"move": ["GPS опять во Внуково!", "Птичка на взлёте!", "Снимаю с квадрика!"], "atk": ["Улыбочку, вы в рилсе!", "Доставка прямо в каску!", "Сброс контента!"]},
+	"streamer": {"move": ["Чат, куда идём?", "Донат пришёл — бежим!", "Стрим не лагай!"], "atk": ["Кринж! Отменяем!", "Лови страйк за АП!", "Чат, жмём F!", "Репорт за токсичность!"]},
+	"buggy": {"move": ["Каршеринг не мой, го!", "Парковка платная — валим!", "Неон на максимум!"], "atk": ["Штраф с камеры — тебе!", "Прокатим с ветерком!", "Турбо-вайб пошёл!"]},
+	"neuro": {"move": ["Промпт принят!", "Галлюцинирую маршрут!", "Думаю 0.3 секунды…"], "atk": ["Ошибка 404: твоя база!", "Сгенерировал тебе взрыв!", "Токены не жалеем!"]},
+	"carrier": {"move": ["Выпускайте рой курьеров!", "Мобильный ПВЗ в пути!", "Склад на колёсах!"], "atk": ["Доставка за 15 мин!", "Оцените на 5 звёзд!", "Ваш заказ: полный разнос!"]},
+	"survivor": {"move": ["Спина ноет к дождю…", "Где тревожный рюкзак?", "В 2007-м дороги были лучше!"], "atk": ["Лови перцовочку!", "Тишина после 23:00!", "Понаехали на самокатах!"]},
+	"barista": {"move": ["На овсяном или кокосовом?", "Кофеин на нуле…", "Ща заварю покрепче!"], "atk": ["Лавандовый раф 900°C!", "Прожарка: уголёк!", "С вас 650 рублей!"]},
+	"engineer": {"move": ["Опять на проде горит…", "Без ТЗ не чиню!", "Ща синей изолентой!"], "atk": ["Закрываю тикет!", "Хотфикс в пятницу!", "Отправил в бэклог!"]},
+	"apc": {"move": ["Едем на тимбилдинг!", "В офисе печеньки привезли!", "Опенспейс на гусеницах!"], "atk": ["Созвон без камеры — огонь!", "Дедлайн вчера!", "Согласовано в 3 инстанциях!"]},
+	"craft": {"move": ["IPA 9% в баках!", "Хмель и броня!", "За крафтом на Китай-город!"], "atk": ["Двойной стаут в борт!", "Горечь IBU 1000!", "За бородатый 2014-й!"]},
+	"howitzer": {"move": ["Отключаем горячую воду!", "Сверлим в субботу в 8 утра!", "Капремонт подъехал!"], "atk": ["Платёжка за ЖКХ пришла!", "Лови квитанцию 152 мм!", "Прорыв трубы на районе!"]},
+	"eva_mech": {"move": ["Синхронизация 400%, заказ принят!", "Перешагну любую пробку!", "Титан-курьер на марше!"], "atk": ["Копие Лонгиния: экспресс-доставка!", "Ангел без шансов, рельса пошла!", "Соблюдайте дистанцию, 015-й в деле!"]},
+	"alisa_hero": {"move": ["Роутер на 5 ГГц — сигнал есть!", "Иду тихо по перегону!", "Ща взломаем их шлюзы!"], "atk": ["Лови ЭМИ-импульс, дед!", "Не загораживай тоннель!", "Канал расчищен!"]},
+	"mammoth_zhek": {"move": ["ЖЭК-дредноут выехал на заявку!", "Бур прогрет, асфальт держись!", "Капремонт в масштабе 1:1!"], "atk": ["Два калибра 152 мм — без сдачи!", "Пробурим любую ипотеку!", "Смета подписана кровью!"]},
+	"rkn_rover": {"move": ["Сканирую частоту!", "Еду по реестру!", "Патруль связи в пути!"], "atk": ["Нарушение! Блокирую!", "Выписан цифровой штраф!", "Трафик остановлен!"]},
+	"rkn_censor": {"move": ["Поднимаюсь на проверку!", "Пакетный досмотр включён!", "Канал под наблюдением!"], "atk": ["Контент удалён лучом!", "Тэг не найден — снос!", "Глушу сигнал!"]},
+	"rkn_enforcer": {"move": ["Выдвижение на кордон!", "Щит протокола поднят!", "Сдерживаем периметр!"], "atk": ["Доступ запрещён!", "Статья 451 в действии!", "Бан без апелляции!"]},
+	"rkn_firewall": {"move": ["Брандмауэр на марше!", "Фильтрую сектор!", "Броня сертифицирована!"], "atk": ["Фатальный бан-пакет!", "Соединение разорвано!", "Порт 443 закрыт!"]},
+	"rkn_obelisk": {"move": ["Несу банхаммер!", "Колонна цензуры идёт!", "Готов к обнулению!"], "atk": ["ПЕРМАЧ В ГОЛОВУ!", "Сервер зачищен!", "Полная деавторизация!"]},
+	"rkn_boss": {"move": ["ПРОТОКОЛ 451: ВСЕХ ЗАБЛОКИРОВАТЬ!", "Кремль под моим контролем!", "Никто не выйдет в сеть!"], "atk": ["ВЕЧНЫЙ БАН БЕЗ ПРАВА ПЕРЕПИСКИ!", "УДАЛЯЮ ВАШ РАЙОН ИЗ РЕЕСТРА!", "ТРАФИК ОБНУЛЁН НАВСЕГДА!"]}
 }
-const ZOOMER_ANNOYED := ["Приём подтверждён, ждём приказа.", "Готов к движению.", "Канал открыт.", "Ожидаем координат."]
-const MILLEN_ANNOYED := ["Бойцы на рубеже, жду приказа.", "Связь устойчива.", "Назовите цель.", "Линия под наблюдением."]
-const RKN_ANNOYED := ["Патруль на линии.", "Запрос принят.", "Протокол 451 активен.", "Ожидаю цели."]
+const ZOOMER_ANNOYED := ["Бро, хватит тыкать!", "Ты мне экран сломаешь!", "Я ща ливну из катки!", "Всё, ты в ЧС!"]
+const MILLEN_ANNOYED := ["У меня вообще-то обед!", "За переработку доплатишь?", "Напиши в почту, не дёргай!", "Звоню в трудовую инспекцию!"]
+const RKN_ANNOYED := ["Гражданин, не мешайте проверке!", "Ваш клик внесён в реестр!", "Предупреждение по статье 451!", "Ещё раз ткнёшь — заблокирую мышь!"]
 const ATTACK_ALERTS := [
-	"Тревога! Противник обстреливает базу!",
-	"Внимание! Огневой контакт у периметра!",
-	"Нарушение периметра! Враг на подходе к базе!",
-	"Срочно! Прорыв обороны на основном узле!"
+	"Тревога! По вашей жилплощади прилетает!",
+	"Алярм! Враг топчет свежую плитку!",
+	"Внимание! На районе несанкционированный движ!",
+	"Срочно! Кто-то паркуется на вашей базе!"
 ]
 const SPEC_OP_ALERTS := [
 	"Контакт в тоннеле! Алиса под огнём!",
-	"Внимание! Облучённые бойцы открыли огонь!",
+	"Внимание! Облучённые 5G-зомби открыли огонь!",
 	"Алиса в перестрелке — держи дистанцию!"
 ]
-const HARVESTER_QUIPS := ["Конвой с литием идёт!", "Добыча доставлена на базу.", "Маршрут загрузки открыт!"]
-const MINE_QUIPS := ["ДЕТОНАЦИЯ МИНЫ!", "ПОДРЫВ НА ФУГАСЕ!", "МИННОЕ ПОЛЕ!"]
+const HARVESTER_QUIPS := ["Везёт литий без пробок!", "Курьер уже в пути!", "Зато без платной парковки!"]
+const MINE_QUIPS := ["БАХ! ЯМА ПО ГОСТУ!", "КАСКО НЕ ПОКРОЕТ!", "СЮРПРИЗ ОТ ДОРОЖНИКОВ!"]
 
-@export_enum("Синдикат Самоката", "Орден Ипотеки", "Контур РКН") var faction: int = 0
+@export_enum("Синдикат Самоката", "Орден Ипотеки", "Роскомнадзор-тян") var faction: int = 0
 @export var difficulty: int = 1
 @export var survival_mode: bool = false
 @export var campaign_mission_id: String = ""
@@ -113,6 +114,7 @@ var initial_music_muted := false
 var initial_music_volume := 0.72
 var initial_sfx_volume := 1.0
 var initial_game_speed := 1.0
+var initial_locale := "ru"
 var campaign_radio: Control
 var campaign_director: Node
 var _campaign_title := ""
@@ -652,6 +654,7 @@ func _ready() -> void:
 	pause_menu.set_speed(game_speed)
 	pause_menu.set_music_volume(initial_music_volume)
 	pause_menu.set_sfx_volume(initial_sfx_volume)
+	pause_menu.set_locale_state(initial_locale)
 	pause_menu.set_campaign_mode(not campaign_mission_id.is_empty() and not pvp_mode)
 	sound.set_music_volume(initial_music_volume)
 	sound.set_sfx_volume(initial_sfx_volume)
@@ -661,6 +664,9 @@ func _ready() -> void:
 	pause_menu.sfx_volume_changed.connect(func(v: float):
 		if is_instance_valid(sound): sound.set_sfx_volume(v)
 		sfx_volume_changed.emit(v))
+	pause_menu.locale_changed.connect(func(loc: String):
+		initial_locale = loc
+		locale_changed.emit(loc))
 	pause_menu.restart_requested.connect(func(): _set_paused(false); restart_requested.emit())
 	pause_menu.campaign_map_requested.connect(func(): _set_paused(false); campaign_map_requested.emit())
 	pause_menu.menu_requested.connect(func(): _set_paused(false); menu_requested.emit())
@@ -811,7 +817,7 @@ func _cycle_time() -> void:
 		day_night.advance_phase()
 		if is_instance_valid(sound):
 			sound.play("click", -7.0)
-		panel.show_message("Время суток: %s (%s)" % [day_night.phase_name(), day_night.formatted_time()])
+		panel.show_message(TranslationServer.translate("Время суток: %s (%s)") % [day_night.phase_name(), day_night.formatted_time()])
 		refresh_panel()
 
 func _on_credits_delivered(team: int, amount: int, pos: Vector3) -> void:
@@ -852,15 +858,15 @@ func _on_facility_lost(bid: int) -> void:
 		troops.effects.spawn_emp_dome(jpos, 6.2)
 	var is_arbat_j := is_instance_valid(grid) and str(grid.map_id) == "arbat"
 	if is_instance_valid(tactics):
-		tactics.add_popup(jpos + Vector3.UP * 1.4, ("УЗЕЛ РЭБ %d/%d · +100 КР." if is_arbat_j else "ГЛУШИЛКА %d/%d · +100 КР.") % [done_n, mission_jammers_total], Color("#88f5c8"))
+		tactics.add_popup(jpos + Vector3.UP * 1.4, ("САУНД-СЦЕНА %d/%d · +100 КР." if is_arbat_j else "ГЛУШИЛКА %d/%d · +100 КР.") % [done_n, mission_jammers_total], Color("#88f5c8"))
 	if is_instance_valid(campaign_director):
 		campaign_director.on_jammer_destroyed(done_n, mission_jammers_total)
 	if is_instance_valid(hud):
-		hud.add_feed(("Узел РЭБ уничтожен (%d/%d) · +100 кр." if is_arbat_j else "Глушилка связи уничтожена (%d/%d) · +100 кр.") % [done_n, mission_jammers_total], Color("#88f5c8"), "kill")
+		hud.add_feed(("Саунд-сцена вырублена (%d/%d) · +100 кр." if is_arbat_j else "Глушилка связи уничтожена (%d/%d) · +100 кр.") % [done_n, mission_jammers_total], Color("#88f5c8"), "kill")
 	if done_n >= mission_jammers_total:
-		panel.show_message("Все узлы РЭБ уничтожены! Эфир над Арбатом чист — победа!" if is_arbat_j else "Все глушилки уничтожены! Связь восстановлена — победа!")
+		panel.show_message("Все саунд-сцены вырублены! На Арбате идеальная тишина — победа!" if is_arbat_j else "Все глушилки уничтожены! Связь восстановлена — победа!")
 	else:
-		panel.show_message(("Узел РЭБ уничтожен (%d/%d) · +100 кр.! Следующий отмечен на радаре." if is_arbat_j else "Глушилка уничтожена (%d/%d) · +100 кр.! Следующая цель отмечена на радаре.") % [done_n, mission_jammers_total])
+		panel.show_message(("Саунд-сцена вырублена (%d/%d) · +100 кр.! Следующая отмечена на радаре." if is_arbat_j else "Глушилка уничтожена (%d/%d) · +100 кр.! Следующая цель отмечена на радаре.") % [done_n, mission_jammers_total])
 		for next_jid: int in mission_jammer_ids:
 			if economy.buildings.has(next_jid):
 				var next_p: Vector3 = Vector3(mission_jammer_pos.get(next_jid, Vector3.ZERO))
@@ -876,7 +882,7 @@ func _on_building_finished(team: int, kind: String) -> void:
 	if team == local_team and not pvp_mode and objectives_rows.has(kind) and not bool(objectives_done.get(kind, false)):
 		objectives_done[kind] = true
 		economy.deliver(0, 150, grid.cell_center(DistrictGrid.SPAWN_CELLS[0]))
-		panel.show_message("Задача выполнена: %s (+150 кр.)!" % BaseEconomy.building_title(kind, economy.faction_for(team)))
+		panel.show_message(TranslationServer.translate("Задача выполнена: %s (+150 кр.)!") % BaseEconomy.building_title(kind, economy.faction_for(team)))
 		if is_instance_valid(campaign_director):
 			if kind == "barracks":
 				campaign_director.on_barracks_built()
@@ -896,18 +902,18 @@ func _on_unit_ready(team: int, kind: String) -> void:
 		if mission_scouts_trained >= mission_scouts_target and not bool(objectives_done.get("scouts", false)):
 			objectives_done["scouts"] = true
 			economy.deliver(local_team, 100, grid.cell_center(DistrictGrid.SPAWN_CELLS[local_team]))
-			panel.show_message("Задача выполнена: %d самокатчиков готовы (+100 кр.)!" % mission_scouts_target)
+			panel.show_message(TranslationServer.translate("Задача выполнена: %d самокатчиков готовы (+100 кр.)!") % mission_scouts_target)
 			if is_instance_valid(hud):
-				hud.add_feed("Отряд самокатчиков собран (%d/%d) · +100 кр." % [mission_scouts_target, mission_scouts_target], Color("#88f5c8"), "kill")
+				hud.add_feed(TranslationServer.translate("Отряд самокатчиков собран (%d/%d) · +100 кр.") % [mission_scouts_target, mission_scouts_target], Color("#88f5c8"), "kill")
 		_refresh_objectives()
 		_check_outcome()
 	if kind in ["eva_mech", "mammoth_zhek"]:
 		if is_instance_valid(sound): sound.play("uber_deploy", -2.5)
 		var utitle: String = str(combat.DATA[kind].title)
-		panel.show_message("На поле боя вышла особая боевая единица: %s!" % utitle)
+		panel.show_message(TranslationServer.translate("На поле боя вышел убер-юнит: %s!") % utitle)
 		if is_instance_valid(hud):
-			hud.add_feed("ТЯЖЁЛАЯ ЕДИНИЦА НА ПОЛЕ: %s!" % utitle, Color("#ffd95e"), "uber")
-			hud.show_toast("К БОЮ ГОТОВ: %s!" % utitle, Color("#ffd95e"))
+			hud.add_feed(TranslationServer.translate("УБЕР-ЮНИТ НА ПОЛЕ: %s!") % utitle, Color("#ffd95e"), "uber")
+			hud.show_toast(TranslationServer.translate("УБЕР-ЮНИТ: %s готов к бою!") % utitle, Color("#ffd95e"))
 	elif is_instance_valid(sound):
 		sound.play("ready", -6.0, 1.08)
 		sound.play_unit_voice("ready", economy.faction_for(team))
@@ -978,7 +984,7 @@ func _order_minimap(point: Vector3) -> void:
 		if is_instance_valid(sound):
 			sound.play("order", -6.0)
 		_bark(false)
-		status.text = "Отряд направлен по карте · [%d, %d]" % [cell.x, cell.y]
+		status.text = TranslationServer.translate("Отряд направлен по карте · [%d, %d]") % [cell.x, cell.y]
 
 func _sync_group_badges() -> void:
 	var badges: Dictionary = {}
@@ -1000,7 +1006,7 @@ func _handle_group_key(num: int, assign: bool) -> void:
 		groups[num] = selected.duplicate()
 		_sync_group_badges()
 		if is_instance_valid(sound): sound.play("click", -6.0)
-		panel.show_message("Группа %d сохранена (%d)" % [num, selected.size()])
+		panel.show_message(TranslationServer.translate("Группа %d сохранена (%d)") % [num, selected.size()])
 		return
 	_sync_group_badges()
 	var ids: Array = groups.get(num, [])
@@ -1023,7 +1029,7 @@ func _handle_group_key(num: int, assign: bool) -> void:
 func _train(kind: String) -> void:
 	if _cmd_train(kind):
 		if is_instance_valid(sound): sound.play("click", -6.0)
-		panel.show_message("Заказ принят · %s" % combat.DATA[kind].title)
+		panel.show_message(TranslationServer.translate("Заказ принят · %s") % combat.DATA[kind].title)
 	else:
 		panel.show_message(combat.train_reason(kind, local_team))
 	refresh_panel()
@@ -1123,7 +1129,7 @@ func choose_tool(kind: String) -> void:
 	pick_id = -1
 	tool = kind
 	base.begin_preview(kind)
-	_set_status("%s · ЛКМ на карте для размещения, ПКМ — отмена" % BaseEconomy.DATA[kind].title, Color("#88f5c8"), true)
+	_set_status(TranslationServer.translate("%s · ЛКМ на карте для размещения, ПКМ — отмена") % BaseEconomy.DATA[kind].title, Color("#88f5c8"), true)
 	update_preview()
 	refresh_panel()
 
@@ -1147,7 +1153,7 @@ func _order_harvester() -> void:
 func refresh_panel() -> void:
 	if grid.is_underground:
 		var m_names := {"metro_komsomolskaya": "КОМСОМОЛЬСКАЯ", "metro_mayakovskaya": "МАЯКОВСКАЯ", "metro_d6": "МЕТРО-2 · БУНКЕР Д-6", "metro_gost74": "МЕТРО-2 · АРХИВ ГОСТ-74"}
-		$SurveyUI/Header/Area.text = "МЕТРО   /   " + str(m_names.get(map_id, "ПОДЗЕМКА"))
+		$SurveyUI/Header/Area.text = String(TranslationServer.translate("МЕТРО   /   ")) + String(TranslationServer.translate(str(m_names.get(map_id, "ПОДЗЕМКА"))))
 	elif map_id in grid.BIOME_MAPS:
 		$SurveyUI/Header/Area.text = _campaign_title if not _campaign_title.is_empty() else map_id.to_upper()
 	elif map_id == "patriki":
@@ -1165,7 +1171,7 @@ func refresh_panel() -> void:
 			quarter = "БОЛЬШАЯ БРОННАЯ"
 		elif map_pos.x < 14.5:
 			quarter = "СПИРИДОНОВКА"
-		$SurveyUI/Header/Area.text = "ПАТРИКИ   /   " + quarter
+		$SurveyUI/Header/Area.text = String(TranslationServer.translate("ПАТРИКИ   /   ")) + String(TranslationServer.translate(quarter))
 	else:
 		var map_pos := (rig.focus + Vector2.ONE*grid.HALF_WORLD)/grid.STEP
 		var quarter := "ТВЕРСКОЙ"
@@ -1181,7 +1187,7 @@ func refresh_panel() -> void:
 			quarter = "КРЕМЛЬ"
 		elif map_pos.x < 14:
 			quarter = "АРБАТ"
-		$SurveyUI/Header/Area.text = "МОСКВА   /   " + quarter
+		$SurveyUI/Header/Area.text = String(TranslationServer.translate("МОСКВА   /   ")) + String(TranslationServer.translate(quarter))
 	if is_instance_valid(day_night):
 		panel.set_clock(day_night.formatted_time(), DayNight.current_night, day_night.phase_name())
 	if is_instance_valid(sound) and is_instance_valid(weather_rain):
@@ -1440,7 +1446,7 @@ func _selection_changed() -> void:
 		if not sel_u.is_empty():
 			sound.play_unit_voice("select", int(sel_u.faction))
 	_last_voiced_id = pick_id
-	status.text = "Отряд: %d · ПКМ по земле — движение, по противнику — фокус" % selected.size() if pick_id >= 0 else "Отряд не выбран"
+	status.text = TranslationServer.translate("Отряд: %d · ПКМ по земле — движение, по противнику — фокус") % selected.size() if pick_id >= 0 else "Отряд не выбран"
 	refresh_panel()
 
 func _physics_process(delta: float) -> void:
@@ -1544,7 +1550,7 @@ func _report_contact() -> void:
 			reported_attackers[unit.id] = true
 			panel.add_ping(unit.pos, Color("#ff8a65"))
 			if commander.elapsed-last_contact_alert >= 14.0:
-				var msg := "Отряд противника наступает с восточного сектора!" if int(commander.elapsed) % 2 == 0 else "Фиксируем прорыв противника со стороны реки!"
+				var msg := "С той стороны МКАДа идут на разборки!" if int(commander.elapsed) % 2 == 0 else "Гости из-за реки без приглашения!"
 				panel.show_message(msg)
 				if is_instance_valid(sound): sound.play("alert", -7.0)
 				last_contact_alert = commander.elapsed
@@ -1621,9 +1627,9 @@ func _advance_secret_lab(delta: float) -> void:
 				troops.effects.spawn_crate_pickup(secret_lab_pos, "rank")
 				troops.effects.spawn_emp_dome(secret_lab_pos, 6.5)
 			if is_instance_valid(tactics):
-				tactics.add_popup(secret_lab_pos + Vector3.UP * 2.4, "ПОДСТАНЦИЯ «КОСМОС-66» ОТКЛЮЧЕНА!" if is_vdnh else "ЛАБОРАТОРИЯ БД-14 ЗАХВАЧЕНА!", Color("#52ff9a"))
+				tactics.add_popup(secret_lab_pos + Vector3.UP * 2.4, "ПОДСТАНЦИЯ «КОСМОС-66» ОТКЛЮЧЕНА!" if is_vdnh else "СЕКРЕТНАЯ ЛАБА ЗАХВАЧЕНА!", Color("#52ff9a"))
 			if is_instance_valid(hud):
-				hud.add_feed("Подстанция «Космос-66» обесточена! Питание глушилок снято!" if is_vdnh else "Лаборатория БД-14 захвачена! Носитель расшифрован!", Color("#52ff9a"), "uber")
+				hud.add_feed("Подстанция «Космос-66» обесточена! Майнинг-ферма погасла!" if is_vdnh else "Секретная лаборатория БД-14 захвачена! Флешка расшифрована!", Color("#52ff9a"), "uber")
 			if is_instance_valid(sound):
 				sound.play("ready", -4.0)
 			_sync_spec_op_markers()
@@ -1840,7 +1846,7 @@ func _check_outcome() -> void:
 			if not ally_alive:
 				var ally_name := "Ордена" if faction == 0 else "Синдиката"
 				if is_instance_valid(hud):
-					hud.add_feed("База союзников (%s) уничтожена! Единый фронт пал." % ally_name, Color("#ff6e5e"), "alert")
+					hud.add_feed(TranslationServer.translate("База союзников (%s) уничтожена! Единый фронт пал.") % ally_name, Color("#ff6e5e"), "alert")
 				_set_status("База союзников уничтожена — поражение!", Color("#ff6e5e"))
 				_trigger_match_end(false)
 				return
@@ -1896,13 +1902,13 @@ func _check_outcome() -> void:
 				day_night.trigger_golden_dawn()
 			_refresh_objectives()
 			if is_instance_valid(campaign_radio):
-				campaign_radio.enqueue("mosadmin", "ОШИБКА 404… КОНТУР УПРАВЛЕНИЯ УТРАЧЕН… ПРОТОКОЛ 451 АННУЛИРОВАН… АВАРИЙНОЕ ОТКЛЮЧЕНИЕ…", 4.5, "mosadmin")
+				campaign_radio.enqueue("mosadmin", "ОШИБКА 404… КОНТРОЛЬ НЕ НАЙДЕН… ПРОТОКОЛ КАПРЕМОНТА… АННУЛИРОВАН… ОЦЕНИТЕ КАЧЕСТВО ОБСЛУЖИВАНИЯ…", 4.5, "mosadmin")
 				if faction == 0:
-					campaign_radio.enqueue("max", "Колосс РКН повержен! Свинцовые тучи расходятся — над Москвой снова свободный рассвет!", 5.2, "normal")
-					campaign_radio.enqueue("igor", "Подтверждаю, парень: небо чистое, глушилки молчат. С победой, молодёжь!", 4.8, "normal")
+					campaign_radio.enqueue("max", "Роскомнадзор-тян отключена! Тучи расступаются — над Москвой снова свободный рассвет!", 5.2, "normal")
+					campaign_radio.enqueue("igor", "Подтверждаю, молодёжь: небо чистое, штрафы аннулированы. С победой!", 4.8, "normal")
 				else:
-					campaign_radio.enqueue("igor", "Выстояли… отбили столицу! Тучи расходятся — можно наконец перевести дух у костра.", 5.2, "normal")
-					campaign_radio.enqueue("max", "Слышали Коменданта? Блокировки сняты — Москва снова выходит на связь!", 4.8, "normal")
+					campaign_radio.enqueue("igor", "Ярэ-ярэ… отвоевали столицу! Тучи уходят — можно наконец выпить горячего чаю!", 5.2, "normal")
+					campaign_radio.enqueue("max", "Слышали Коменданта? Блокировки сняты — Москва снова в эфире!", 4.8, "normal")
 			_trigger_match_end(true)
 			return
 	if player and opponent:
@@ -1938,11 +1944,11 @@ func build_mission_summary(won: bool) -> Dictionary:
 		stars = 1 + (1 if sec_done else 0) + (1 if mastery_done else 0)
 	var par_min: int = floori(par_s / 60.0)
 	var par_sec: int = roundi(par_s) % 60
-	var sec_label := ("Все доп. задания выполнены (%d/%d)" % [sec_count, sec_total]) if mission_sabotage_mode else ("Доп. задача района (%d/%d)" % [sec_count, sec_total])
+	var sec_label := (TranslationServer.translate("Все доп. задания выполнены (%d/%d)") % [sec_count, sec_total]) if mission_sabotage_mode else (TranslationServer.translate("Доп. задача района (%d/%d)") % [sec_count, sec_total])
 	var criteria: Array[Dictionary] = [
 		{"label": "Основные цели миссии выполнены", "done": won},
 		{"label": sec_label, "done": won and sec_done},
-		{"label": "Уложиться в %d:%02d и потери не более %d" % [par_min, par_sec, max_l], "done": mastery_done}
+		{"label": TranslationServer.translate("Уложиться в %d:%02d и потери не более %d") % [par_min, par_sec, max_l], "done": mastery_done}
 	]
 	var next_id: String = CampaignData.next_mission_id(campaign_mission_id) if won and not campaign_mission_id.is_empty() else ""
 	return {
@@ -2053,7 +2059,7 @@ func _show_match_end_banner(won: bool) -> void:
 	var m_title := str(summary.get("title", ""))
 	if not m_code.is_empty():
 		var stars := int(summary.get("stars", 0))
-		sub.text = ("%s · %s  ·  Рейтинг: %d/3" % [m_code, m_title, stars]) if won else ("%s · %s  ·  Перегруппировка..." % [m_code, m_title])
+		sub.text = (TranslationServer.translate("%s · %s  ·  Рейтинг: %d/3") % [m_code, m_title, stars]) if won else (TranslationServer.translate("%s · %s  ·  Перегруппировка...") % [m_code, m_title])
 	else:
 		sub.text = "Сопротивление района подавлено · Формируем сводку..." if won else "Силы потеряны · Формируем сводку..."
 	sub.add_theme_font_size_override("font_size", 13)
@@ -2129,7 +2135,7 @@ func _build_boss_hud() -> void:
 	boss_title_label.position = Vector2(58, 6)
 	boss_title_label.size = Vector2(436, 18)
 	boss_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_title_label.text = "КОЛОСС РКН · ФИНАЛЬНЫЙ БОСС"
+	boss_title_label.text = "РОСКОМНАДЗОР-ТЯН · ФИНАЛЬНЫЙ БОСС"
 	boss_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_title_label.add_theme_font_size_override("font_size", 12)
 	boss_title_label.add_theme_color_override("font_color", Color("#ff8ca6"))
@@ -2207,7 +2213,7 @@ func _refresh_touch_bar() -> void:
 			touch_ability_btn.text = base_t + "!"
 			touch_ability_btn.modulate = Color("#58ffe6") if f_loc == 0 else (Color("#ff4588") if f_loc == 2 else Color("#ffbe42"))
 		else:
-			touch_ability_btn.text = "%s %dс" % [base_t, ceili(cd_val)]
+			touch_ability_btn.text = TranslationServer.translate("%s %dс") % [base_t, ceili(cd_val)]
 			touch_ability_btn.modulate = Color(0.68, 0.74, 0.78, 0.85)
 
 func _build_touch_bar() -> void:
@@ -2342,7 +2348,7 @@ func _update_touch_circle(delta: float) -> void:
 		pick_id = selected[0]
 		if is_instance_valid(sound):
 			sound.play("click", -11.0, 1.12, 0.09)
-		status.text = "Выделение областью: %d юн." % selected.size()
+		status.text = TranslationServer.translate("Выделение областью: %d юн.") % selected.size()
 	if is_instance_valid(tactics):
 		tactics.circle_selecting = true
 		tactics.circle_center = _touch_circle_center
@@ -2367,7 +2373,7 @@ func _select_same_kind_on_screen(unit_kind: String) -> void:
 	_selection_changed()
 	if not selected.is_empty():
 		var title := str(combat.DATA.get(unit_kind, {}).get("title", unit_kind))
-		status.text = "Выбраны все «%s» на экране (%d)" % [title, selected.size()]
+		status.text = TranslationServer.translate("Выбраны все «%s» на экране (%d)") % [title, selected.size()]
 
 func _find_friendly_unit_at_screen(pos: Vector2, tolerance_px: float = 38.0) -> Dictionary:
 	var best: Dictionary = {}
@@ -2451,7 +2457,7 @@ func _add_boss_objective_row() -> void:
 	lbl.position = Vector2(32.0, y)
 	lbl.size = Vector2(308.0, 18.0)
 	lbl.clip_text = true
-	lbl.text = "Осн.: Уничтожить Колосса РКН"
+	lbl.text = "Осн.: Одолеть гигантскую Роскомнадзор-тян"
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lbl.add_theme_font_size_override("font_size", 11)
 	lbl.add_theme_color_override("font_color", Color("#ffe68a"))
@@ -2496,13 +2502,13 @@ func _start_f7_boss_phase() -> void:
 		boss_hud_panel.show()
 	_add_boss_objective_row()
 	if is_instance_valid(hud):
-		hud.add_feed("ФАЗА 2: На площадь вышел Колосс РКН!", Color("#ff6884"), "uber")
-		hud.show_toast("ЦЕЛЬ УГРОЗЫ: КОЛОСС РКН!", Color("#ff6884"))
-	panel.show_message("Цитадель разрушена — на площадь вышел Колосс РКН!")
+		hud.add_feed("ФАЗА 2: Появилась гигантская Роскомнадзор-тян!", Color("#ff6884"), "uber")
+		hud.show_toast("ФИНАЛЬНЫЙ БОСС: Роскомнадзор-тян!", Color("#ff6884"))
+	panel.show_message("База уничтожена — на арену выходит гигантская Роскомнадзор-тян!")
 	if is_instance_valid(campaign_radio):
-		campaign_radio.enqueue("mosadmin", "Разрушение периметра не отменяет карантин. Активирую протокол: ПОЛНАЯ БЛОКИРОВКА. Оставайтесь на местах.", 6.8, "mosadmin")
+		campaign_radio.enqueue("mosadmin", "Снос парковок не освобождает от квитанции! Активирую протокол: ГИГА-БЛОКИРОВКА! Прошу не расходиться.", 6.8, "mosadmin")
 		var ally_spk := "igor" if faction == 0 else "max"
-		var ally_line := "Вот это махина… Бойцы, все стволы на центр площади — прикроем ребят!" if faction == 0 else "Решающий рывок! Весь огонь по центру — держим её вместе с Орденом!"
+		var ally_line := "Ярэ-ярэ… вот это махина! Мужики, все стволы на центр площади — прикроем молодёжь!" if faction == 0 else "Вот это финальный спринт! Все стволы на центр — держим её плечом к плечу с Орденом!"
 		campaign_radio.enqueue(ally_spk, ally_line, 5.8, "alarm")
 	# Redirect all autonomous allied combat units immediately onto the boss
 	var boss_cell := grid.world_to_cell(boss_pos)
@@ -2525,7 +2531,7 @@ func _trigger_f7_overdrive(bu: Dictionary) -> void:
 	if is_instance_valid(audio_arena):
 		audio_arena.set_overdrive(true)
 	if is_instance_valid(boss_title_label):
-		boss_title_label.text = "КОЛОСС РКН · ПЕРЕГРУЗКА 451"
+		boss_title_label.text = "РОСКОМНАДЗОР-ТЯН · ОВЕРДРАЙВ 451!"
 		boss_title_label.add_theme_color_override("font_color", Color("#ff52a8"))
 	rig.shake(1.1)
 	troops.effects.burst(bpos, true)
@@ -2553,12 +2559,12 @@ func _trigger_f7_overdrive(bu: Dictionary) -> void:
 	troops.sync(selected)
 	var q_name := "EMP (Q)" if faction == 0 else "Артудар (Q)"
 	if is_instance_valid(hud):
-		hud.add_feed("ПЕРЕГРУЗКА БОССА (50%%)! Союзный резерв ЕВА-015 + Мамонт-ЖЭК и %s готовы!" % q_name, Color("#ff52a8"), "uber")
-		hud.show_toast("ПЕРЕГРУЗКА 451! РЕЗЕРВ ВЫСАЖЕН!", Color("#ff52a8"))
-	panel.show_message("Босс на пределе мощности! Прибыли ЕВА-015 и Мамонт-ЖЭК, %s заряжен!" % q_name)
+		hud.add_feed(TranslationServer.translate("ОВЕРДРАЙВ БОССА (50%%)! Союзный резерв ЕВА-015 + Мамонт-ЖЭК и %s готовы!") % q_name, Color("#ff52a8"), "uber")
+		hud.show_toast("ОВЕРДРАЙВ 451! СОЮЗНЫЙ РЕЗЕРВ ПРИБЫЛ!", Color("#ff52a8"))
+	panel.show_message(TranslationServer.translate("Босс в овердрайве! Прибыли ЕВА-015 и Мамонт-ЖЭК, %s перезаряжен!") % q_name)
 	if is_instance_valid(campaign_radio):
-		campaign_radio.enqueue("mosadmin", "Критический износ корпуса. Переход на аварийное ядро. Доступ на Красную площадь закрыт.", 6.0, "mosadmin")
-		campaign_radio.enqueue("rila", "Хватит с нас её протоколов! Отправляю последний резерв — дожмите до конца, ребята!", 6.2, "normal")
+		campaign_radio.enqueue("mosadmin", "Износ корпуса критический. Включаю вечный капремонт! Дыхание на Красной площади временно приостановлено.", 6.0, "mosadmin")
+		campaign_radio.enqueue("rila", "Хватит с меня её регламентов! Сбрасываю последний резерв — жмите до конца, ребята!", 6.2, "normal")
 
 
 func _find_ally_footprint(anchor: Vector2i, sz: Vector2i) -> Vector2i:
@@ -2673,7 +2679,7 @@ func _step_f7_ally_wing(delta: float) -> void:
 							spawned += 1
 				if spawned > 0 and is_instance_valid(hud):
 					var who := "Орден" if ally_f == 1 else "Синдикат"
-					hud.add_feed("Союзник (%s) вывел ударную группу на фланг!" % who, Color("#4ef2a1"), "info")
+					hud.add_feed(TranslationServer.translate("Союзник (%s) вывел ударную группу на фланг!") % who, Color("#4ef2a1"), "info")
 	# Autonomous Allied Wing tactics (allies act actively and independently, never player-controlled)
 	f7_ally_think_cd -= delta
 	if f7_ally_think_cd > 0.0 or ally_ids.is_empty():
@@ -2748,7 +2754,7 @@ func _step_f7_ally_wing(delta: float) -> void:
 			f7_ally_push_announced = true
 			if is_instance_valid(campaign_radio):
 				var spk := "dimon" if faction == 0 else "serega"
-				var txt := "Выдвигаемся на фланг! Вы держите центр, а мы прижмём их у маяка!" if faction == 0 else "Броневики и РЭБ идут по флангу! Выходим к маяку — Орден, прикройте огнём!"
+				var txt := "Выдвигаемся на фланг! Вы берите центр, а мы прижмём их у маяка!" if faction == 0 else "Стримеры и багги на фланге! Заходим к маяку, Орден — прикрывайте!"
 				campaign_radio.enqueue(spk, txt, 5.2, "normal")
 
 func _finish_match(won: bool) -> void:
@@ -2871,7 +2877,7 @@ func _inspect(hit: Dictionary, extend: bool) -> void:
 				_last_bark_ms = now_h
 				var hphrase: String = str(HARVESTER_QUIPS[int(id + now_h / 100) % HARVESTER_QUIPS.size()])
 				tactics.add_popup(Vector3(actor.pos) + Vector3.UP * 0.5, hphrase, Color("#ffe38a"))
-			status.text = "Харвестер выбран · ПКМ по руинам — расчистка (+лом)"
+			status.text = "Харвестер выбран · ПКМ по старому дому — реновация (+лом)"
 		else:
 			status.text = "Объект противника · характеристики справа" if actor.get("team",0) == 1 else "Объект базы · состояние показано справа"
 
@@ -2930,20 +2936,20 @@ func _update_mission_timer_ui() -> void:
 		if mission_timer_mode == "defense":
 			if is_instance_valid(grid) and str(grid.map_id) == "ostankino":
 				var hrate := _ostankino_hack_rate()
-				mission_timer_label.text = ("ВЗЛОМ ЭФИРА · %02d:%02d (×%.2f)" % [mm, ss, hrate]) if hrate > 1.01 else ("ВЗЛОМ ЭФИРА · %02d:%02d" % [mm, ss])
+				mission_timer_label.text = (TranslationServer.translate("ВЗЛОМ ЭФИРА · %02d:%02d (×%.2f)") % [mm, ss, hrate]) if hrate > 1.01 else (TranslationServer.translate("ВЗЛОМ ЭФИРА · %02d:%02d") % [mm, ss])
 				mission_timer_label.add_theme_color_override("font_color", Color("#72ffa8") if hrate > 1.01 else Color("#f6eed9"))
 			elif is_instance_valid(grid) and str(grid.map_id) == "msu_hills":
 				var mrate := _ostankino_hack_rate()
-				mission_timer_label.text = ("МГУ · БЛОКАДА · %02d:%02d (×%.2f)" % [mm, ss, mrate]) if mrate > 1.01 else ("МГУ · БЛОКАДА · %02d:%02d" % [mm, ss])
+				mission_timer_label.text = (TranslationServer.translate("МГУ · 999 ТРЛН · %02d:%02d (×%.2f)") % [mm, ss, mrate]) if mrate > 1.01 else (TranslationServer.translate("МГУ · 999 ТРЛН · %02d:%02d") % [mm, ss])
 				mission_timer_label.add_theme_color_override("font_color", Color("#ffd873") if mrate > 1.01 else Color("#f6eed9"))
 			else:
-				mission_timer_label.text = "ОБОРОНА ПОЗИЦИЙ · %02d:%02d" % [mm, ss]
+				mission_timer_label.text = TranslationServer.translate("ОБОРОНА ПОЗИЦИЙ · %02d:%02d") % [mm, ss]
 		elif mission_lab_mode:
-			mission_timer_label.text = "ШТУРМ СЕКТОРА · %02d:%02d" % [mm, ss]
+			mission_timer_label.text = TranslationServer.translate("ЗАЧИСТКА ЛАБЫ · %02d:%02d") % [mm, ss]
 			if total_s <= 60:
 				mission_timer_label.add_theme_color_override("font_color", Color("#ff7966"))
 		else:
-			mission_timer_label.text = "ТАЙМЕР ОПЕРАЦИИ · %02d:%02d" % [mm, ss]
+			mission_timer_label.text = TranslationServer.translate("ДЕДЛАЙН МИССИИ · %02d:%02d") % [mm, ss]
 			if total_s <= 60:
 				mission_timer_label.add_theme_color_override("font_color", Color("#ff7966"))
 
@@ -2959,7 +2965,7 @@ func _primary_hud_text() -> String:
 				return "Осн.: Снять защиту Рубильника ГОСТ-74" if campaign_mission_id == "m6" else "Осн.: Уничтожить Прокси-ядро Д-6"
 			return "Осн.: Прорваться и уничтожить штаб"
 		"timed":
-			return "Осн.: Захватить объект или снести базу" if mission_lab_mode else "Осн.: Уничтожить базу до конца таймера"
+			return "Осн.: Захватить лабу или снести базу" if mission_lab_mode else "Осн.: Уничтожить базу до конца таймера"
 		"defense":
 			return "Осн.: Удержать позиции до конца таймера"
 		"finale":
@@ -2983,7 +2989,9 @@ func _build_objectives_panel() -> void:
 		var txt: String = str(br[1]) if br.size() >= 2 else ""
 		var is_p: bool = (br.size() >= 3 and bool(br[2])) or txt.begins_with("Осн.")
 		if not is_p and not txt.begins_with("Доп."):
-			txt = "Доп.: " + txt
+			txt = String(TranslationServer.translate("Доп.: ")) + String(TranslationServer.translate(txt))
+		else:
+			txt = String(TranslationServer.translate(txt))
 		rows.append([str(br[0]), txt, is_p])
 	var box := Panel.new()
 	box.name = "ObjectivesPanel"
@@ -3068,12 +3076,27 @@ func _draw_objective_check(ctrl: Control, key: String) -> void:
 			ctrl.draw_rect(r, Color(0.04, 0.17, 0.10, 0.88), true)
 			ctrl.draw_rect(r, Color("#4ae08a"), false, 1.3)
 
+func refresh_locale_ui() -> void:
+	if is_instance_valid(pause_menu):
+		pause_menu.set_locale_state(TranslationServer.get_locale())
+	if is_instance_valid(panel):
+		panel.sync_catalog()
+		panel._refresh_building_labels()
+	refresh_panel()
+	_refresh_objectives()
+	_update_mission_timer_ui()
+	if is_instance_valid(tactics):
+		tactics.queue_redraw()
+	if is_instance_valid(terminal_hack_modal):
+		terminal_hack_modal.queue_redraw()
+
+
 func _refresh_objectives() -> void:
 	if not is_instance_valid(objectives_label): return
 	if not _campaign_title.is_empty():
 		objectives_label.text = _campaign_title
 	else:
-		objectives_label.text = ("ВЫЖИВАНИЕ · ВОЛНА #%d" % commander.waves_sent) if survival_mode else "ЗАДАЧИ РАЙОНА"
+		objectives_label.text = (TranslationServer.translate("ВЫЖИВАНИЕ · ВОЛНА #%d") % commander.waves_sent) if survival_mode else "ЗАДАЧИ РАЙОНА"
 	for key: String in objectives_rows:
 		var row: Dictionary = objectives_rows[key]
 		var done: bool = bool(objectives_done.get(key, false))
@@ -3081,15 +3104,15 @@ func _refresh_objectives() -> void:
 		(row.check as Control).queue_redraw()
 		var lbl := row.label as Label
 		if key == "jammers" and mission_sabotage_mode:
-			var j_lbl := "Осн.: Уничтожить узлы РЭБ (%d/%d)" if (is_instance_valid(grid) and str(grid.map_id) == "arbat") else "Осн.: Уничтожить глушилки (%d/%d)"
+			var j_lbl := "Осн.: Вырубить саунд-сцены (%d/%d)" if (is_instance_valid(grid) and str(grid.map_id) == "arbat") else "Осн.: Уничтожить глушилки (%d/%d)"
 			lbl.text = j_lbl % [_jammers_destroyed(), mission_jammers_total]
 		elif key == "scouts" and mission_scouts_target > 0:
 			var spref := "Осн.: " if is_primary else "Доп.: "
-			lbl.text = "%sНанять самокатчиков (%d/%d)" % [spref, mini(mission_scouts_trained, mission_scouts_target), mission_scouts_target]
+			lbl.text = TranslationServer.translate("%sНанять самокатчиков (%d/%d)") % [spref, mini(mission_scouts_trained, mission_scouts_target), mission_scouts_target]
 		elif key == "towers_5g" and mission_sabotage_mode:
-			lbl.text = "Доп.: Захватить вышки 5G (%d/%d)" % [_towers_owned_by_local(), mission_towers_total]
+			lbl.text = TranslationServer.translate("Доп.: Захватить вышки 5G (%d/%d)") % [_towers_owned_by_local(), mission_towers_total]
 		elif key == "terminals" and mission_spec_op_mode:
-			lbl.text = "Доп.: Взломать гермотерминалы (%d/%d)" % [mini(spec_op_terminals_done, spec_op_terminals_target), spec_op_terminals_target]
+			lbl.text = TranslationServer.translate("Доп.: Взломать гермотерминалы (%d/%d)") % [mini(spec_op_terminals_done, spec_op_terminals_target), spec_op_terminals_target]
 		elif key == "d6_all_terminals" and mission_d6_core_id >= 0:
 			var t_lbl := "Доп.: Взломать все пульты ГОСТ-74 (%d/%d)" if campaign_mission_id == "m6" else "Доп.: Взломать все узлы Д-6 (%d/%d)"
 			lbl.text = t_lbl % [_towers_owned_by_local(), d6_terminals_total]
@@ -3155,10 +3178,10 @@ func _on_bridge_changed(_idx: int, broken: bool, center: Vector3) -> void:
 		if is_instance_valid(rig): rig.shake(1.1, center)
 		if is_instance_valid(sound): sound.play_burst(true)
 		tactics.add_popup(center, "МОСТ ОБРУШЕН!", Color("#ff6842"))
-		panel.show_message("Мост обрушен — инженер восстановит переправу за 9 с (базово 45 с)")
+		panel.show_message("Мост закрыли на «ремонт до вторника» · 45 с (инженер ускорит 5×)")
 	else:
 		tactics.add_popup(center, "МОСТ ОТКРЫТ", Color("#89e7c2"))
-		panel.show_message("Мост восстановлен! Движение через реку открыто.")
+		panel.show_message("Мост открыт! Пробки 9 баллов рассосались!")
 
 func _on_mine_detonated(pos: Vector3, _team: int) -> void:
 	if is_instance_valid(rig): rig.shake(0.75, pos)
@@ -3172,9 +3195,9 @@ func _on_crate_picked(_cid: int, team: int, reward_text: String, pos: Vector3) -
 		last_event_pos = pos
 		tactics.add_popup(pos, reward_text, Color("#ffd95e"))
 		var ckind := "credits"
-		if "медпакет" in reward_text:
+		if "Шаурма" in reward_text:
 			ckind = "heal"
-		elif "ранг" in reward_text or "повышение" in reward_text:
+		elif "Повышение" in reward_text:
 			ckind = "rank"
 		if is_instance_valid(troops) and is_instance_valid(troops.effects):
 			troops.effects.spawn_crate_pickup(pos, ckind)
@@ -3199,7 +3222,7 @@ func _on_ruin_cleared(ruin_idx: int, rect: Rect2i, center: Vector3, team: int) -
 		if not pvp_mode and not objectives_done.ruin:
 			objectives_done.ruin = true
 			economy.deliver(0, 120, center)
-			panel.show_message("Задача выполнена: завал расчищен (+120 кр.)!")
+			panel.show_message("Задача выполнена: Реновация квартала (+120 кр.)!")
 			if is_instance_valid(campaign_director):
 				campaign_director.on_ruin_cleared()
 	refresh_panel()
@@ -3254,7 +3277,7 @@ func _open_terminal_hack(idx: int) -> void:
 				door_title = str(d.get("name", ""))
 				break
 	if door_title.is_empty():
-		door_title = "Шлюз «Лаборатория ЕВА-015»" if idx == 2 else "Терминал #%d" % (idx + 1)
+		door_title = "Шлюз «Лаборатория ЕВА-015»" if idx == 2 else TranslationServer.translate("Терминал #%d") % (idx + 1)
 	_set_hack_open(true)
 	terminal_hack_modal.open_terminal(idx, door_title)
 
@@ -3271,7 +3294,7 @@ func _on_terminal_hack_completed(idx: int) -> void:
 				troops.effects.spawn_emp_dome(tpos, 4.5)
 				troops.effects.spawn_crate_pickup(tpos, "rank")
 			if is_instance_valid(tactics):
-				tactics.add_popup(tpos + Vector3.UP * 3.1, "ЗАМОК ВСКРЫТ! ШЛЮЗ ОТКРЫТ!", Color("#ffd95e"))
+				tactics.add_popup(tpos + Vector3.UP * 3.1, "РАЗДОЛБАНО КЛЮЧОМ! ШЛЮЗ ОТКРЫТ!", Color("#ffd95e"))
 			if is_instance_valid(rig):
 				rig.shake(0.95, tpos)
 			if is_instance_valid(sound):
@@ -3295,12 +3318,12 @@ func _begin_ability() -> void:
 		panel.show_message("Суперспособность откроется в 6-й миссии")
 		return
 	if not combat.can_use_ability(local_team):
-		panel.show_message("Способность перезаряжается (%d с)" % ceili(float(combat.ability_cd[local_team])))
+		panel.show_message(TranslationServer.translate("Способность перезаряжается (%d с)") % ceili(float(combat.ability_cd[local_team])))
 		return
 	cancel_tool()
 	command_mode = "ability"
 	var ab_col := Color("#4affdf") if economy.faction == 0 else Color("#ff9852")
-	_set_status("%s · нажмите ЛКМ по цели на карте (ПКМ/Esc — отмена)" % combat.ability_title(local_team), ab_col, true)
+	_set_status(TranslationServer.translate("%s · нажмите ЛКМ по цели на карте (ПКМ/Esc — отмена)") % combat.ability_title(local_team), ab_col, true)
 
 func _on_sell_building(bid: int) -> void:
 	if _cmd_sell(bid) > 0:
@@ -3352,9 +3375,9 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				if int(u.team) == local_team and float(u.hp) > 0.0:
 					u.hp = minf(float(u.max_hp), float(u.hp) + float(u.max_hp) * 0.35)
 			objectives_done["terminals"] = spec_op_terminals_done >= spec_op_terminals_target
-			tactics.add_popup(pos + Vector3.UP * 2.4, "ТЕРМИНАЛ %d/%d · +35%% ХП" % [spec_op_terminals_done, spec_op_terminals_target], Color("#4ef2e0"))
+			tactics.add_popup(pos + Vector3.UP * 2.4, TranslationServer.translate("ТЕРМИНАЛ %d/%d · +35%% ХП") % [spec_op_terminals_done, spec_op_terminals_target], Color("#4ef2e0"))
 			if prev_done < spec_op_terminals_done:
-				panel.show_message("Терминал %d/%d открыт" % [spec_op_terminals_done, spec_op_terminals_target])
+				panel.show_message(TranslationServer.translate("Терминал %d/%d открыт") % [spec_op_terminals_done, spec_op_terminals_target])
 			_refresh_objectives()
 		return
 	if mine and economy.player_no_base and not pvp_mode:
@@ -3412,8 +3435,8 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 		var mc_m3: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
 		for m3_off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
 			combat._spawn("apc", local_team, combat._nearest_free_cell(mc_m3 + m3_off))
-		tactics.add_popup(pos + Vector3.UP * 2.4, "ГАРАЖ БТИ %d/%d · +2 БТР!" % [unlocked_cnt, total_garages], Color("#ffb347"))
-		panel.show_message("Гараж БТИ (%d/%d) вскрыт: +2 Офисных БТР в строю!" % [unlocked_cnt, total_garages])
+		tactics.add_popup(pos + Vector3.UP * 2.4, TranslationServer.translate("ГАРАЖ БТИ %d/%d · +2 БТР!") % [unlocked_cnt, total_garages], Color("#ffb347"))
+		panel.show_message(TranslationServer.translate("Гараж БТИ (%d/%d) вскрыт: +2 Офисных БТР в строю!") % [unlocked_cnt, total_garages])
 		troops.sync(selected)
 	if mine and campaign_mission_id == "f7" and not pvp_mode and not f7_allied_beacons.has(idx):
 		f7_allied_beacons[idx] = true
@@ -3427,7 +3450,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				tactics.add_popup(pos + Vector3.UP * 2.5, "КОЛОННА ОРДЕНА ПРИБЫЛА!", Color("#ffb347"))
 				panel.show_message("Маяк 1/3 взят! Колонна Ордена (Игорь и Геннадий) вышла на подмогу!")
 				if is_instance_valid(campaign_radio):
-					campaign_radio.enqueue("igor", "Бой сдерживал нас на набережной. Отряды вышли на площадь — прикроем, ребята!", 5.5, "normal")
+					campaign_radio.enqueue("igor", "Чуть задержались в пробке на набережной. Мужики на площади — плечом к плечу, молодёжь!", 5.5, "normal")
 			else:
 				for uk_1: String in ["buggy", "neuro"]:
 					var sc_1: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_1 == "buggy" else Vector2i(-1, 0)))
@@ -3435,7 +3458,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				tactics.add_popup(pos + Vector3.UP * 2.5, "КОЛОННА СИНДИКАТА ПРИБЫЛА!", Color("#4ef2e0"))
 				panel.show_message("Маяк 1/3 взят! Колонна Синдиката (Макс и Алиса) вышла на подмогу!")
 				if is_instance_valid(campaign_radio):
-					campaign_radio.enqueue("max", "Прорвались с Моховой! Разведка Синдиката на площади — атакуем вместе, Игорь!", 5.5, "normal")
+					campaign_radio.enqueue("max", "Немного постояли на Моховой, но самокаты пролезли! Синдикат на площади — жмём вместе, Игорь!", 5.5, "normal")
 			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.0)
 		elif bcnt == 2:
 			if faction == 0:
@@ -3445,9 +3468,9 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				if local_team >= 0 and local_team < combat.ability_cd.size():
 					combat.ability_cd[local_team] = 0.0
 				tactics.add_popup(pos + Vector3.UP * 2.5, "УДАРНАЯ ГРУППА + EMP ГОТОВ!", Color("#4ef2e0"))
-				panel.show_message("Маяк 2/3 взят! Ударная группа Алисы и Серёги прибыла, ЭМИ (Q) перезаряжен!")
+				panel.show_message("Маяк 2/3 взят! Ударная группа Алисы и Серёги прибыла, EMP (Q) перезаряжен!")
 				if is_instance_valid(campaign_radio):
-					campaign_radio.enqueue("alisa", "Маяк захвачен, штурмовая группа под стеной, конденсатор заряжен. Выходим на связь!", 5.5, "normal")
+					campaign_radio.enqueue("alisa", "Глушилка почила, Серёга уже дрифтит под стеной, а зарядка полная. Люблю, когда всё по-моему!", 5.5, "normal")
 			else:
 				for uk_2: String in ["apc", "craft"]:
 					var sc_2: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_2 == "apc" else Vector2i(-1, 0)))
@@ -3457,7 +3480,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				tactics.add_popup(pos + Vector3.UP * 2.5, "БРОНЕГРУППА + АРТУДАР ГОТОВ!", Color("#ffb347"))
 				panel.show_message("Маяк 2/3 взят! Бронегруппа Геннадия и Димона прибыла, Артудар (Q) перезаряжен!")
 				if is_instance_valid(campaign_radio):
-					campaign_radio.enqueue("gennady", "Глушилка снята, броня на брусчатке, батарея артиллерии готова к залпу. Работаем!", 5.5, "normal")
+					campaign_radio.enqueue("gennady", "Глушилка снята, броня на брусчатке, а артудар заряжен по полной. Работаем, мужики!", 5.5, "normal")
 			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.08)
 		else:
 			economy.deliver(local_team, 500, pos)
@@ -3471,9 +3494,9 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				var bu3: Dictionary = combat.units[f7_boss_id]
 				bu3.hp = maxf(1.0, float(bu3.hp) - 450.0)
 			tactics.add_popup(pos + Vector3.UP * 2.6, "СВОБОДНЫЙ ЭФИР · +500 КР!", Color("#ffd84d"))
-			panel.show_message("Все 3 маяка взяты! Протокол «Свободный Эфир»: +500 кр. и просадка щитов РКН!")
+			panel.show_message("Все 3 маяка взяты! Протокол «Свободный Эфир»: +500 кр. и сбой щитов РКН!")
 			if is_instance_valid(campaign_radio):
-				campaign_radio.enqueue("lena", "Три из трёх! Костя переключил силовой контур на нас — защита цитадели просела!", 5.8, "normal")
+				campaign_radio.enqueue("lena", "Три из трёх! Костя перекинул кремлёвский ток на нас — любуйтесь, как у неё щиты посыпались!", 5.8, "normal")
 			if is_instance_valid(sound): sound.play("emp", -2.0, 0.92)
 		troops.sync(selected)
 	if mine and not pvp_mode and not objectives_done.metro:
@@ -3494,7 +3517,7 @@ func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
 	last_event_pos = center
 	panel.add_ping(center, Color("#6ef0ba"))
 	tactics.add_popup(center + Vector3.UP * 2.0, "ЛАЗЕРНЫЙ ШЛЮЗ ОТКРЫТ!" if is_laser else "ГЕРМОДВЕРЬ ОТКРЫТА!", Color("#6ef0ba"))
-	panel.show_message(("%s открыт! Проход к лаборатории свободен." % title) if is_laser else ("%s открыта! Проход по тоннелю свободен." % title))
+	panel.show_message((TranslationServer.translate("%s открыт! Проход к лаборатории свободен.") % title) if is_laser else (TranslationServer.translate("%s открыта! Проход по тоннелю свободен.") % title))
 	if is_instance_valid(rig): rig.shake(0.75, center)
 	if is_instance_valid(sound): sound.play("build", -4.0)
 	if not is_laser and is_instance_valid(campaign_director):
@@ -3516,7 +3539,7 @@ func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
 func _on_unit_promoted(unit_id: int, rank: int, pos: Vector3) -> void:
 	var u: Dictionary = combat.units.get(unit_id, {})
 	var u_fac: int = int(u.get("faction", economy.faction))
-	var titles: PackedStringArray = PackedStringArray(["", "РАЗВЕДЧИК I", "ШТУРМОВИК II", "ГВАРДИЯ III"]) if u_fac == 0 else PackedStringArray(["", "БОЕЦ I", "ВЕТЕРАН II", "ГВАРДИЯ III"])
+	var titles: PackedStringArray = PackedStringArray(["", "МИКРО-БЛОГЕР I", "ТОП-СТРИМЕР II", "ЛЕГЕНДА ТИКТОКА III"]) if u_fac == 0 else PackedStringArray(["", "МИДЛ I", "СЕНЬОР II", "ТИМЛИД С ИПОТЕКОЙ III"])
 	tactics.add_popup(pos, titles[clampi(rank, 0, 3)], Color("#ffd95e"))
 	if is_instance_valid(hud) and not u.is_empty() and int(u.team) == local_team:
 		hud.add_feed("%s — %s" % [str(combat.DATA[u.kind].title), titles[clampi(rank, 0, 3)]], Color("#ffd95e"), "rank")
@@ -3530,7 +3553,7 @@ func _on_vehicle_wrecked(pos: Vector3, _yaw: float, heavy: bool) -> void:
 		return
 	if fog != null and not fog.world_visible(pos):
 		return
-	var toss_quips := ["БРОНЯ ПРОБИТА!", "БОЕКОМПЛЕКТ СДЕТОНИРОВАЛ!", "МАШИНА УНИЧТОЖЕНА!"]
+	var toss_quips := ["БАШНЯ НА ОРБИТУ!", "КАСКО НЕ ПОКРОЕТ!", "УЛЕТЕЛ В РЕНОВАЦИЮ!"]
 	var idx := absi(int(round(pos.x + pos.z))) % toss_quips.size()
 	tactics.add_popup(pos + Vector3.UP * 1.1, toss_quips[idx], Color("#ffd95e"))
 
@@ -3576,29 +3599,29 @@ func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amoun
 				_streak_kills = 1
 			_streak_last_ms = now_ms
 			if _streak_kills == 2:
-				tactics.add_popup(pos + Vector3.UP * 1.8, "ДВОЙНАЯ ЦЕЛЬ!", Color("#ffd85e"))
+				tactics.add_popup(pos + Vector3.UP * 1.8, "ДВОЙНОЙ ФРАГ!", Color("#ffd85e"))
 			elif _streak_kills == 3:
-				tactics.add_popup(pos + Vector3.UP * 1.9, "СЕРИЯ ×3!", Color("#ff9852"))
+				tactics.add_popup(pos + Vector3.UP * 1.9, "МЯСОРУБКА ×3!", Color("#ff9852"))
 				if is_instance_valid(sound): sound.play("streak", -5.0, 1.0, 0.25)
 			elif _streak_kills >= 4:
-				tactics.add_popup(pos + Vector3.UP * 2.0, "ПРОРЫВ ФРОНТА ×%d!" % _streak_kills, Color("#ff6842"))
+				tactics.add_popup(pos + Vector3.UP * 2.0, TranslationServer.translate("ТОТАЛЬНАЯ РЕНОВАЦИЯ ×%d!") % _streak_kills, Color("#ff6842"))
 				if is_instance_valid(sound): sound.play("streak", -4.5, 1.0 + minf(0.25, float(_streak_kills - 3) * 0.06), 0.25)
 				if is_instance_valid(hud):
-					hud.add_feed("Серия уничтожений ×%d!" % _streak_kills, Color("#ffd85e"), "streak")
+					hud.add_feed(TranslationServer.translate("Серия фрагов ×%d!") % _streak_kills, Color("#ffd85e"), "streak")
 		if is_instance_valid(hud):
 			if target_type != "unit":
 				var kind_title := "Харвестер" if target_type == "harvester" else "Постройка"
 				if target_type == "building" and economy.buildings.has(target_id):
 					kind_title = str(BaseEconomy.DATA[economy.buildings[target_id].kind].title)
-				hud.add_feed("%s (%s) уничтожено" % [kind_title, "ваше" if team == local_team else "враг"], Color("#ff8765") if team == local_team else Color("#7ef2cc"), "kill")
+				hud.add_feed(TranslationServer.translate("%s (%s) уничтожено") % [kind_title, "ваше" if team == local_team else "враг"], Color("#ff8765") if team == local_team else Color("#7ef2cc"), "kill")
 			elif combat.units.has(target_id):
 				var ku: Dictionary = combat.units[target_id]
 				var kd: Dictionary = combat.DATA[ku.kind]
 				var k_title := str(kd.title)
 				if troops.zombie_5g_enemy_skin and team != local_team:
-					k_title = "Пиро-боец под 5G" if str(ku.kind) == "barista" else "Облучённый Ордена (5G)"
+					k_title = "Пиро-зомби Ордена (5G)" if str(ku.kind) == "barista" else "Зомби Ордена (5G)"
 				if bool(kd.get("uber", false)) or str(kd.facility) == "factory":
-					hud.add_feed("%s (%s) уничтожен" % [k_title, "ваш" if team == local_team else "враг"], Color("#ff8765") if team == local_team else Color("#7ef2cc"), "kill")
+					hud.add_feed(TranslationServer.translate("%s (%s) уничтожен") % [k_title, "ваш" if team == local_team else "враг"], Color("#ff8765") if team == local_team else Color("#7ef2cc"), "kill")
 
 func _on_combat_exploded(pos: Vector3, heavy: bool) -> void:
 	if not has_node("Scenery"):
@@ -3620,9 +3643,9 @@ func _on_combat_exploded(pos: Vector3, heavy: bool) -> void:
 		if is_instance_valid(sound):
 			sound.play("ruin_collapse", -4.5, 1.15, 0.20)
 		if fog == null or fog.world_visible(pp):
-			tactics.add_popup(pp + Vector3.UP * 1.4, "%s СНЕСЕНО!" % str(p.title), Color("#ffaa55"))
+			tactics.add_popup(pp + Vector3.UP * 1.4, TranslationServer.translate("%s СНЕСЕНО!") % str(p.title), Color("#ffaa55"))
 		if is_instance_valid(hud):
-			hud.add_feed("%s снесено взрывом!" % str(p.title), Color("#ffaa55"), "blast")
+			hud.add_feed(TranslationServer.translate("%s снесено взрывом!") % str(p.title), Color("#ffaa55"), "blast")
 
 func _on_hud_command(cmd: String) -> void:
 	match cmd:
@@ -3720,26 +3743,26 @@ func _on_ability_triggered(kind: String, pos: Vector3, team: int) -> void:
 		else:
 			if team == local_team:
 				fog.add_reveal(pos, 6, 10.0)
-				panel.show_message("ЭМИ-импульс подавил связь и технику противника!")
+				panel.show_message("EMP-дроны отключили врагу Wi-Fi и технику!")
 			else:
-				panel.show_message("Враг применил ЭМИ-импульс! Техника и турели под угрозой!")
+				panel.show_message("Враг применил EMP-дроны! Техника и турели под угрозой!")
 				if is_instance_valid(hud):
-					hud.add_feed("Враг применил ЭМИ-импульс!", Color("#ff7c68"), "alert")
+					hud.add_feed("Враг применил EMP-дроны!", Color("#ff7c68"), "alert")
 			if is_instance_valid(troops) and is_instance_valid(troops.effects):
 				troops.effects.spawn_emp_dome(pos, 11.5)
 			if is_instance_valid(rig): rig.shake(0.85, pos)
-			tactics.add_popup(pos, "ЭМИ-ПОДАВЛЕНИЕ!", Color("#4affdf"))
+			tactics.add_popup(pos, "ВАЙ-ФАЙ ЛЁГ! (EMP)", Color("#4affdf"))
 		if is_instance_valid(sound): sound.play("emp", -3.5)
 	else:
 		if team == local_team:
-			panel.show_message("Артиллерийский залп по координатам противника!")
+			panel.show_message("Артудар ЖКХ: плановое отключение вражеской базы!")
 		else:
-			panel.show_message("ТРЕВОГА: Вражеский артудар по позициям!")
+			panel.show_message("ТРЕВОГА: Вражеский артудар ЖКХ по позициям!")
 			if is_instance_valid(hud):
-				hud.add_feed("ТРЕВОГА: Вражеский артудар!", Color("#ff7c68"), "alert")
+				hud.add_feed("ТРЕВОГА: Вражеский артудар ЖКХ!", Color("#ff7c68"), "alert")
 		if is_instance_valid(troops) and is_instance_valid(troops.effects):
 			troops.effects.spawn_artillery_beacon(pos)
-		tactics.add_popup(pos, "АРТУДАР!", Color("#ff9852"))
+		tactics.add_popup(pos, "ПЛАТЁЖКА ЖКХ!", Color("#ff9852"))
 		if is_instance_valid(rig): rig.shake(0.95, pos)
 		if is_instance_valid(sound): sound.play("alert", -4.0)
 
@@ -3749,7 +3772,7 @@ func _actor_title(kind: String, actor: Dictionary) -> String:
 		return str(combat.DATA[k].title)
 	if kind == "building" and BaseEconomy.DATA.has(k):
 		if k == "jammer" and is_instance_valid(grid) and str(grid.map_id) == "arbat":
-			return "Узел РЭБ"
+			return "Саунд-сцена"
 		return BaseEconomy.building_title(k, int(actor.get("faction", 0)))
 	if kind == "harvester":
 		return "Харвестер"
@@ -3809,7 +3832,7 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 		if is_instance_valid(hud): hud.clear_sticky_toast()
 		if _cmd_ability(hit.position):
 			troops.order_marker(hit.position, true)
-			_set_status("%s применена!" % combat.ability_title(local_team), Color("#4affdf"))
+			_set_status(TranslationServer.translate("%s применена!") % combat.ability_title(local_team), Color("#4affdf"))
 			refresh_panel()
 		return
 	if selected.is_empty():
@@ -3818,7 +3841,7 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 			if _cmd_rally(pick_id, rcell):
 				troops.order_marker(grid.cell_center(rcell), false)
 				if is_instance_valid(sound): sound.play("order", -7.0)
-				_set_status("Точка сбора установлена · [%d, %d]" % [rcell.x, rcell.y], Color("#66b8ff"))
+				_set_status(TranslationServer.translate("Точка сбора установлена · [%d, %d]") % [rcell.x, rcell.y], Color("#66b8ff"))
 			else:
 				_set_status("Выберите проходимую клетку для точки сбора", Color("#ff8765"))
 			return
@@ -3828,7 +3851,7 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 				if _cmd_h_demo(pick_id, ruin_idx):
 					troops.order_marker(grid.ruin_center(ruin_idx), true)
 					if is_instance_valid(sound): sound.play("order", -6.0)
-					_set_status("Разбор завала начат — освобождаем участок под застройку", Color("#ffd95e"))
+					_set_status("Реновация пошла! Жильцов расселим в Новую Москву", Color("#ffd95e"))
 				else:
 					_set_status("К этой постройке нет проезда для харвестера", Color("#ff8765"))
 				return
@@ -3872,9 +3895,9 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 			if is_instance_valid(sound): sound.play("attack_order" if enemy else "order", -5.0 if enemy else -6.0)
 			_bark(enemy)
 			if enemy:
-				_set_status("Атака цели: %s" % _actor_title(target_kind, actor), Color("#ff795e"))
+				_set_status(TranslationServer.translate("Атака цели: %s") % _actor_title(target_kind, actor), Color("#ff795e"))
 			else:
-				_set_status("Инженер направлен на ремонт и захват", Color("#6ef0ba"))
+				_set_status("Сеньор-инженер пошёл фиксить баги", Color("#6ef0ba"))
 			return
 		elif enemy:
 			status.text = "Для атаки этого бойца выберите вооружённый отряд"
@@ -3919,7 +3942,7 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 		troops.order_marker(grid.cell_center(cell), is_amove)
 		if is_instance_valid(sound): sound.play("attack_order" if is_amove else "order", -7.0)
 		_bark(is_amove)
-		status.text = "Добавлена точка маршрута [%d, %d]" % [cell.x, cell.y] if queue_wp else ("Атака-движение · [%d, %d]" % [cell.x, cell.y] if is_amove else ("Отряд вышел в разведку тумана" if exploring else "Отряд движется · клетка [%d, %d]" % [cell.x,cell.y]))
+		status.text = TranslationServer.translate("Добавлена точка маршрута [%d, %d]") % [cell.x, cell.y] if queue_wp else (TranslationServer.translate("Атака-движение · [%d, %d]") % [cell.x, cell.y] if is_amove else ("Отряд ушёл ловить сеть в туман" if exploring else TranslationServer.translate("Отряд движется · клетка [%d, %d]") % [cell.x,cell.y]))
 	else:
 		_set_status("Выберите другую точку для разведки" if exploring else "До этой клетки нет прохода", Color("#ff8765"))
 
@@ -3946,7 +3969,7 @@ func _place(cell: Vector2i) -> void:
 	if is_instance_valid(sound): sound.play("slab" if kind == "slab" else "build", -6.5 if kind == "slab" else -5.0)
 	base.sync()
 	if kind in ["slab", "wall", "mine"]:
-		_set_status("%s размещена · можно продолжать установку или ПКМ для отмены" % BaseEconomy.DATA[kind].title, Color("#88f5c8"), true)
+		_set_status(TranslationServer.translate("%s размещена · можно продолжать установку или ПКМ для отмены") % BaseEconomy.DATA[kind].title, Color("#88f5c8"), true)
 	else:
 		cancel_tool()
 		for b: Dictionary in economy.buildings.values():
@@ -3954,7 +3977,7 @@ func _place(cell: Vector2i) -> void:
 				pick_id = b.id
 				pick_type = "building"
 				break
-		_set_status("Начато строительство · %s" % BaseEconomy.DATA[kind].title, Color("#88f5c8"))
+		_set_status(TranslationServer.translate("Начато строительство · %s") % BaseEconomy.DATA[kind].title, Color("#88f5c8"))
 
 func reset_route() -> void:
 	queries.clear()
@@ -3971,45 +3994,45 @@ func choose_cell(cell: Vector2i) -> void:
 		return
 	if not grid.is_inside(cell) or not grid.is_walkable(cell):
 		var names := {
-			"kremlin": "Московский Кремль · укреплённый командный периметр с вековой историей",
-			"basil": "Собор Василия Блаженного · купола уцелели среди пепла и радиопомех",
-			"gum": "ГУМ · бывшие торговые галереи, превращённые в опорный пункт",
-			"mausoleum": "Мавзолей · гранитный бастион у кремлёвской стены",
-			"vysotka": "Сталинская высотка · наблюдательный ориентир над мёртвыми кварталами",
-			"pavilion": "Павильон у Патриарших · узел связи 5G под глушением периметра",
-			"krylov": "Памятник Крылову · тихий сквер на линии соприкосновения",
-			"cafe_row": "Малая Бронная · разбитые витрины и баррикады на перекрёстке",
-			"mid_tower": "Высотка МИДа · тёмные ярусы над узким арбатским переулком",
-			"arbat_stage": "Площадь Старого Арбата · точка размещения оборудования РЭБ",
-			"city_fed": "Башня «Федерация» · мёртвые сервера и ветряной свист на высоте",
-			"city_evo": "Башня «Эволюция» · выбитое остекление у переправы через реку",
-			"city_mercury": "Башня «Меркурий» · медный фасад потемнел от копоти пожаров",
-			"city_datacenter": "Дата-центр Сити · резервные дизель-генераторы питают узел связи",
-			"zil_tower40": "Каркас «ЗИЛ-40» · замершая бетонная громада над промзоной",
-			"zil_crane": "Башенный кран ЗИЛа · застывшая стрела над старыми цехами",
-			"zil_hall": "Цех ЗИЛа · бетонные ангары, пригодные для укрытия бронетехники",
-			"mkad_ikea": "Гипермаркет у МКАДа · бывший торговый гигант стал складом трофеев",
-			"mkad_secret_lab": "Лаборатория БД-14 · закрытый бункер шифрования носителя",
-			"mkad_warehouse": "Логистический терминал МКАДа · разграбленные ряды контейнеров",
-			"vdnh_arch": "Арка Главного входа ВДНХ · пограничный кордон северного сектора",
-			"vdnh_fountain": "Фонтан ВДНХ · пересохшая чаша у центральной подстанции",
-			"vdnh_rocket": "Ракета «Восток» · стальной монумент на обесточенной площади",
-			"ostankino_tower": "Останкинская башня · главный маяк вещания на высоте 540 метров",
-			"ostankino_studio": "Телецентр Останкино · заброшенные аппаратные под контролем дронов",
-			"msu_main": "Главное здание МГУ · командный шпиль Воробьёвых гор",
-			"msu_overlook": "Смотровая Воробьёвых гор · обзор всей излучины Москвы-реки",
-			"kremlin_spasskaya": "Спасская башня · замершие куранты у главного прорыва",
-			"kremlin_basil": "Собор на Красной площади · последний рубеж перед цитаделью",
-			"ai_citadel": "Цитадель «Контур РКН» · центральное ядро изоляции столицы"
+			"kremlin": "Московский Кремль · парковка строго по пропускам с 1485 года",
+			"basil": "Собор Василия Блаженного · ловит 5G, благодать и три автобуса туристов",
+			"gum": "ГУМ · пломбир за 150 кр., лития по талонам не завезли",
+			"mausoleum": "Мавзолей · открыто до 13:00, далее перерыв на вечность",
+			"vysotka": "Сталинская высотка · студия от 90 млн кр., вид на пробки включён",
+			"pavilion": "Павильон у Патриарших · 5G-вышка в плену глушилки ТСЖ",
+			"krylov": "Памятник Крылову · басня о лебеде, самокате и ипотеке",
+			"cafe_row": "Малая Бронная · лавандовый раф по цене половины аренды",
+			"mid_tower": "Высотка МИДа · в лифтах бережно хранится 1998 год",
+			"arbat_stage": "Сцена Старого Арбата · штраф за каждый децибел после 23:00",
+			"city_fed": "Башня «Федерация» · майнинг-ферма и йога на 92-м этаже",
+			"city_evo": "Башня «Эволюция» · закручена строго по спирали выгорания",
+			"city_mercury": "Башня «Меркурий» · золотой фасад на годовых бонусах",
+			"city_datacenter": "Дата-центр Сити · кулеры гудят громче совести и ипотеки",
+			"zil_tower40": "Долгострой «ЗИЛ-40» · сдача ключей перенесена в вечность",
+			"zil_crane": "Башенный кран ЗИЛа · исправно поднимает цены на бетон",
+			"zil_hall": "Цех ЗИЛа · святилище каршерингов и синей изоленты",
+			"mkad_ikea": "Гипермаркет у МКАДа · выход строго через лабиринт штор и тефтели",
+			"mkad_secret_lab": "Секретная лаборатория БД-14 · здесь расшифровывают флешку учёного",
+			"mkad_warehouse": "Склад-терминал МКАДа · три тысячи палет и ни одной накладной",
+			"vdnh_arch": "Арка ВДНХ · вход по QR-коду с позапрошлого лета",
+			"vdnh_fountain": "Фонтан «Дружба тарифов» · бьёт прямо в сердце кошелька",
+			"vdnh_rocket": "Ракета «Восток» · прогревает двигатели на случай новых квитанций",
+			"ostankino_tower": "Останкинская башня · раздаёт Wi-Fi, ток-шоу и лёгкую тревогу",
+			"ostankino_studio": "Телецентр Останкино · прямой эфир отложен по техническим причинам",
+			"msu_main": "Главное здание МГУ · шпиль достаёт до пробок на Садовом",
+			"msu_overlook": "Смотровая Воробьёвых гор · панорамный вид на горящий дедлайн",
+			"kremlin_spasskaya": "Спасская башня · куранты отбивают время до конца спринта",
+			"kremlin_basil": "Собор на площади · туристов всё ещё больше, чем юнитов",
+			"ai_citadel": "Цитадель Роскомнадзор-тян · сердце вечного капремонта и блокировок"
 		}
 		var info_msg := "Проезд закрыт · выберите соседнюю улицу"
 		if grid.kind_at(cell) == grid.Tile.WATER:
 			if map_id == "patriki":
-				info_msg = "Патриарший пруд · глубокий водоём, ищите обход по набережной"
+				info_msg = "Патриарший пруд · лебеди на месте, самокатам вход воспрещён"
 			elif map_id == "ostankino":
-				info_msg = "Останкинский пруд · вброд не пройти, используйте мост"
+				info_msg = "Останкинский пруд · вброд не пройти, ищите мост"
 			else:
-				info_msg = "Москва-река · форсирование возможно только по мосту"
+				info_msg = "Москва-река · вброд только после корпоратива, ищите мост"
 		else:
 			for id: String in grid.landmark_plots:
 				if grid.landmark_plots[id].has_point(cell):
@@ -4024,7 +4047,7 @@ func choose_cell(cell: Vector2i) -> void:
 		trace.multimesh.instance_count = 0
 		origin_marker.position = grid.cell_center(cell) + Vector3.UP * 0.17
 		origin_marker.show()
-		status.text = "Старт [%d, %d] · теперь укажите конечную клетку" % [cell.x, cell.y]
+		status.text = TranslationServer.translate("Старт [%d, %d] · теперь укажите конечную клетку") % [cell.x, cell.y]
 		return
 	if cell == start_cell:
 		status.text = "Начало и конец совпадают · выберите другую клетку"
@@ -4041,7 +4064,7 @@ func choose_cell(cell: Vector2i) -> void:
 	end_marker.position = path[-1] + Vector3.UP * 0.17
 	end_marker.show()
 	finished = true
-	status.text = "Маршрут %.1f м  ·  %d клеток  ·  ЛКМ — начать новый" % [distance, path.size()]
+	status.text = TranslationServer.translate("Маршрут %.1f м  ·  %d клеток  ·  ЛКМ — начать новый") % [distance, path.size()]
 
 func draw_route(path: PackedVector3Array) -> float:
 	var total := 0.0
@@ -4197,7 +4220,7 @@ func _cmd_h_demo(hid: int, idx: int) -> bool:
 
 
 func _setup_pvp() -> void:
-	status.text = "PvP 1×1 · соперник: %s" % pvp_opponent_name
+	status.text = TranslationServer.translate("PvP 1×1 · соперник: %s") % pvp_opponent_name
 	if not is_instance_valid(pvp_client):
 		return
 	pvp_client.cmd_received.connect(_on_pvp_cmd)
@@ -4443,7 +4466,7 @@ func _build_pvp_chat() -> void:
 	var head := Label.new()
 	head.position = Vector2(12, 7)
 	head.size = Vector2(276, 18)
-	head.text = "PvP 1×1 · против: %s" % pvp_opponent_name
+	head.text = TranslationServer.translate("PvP 1×1 · против: %s") % pvp_opponent_name
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_theme_font_size_override("font_size", 12)
 	head.add_theme_color_override("font_color", Color("#98d5bd"))

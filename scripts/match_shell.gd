@@ -55,6 +55,7 @@ var music_muted := false
 var music_volume := 0.72
 var sfx_volume := 1.0
 var game_speed := 1.0
+var locale := "ru"
 var battle_muted := false
 var music_context := "menu"
 var _default_campaign_stream: AudioStream
@@ -93,6 +94,7 @@ func _ready() -> void:
 		campaign_briefing.start_sequence(next_id, "briefing", true))
 	menu.campaign_map_requested.connect(_open_campaign_map)
 	menu.music_toggled.connect(_toggle_music)
+	menu.locale_toggled.connect(_toggle_locale)
 	_setup_campaign_ui()
 	pvp_client = PvpClient.new()
 	pvp_client.name = "PvpClient"
@@ -112,7 +114,10 @@ func _ready() -> void:
 	music_volume = clampf(float(saved_cfg.get("music_volume", 0.72)), 0.0, 1.0)
 	sfx_volume = clampf(float(saved_cfg.get("sfx_volume", 1.0)), 0.0, 1.0)
 	game_speed = float(saved_cfg.get("game_speed", 1.0))
+	locale = "en" if str(saved_cfg.get("locale", "ru")) == "en" else "ru"
+	TranslationServer.set_locale(locale)
 	menu.set_music_muted(music_muted)
+	menu.set_locale_state(locale)
 	_setup_music()
 
 # Menu & campaign music are ordinary Godot players on every platform. The web build ships
@@ -166,12 +171,30 @@ func _toggle_music() -> void:
 	_save_settings()
 
 
+func _toggle_locale() -> void:
+	_apply_locale("en" if locale == "ru" else "ru")
+
+
+func _apply_locale(next_loc: String) -> void:
+	locale = "en" if next_loc == "en" else "ru"
+	TranslationServer.set_locale(locale)
+	_save_settings()
+	if is_instance_valid(menu):
+		menu.set_locale_state(locale)
+	if is_instance_valid(campaign_map):
+		campaign_map.refresh()
+	if is_instance_valid(game):
+		game.initial_locale = locale
+		game.refresh_locale_ui()
+
+
 func _save_settings() -> void:
 	StatsStore.save_settings({
 		"music_muted": music_muted,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
-		"game_speed": game_speed
+		"game_speed": game_speed,
+		"locale": locale
 	})
 
 func _setup_campaign_ui() -> void:
@@ -381,7 +404,7 @@ func _apply_track(player: AudioStreamPlayer, active: bool, target_db: float, smo
 		music_tween = tw
 
 func _pvp_name() -> String:
-	return "Игрок %d" % (randi() % 900 + 100)
+	return TranslationServer.translate("Игрок %d") % (randi() % 900 + 100)
 
 func start_pvp_match(info: Dictionary) -> void:
 	if loading or not in_menu:
@@ -418,7 +441,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_clear_match()
-	menu.set_loading_progress(0.45, "Загрузка геометрии и рельефа…")
+	menu.set_loading_progress(0.45, "Перекладываем плитку в центре Москвы…")
 	await get_tree().process_frame
 	game = District.instantiate() as Match
 	game.faction = faction
@@ -431,6 +454,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.initial_music_volume = music_volume
 	game.initial_sfx_volume = sfx_volume
 	game.initial_game_speed = game_speed
+	game.initial_locale = locale
 	game.music_volume_changed.connect(func(v: float):
 		music_volume = clampf(v, 0.0, 1.0)
 		_apply_music(false)
@@ -441,6 +465,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.game_speed_changed.connect(func(spd: float):
 		game_speed = spd
 		_save_settings())
+	game.locale_changed.connect(_apply_locale)
 	game.audio_mute_changed.connect(func(m: bool):
 		battle_muted = m
 		_apply_music(false))
@@ -463,14 +488,14 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.campaign_map_requested.connect(_return_to_campaign_map)
 	_battle_playlist = _build_battle_playlist(faction, "" if pvp_active else campaign_mission_id, survival_mode)
 	_battle_track_idx = 0
-	menu.set_loading_progress(0.78, "Инициализация боевой техники и аудио…")
+	menu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
 	await get_tree().process_frame
 	UnitModels.prewarm_glbs(UnitModels.GLB_PATHS.keys())
 	battlefield.add_child(game)
 	if is_instance_valid(game.sound):
 		game.sound.has_battle_music = not _battle_playlist.is_empty()
 		game.sound._apply_volumes()
-	menu.set_loading_progress(0.92, "Подготовка систем рендеринга…")
+	menu.set_loading_progress(0.92, "Прогреваем шейдеры и отключаем врагу воду…")
 	# Frame the whole map for 1 frame behind the loading screen with ALL units/buildings
 	# temporarily visible + FX shader variants active so landmarks, river, enemy GLBs,
 	# FX alpha/emission shaders, and dynamic OmniLight3D compile up front with zero in-combat hitch.
@@ -489,7 +514,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.troops.sync(game.selected)
 	game.rig.camera.size = 32.0
 	game.go_home()
-	menu.set_loading_progress(1.0, "Вход в сектор…")
+	menu.set_loading_progress(1.0, "Вход в район…")
 	await get_tree().process_frame
 	menu.hide()
 	loading = false

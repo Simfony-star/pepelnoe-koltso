@@ -26,31 +26,31 @@ const ARMIES := [
 	["rkn_rover","rkn_censor","rkn_enforcer","rkn_firewall","rkn_obelisk"]
 ]
 const BUILDING_FLAVOR := {
-	"slab": "Подготовка площадки: даёт полную прочность зданий и ускоряет технику на +18%.",
-	"yard": "Центральный узел управления застройкой и развёртыванием периметра.",
-	"generator": "Резервная электростанция · обеспечивает питание турелей и цехов.",
-	"refinery": "Приёмка и обогащение рудного лития. Открывает заказ харвестеров.",
-	"barracks": "Подготовка пехотных и разведывательных отрядов сектора.",
-	"factory": "Тяжёлый сборочный цех для бронетехники и САУ.",
-	"turret": "Стационарная огневая точка периметра. Требует питания сети.",
-	"wall": "Инженерное заграждение для перекрытия подходов к базе.",
-	"mine": "Противотанковый заряд скрытой установки на маршрутах техники."
+	"slab": "Вечная московская традиция — весной переложим!",
+	"yard": "Отсюда согласуется любая несанкционированная стройка.",
+	"generator": "Жужжит, искрит и позволяет не сидеть без роутера.",
+	"refinery": "Принимает литий без очереди, паспорта и СНИЛС.",
+	"barracks": "Обучает бойцов за секунды, но без ДМС.",
+	"factory": "Тяжёлая техника собирается строго из старых каршерингов.",
+	"turret": "Не спрашивает прописку — сразу открывает огонь.",
+	"wall": "Надёжнее, чем обещания застройщика сдать дом в срок.",
+	"mine": "Фирменная дорожная яма для нежданных гостей."
 }
 const UNIT_FLAVOR := {
-	"scout": "Сверхлёгкая разведка ближнего боя и быстрый перехват точек.",
-	"drone": "Ударный расчёт БПЛА · дальняя разведка и импульсный огонь по технике.",
-	"streamer": "Автоматчик поддержки с высокой плотностью огня по пехоте.",
-	"buggy": "Скоростная дозорная машина с автоматической турелью.",
-	"neuro": "Опытный средний танк сфокусированного энергетического луча.",
-	"carrier": "Тяжёлая гусеничная платформа дальнего наведения дронов.",
-	"eva_mech": "Штурмовой экзо-комплекс «ЕВА-015»: рельсотрон, сплеш-урон и регенерация.",
-	"survivor": "Пехотинец ближней дистанции из усиленных расчётов укрытий.",
-	"barista": "Штурмовик с термосмесью ближнего боя для зачистки укреплений.",
-	"engineer": "Полевой техник: ремонтирует союзную технику и захватывает объекты.",
-	"apc": "Лёгкий колёсный бронетранспортёр огневой поддержки.",
-	"craft": "Тяжёлый штурмовой танк прорыва с усиленной лобовой бронёй.",
-	"howitzer": "Дальнобойная самоходная гаубица для подавления укреплений.",
-	"mammoth_zhek": "Сверхтяжёлый танк Ордена: спаренные орудия, таранный бур и авторемонт."
+	"scout": "Несёт смерть по выделенке со скоростью 40 км/ч.",
+	"drone": "Принесёт посылку прямо на голову (если GPS не промажет).",
+	"streamer": "Отменяет врагов в прямом эфире за донаты.",
+	"buggy": "Взял каршеринг, поставил неон и поехал на разборки.",
+	"neuro": "Генерирует лучи смерти и галлюцинации по промпту.",
+	"carrier": "Пункт выдачи заказов на гусеницах: доставка за 15 минут.",
+	"eva_mech": "Убер-мех Синдиката: ЕВА-015 с рельсотроном, сплешем и самовосстановлением щита.",
+	"survivor": "Запасся перцовкой и гречкой с 2007 года.",
+	"barista": "Варит раф 900°C — врагу точно не понравится прожарка.",
+	"engineer": "Чинит базу синей изолентой, захватывает здания по акту.",
+	"apc": "Бронированный опенспейс с печеньками и дедлайнами.",
+	"craft": "Танк с двойной прочностью и хмелем IBU 1000.",
+	"howitzer": "Разрушительный капремонт на выезд: платёжка прилетит с неба.",
+	"mammoth_zhek": "Убер-танк Ордена: двойные стволы, мега-бур спереди и авторемонт от бригады ЖЭКа."
 }
 const JOBS := {
 	"to_ore":"Едет на месторождение",
@@ -189,7 +189,7 @@ func set_clock(clock_str: String, night_amount: float, phase_label: String) -> v
 	if is_instance_valid(time_icon):
 		time_icon.queue_redraw()
 	if is_instance_valid(time_button):
-		time_button.tooltip_text = "%s (%s) · Нажмите или [T], чтобы сменить время суток" % [phase_label, clock_str]
+		time_button.tooltip_text = TranslationServer.translate("%s (%s) · Нажмите или [T], чтобы сменить время суток") % [phase_label, clock_str]
 
 func _draw_time_icon() -> void:
 	if not is_instance_valid(time_icon): return
@@ -368,13 +368,13 @@ func make_catalog() -> void:
 		var price := text(row,"%d" % int(spec.cost),242,1,47,22,14,COPPER,"mono")
 		price.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var b_flavor := str(BUILDING_FLAVOR.get(kind, ""))
-		row.tooltip_text = "%s · %d кр. · %d с%s" % [Economy.building_title(kind, economy.faction),int(spec.cost),ceili(spec.seconds),("" if b_flavor.is_empty() else "\n" + b_flavor)]
+		row.tooltip_text = TranslationServer.translate("%s · %d кр. · %d с%s") % [Economy.building_title(kind, economy.faction),int(spec.cost),ceili(spec.seconds),("" if b_flavor.is_empty() else "\n" + b_flavor)]
 		cards[kind] = {"button":row,"price":price,"glyph":glyph,"title":btitle}
 
 func make_order() -> void:
 	order_divider = bar(build_section,15,440,296,1,RULE)
 	order_button = control_button(build_section,12,447,301,38,func(): harvester_ordered.emit())
-	order_button.tooltip_text = "Грузовой харвестер: добывает литий и разбирает руины на лом."
+	order_button.tooltip_text = "Курьерский харвестер: возит литий и сносит старые дома под реновацию."
 	icon(order_button,"harvester",COPPER,8,7,24)
 	text(order_button,"Заказать харвестер",41,3,179,31,16,PAPER,"display")
 	order_cost = text(order_button,"",244,5,45,28,16,COPPER,"mono")
@@ -550,8 +550,8 @@ func _refresh_building_labels() -> void:
 			(card.title as Label).text = title_str
 		var flavor: String = str(BUILDING_FLAVOR.get(kind, ""))
 		if kind == "barracks":
-			flavor = "Формирование передовых курьерских расчётов и операторов БПЛА." if economy.faction == 0 else "Сборный пункт ополчения и инженерно-штурмовых групп."
-		(card.button as Button).tooltip_text = "%s · %d кр. · %d с%s" % [title_str, int(spec.cost), ceili(spec.seconds), ("" if flavor.is_empty() else "\n" + flavor)]
+			flavor = "Выдаёт терморюкзаки и ставит курьеров на смену за секунды — без ДМС." if economy.faction == 0 else "Собирает народную дружину ТСЖ по чату подъезда и по ГОСТу."
+		(card.button as Button).tooltip_text = TranslationServer.translate("%s · %d кр. · %d с%s") % [title_str, int(spec.cost), ceili(spec.seconds), ("" if flavor.is_empty() else "\n" + flavor)]
 	if queue_rows.has("barracks"):
 		(queue_rows["barracks"].title as Label).text = Economy.building_title("barracks", economy.faction)
 
@@ -575,7 +575,7 @@ func update_production() -> void:
 		var allowed := reason.is_empty()
 		var facility_name: String = Economy.building_title(str(spec.facility), economy.faction)
 		var duration := str(float(spec.seconds)).trim_suffix(".0").replace(".",",")
-		var basic := "%s · %s с" % [facility_name,duration]
+		var basic := TranslationServer.translate("%s · %s с") % [facility_name,duration]
 		var note := ""
 		if not allowed:
 			if int(available[spec.facility]) == 0: note = "нужна постройка"
@@ -594,7 +594,7 @@ func update_production() -> void:
 			"pulse": role_str = "Роль: ЭМИ по технике (+25%)"
 			"repair": role_str = "Роль: ремонт и захват зданий"
 			"blade": role_str = "Роль: быстрая разведка и ближний бой"
-		card.button.tooltip_text = "%s · %d кр.\n%s%s\n%s%s" % [spec.title,int(spec.cost),basic,("" if role_str.is_empty() else "\n" + role_str),"Готов к заказу" if allowed else reason,("" if u_flavor.is_empty() else "\n" + u_flavor)]
+		card.button.tooltip_text = TranslationServer.translate("%s · %d кр.\n%s%s\n%s%s") % [spec.title,int(spec.cost),basic,("" if role_str.is_empty() else "\n" + role_str),"Готов к заказу" if allowed else reason,("" if u_flavor.is_empty() else "\n" + u_flavor)]
 	for facility in queue_rows:
 		var row: Dictionary = queue_rows[facility]
 		if economy.player_no_base:
@@ -604,7 +604,7 @@ func update_production() -> void:
 		var batch: Array = jobs[facility]
 		var count: int = available[facility]
 		if batch.is_empty():
-			row.status.text = "Требуется постройка" if count == 0 else "Готово к заказу · свободно %d" % count
+			row.status.text = "Требуется постройка" if count == 0 else TranslationServer.translate("Готово к заказу · свободно %d") % count
 			row.fill.size.x = 0
 		else:
 			var q: Dictionary = batch[0]
@@ -613,7 +613,7 @@ func update_production() -> void:
 			var queued_total := 0
 			for job_q: Dictionary in batch:
 				queued_total += (job_q.get("items", [job_q.kind]) as Array).size()
-			var count_text := " · в очереди %d" % queued_total if queued_total > 1 else ""
+			var count_text := TranslationServer.translate(" · в очереди %d") % queued_total if queued_total > 1 else ""
 			row.status.text = "%s · %d%%%s" % [name_,roundi(progress*100),count_text]
 			row.fill.size.x = 296*progress
 
@@ -674,7 +674,7 @@ func refresh(selected_kind: String, picked_id: int, pick_type: String, preview: 
 	power.add_theme_color_override("font_color",ALERT if low else PAPER)
 	power_fill.size.x = 142.0*clampf(float(demand)/maxf(1.0,float(supply)),0.0,1.0)
 	power_fill.color = ALERT if low else MINT
-	power_status.text = "Турели выкл. · выпуск %d%%" % roundi(100*float(economy.production_rate)) if low else "Выработка / расход\nРезерв %d" % (supply-demand)
+	power_status.text = TranslationServer.translate("Турели выкл. · выпуск %d%%") % roundi(100*float(economy.production_rate)) if low else TranslationServer.translate("Выработка / расход\nРезерв %d") % (supply-demand)
 	power_status.add_theme_color_override("font_color",ALERT if low else MUTED)
 	for kind in KINDS:
 		var parts: Dictionary = cards[kind]
@@ -700,7 +700,7 @@ func refresh(selected_kind: String, picked_id: int, pick_type: String, preview: 
 			var btn: Button = item.button
 			var lbl: Label = item.label
 			btn.disabled = owned or economy.credits < int(spec.cost)
-			btn.tooltip_text = "%s (%d кр.)" % [str(spec.title), int(spec.cost)]
+			btn.tooltip_text = TranslationServer.translate("%s (%d кр.)") % [str(spec.title), int(spec.cost)]
 			var chk: Control = item.check
 			if owned:
 				chk.visible = true
@@ -727,10 +727,10 @@ func refresh(selected_kind: String, picked_id: int, pick_type: String, preview: 
 			ability_button.disabled = cd > 0.05
 			ability_button.tooltip_text = "Суперспособность фракции (Q)"
 			if cd > 0.05:
-				ability_label.text = "Q · %s (%d с)" % [title_ab, ceili(cd)]
+				ability_label.text = TranslationServer.translate("Q · %s (%d с)") % [title_ab, ceili(cd)]
 				ability_label.add_theme_color_override("font_color", MUTED)
 			else:
-				ability_label.text = "Q · %s [ГОТОВО]" % title_ab
+				ability_label.text = TranslationServer.translate("Q · %s [ГОТОВО]") % title_ab
 				ability_label.add_theme_color_override("font_color", MINT if economy.faction == 0 else (Color("#ff5ea8") if economy.faction == 2 else COPPER))
 	if visibility_model != null and pick_type in ["unit","building","harvester"] and picked_id >= 0 and not visibility_model.entity_visible(pick_type,picked_id):
 		pick_type = ""
@@ -763,13 +763,13 @@ func update_order() -> void:
 	if progress >= 1.0:
 		order_status.text = "Машина готова · ожидает свободный выезд"
 	elif progress >= 0.0:
-		order_status.text = "Сборка харвестера · %d%%" % roundi(progress*100)
+		order_status.text = TranslationServer.translate("Сборка харвестера · %d%%") % roundi(progress*100)
 	elif not refinery:
 		order_status.text = "Первый харвестер — с переработчиком"
 	elif economy.credits < price:
-		order_status.text = "Не хватает %d кр." % (price-int(economy.credits))
+		order_status.text = TranslationServer.translate("Не хватает %d кр.") % (price-int(economy.credits))
 	else:
-		order_status.text = "Переработчик готов · сборка %d с" % int(economy.HARVESTER_SECONDS)
+		order_status.text = TranslationServer.translate("Переработчик готов · сборка %d с") % int(economy.HARVESTER_SECONDS)
 	order_button.tooltip_text = order_status.text
 
 func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
@@ -785,11 +785,11 @@ func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
 		detail_kicker.text = "РАЗМЕЩЕНИЕ"
 		detail_title.text = Economy.building_title(active_kind, economy.faction)
 		var cost := int(preview.get("cost",spec.cost))
-		detail_line.text = "Стоимость %d кр. · %.1f с" % [cost,float(spec.seconds)] if active_kind == "slab" else "Стоимость %d кр. · %d с" % [cost,ceili(spec.seconds)]
+		detail_line.text = TranslationServer.translate("Стоимость %d кр. · %.1f с") % [cost,float(spec.seconds)] if active_kind == "slab" else TranslationServer.translate("Стоимость %d кр. · %d с") % [cost,ceili(spec.seconds)]
 		if active_kind == "slab":
 			detail_stats.text = "100% здоровья зданий · +18% скорости техники"
 		elif preview.has("coverage"):
-			detail_stats.text = "Плитка %d%% · здоровье %d/%d" % [roundi(100*float(preview.coverage)),int(preview.get("hp",spec.hp)),int(preview.get("max_hp",spec.hp))]
+			detail_stats.text = TranslationServer.translate("Плитка %d%% · здоровье %d/%d") % [roundi(100*float(preview.coverage)),int(preview.get("hp",spec.hp)),int(preview.get("max_hp",spec.hp))]
 		else:
 			detail_stats.text = "Без плитки здание теряет часть здоровья"
 		if preview.has("ok") and not preview.ok and not str(preview.get("reason","")).is_empty():
@@ -819,20 +819,20 @@ func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
 				repair_button.tooltip_text = "Остановить ремонт" if economy.repair_buildings.has(id) else "Починить здание за кредиты"
 			if is_instance_valid(sell_button):
 				sell_button.visible = true
-				sell_button.tooltip_text = "Продать здание (+%d кр.)" % roundi(float(economy.DATA[b.kind].cost) * 0.5)
+				sell_button.tooltip_text = TranslationServer.translate("Продать здание (+%d кр.)") % roundi(float(economy.DATA[b.kind].cost) * 0.5)
 		detail_title.text = Economy.building_title(bkind_p, int(b.get("faction", economy.faction)))
 		if is_jammer:
-			detail_stats.text = "Прочность %d / %d" % [ceili(b.hp), ceili(b.max_hp)]
-			detail_line.text = "Прокси-сервер РКН · уничтожьте для прорыва!" if is_core else ("Тяговый фидер метро 825В · захватите или уничтожьте!" if is_feeder else ("Ручной рубильник ГОСТ-74 · захватите или уничтожьте!" if is_breaker else ("Узел РЭБ Синдиката · уничтожьте!" if is_stage else "Подавляет сигнал 5G · уничтожьте!")))
+			detail_stats.text = TranslationServer.translate("Прочность %d / %d") % [ceili(b.hp), ceili(b.max_hp)]
+			detail_line.text = "Прокси-сервер РКН · уничтожьте для прорыва!" if is_core else ("Тяговый фидер метро 825В · захватите или уничтожьте!" if is_feeder else ("Ручной рубильник ГОСТ-74 · захватите или уничтожьте!" if is_breaker else ("Концертная саунд-сцена · заглушите звук!" if is_stage else "Подавляет сигнал 5G · уничтожьте!")))
 			set_detail_progress(float(b.hp)/maxf(1.0,float(b.max_hp)))
-			last_hint = "Уничтожьте Прокси-ядро Д-6, чтобы снять блокировку Кремля." if is_core else ("Уничтожьте или захватите главный фидер, чтобы обесточить узел." if is_feeder else ("Захватите инженером или уничтожьте рубильник ГОСТ-74." if is_breaker else ("Уничтожьте узел РЭБ, чтобы восстановить связь в секторе." if is_stage else "Уничтожьте глушилку связи, чтобы восстановить сигнал 5G.")))
+			last_hint = "Уничтожьте Прокси-ядро Д-6, чтобы снять блокировку Кремля." if is_core else ("Уничтожьте или захватите главный фидер, чтобы обесточить узел." if is_feeder else ("Захватите инженером или уничтожьте рубильник ГОСТ-74." if is_breaker else ("Уничтожьте концертную саунд-сцену, чтобы восстановить связь 5G." if is_stage else "Уничтожьте глушилку связи, чтобы восстановить сигнал 5G.")))
 			return
-		detail_stats.text = "Плитка %d%% · здоровье %d/%d" % [roundi(100*float(b.coverage)),ceili(b.hp),ceili(b.max_hp)]
+		detail_stats.text = TranslationServer.translate("Плитка %d%% · здоровье %d/%d") % [roundi(100*float(b.coverage)),ceili(b.hp),ceili(b.max_hp)]
 		if b.get("team", 0) == economy.local_team and b.kind in ["barracks", "factory"]:
 			last_hint = "ПКМ по карте — задать точку сбора новых отрядов."
 		if not b.ready:
 			var progress := clampf(float(b.progress),0,1)
-			detail_line.text = "Строительство · %d%%" % roundi(progress*100)
+			detail_line.text = TranslationServer.translate("Строительство · %d%%") % roundi(progress*100)
 			set_detail_progress(progress)
 		else:
 			detail_line.text = "Отключена · не хватает энергии" if b.kind == "turret" and not b.powered else "Постройка готова"
@@ -846,12 +846,12 @@ func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
 		detail_title.text = "Харвестер"
 		if h.job == "demolish":
 			var prog := clampf(float(h.get("demolish_progress", 0.0)), 0.0, 1.0)
-			detail_line.text = "Сносит постройку · %d%%" % roundi(prog * 100.0)
-			detail_stats.text = "Лом в кузове %d / %d" % [floori(h.cargo), int(h.capacity)]
+			detail_line.text = TranslationServer.translate("Сносит постройку · %d%%") % roundi(prog * 100.0)
+			detail_stats.text = TranslationServer.translate("Лом в кузове %d / %d") % [floori(h.cargo), int(h.capacity)]
 			set_detail_progress(prog)
 		else:
 			detail_line.text = JOBS.get(h.job,"Ожидание")
-			detail_stats.text = "Груз %d / %d" % [floori(h.cargo),int(h.capacity)]
+			detail_stats.text = TranslationServer.translate("Груз %d / %d") % [floori(h.cargo),int(h.capacity)]
 			set_detail_progress(float(h.cargo)/maxf(1.0,float(h.capacity)))
 		if h.get("team", 0) == economy.local_team:
 			last_hint = "ПКМ по старому дому — снести под застройку (+лом), по литию — добывать."
@@ -861,7 +861,7 @@ func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
 		var count := 0
 		for unit: Dictionary in combat.units.values():
 			if unit.team == economy.local_team: count += 1
-		detail_line.text = "Ваши бойцы и техника · %d" % count
+		detail_line.text = TranslationServer.translate("Ваши бойцы и техника · %d") % count
 		detail_stats.text = "ЛКМ или рамка — выбор отряда"
 		last_hint = "ПКМ по земле — движение, по противнику — атака."
 	else:
@@ -869,9 +869,9 @@ func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
 		var own_harvesters := 0
 		for h: Dictionary in economy.harvesters.values():
 			if h.get("team",0) == economy.local_team: own_harvesters += 1
-		detail_title.text = "Харвестеры · %d" % own_harvesters
-		detail_line.text = "Доставлено лития · %d" % int(economy.unloaded_total)
-		detail_stats.text = "Выпуск техники · %d%% скорости" % roundi(100*float(economy.production_rate))
+		detail_title.text = TranslationServer.translate("Харвестеры · %d") % own_harvesters
+		detail_line.text = TranslationServer.translate("Доставлено лития · %d") % int(economy.unloaded_total)
+		detail_stats.text = TranslationServer.translate("Выпуск техники · %d%% скорости") % roundi(100*float(economy.production_rate))
 		if own_harvesters == 0:
 			last_hint = "Без плитки здание теряет часть здоровья. ЛКМ — поставить, ПКМ — отменить."
 
@@ -882,12 +882,12 @@ func show_unit(unit: Dictionary) -> void:
 	var is_rkn_rover := rover_enemy_skin and int(unit.team) != economy.local_team
 	var is_zombie_5g := zombie_5g_enemy_skin and int(unit.team) != economy.local_team
 	if is_zombie_5g:
-		detail_kicker.text = "ПОД СИГНАЛОМ 5G" + (" · РАНГ %d" % rnk if rnk > 0 else "")
+		detail_kicker.text = String(TranslationServer.translate("ЗОМБИ 5G · «НАДЗОР-9000»")) + (String(TranslationServer.translate(" · РАНГ %d")) % rnk if rnk > 0 else "")
 		detail_kicker.add_theme_color_override("font_color", Color("#e068ff"))
 		detail_fill.color = Color("#cf4eff")
-		detail_title.text = "Пиро-боец под 5G" if str(unit.kind) == "barista" else "Облучённый Ордена (5G)"
+		detail_title.text = "Пиро-зомби Ордена (5G)" if str(unit.kind) == "barista" else "Зомби Ордена (5G)"
 	else:
-		detail_kicker.text = ("ЮНИТ РКН" if is_rkn_rover else ("ПРОТИВНИК" if unit.team != economy.local_team else "СВОЙ БОЕЦ")) + (" · РАНГ %d" % rnk if rnk > 0 else "")
+		detail_kicker.text = String(TranslationServer.translate("РОБОТ РКН-ТЯН" if is_rkn_rover else ("ПРОТИВНИК" if unit.team != economy.local_team else "СВОЙ БОЕЦ"))) + (String(TranslationServer.translate(" · РАНГ %d")) % rnk if rnk > 0 else "")
 		if unit.team != economy.local_team:
 			detail_kicker.add_theme_color_override("font_color",ALERT)
 			detail_fill.color = ALERT
@@ -900,10 +900,10 @@ func show_unit(unit: Dictionary) -> void:
 				detail_title.text = "Робот-доставщик (РКН)"
 		else:
 			detail_title.text = spec.title
-	detail_line.text = "Здоровье %d / %d" % [ceili(unit.hp),ceili(unit.max_hp)]
-	var stat_str := "Урон %d · дальность %.1f м" % [roundi(float(spec.damage)),float(spec.range)]
+	detail_line.text = TranslationServer.translate("Здоровье %d / %d") % [ceili(unit.hp),ceili(unit.max_hp)]
+	var stat_str := TranslationServer.translate("Урон %d · дальность %.1f м") % [roundi(float(spec.damage)),float(spec.range)]
 	if kills > 0:
-		stat_str += " · фраги %d" % kills
+		stat_str += TranslationServer.translate(" · фраги %d") % kills
 	detail_stats.text = stat_str
 	set_detail_progress(float(unit.hp)/maxf(1.0,float(unit.max_hp)))
 	last_hint = "Выберите свой отряд и нажмите ПКМ по противнику." if unit.team != economy.local_team else "ПКМ по земле — движение, по противнику — атака."
@@ -924,8 +924,8 @@ func show_group() -> void:
 		show_unit(squad[0])
 		return
 	detail_kicker.text = "ВЫБРАНО"
-	detail_title.text = "Отряд · %d" % squad.size()
-	detail_line.text = "Общее здоровье %d / %d" % [ceili(hp),ceili(maximum)]
+	detail_title.text = TranslationServer.translate("Отряд · %d") % squad.size()
+	detail_line.text = TranslationServer.translate("Общее здоровье %d / %d") % [ceili(hp),ceili(maximum)]
 	detail_stats.text = "ПКМ — приказ всему отряду"
 	set_detail_progress(hp/maxf(1.0,maximum))
 	last_hint = "ПКМ по земле — движение, по противнику — атака."

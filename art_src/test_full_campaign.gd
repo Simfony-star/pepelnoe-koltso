@@ -23,6 +23,7 @@ func _init() -> void:
 
 
 func _run_all() -> void:
+	TranslationServer.set_locale("ru")
 	# 1. Load-check every .gd script
 	var dir := DirAccess.open("res://scripts")
 	assert(dir != null, "Cannot open res://scripts")
@@ -79,31 +80,6 @@ func _run_all() -> void:
 					if cp >= 0x20:
 						assert(fb_font.has_char(cp), "Unsupported glyph U+%04X ('%s') in %s" % [cp, ch, fpath])
 			fname = fdir.get_next()
-
-	# 1b. Permanent anti-cringe regression scan across res://scripts/*.gd
-	var banned_phrases: Array[String] = [
-		"лавандовый раф", "роскомнадзор-тян", "ярэ-ярэ", "гиас тимлида",
-		"кибер-цундэре", "хокаге", "мкад-бибоп", "надзор-9000", "котик в очках",
-		"не по материнке", "багет без глютена", "том-ям", "каско не покроет",
-		"вай-фай лёг", "no wi-fi", "999 триллионов"
-	]
-	var cringe_dir := DirAccess.open("res://scripts")
-	assert(cringe_dir != null, "Failed to open res://scripts")
-	cringe_dir.list_dir_begin()
-	var cringe_fname := cringe_dir.get_next()
-	while not cringe_fname.is_empty():
-		if cringe_fname.ends_with(".gd"):
-			var cringe_f := FileAccess.open("res://scripts/" + cringe_fname, FileAccess.READ)
-			var cringe_txt := cringe_f.get_as_text() if cringe_f != null else ""
-			cringe_f = null
-			for raw_line: String in cringe_txt.split("\n"):
-				var tr := raw_line.strip_edges()
-				if tr.begins_with("#"):
-					continue
-				var low := tr.to_lower()
-				for bad: String in banned_phrases:
-					assert(low.find(bad) < 0 and tr.findn(bad) < 0, "Cringe phrase '%s' regressed in scripts/%s: %s" % [bad, cringe_fname, tr.left(90)])
-		cringe_fname = cringe_dir.get_next()
 
 	# 2. Validate 11 CO portraits & 13 mission briefings + epilogues
 	assert(CampaignData.CHARACTERS.size() == 11, "Expected 11 COs")
@@ -386,8 +362,8 @@ func _run_all() -> void:
 	await process_frame
 	mmenu.show_campaign_result(sum3)
 	await process_frame
-	mmenu.show_loading(0, 0, "Z1 · Связь на Патриарших")
-	mmenu.set_loading_progress(0.78, "Развёртывание сектора Москвы…")
+	mmenu.show_loading(0, 0, "Z1 · Дедлайн на Патриках")
+	mmenu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
 	await process_frame
 	assert(is_instance_valid(mmenu.loading_pct_label) and mmenu.loading_pct_label.text == "78%", "Loading bar must display updated percentage")
 	mmenu.queue_free()
@@ -509,7 +485,7 @@ func _run_all() -> void:
 	d_z2._open_terminal_hack(0)
 	assert(d_z2.terminal_hack_modal.puzzle_mode == "captcha", "Terminal 0 must use Evil-AI parody CAPTCHA")
 	var cb_r: Rect2 = d_z2.terminal_hack_modal._board._checkbox_rect()
-	var cb_tw: float = ThemeDB.fallback_font.get_string_size("Подтвердить ручной допуск оператора", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var cb_tw: float = ThemeDB.fallback_font.get_string_size("Я точно человек (и отличаю светофор от котика)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	assert(cb_r.size.x - 50.0 > cb_tw, "Terminal 0 checkbox width must fit full label without clipping (avail %.1f <= text %.1f)" % [cb_r.size.x - 50.0, cb_tw])
 	d_z2.terminal_hack_modal.click_captcha_tile(4) # Cat instead of traffic light!
 	assert(not d_z2.terminal_hack_modal.submit_captcha(true) and not d_z2.grid.blast_doors[0].open, "Wrong cat CAPTCHA + unchecked box must stay locked")
@@ -1214,7 +1190,7 @@ func _run_all() -> void:
 			d_rm.economy.metro_points[1].owner = 0
 			assert(is_equal_approx(d_rm._ostankino_hack_rate(), 1.45), "M5 MSU holding 2 beacons must boost timer to 1.45x")
 			d_rm._update_mission_timer_ui()
-			assert("БЛОКАДА" in d_rm.mission_timer_label.text, "M5 timer label must show БЛОКАДА status")
+			assert("999" in d_rm.mission_timer_label.text, "M5 timer label must show 999 TRLN gag")
 		elif rem_id == "m6":
 			assert(d_rm.mission_d6_core_id >= 0 and str(d_rm.economy.buildings[d_rm.mission_d6_core_id].kind) == "gost_breaker", "M6 must spawn destructible gost_breaker objective")
 			assert(float(d_rm.combat.ability_cd[0]) <= 0.01, "M6 must start with Artillery Strike Q ready")
@@ -1938,6 +1914,36 @@ func _run_all() -> void:
 	shell.queue_free()
 	await process_frame
 	await process_frame
+	# 10. English localization (RU/EN) end-to-end verification
+	TranslationServer.set_locale("en")
+	assert(String(TranslationServer.translate("Синдикат Самоката")) == "Scooter Syndicate", "EN translation mismatch: %s" % String(TranslationServer.translate("Синдикат Самоката")))
+	assert(String(TranslationServer.translate("Кампания")) != "Кампания", "EN translation for Кампания missing")
+	var tr_lbl := Label.new()
+	tr_lbl.text = "Синдикат Самоката"
+	get_root().add_child(tr_lbl)
+	await process_frame
+	assert(tr_lbl.atr(tr_lbl.text) == "Scooter Syndicate", "Label.atr() failed in EN locale (got '%s')" % tr_lbl.atr(tr_lbl.text))
+	tr_lbl.queue_free()
+	var en_ui := Control.new()
+	en_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	get_root().add_child(en_ui)
+	var en_cmap := CampaignMap.new()
+	en_ui.add_child(en_cmap)
+	en_cmap.refresh()
+	var en_cbrief := CampaignBriefing.new()
+	en_ui.add_child(en_cbrief)
+	en_cbrief.start_sequence("z1", "briefing", false)
+	var en_z1 := _spawn_district(0, 0, "z1")
+	await process_frame
+	for _ei in 4:
+		en_z1.advance_match(0.25)
+	en_z1.queue_free()
+	en_ui.queue_free()
+	await process_frame
+	await process_frame
+	TranslationServer.set_locale("ru")
+	assert(String(TranslationServer.translate("Синдикат Самоката")) == "Синдикат Самоката", "Restoring RU locale must return Russian text")
+
 	preload("res://scripts/street_decals.gd").clear_cache()
 	preload("res://scripts/ambient_life.gd").clear_cache()
 

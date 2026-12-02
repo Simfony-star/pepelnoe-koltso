@@ -169,7 +169,7 @@ static func _make_sign(
 	root.add_child(lbl)
 	parent.add_child(root)
 	_clear_sign_sightline(parent, root, board_w)
-	return _tag_prop(root, "ЩИТ «%s»" % txt.replace("\n", " "), 45.0, false)
+	return _tag_prop(root, TranslationServer.translate("ЩИТ «%s»") % txt.replace("\n", " "), 45.0, false)
 
 
 static func _clear_sign_sightline(parent: Node3D, root: Node3D, board_w: float) -> void:
@@ -252,8 +252,8 @@ static func _make_shawarma_kiosk(parent: Node3D, pos: Vector3, yaw: float) -> vo
 		_box(stall, Vector3(ax, 1.46, 0.72), Vector3(0.30, 0.08, 0.44), red if i % 2 == 0 else gold, Vector3(0.32, 0.0, 0.0))
 	# Glowing kiosk header sign
 	parent.add_child(stall)
-	_make_sign(stall, Vector3(0.0, 1.72, 0.58), 0.0, "ПОСТ СНАБЖЕНИЯ", Color("#7a1410"), gold, gold, 1.92, 0.54, 48, 0.0)
-	_tag_prop(stall, "ЛАРЁК СНАБЖЕНИЯ", 85.0, true)
+	_make_sign(stall, Vector3(0.0, 1.72, 0.58), 0.0, "ШАУРМА 24/7", Color("#7a1410"), gold, gold, 1.92, 0.54, 48, 0.0)
+	_tag_prop(stall, "ЛАРЁК ШАУРМЫ", 85.0, true)
 
 
 static func _make_roadwork_diorama(parent: Node3D, pos: Vector3) -> void:
@@ -273,8 +273,8 @@ static func _make_roadwork_diorama(parent: Node3D, pos: Vector3) -> void:
 	for cz: Vector3 in [Vector3(-0.82, 0.0, 0.32), Vector3(0.84, 0.0, 0.30), Vector3(-0.56, 0.0, 0.95), Vector3(0.72, 0.0, 0.92)]:
 		_make_cone(rw, cz)
 	parent.add_child(rw)
-	_make_sign(rw, Vector3(0.0, 0.0, -0.35), 0.58, "ИНЖЕНЕРНЫЙ\nПОСТ", Color("#1b262c"), Color("#ff9829"), Color("#ffe699"), 1.50, 0.56, 42, 0.72)
-	_tag_prop(rw, "ИНЖЕНЕРНЫЙ ПОСТ", 70.0, true)
+	_make_sign(rw, Vector3(0.0, 0.0, -0.35), 0.58, "РЕМОНТ\nПЛИТКИ", Color("#1b262c"), Color("#ff9829"), Color("#ffe699"), 1.50, 0.56, 42, 0.72)
+	_tag_prop(rw, "РЕМОНТ ПЛИТКИ", 70.0, true)
 
 
 static func populate(parent: Node3D, grid: Node) -> void:
@@ -290,7 +290,7 @@ static func populate(parent: Node3D, grid: Node) -> void:
 	var stop0: Dictionary = grid.TRANSIT_STOPS[0]
 	var shelter0: Vector3 = grid.cell_center(stop0.shelter)
 	var taxi0: Vector3 = grid.cell_center(stop0.taxi)
-	_make_sign(holder, shelter0 + Vector3(-0.65, 1.82, -0.15), 0.62, "СТОЯНКА\nРАЗВЕДКИ", Color("#123c73"), Color("#63c5ff"), Color("#ffffff"), 1.95, 0.64, 42, 0.0)
+	_make_sign(holder, shelter0 + Vector3(-0.65, 1.82, -0.15), 0.62, "САМОКАТЫ\nНЕ БРОСАТЬ!", Color("#123c73"), Color("#63c5ff"), Color("#ffffff"), 1.95, 0.64, 42, 0.0)
 	_make_scooter_pileup(holder, shelter0 + Vector3(-1.25, 0.0, -0.45))
 	_make_shawarma_kiosk(holder, taxi0 + Vector3(0.65, 0.0, -1.65), 0.62)
 

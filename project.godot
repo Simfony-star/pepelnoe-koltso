@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Пепельное кольцо"
-config/description="Тактическая RTS в разрушенной и обесточенной Москве. Борьба за литий, энергосети и контроль над Садовым кольцом."
+config/description="Стратегия в реальном времени. Две фракции сражаются за литий в разрушенной Москве."
 config/use_custom_user_dir=true
 config/custom_user_dir_name="pepelnoe_koltso"
 run/main_scene="res://scenes/command.tscn"
@@ -89,6 +89,11 @@ route_clear={
 "events": [Object(InputEventMouseButton,"resource_local_to_scene":false,"resource_name":"","device":32,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"button_mask":0,"position":Vector2(0, 0),"global_position":Vector2(0, 0),"factor":1.0,"button_index":2,"canceled":false,"pressed":false,"double_click":false,"script":null)
 ]
 }
+
+[internationalization]
+
+locale/fallback="ru"
+locale/translations=PackedStringArray("res://assets/i18n/en.po")
 
 [layer_names]
 

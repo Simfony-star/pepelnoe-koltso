@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Bespoke 3D Moscow Map for Mission Z1 ("Связь на Патриарших"):
+# Bespoke 3D Moscow Map for Mission Z1 ("Дедлайн на Патриках"):
 # Patriarch's Ponds (Патриаршие пруды), Malaya & Bolshaya Bronnaya, Spiridonovka,
 # 5G Telecom Pavilion + Order Jammer Van, Krylov Monument, upscale verandas,
 # chamfered granite pond embankment with swan boats, Annushka tram rails, and Planter Barricades.
@@ -608,9 +608,9 @@ static func _populate_patriki_humor(parent: Node3D, grid: Node) -> void:
 	var pav_p: Rect2i = grid.landmark_plots["pavilion"]
 	var pav: Vector3 = (grid.cell_center(pav_p.position) + grid.cell_center(pav_p.end - Vector2i.ONE)) * 0.5
 	HumorProps._make_sign(holder, pav + Vector3(0.0, 2.36, 1.66), 0.0,
-		"ВЫШКА 5G · УЗЕЛ СВЯЗИ\nПЕРИМЕТР ПОД ГЛУШЕНИЕМ", Color("#101920"), Color("#ff9829"), Color("#fff0b3"), 3.20, 0.96, 64, 0.0)
+		"ВЫШКА 5G · ГЛУШИЛКА ТСЖ\nНЕТ СЕТИ — НЕТ АРЕНДЫ", Color("#101920"), Color("#ff9829"), Color("#fff0b3"), 3.20, 0.96, 64, 0.0)
 	HumorProps._make_sign(holder, grid.cell_center(Vector2i(19, 10)) + Vector3(0.35, 0.0, 0.25), 0.55,
-		"КПП СЕКТОРА\nПРОЕЗД ЗАПРЕЩЁН", Color("#1e2126"), Color("#f5c227"), Color("#ffe894"), 1.85, 0.62, 42, 0.72)
+		"ПАРКОВКА ТОЛЬКО\nДЛЯ ГЕЛИКОВ", Color("#1e2126"), Color("#f5c227"), Color("#ffe894"), 1.85, 0.62, 42, 0.72)
 
 	HumorProps._make_scooter_pileup(holder, grid.cell_center(Vector2i(14, 10)) + Vector3(0.4, 0.0, -0.2))
 	HumorProps._make_scooter_pileup(holder, grid.cell_center(Vector2i(13, 17)) + Vector3(-0.5, 0.0, 0.2))

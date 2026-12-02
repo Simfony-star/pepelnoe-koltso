@@ -33,7 +33,7 @@ const DATA := {
 	"wall":{"title":"Баррикада","size":Vector2i(1,1),"cost":25,"seconds":2.0,"hp":280,"power":0},
 	"mine":{"title":"ПТ-мина","size":Vector2i(1,1),"cost":35,"seconds":1.5,"hp":0,"power":0},
 	"jammer":{"title":"Глушилка связи","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
-	"sound_stage":{"title":"Узел РЭБ","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
+	"sound_stage":{"title":"Концертная саунд-сцена","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
 	"metro_feeder":{"title":"Главный фидер метро","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":720,"power":0},
 	"proxy_core":{"title":"Прокси-ядро Д-6","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1850,"power":120},
 	"gost_breaker":{"title":"Рубильник ГОСТ-74","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1850,"power":120}
@@ -174,20 +174,22 @@ func setup(new_grid: Node, new_faction: int = 0, enemy_faction: int = -1, local_
 
 
 static func building_title(kind: String, side: int = 0) -> String:
+	var raw := kind
 	if side == RKN_FACTION:
 		match kind:
-			"yard": return "Цитадель РКН"
-			"generator": return "Сервер-реактор РКН"
-			"refinery": return "Коллектор-узел РКН"
-			"barracks": return "Депо Роверов РКН"
-			"factory": return "Сборочный Цех РКН"
-			"turret": return "Лазер-Цензор РКН"
-			"wall": return "Файрвол-барьер"
-	if kind == "barracks":
-		return "Хаб курьеров" if side == 0 else "Штаб дружины"
-	if DATA.has(kind):
-		return str(DATA[kind].title)
-	return kind
+			"yard": raw = "Цитадель РКН"
+			"generator": raw = "Сервер-реактор РКН"
+			"refinery": raw = "Коллектор-узел РКН"
+			"barracks": raw = "Депо Роверов РКН"
+			"factory": raw = "Сборочный Цех РКН"
+			"turret": raw = "Лазер-Цензор РКН"
+			"wall": raw = "Файрвол-барьер"
+	if raw == kind:
+		if kind == "barracks":
+			raw = "Хаб курьеров" if side == 0 else "Штаб дружины"
+		elif DATA.has(kind):
+			raw = str(DATA[kind].title)
+	return String(TranslationServer.translate(raw))
 
 func is_building_allowed(kind: String) -> bool:
 	return (not restrict_tech) or (kind in allowed_buildings)
@@ -317,7 +319,7 @@ func assess(kind: String, anchor: Vector2i, team: int = 0) -> Dictionary:
 	elif kind != "mine" and not _within_reach(rect,team):
 		info.reason = "Дальше семи клеток от готового здания"
 	elif kind == "slab" and covered == area:
-		info.reason = "На этом участке плитка уже уложена"
+		info.reason = "Здесь плитка уже лежит (переложим осенью)"
 	elif mobile_blocks(rect):
 		info.reason = "На площадке движется техника"
 	elif balances[team] < info.cost:
@@ -349,7 +351,12 @@ func place(kind: String, anchor: Vector2i, team: int = 0) -> bool:
 		pay(team,info.cost)
 		ground_cleared.emit(rect)
 		building_finished.emit(team, "slab")
-		_notify_team(team, "Плитка уложена · площадка подготовлена")
+		var tile_quips := [
+			"Плитка уложена мгновенно (весной переложим!)",
+			"Плитка уложена · программа «Моя улица»",
+			"Плитка уложена · бордюр свежий!"
+		]
+		_notify_team(team, tile_quips[slabs.size() % tile_quips.size()])
 		return true
 	if not grid.reserve_footprint(rect,_next_id):
 		_notify_team(team, "Площадка занята")
@@ -357,7 +364,7 @@ func place(kind: String, anchor: Vector2i, team: int = 0) -> bool:
 	pay(team,info.cost)
 	_make_building(kind,rect,info.coverage,false,team)
 	navigation_revision += 1
-	_notify_team(team, "Начато строительство · %s" % DATA[kind].title)
+	_notify_team(team, TranslationServer.translate("Начато строительство · %s") % String(TranslationServer.translate(str(DATA[kind].title))))
 	return true
 
 
@@ -423,7 +430,7 @@ func toggle_repair(id: int, team: int = 0) -> bool:
 		_notify_team(team, "Недостаточно средств для ремонта")
 		return false
 	repair_buildings[id] = true
-	_notify_team(team, "Ремонт запущен · %s" % building_title(str(b.kind), int(b.get("faction", faction_for(team)))))
+	_notify_team(team, TranslationServer.translate("Ремонт запущен · %s") % building_title(str(b.kind), int(b.get("faction", faction_for(team)))))
 	return true
 
 
@@ -441,7 +448,7 @@ func sell_building(id: int, team: int = 0) -> int:
 	var refund_amt := roundi(float(DATA[b.kind].cost) * 0.5)
 	remove_building(id)
 	refund(team, refund_amt)
-	_notify_team(team, "Здание продано · возвращено +%d кр." % refund_amt)
+	_notify_team(team, TranslationServer.translate("Здание продано · возвращено +%d кр.") % refund_amt)
 	return refund_amt
 
 
@@ -569,7 +576,7 @@ func order_harvester(team: int = 0) -> bool:
 		_order_homes[team] = -1
 		return false
 	harvest_orders[team] = 0.0
-	_notify_team(team, "Харвестер вызван · выходит на маршрут")
+	_notify_team(team, "Харвестер вызван · уже ищет курьерский маршрут")
 	return true
 
 
@@ -632,7 +639,7 @@ func _step(dt: float) -> void:
 			b.free_harvester_pending = b.kind == "refinery"
 			finished = true
 			building_finished.emit(b.team, b.kind)
-			_notify_team(int(b.team), "Готово · %s" % building_title(str(b.kind), int(b.faction)))
+			_notify_team(int(b.team), TranslationServer.translate("Готово · %s") % building_title(str(b.kind), int(b.faction)))
 	if finished:
 		_refresh_power()
 	for b: Dictionary in buildings.values():
@@ -696,7 +703,7 @@ func buy_upgrade(key: String, team: int = 0) -> bool:
 		return false
 	upgrades[tm][key] = true
 	upgrade_done.emit(tm, key)
-	_notify_team(tm, "Исследовано · %s" % str(spec.title))
+	_notify_team(tm, TranslationServer.translate("Исследовано · %s") % String(TranslationServer.translate(str(spec.title))))
 	return true
 
 
@@ -722,16 +729,16 @@ func advance_crates(units_dict: Dictionary, dt: float) -> void:
 				if c.kind == "credits":
 					deliver(tm, 160, cpos)
 					var credit_quips := [
-						"+160 кр. (резервный фонд)",
-						"+160 кр. (тайник снабжения)",
-						"+160 кр. (трофейный груз)"
+						"+160 кр. (кэшбэк от банка)",
+						"+160 кр. (заначка в хрущёвке)",
+						"+160 кр. (донат от чата)"
 					]
 					txt = credit_quips[cid % credit_quips.size()]
 				elif c.kind == "heal":
 					for ally: Dictionary in units_dict.values():
 						if int(ally.team) == tm and Vector3(ally.pos).distance_to(cpos) <= 10.0:
 							ally.hp = float(ally.max_hp)
-					txt = "Полевой медпакет: боеспособность восстановлена"
+					txt = "Шаурма у метро: отряд полностью здоров!"
 				else:
 					var next_r := mini(3, int(u.get("rank", 0)) + 1)
 					if next_r > int(u.get("rank", 0)):
@@ -741,10 +748,10 @@ func advance_crates(units_dict: Dictionary, dt: float) -> void:
 						u.hp = float(u.max_hp)
 					else:
 						deliver(tm, 120, cpos)
-					txt = "Боевой опыт · повышение на 1 ранг"
+					txt = "Повышение без индексации зарплаты!"
 				crates.erase(cid)
 				crate_picked.emit(cid, tm, txt, cpos)
-				_notify_team(tm, "Ящик снабжения · %s" % txt)
+				_notify_team(tm, TranslationServer.translate("Ящик снабжения · %s") % String(TranslationServer.translate(txt)))
 				break
 
 

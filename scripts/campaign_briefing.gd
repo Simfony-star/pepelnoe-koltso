@@ -200,7 +200,7 @@ func _build_ui() -> void:
 	content.add_child(top_bar)
 
 	mode_lbl = _make_label(top_bar, "БРИФИНГ ОПЕРАЦИИ", Vector2(36, 8), Vector2(360, 18), 11, Color("#5cb8ff"), "mono")
-	mission_lbl = _make_label(top_bar, "Z1 · Сектор Патриаршие", Vector2(36, 26), Vector2(640, 30), 22, PAPER, "headline")
+	mission_lbl = _make_label(top_bar, "Z1 · Дедлайн на Патриках", Vector2(36, 26), Vector2(640, 30), 22, PAPER, "headline")
 
 	dots_ctrl = Control.new()
 	dots_ctrl.position = Vector2(700, 22)

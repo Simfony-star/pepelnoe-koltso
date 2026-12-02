@@ -25,7 +25,7 @@ const DATA := {
 	"neuro":{"title":"Нейро-танк","faction":0,"facility":"factory","cost":260,"seconds":13.0,"hp":345,"range":10.2,"damage":42,"speed":3.2,"cooldown":1.70,"weapon":"beam"},
 	"carrier":{"title":"Дрононосец","faction":0,"facility":"factory","cost":450,"seconds":18.0,"hp":510,"range":11.8,"damage":44,"speed":3.1,"cooldown":1.30,"weapon":"pulse"},
 	"eva_mech":{"title":"Меха-Курьер «ЕВА-015»","faction":0,"facility":"factory","cost":850,"seconds":26.0,"hp":1150,"range":13.5,"damage":92,"speed":4.0,"cooldown":1.45,"weapon":"beam","splash":2.4,"uber":true},
-	"alisa_hero":{"title":"Алиса","faction":0,"facility":"","cost":0,"seconds":0.0,"hp":360,"range":7.6,"damage":28,"speed":6.4,"cooldown":0.52,"weapon":"beam","hero":true},
+	"alisa_hero":{"title":"Алиса «Кибер-Цундэре»","faction":0,"facility":"","cost":0,"seconds":0.0,"hp":360,"range":7.6,"damage":28,"speed":6.4,"cooldown":0.52,"weapon":"beam","hero":true},
 	"survivor":{"title":"Выживальщик с перцовкой","faction":1,"facility":"barracks","cost":60,"seconds":4.5,"hp":108,"range":3.0,"damage":12,"speed":4.7,"cooldown":0.78,"weapon":"pulse"},
 	"barista":{"title":"Бариста-огнемётчик","faction":1,"facility":"barracks","cost":90,"seconds":6.0,"hp":125,"range":4.4,"damage":10,"speed":4.2,"cooldown":0.57,"weapon":"flame"},
 	"engineer":{"title":"Сеньор-инженер","faction":1,"facility":"barracks","cost":105,"seconds":7.0,"hp":100,"range":2.5,"damage":0,"speed":4.3,"cooldown":0.44,"weapon":"repair"},
@@ -38,7 +38,7 @@ const DATA := {
 	"rkn_enforcer":{"title":"Бот-Блокировщик","faction":2,"facility":"barracks","cost":95,"seconds":6.0,"hp":150,"range":5.2,"damage":12,"speed":4.4,"cooldown":0.68,"weapon":"rifle"},
 	"rkn_firewall":{"title":"Броневик «Файрвол»","faction":2,"facility":"factory","cost":185,"seconds":9.0,"hp":265,"range":8.2,"damage":25,"speed":5.0,"cooldown":1.05,"weapon":"beam"},
 	"rkn_obelisk":{"title":"Танк «Банхаммер»","faction":2,"facility":"factory","cost":330,"seconds":15.0,"hp":470,"range":11.2,"damage":56,"speed":3.0,"cooldown":1.90,"weapon":"beam","splash":2.2},
-	"rkn_boss":{"title":"Колосс РКН","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":8500,"range":17.5,"damage":165,"speed":2.65,"cooldown":1.45,"weapon":"beam","splash":4.5,"uber":true,"boss":true}
+	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":8500,"range":17.5,"damage":165,"speed":2.65,"cooldown":1.45,"weapon":"beam","splash":4.5,"uber":true,"boss":true}
 }
 const CAPTURE_SECONDS := 4.0
 const REPAIR_PER_SECOND := 28.0
@@ -188,8 +188,8 @@ func train_reason(kind: String, team: int=0) -> String:
 			if q_len < MAX_QUEUE:
 				free = true
 	if not have:
-		return "Нужен %s" % str(economy.building_title("barracks", economy.faction_for(team))).to_lower() if d.facility == "barracks" else "Нужен готовый завод"
-	if not free: return "Очередь производства заполнена (макс. %d)" % MAX_QUEUE
+		return TranslationServer.translate("Нужен %s") % str(economy.building_title("barracks", economy.faction_for(team))).to_lower() if d.facility == "barracks" else "Нужен готовый завод"
+	if not free: return TranslationServer.translate("Очередь производства заполнена (макс. %d)") % MAX_QUEUE
 	if economy.balances[team]<d.cost: return "Недостаточно средств"
 	return ""
 
@@ -221,7 +221,7 @@ func train(kind: String, team: int=0) -> bool:
 	else:
 		var items: Array = queues[best_id].items
 		items.append(kind)
-	economy._notify_team(team, "В очереди (%d/%d) · %s" % [best_len + 1, MAX_QUEUE, str(d.title)])
+	economy._notify_team(team, TranslationServer.translate("В очереди (%d/%d) · %s") % [best_len + 1, MAX_QUEUE, String(TranslationServer.translate(str(d.title)))])
 	return true
 
 
@@ -244,7 +244,8 @@ func ability_cooldown_max(team: int = 0) -> float:
 
 func ability_title(team: int = 0) -> String:
 	var f: int = economy.faction_for(team)
-	return "ЭМИ-дроны" if f == 0 else ("Блокировка 451" if f == 2 else "Артудар")
+	var raw := "EMP-дроны" if f == 0 else ("Блокировка 451" if f == 2 else "Артудар ЖКХ")
+	return String(TranslationServer.translate(raw))
 
 
 func can_use_ability(team: int = 0) -> bool:
@@ -324,7 +325,7 @@ func _produce(dt: float) -> void:
 			if grid.is_walkable(rcell):
 				command_attack_move([int(spawned.id)], rcell, false, int(q.team))
 		unit_ready.emit(q.team,cur_kind)
-		economy._notify_team(int(q.team), "Готов · "+str(DATA[cur_kind].title))
+		economy._notify_team(int(q.team), String(TranslationServer.translate("Готов · ")) + String(TranslationServer.translate(str(DATA[cur_kind].title))))
 
 
 func _selected(ids: Array, team: int = 0) -> Array[Dictionary]:
@@ -1095,7 +1096,7 @@ func _act(u: Dictionary,t: Dictionary,dt: float) -> void:
 				t.home_id = -1
 				t.job = "wait"
 				t.retry = 0.0
-			economy._notify("Объект противника захвачен инженером")
+			economy._notify("Сеньор переписал здание на себя (без код-ревью!)")
 			_stand(u)
 	elif u.reload<=0:
 		var rnk: int = int(u.get("rank", 0))

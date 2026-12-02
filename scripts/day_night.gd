@@ -341,15 +341,16 @@ func formatted_time() -> String:
 
 
 func phase_name() -> String:
+	var raw := "Закат"
 	if underground_mode:
-		return "Подземка"
-	if hour >= 20.5 or hour < 5.0:
-		return "Ночь"
+		raw = "Подземка"
+	elif hour >= 20.5 or hour < 5.0:
+		raw = "Ночь"
 	elif hour < 8.2:
-		return "Рассвет"
+		raw = "Рассвет"
 	elif hour < 17.8:
-		return "День"
-	return "Закат"
+		raw = "День"
+	return String(TranslationServer.translate(raw))
 
 
 func _sample(h: float) -> Dictionary:

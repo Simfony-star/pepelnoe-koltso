@@ -350,7 +350,7 @@ func _spawn_defense_wave() -> void:
 	else:
 		combat.launch_wave(ids, wp, "balanced")
 	wave_history.append({"time": elapsed, "ids": ids, "bridge": _last_bridge_idx, "defense": true})
-	economy._notify("ТРЕВОГА · Массированный штурм #%d (%d ед.)!" % [waves_sent, total_launched])
+	economy._notify(TranslationServer.translate("ТРЕВОГА · Массированный штурм #%d (%d ед.)!") % [waves_sent, total_launched])
 
 
 func _spawn_survival_wave() -> void:
@@ -379,7 +379,7 @@ func _spawn_survival_wave() -> void:
 		else:
 			combat.launch_wave(ids, wp, "balanced")
 	wave_history.append({"time": elapsed, "ids": ids, "bridge": _last_bridge_idx, "survival": true})
-	economy._notify("ВЫЖИВАНИЕ · Идёт волна #%d (%d врагов)!" % [waves_sent, ids.size()])
+	economy._notify(TranslationServer.translate("ВЫЖИВАНИЕ · Идёт волна #%d (%d врагов)!") % [waves_sent, ids.size()])
 
 
 func _run_base(prof: Dictionary) -> void:

@@ -59,10 +59,10 @@ func _trigger_next_event() -> void:
 			for i in mini(2, spots.size()):
 				economy.spawn_crate_at(spots[i], drop_kinds[i % drop_kinds.size()])
 			var center: Vector3 = grid.cell_center(spots[0])
-			event_started.emit("СБРОС СНАБЖЕНИЯ НА ПЛАТФОРМЕ · 2 ящика", center, Color("#ffd95e"))
+			event_started.emit("ЗАБЫТЫЙ БАГАЖ НА ПЛАТФОРМЕ · 2 ящика снабжения!", center, Color("#ffd95e"))
 		else:
 			economy.surge_timer = 15.0
-			event_started.emit("СКАЧОК ТЯГОВОЙ ПОДСТАНЦИИ · +45% к скорости стройки (15 с)", Vector3.ZERO, Color("#4affdf"))
+			event_started.emit("СКАЧОК ТЯГОВОЙ ПОДСТАНЦИИ · +45% к скорости стройки (15 с)!", Vector3.ZERO, Color("#4affdf"))
 		return
 	elif str(grid.get("map_id")) == "patriki" or str(grid.get("map_id")) in grid.BIOME_MAPS:
 		if kind == 0:
@@ -70,13 +70,13 @@ func _trigger_next_event() -> void:
 			for i in mini(2, spots.size()):
 				economy.spawn_crate_at(spots[i], drop_kinds[i % drop_kinds.size()])
 			var center: Vector3 = grid.cell_center(spots[0])
-			var drop_msg := "СБРОС ГРУЗА НА МАЛОЙ БРОННОЙ · 2 ящика у пруда" if str(grid.get("map_id")) == "patriki" else "СБРОС СНАБЖЕНИЯ В СЕКТОРЕ · 2 ящика"
+			var drop_msg := "ДОСТАВКА НА МАЛУЮ БРОННУЮ · 2 ящика у пруда!" if str(grid.get("map_id")) == "patriki" else "СБРОС СНАБЖЕНИЯ В СЕКТОРЕ · 2 ящика!"
 			event_started.emit(drop_msg, center, Color("#ffd95e"))
 		elif kind == 1:
 			_spawn_convoy()
 		else:
 			economy.surge_timer = 15.0
-			event_started.emit("ПЕРЕГРУЗ ЭНЕРГОСЕТИ · +45% к скорости стройки и найма (15 с)", Vector3.ZERO, Color("#4affdf"))
+			event_started.emit("СКАЧОК ЭНЕРГОСЕТИ · +45% к скорости стройки и найма (15 с)!", Vector3.ZERO, Color("#4affdf"))
 		return
 	if kind == 0:
 		# Kremlin Drop: 2 supply crates at Red Square & Zaryadye
@@ -84,14 +84,14 @@ func _trigger_next_event() -> void:
 		for i in spots.size():
 			economy.spawn_crate_at(spots[i], drop_kinds[i % drop_kinds.size()])
 		var center: Vector3 = grid.cell_center(Vector2i(24, 19))
-		event_started.emit("СБРОС СНАБЖЕНИЯ У ГУМА · 2 контейнера", center, Color("#ffd95e"))
+		event_started.emit("РАСПРОДАЖА У ГУМа · 2 ящика снабжения!", center, Color("#ffd95e"))
 	elif kind == 1:
 		# Lithium Convoy driving across Moscow's north quay road!
 		_spawn_convoy()
 	else:
 		# EM Surge: 15s +45% production & construction speed!
 		economy.surge_timer = 15.0
-		event_started.emit("ПЕРЕГРУЗ РЕЗЕРВНОЙ СЕТИ · +45% к скорости стройки и найма (15 с)", Vector3.ZERO, Color("#4affdf"))
+		event_started.emit("ПЯТНИЦА 18:00 · +45% к скорости стройки и найма (15 с)!", Vector3.ZERO, Color("#4affdf"))
 
 
 func _spawn_convoy() -> void:
@@ -127,7 +127,7 @@ func _spawn_convoy() -> void:
 	convoy_node.add_child(beacon)
 	convoy_node.position = convoy_pos
 	add_child(convoy_node)
-	var title := "КОНВОЙ С ЛИТИЕМ НА БРОННОЙ · Перехватите (+300 кр.)" if is_patriki else ("ГРУЗОВИК С ЛИТИЕМ НА МКАД · Перехватите (+300 кр.)" if is_mkad else "ТРАНСПОРТ С ЛИТИЕМ НА НАБЕРЕЖНОЙ · Перехватите (+300 кр.)")
+	var title := "КУРЬЕРСКИЙ ФУРГОН ПРОРВАЛСЯ НА БРОННУЮ · Перехватите (+300 кр.)!" if is_patriki else ("ФУРА С ЛИТИЕМ ПРОРВАЛАСЬ НА МКАД · Перехватите (+300 кр.)!" if is_mkad else "ЭЛЕКТРОБУС М1 СБИЛСЯ С МАРШРУТА · Перехватите груз лития (+300 кр.)!")
 	event_started.emit(title, convoy_pos, Color("#ffd95e"))
 
 

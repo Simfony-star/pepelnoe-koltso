@@ -189,8 +189,50 @@ def save_shot_16_9(src_path: str, out_path: str, top_bias: float = 0.25) -> None
     im.save(out_path, format="JPEG", quality=92, optimize=True)
 
 
+def build_og_cover(out_path: str) -> None:
+    # 1200x630 OpenGraph / Twitter Card social preview
+    im = Image.open(KEY_ART).convert("RGB")
+    w, h = im.size  # 1376x768
+    target_ratio = 1200.0 / 630.0
+    crop_h = int(round(w / target_ratio))
+    y0 = max(0, int(round((h - crop_h) * 0.45)))
+    cropped = im.crop((0, y0, w, min(h, y0 + crop_h))).resize((1200, 630), Image.Resampling.LANCZOS)
+
+    arr = np.array(cropped, dtype=np.float32)
+    xx = np.linspace(0.0, 1.0, 1200, dtype=np.float32)[None, :]
+    yy = np.linspace(0.0, 1.0, 630, dtype=np.float32)[:, None]
+    left_mask = np.clip((0.55 - xx) / 0.55, 0.0, 1.0) ** 1.25 * 0.86
+    bot_mask = np.clip((yy - 0.58) / 0.42, 0.0, 1.0) ** 1.4 * 0.82
+    blend = np.maximum(left_mask, bot_mask)[:, :, None]
+    slate = np.array(BG_SLATE, dtype=np.float32).reshape((1, 1, 3))
+    comp = np.clip(arr * (1.0 - blend) + slate * blend, 0, 255).astype(np.uint8)
+
+    canvas = Image.fromarray(comp, mode="RGB").convert("RGBA")
+    draw = ImageDraw.Draw(canvas)
+
+    f_badge = _bahnschrift_bold(22)
+    badge = "AMVFEED  ·  3D RTS  ·  WEBGL 2.0  ·  13 МИССИЙ"
+    draw.rounded_rectangle([(48, 44), (566, 84)], radius=4, fill=(14, 22, 27, 215), outline=(243, 173, 122, 185), width=2)
+    draw.text((66, 52), badge, font=f_badge, fill=COPPER + (250,))
+
+    f_title = _font(86, bold=True)
+    f_sub = _bahnschrift_bold(32)
+    f_foot = _bahnschrift_bold(22)
+    _text_shadow(draw, (48, 340), "ПЕПЕЛЬНОЕ", f_title, PAPER)
+    _text_shadow(draw, (48, 424), "КОЛЬЦО", f_title, PAPER)
+    _draw_accent_rule(draw, 50, 526, 480, 4)
+    _text_shadow(draw, (50, 544), "БИТВА ЗА ЛИТИЙ В РУИНАХ МОСКВЫ", f_sub, MINT)
+    _text_shadow(draw, (50, 586), "ИГРАТЬ БЕСПЛАТНО В БРАУЗЕРЕ  ·  AMVFEED.COM", f_foot, COPPER)
+
+    draw.rectangle([(0, 0), (1199, 629)], outline=(42, 60, 68, 255), width=3)
+    canvas.convert("RGB").save(out_path, format="JPEG", quality=92, optimize=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--menu", default=MENU_SRC)
+    ap.add_argument("--campaign", default=CAMPAIGN_SRC)
+    ap.add_argument("--city", default=CITY_SRC)
     ap.add_argument("--patriki", default=PATRIKI_DEFAULT)
     args = ap.parse_args()
 
@@ -198,10 +240,11 @@ def main() -> None:
     build_cover(f"{OUT_DIR}/itch_cover_630x500.jpg")
     build_banner(f"{OUT_DIR}/itch_banner_960x240.jpg")
     build_background(f"{OUT_DIR}/itch_bg_1600x900.jpg")
+    build_og_cover(f"{OUT_DIR}/og_cover_1200x630.jpg")
 
-    save_shot_16_9(MENU_SRC, f"{OUT_DIR}/shot_1_menu.jpg")
-    save_shot_16_9(CAMPAIGN_SRC, f"{OUT_DIR}/shot_2_campaign.jpg")
-    save_shot_16_9(CITY_SRC, f"{OUT_DIR}/shot_3_city.jpg", top_bias=0.15)
+    save_shot_16_9(args.menu, f"{OUT_DIR}/shot_1_menu.jpg")
+    save_shot_16_9(args.campaign, f"{OUT_DIR}/shot_2_campaign.jpg")
+    save_shot_16_9(args.city, f"{OUT_DIR}/shot_3_city.jpg", top_bias=0.15)
     save_shot_16_9(args.patriki, f"{OUT_DIR}/shot_4_patriki.jpg")
     save_shot_16_9(FINALE_SRC, f"{OUT_DIR}/shot_5_finale.jpg")
 

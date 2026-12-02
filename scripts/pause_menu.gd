@@ -7,6 +7,7 @@ signal sfx_volume_changed(vol: float)
 signal restart_requested()
 signal campaign_map_requested()
 signal menu_requested()
+signal locale_changed(loc: String)
 
 const PAPER := Color("#f6eed9")
 const MUTED := Color("#b8c7c2")
@@ -25,6 +26,8 @@ var resume_btn: Button
 var restart_btn: Button
 var campaign_btn: Button
 var menu_btn: Button
+var lang_btn: Button
+var current_locale := "ru"
 var hint_lbl: Label
 var _in_campaign := false
 var _fonts := {}
@@ -58,9 +61,12 @@ func _ready() -> void:
 	card_panel.add_theme_stylebox_override("panel", style)
 	center.add_child(card_panel)
 
-	_label(card_panel, "ПЕПЕЛЬНОЕ КОЛЬЦО  /  ПАУЗА", Vector2(24, 18), 384, 20, 12, COPPER, "mono")
-	_label(card_panel, "Меню паузы", Vector2(24, 38), 384, 34, 28, PAPER, "display")
-	_label(card_panel, "Оперативная пауза · тактическая обстановка зафиксирована", Vector2(24, 70), 384, 18, 11, MUTED, "body")
+	_label(card_panel, "ПЕПЕЛЬНОЕ КОЛЬЦО  /  ПАУЗА", Vector2(24, 18), 284, 20, 12, COPPER, "mono")
+	lang_btn = _btn(card_panel, "Язык: RU", Vector2(316, 14), Vector2(92, 26), COPPER, func(): _toggle_locale(), "LangToggleBtn")
+	lang_btn.add_theme_font_size_override("font_size", 12)
+	lang_btn.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_label(card_panel, "Меню паузы", Vector2(24, 38), 284, 34, 28, PAPER, "display")
+	_label(card_panel, "Кофе-брейк · время на паузе (ипотека — нет)", Vector2(24, 70), 384, 18, 11, MUTED, "body")
 
 	_label(card_panel, "СКОРОСТЬ ИГРЫ", Vector2(24, 90), 384, 18, 12, MINT, "mono")
 	var speeds := [1.0, 1.5, 2.0]
@@ -151,6 +157,18 @@ func set_sfx_volume(v: float) -> void:
 		sfx_slider.set_value_no_signal(clamped)
 	if is_instance_valid(sfx_val_lbl):
 		sfx_val_lbl.text = "%d%%" % roundi(clamped * 100.0)
+
+
+func set_locale_state(loc: String) -> void:
+	current_locale = "en" if loc == "en" else "ru"
+	if is_instance_valid(lang_btn):
+		lang_btn.text = "Lang: EN" if current_locale == "en" else "Язык: RU"
+
+
+func _toggle_locale() -> void:
+	var next_loc := "en" if current_locale == "ru" else "ru"
+	set_locale_state(next_loc)
+	locale_changed.emit(next_loc)
 
 
 func set_campaign_mode(in_campaign: bool) -> void:

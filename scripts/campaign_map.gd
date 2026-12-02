@@ -192,7 +192,7 @@ func refresh() -> void:
 				active_total += 1
 				if CampaignStore.is_completed(str(cm.id), progress):
 					active_done += 1
-		count_lbl.text = "Пройдено: %d / %d" % [active_done, active_total]
+		count_lbl.text = TranslationServer.translate("Пройдено: %d / %d") % [active_done, active_total]
 	_rebuild_station_nodes()
 	_rebuild_dossier()
 	if is_instance_valid(map_canvas):
@@ -244,7 +244,7 @@ func _rebuild_station_nodes() -> void:
 		if is_fin and not unlocked:
 			btn.tooltip_text = "F7 · ЗАСЕКРЕЧЕНО (пройдите любую ветку до конца)"
 		elif not playable:
-			btn.tooltip_text = "%s · %s (Временно закрыто — кампания Ордена в разработке)" % [str(m.code), str(m.title)]
+			btn.tooltip_text = TranslationServer.translate("%s · %s (Временно закрыто — кампания Ордена в разработке)") % [str(m.code), str(m.title)]
 		else:
 			btn.tooltip_text = "%s · %s (%s)" % [str(m.code), str(m.title), str(m.location)]
 		btn.mouse_entered.connect(func():
@@ -439,16 +439,17 @@ func _draw_metro_map() -> void:
 
 	# Lebedev Line Number badges & full non-clipped branch titles
 	if line_filter != 1:
-		var lbl1 := "СИНДИКАТ САМОКАТА"
+		var lbl1 := String(TranslationServer.translate("СИНДИКАТ САМОКАТА"))
 		var w1 := mono.get_string_size(lbl1, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 		map_canvas.draw_string(bold, Vector2(212, 39), "1", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#091318"))
 		map_canvas.draw_string(mono, Vector2(196.0 - w1, 38) + sh_off, lbl1, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, sh_col)
 		map_canvas.draw_string(mono, Vector2(196.0 - w1, 38), lbl1, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, BLUE_LINE)
 		_draw_route_train(0, BLUE_LINE)
 	if line_filter != 0:
+		var lbl2 := String(TranslationServer.translate("ОРДЕН ИПОТЕКИ"))
 		map_canvas.draw_string(bold, Vector2(560, 39), "2", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#091318"))
-		map_canvas.draw_string(mono, Vector2(584, 38) + sh_off, "ОРДЕН ИПОТЕКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, sh_col)
-		map_canvas.draw_string(mono, Vector2(584, 38), "ОРДЕН ИПОТЕКИ", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RED_LINE)
+		map_canvas.draw_string(mono, Vector2(584, 38) + sh_off, lbl2, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, sh_col)
+		map_canvas.draw_string(mono, Vector2(584, 38), lbl2, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, RED_LINE)
 		_draw_route_train(1, RED_LINE)
 
 	# Airy borderless 2-line Lebedev station typography with subtle shadow for crisp contrast
@@ -467,8 +468,8 @@ func _draw_metro_map() -> void:
 		var col := GOLD_UI if is_fin else (BLUE_LINE if f == 0 else (RED_LINE if playable else Color("#7a5c59")))
 
 		var fin_secret := is_fin and not unlocked
-		var st_str := "Кремль · ???" if fin_secret else str(m.station)
-		var sub_str := ("ФИНАЛ · ДОСЬЕ ЗАСЕКРЕЧЕНО" if fin_secret else "ФИНАЛ · РЕШАЮЩИЙ ШТУРМ КРЕМЛЯ") if is_fin else (("%s · ЗАКРЫТО" % str(m.code)) if not playable else ("%s · %s" % [str(m.code), "МЕТРО" if bool(m.is_metro) else "ГОРОД"]))
+		var st_str := String(TranslationServer.translate("Кремль · ???" if fin_secret else str(m.station)))
+		var sub_str := (String(TranslationServer.translate("ФИНАЛ · ДОСЬЕ ЗАСЕКРЕЧЕНО" if fin_secret else "ФИНАЛ · РЕШАЮЩИЙ ШТУРМ КРЕМЛЯ"))) if is_fin else ((String(TranslationServer.translate("%s · ЗАКРЫТО")) % str(m.code)) if not playable else ("%s · %s" % [str(m.code), String(TranslationServer.translate("МЕТРО" if bool(m.is_metro) else "ГОРОД"))]))
 		var title_font := bold if (is_sel or is_hov or is_fin) else font
 		var title_sz := 15 if is_fin else 14
 		var sz_t := title_font.get_string_size(st_str, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz)
@@ -779,12 +780,14 @@ func _rebuild_dossier() -> void:
 			var is_prim: bool = (arr.size() >= 3 and bool(arr[2])) or obj_txt.begins_with("Осн.")
 			display_objs.append([obj_txt, is_prim])
 	else:
-		display_objs.append(["Осн.: " + _primary_objective_text(m), true])
+		display_objs.append([String(TranslationServer.translate("Осн.: ")) + String(TranslationServer.translate(_primary_objective_text(m))), true])
 		for arr_v: Variant in sec_objs:
 			var arr := arr_v as Array
 			var obj_txt := str(arr[1]) if arr.size() >= 2 else ""
 			if not obj_txt.begins_with("Осн.") and not obj_txt.begins_with("Доп."):
-				obj_txt = "Доп.: " + obj_txt
+				obj_txt = String(TranslationServer.translate("Доп.: ")) + String(TranslationServer.translate(obj_txt))
+			else:
+				obj_txt = String(TranslationServer.translate(obj_txt))
 			display_objs.append([obj_txt, false])
 
 	var max_rows := mini(display_objs.size(), 4)
@@ -931,11 +934,11 @@ func _primary_objective_text(m: Dictionary) -> String:
 		"commando":
 			return "Пробиться без базы и уничтожить вражеский штаб"
 		"timed":
-			return "Уничтожить базу противника за %02d:00" % int(roundf(float(m.get("timer_seconds", 480.0)) / 60.0))
+			return TranslationServer.translate("Уничтожить базу противника за %02d:00") % int(roundf(float(m.get("timer_seconds", 480.0)) / 60.0))
 		"defense":
-			return "Удержать позиции до подкрепления (%02d:00)" % int(roundf(float(m.get("timer_seconds", 360.0)) / 60.0))
+			return TranslationServer.translate("Удержать позиции до подкрепления (%02d:00)") % int(roundf(float(m.get("timer_seconds", 360.0)) / 60.0))
 		"finale":
-			return "Уничтожить цитадель РКН у Кремля"
+			return "Уничтожить цитадель Роскомнадзор-тян у Кремля"
 		_:
 			return "Развить базу и уничтожить постройки противника"
 
@@ -998,3 +1001,8 @@ func _process(delta: float) -> void:
 		var py := 0.006 * cos(anim_t * 0.23)
 		preview_mat.set_shader_parameter("zoom", z)
 		preview_mat.set_shader_parameter("pan", Vector2(px, py))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_instance_valid(map_canvas):
+		map_canvas.queue_redraw()

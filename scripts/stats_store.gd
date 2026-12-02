@@ -77,7 +77,8 @@ static func _sanitize_settings(raw: Dictionary) -> Dictionary:
 		"music_muted": false,
 		"music_volume": 0.72,
 		"sfx_volume": 1.0,
-		"game_speed": 1.0
+		"game_speed": 1.0,
+		"locale": "ru"
 	}
 	if raw.has("music_muted"):
 		base["music_muted"] = bool(raw["music_muted"])
@@ -87,6 +88,9 @@ static func _sanitize_settings(raw: Dictionary) -> Dictionary:
 		base["sfx_volume"] = clampf(float(raw["sfx_volume"]), 0.0, 1.0)
 	if raw.has("game_speed"):
 		base["game_speed"] = _normalize_speed(raw["game_speed"])
+	if raw.has("locale"):
+		var loc := str(raw["locale"]).to_lower()
+		base["locale"] = "en" if loc == "en" else "ru"
 	return base
 
 
