@@ -1,6 +1,7 @@
 extends Node3D
 
 signal match_ended(won: bool)
+signal match_ending_started(won: bool)
 signal restart_requested()
 signal menu_requested()
 signal music_volume_changed(vol: float)
@@ -2104,8 +2105,10 @@ func _trigger_match_end(won: bool) -> void:
 		objectives_done["primary_goal"] = true
 		_refresh_objectives()
 	_show_match_end_banner(won)
-	if is_instance_valid(sound):
-		sound.play("victory" if won else "defeat", -2.5 if won else -3.5, 1.0, 0.5)
+	radio_duck_changed.emit(true)
+	match_ending_started.emit(won)
+	if match_ending_started.get_connections().is_empty() and is_instance_valid(sound):
+		sound.play("victory" if won else "defeat", -1.5 if won else -2.0, 1.0, 0.5)
 	if is_instance_valid(hud):
 		hud.add_feed("ПОБЕДА! Основные задачи выполнены!" if won else "ПОРАЖЕНИЕ · Операция провалена", Color("#ffd84d") if won else Color("#ff6e5e"), "uber" if won else "alert")
 	if is_instance_valid(panel):

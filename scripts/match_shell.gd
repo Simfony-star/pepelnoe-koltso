@@ -51,6 +51,9 @@ var campaign_music_player: AudioStreamPlayer
 var campaign_music_tween: Tween
 var battle_music_player: AudioStreamPlayer
 var battle_music_tween: Tween
+var stinger_player: AudioStreamPlayer
+var _victory_stream: AudioStream
+var _defeat_stream: AudioStream
 var _battle_playlist: Array[String] = []
 var _battle_track_idx := 0
 var _audio_unlocked := false
@@ -196,6 +199,14 @@ func _setup_music() -> void:
 	battle_music_player.bus = &"Master"
 	add_child(battle_music_player)
 	battle_music_player.finished.connect(_on_battle_track_finished)
+	if ResourceLoader.exists("res://assets/audio/sfx_victory.wav"):
+		_victory_stream = load("res://assets/audio/sfx_victory.wav") as AudioStream
+	if ResourceLoader.exists("res://assets/audio/sfx_defeat.wav"):
+		_defeat_stream = load("res://assets/audio/sfx_defeat.wav") as AudioStream
+	stinger_player = AudioStreamPlayer.new()
+	stinger_player.name = "MatchStinger"
+	stinger_player.bus = &"Master"
+	add_child(stinger_player)
 	music_context = "menu"
 	_apply_music(false)
 
@@ -539,6 +550,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 		game.pvp_client = pvp_client
 		game.pvp_opponent_name = str(pvp_info.n1) if t == 0 else str(pvp_info.n0)
 	game.match_ended.connect(_on_match_ended)
+	game.match_ending_started.connect(_on_match_ending_started)
 	game.boss_phase_started.connect(_on_boss_phase_started)
 	game.restart_requested.connect(_restart)
 	game.menu_requested.connect(open_menu)
@@ -586,6 +598,8 @@ func _restart() -> void:
 		open_menu()
 		return
 	_pending_campaign_result.clear()
+	if is_instance_valid(stinger_player):
+		stinger_player.stop()
 	if is_instance_valid(campaign_briefing):
 		campaign_briefing.hide()
 	if is_instance_valid(campaign_map):
@@ -602,6 +616,8 @@ func _leave_match_to_frontend() -> void:
 	daily_spec = {}
 	campaign_mission_id = ""
 	_pending_campaign_result.clear()
+	if is_instance_valid(stinger_player):
+		stinger_player.stop()
 	pvp_client.leave_room()
 	menu.reset_pvp()
 	if is_instance_valid(campaign_map):
@@ -638,6 +654,20 @@ func _clear_match() -> void:
 	battlefield.remove_child(game)
 	game.queue_free()
 	game = null
+
+func _on_match_ending_started(won: bool) -> void:
+	_radio_duck = true
+	_apply_music(true)
+	if battle_muted or sfx_volume <= 0.01 or not is_instance_valid(stinger_player):
+		return
+	var st: AudioStream = _victory_stream if won else _defeat_stream
+	if st == null:
+		return
+	stinger_player.stop()
+	stinger_player.stream = st
+	stinger_player.volume_db = (-1.5 if won else -2.0) + linear_to_db(sfx_volume)
+	stinger_player.pitch_scale = 1.0
+	stinger_player.play()
 
 func _on_match_ended(won: bool) -> void:
 	in_menu = true
@@ -742,3 +772,9 @@ func _exit_tree() -> void:
 		battle_music_player.stop()
 		battle_music_player.stream = null
 	battle_music_player = null
+	if is_instance_valid(stinger_player):
+		stinger_player.stop()
+		stinger_player.stream = null
+	stinger_player = null
+	_victory_stream = null
+	_defeat_stream = null

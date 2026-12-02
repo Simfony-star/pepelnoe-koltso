@@ -228,7 +228,8 @@ func play(name_: String, vol_db: float = -5.0, pitch: float = 1.0, min_gap: floa
 	_next_player = (_next_player + 1) % POOL
 	p.stream = streams[name_]
 	p.volume_db = vol_db + linear_to_db(sfx_volume)
-	p.pitch_scale = clampf(pitch * _rng.randf_range(0.94, 1.06), 0.5, 2.0)
+	var jitter := 1.0 if name_ in ["victory", "defeat"] else _rng.randf_range(0.94, 1.06)
+	p.pitch_scale = clampf(pitch * jitter, 0.5, 2.0)
 	p.play()
 
 func play_weapon(weapon: String, world_pos: Vector3 = Vector3.ZERO) -> void:
