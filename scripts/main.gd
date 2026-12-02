@@ -500,6 +500,7 @@ func _ready() -> void:
 			if not lg.is_empty():
 				lg["home"] = secret_lab_pos
 				lg["order"] = "guard"
+				lg["static_guard"] = true
 		for tc_lab: Vector2i in lcfg.get("turrets", []):
 			var ltc: Vector2i = combat._nearest_free_cell(tc_lab)
 			var ltrect := Rect2i(ltc, BaseEconomy.DATA.turret.size)
@@ -525,6 +526,7 @@ func _ready() -> void:
 				if not kgu.is_empty():
 					kgu["home"] = grid.cell_center(kcell)
 					kgu["order"] = "guard"
+					kgu["static_guard"] = true
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("jammers"):
 		mission_sabotage_mode = true
 		for jcfg: Dictionary in m_cfg.get("jammers", []):
@@ -1600,30 +1602,33 @@ func _advance_secret_lab(delta: float) -> void:
 
 
 func _dispatch_secret_lab_defense() -> void:
-	_secret_lab_alert_cd = 26.0
+	var is_vdnh := is_instance_valid(grid) and str(grid.map_id) == "vdnh_park"
+	_secret_lab_alert_cd = 42.0 if is_vdnh else 26.0
 	var enemy_team := 1 - local_team
+	var rally_cap := 4 if is_vdnh else 8
 	var rally_ids: Array = []
 	for uid: Variant in combat.units:
 		var u: Dictionary = combat.units[uid]
 		if int(u.team) != enemy_team:
 			continue
+		if is_vdnh and bool(u.get("static_guard", false)):
+			continue
 		if Vector3(u.pos).distance_to(secret_lab_pos) > 10.5:
 			rally_ids.append(uid)
-			if rally_ids.size() >= 8:
+			if rally_ids.size() >= rally_cap:
 				break
-	# Dispatch an Order QRF counter-attack squad from enemy base if enemy still has buildings
+	# Dispatch a QRF counter-attack squad from enemy base if enemy still has buildings
 	var enemy_alive := false
 	if is_instance_valid(economy):
 		for b: Dictionary in economy.buildings.values():
 			if int(b.team) == enemy_team:
 				enemy_alive = true
 				break
-	var is_vdnh := is_instance_valid(grid) and str(grid.map_id) == "vdnh_park"
 	if enemy_alive and is_instance_valid(grid):
 		var base_c: Vector2i = grid.SPAWN_CELLS[enemy_team]
 		var qrf_kinds: Array[String] = ["apc", "survivor", "survivor", "barista"]
 		if economy.faction_for(enemy_team) == 0:
-			qrf_kinds = ["buggy", "streamer", "streamer", "drone"]
+			qrf_kinds = ["buggy", "streamer"] if is_vdnh else ["buggy", "streamer", "streamer", "drone"]
 		var qrf_offs: Array[Vector2i] = [Vector2i(-3, -2), Vector2i(-2, -3), Vector2i(-4, -1), Vector2i(-1, -4)]
 		for qi in qrf_kinds.size():
 			var sc: Vector2i = combat._nearest_free_cell(base_c + qrf_offs[qi])

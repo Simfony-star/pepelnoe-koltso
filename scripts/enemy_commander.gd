@@ -707,7 +707,7 @@ func _run_map_control() -> void:
 		return
 	var guards: Array[Dictionary] = []
 	for u: Dictionary in combat.units.values():
-		if int(u.team) == TEAM and str(u.order) == "guard" and str(u.job) == "idle" and float(combat.DATA[u.kind].damage) > 0.0:
+		if int(u.team) == TEAM and str(u.order) == "guard" and str(u.job) == "idle" and not bool(u.get("static_guard", false)) and float(combat.DATA[u.kind].damage) > 0.0:
 			guards.append(u)
 	if guards.is_empty():
 		return
@@ -845,7 +845,7 @@ func _choose_bridge_waypoint(flank_enabled: bool) -> Vector2i:
 func _send_raid() -> bool:
 	var fast: Array[int] = []
 	for u: Dictionary in combat.units.values():
-		if u.team != TEAM or u.order != "guard" or combat.DATA[u.kind].damage <= 0:
+		if u.team != TEAM or u.order != "guard" or bool(u.get("static_guard", false)) or combat.DATA[u.kind].damage <= 0:
 			continue
 		if u.kind in ["scout", "buggy", "apc"] and float(u.hp) >= float(u.max_hp) * 0.75:
 			fast.append(int(u.id))
@@ -872,7 +872,7 @@ func _send_wave(prof: Dictionary) -> bool:
 	var infantry: Array[int] = []
 	var vehicles: Array[int] = []
 	for u: Dictionary in combat.units.values():
-		if u.team != TEAM or u.order == "assault" or bool(u.get("retreating", false)) or combat.DATA[u.kind].damage <= 0:
+		if u.team != TEAM or u.order == "assault" or bool(u.get("retreating", false)) or bool(u.get("static_guard", false)) or combat.DATA[u.kind].damage <= 0:
 			continue
 		if float(u.hp) < float(u.max_hp) * 0.45:
 			continue

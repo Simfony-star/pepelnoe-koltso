@@ -1539,23 +1539,23 @@ const MISSIONS: Array[Dictionary] = [
 		"station": "ВДНХ",
 		"biome": "Советский парк · Золотой вечер",
 		"mission_type": "timed",
-		"mission_type_label": "ШТУРМ ПОДСТАНЦИИ · 8 МИН",
+		"mission_type_label": "ШТУРМ ПОДСТАНЦИИ · 9 МИН",
 		"unlock_hint": "Новое: Завод, Офисный БТР, ПТ-мина · Двойная победа",
-		"star_par_seconds": 460.0,
+		"star_par_seconds": 480.0,
 		"star_max_losses": 10,
-		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine"], "units": ["scout", "streamer", "drone", "buggy", "survivor", "barista", "engineer", "apc"], "upgrades": ["speed", "armor"], "ability": false, "no_base": false, "starting_units": ["survivor", "barista", "engineer", "apc", "apc"]},
-		"balance": {"player_credits": 1400, "enemy_credits": 1350, "bonus": 260, "first_wave": 64.0, "wave_gap": 48.0, "min_gap": 35.0, "turrets": 2, "refineries": 2, "factories": 2, "raids": true, "max_wave": 10},
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine"], "units": ["scout", "streamer", "drone", "buggy", "survivor", "barista", "engineer", "apc"], "upgrades": ["speed", "armor"], "ability": false, "no_base": false, "starting_units": ["survivor", "survivor", "barista", "engineer", "apc", "apc"]},
+		"balance": {"player_credits": 1650, "enemy_credits": 1000, "bonus": 80, "first_wave": 86.0, "wave_gap": 62.0, "min_gap": 46.0, "turrets": 2, "harvesters": 1, "refineries": 1, "factories": 1, "raids": false, "flank": false, "allow_upgrades": false, "max_wave": 6},
 		"secret_lab": {
 			"cell": Vector2i(30, 20),
 			"turrets": [Vector2i(31, 19)],
 			"guards": [
 				["streamer", Vector2i(28, 20)], ["drone", Vector2i(31, 21)],
-				["buggy", Vector2i(32, 19)], ["buggy", Vector2i(29, 22)]
+				["buggy", Vector2i(32, 19)], ["streamer", Vector2i(29, 22)]
 			]
 		},
 		"map_id": "vdnh_park",
 		"difficulty": 1,
-		"timer_seconds": 480.0,
+		"timer_seconds": 540.0,
 		"is_metro": false,
 		"playable": true,
 		"stage_hint": "",
@@ -1563,7 +1563,7 @@ const MISSIONS: Array[Dictionary] = [
 		"map_pos": Vector2(564, 268),
 		"label_align": "right",
 		"cast": ["igor", "galina", "gennady", "max", "rila"],
-		"summary": "Золотой закат над ВДНХ: у ракеты «Восток» гудит подпольная подстанция «Космос-66», откуда подделывали акты БТИ. Обесточьте её (или снесите базу) за 8 минут до полуночной пересменки!",
+		"summary": "Золотой закат над ВДНХ: у ракеты «Восток» гудит подпольная подстанция «Космос-66», откуда подделывали акты БТИ. Обесточьте её (или снесите базу) за 9 минут до полуночной пересменки!",
 		"landmarks": "Арка ВДНХ, фонтан «Дружба Тарифов», ракета у «Космоса»",
 		"gags": "«КРИПТО-ЗЕМЛЕДЕЛИЕ», «УЛЕТЕТЬ ИЗ ИПОТЕКИ — НЕ ПОЛУЧИТСЯ»",
 		"objectives": [

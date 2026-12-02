@@ -1158,6 +1158,22 @@ func _run_all() -> void:
 			assert(d_rm.m3_garage_unlocked and _team_unit_count(d_rm.combat, 0) >= pre_m3_u + 2, "M3 capturing first Dispatcher must unlock BTI Garage and spawn +2 APCs")
 		elif rem_id == "m4":
 			assert(d_rm.mission_lab_mode and d_rm.secret_lab_cell == Vector2i(30, 20), "M4 must enable Kosmos-66 secret_lab dual-victory at (30, 20)")
+			assert(d_rm.mission_timer_left > 535.0 and d_rm.mission_timer_left <= 540.0, "M4 timer must be 540s (9 min)")
+			assert(d_rm.commander.next_wave_at >= 84.0, "M4 first wave delay must stay >= 84s")
+			var m4_static_cnt := 0
+			for m4_u: Dictionary in d_rm.combat.units.values():
+				if int(m4_u.team) == 1 and bool(m4_u.get("static_guard", false)):
+					m4_static_cnt += 1
+			assert(m4_static_cnt >= 10, "M4 must mark all pre-spawned lab and KPP defenders as static_guard (got %d)" % m4_static_cnt)
+			var prev_diff: int = d_rm.commander.difficulty
+			d_rm.commander.difficulty = 1
+			assert(not d_rm.commander._send_wave(d_rm.commander._active_profile), "M4 static_guard units must not be swept into Wave 1 under mission difficulty=1")
+			d_rm.commander._run_map_control()
+			d_rm.commander._send_raid()
+			d_rm.commander.difficulty = prev_diff
+			for m4_u2: Dictionary in d_rm.combat.units.values():
+				if bool(m4_u2.get("static_guard", false)):
+					assert(str(m4_u2.order) == "guard", "M4 static_guard unit must stay on guard post")
 		elif rem_id == "m5":
 			d_rm.economy.metro_points[0].owner = 0
 			d_rm.economy.metro_points[1].owner = 0
