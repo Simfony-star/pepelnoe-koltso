@@ -566,7 +566,7 @@ static func _gost_breaker(n:Node3D)->void:
 	else:
 		_foundation(n, 5.8, 5.8, true)
 		_box(n, 0.0, 2.4, 0.0, 2.4, 4.0, 2.4, Color("#80ff6e"))
-	var beacon := _part(n, "tube", Vector3(0.0, 5.95, 0.0), Vector3(0.45, 0.45, 0.45), Color("#ff3828"), Vector3.ZERO, true)
+	var beacon := _part(n, "tube", Vector3(0.0, 5.45, 0.0), Vector3(0.28, 0.28, 0.28), Color("#ff3828"), Vector3.ZERO, true)
 	beacon.name = "Beacon"
 	var cw_mesh := TorusMesh.new()
 	cw_mesh.outer_radius = 1.0
@@ -577,12 +577,12 @@ static func _gost_breaker(n:Node3D)->void:
 	cw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	cw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	cw_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	cw_mat.albedo_color = Color(0.28, 1.0, 0.56, 0.72)
+	cw_mat.albedo_color = Color(0.28, 1.0, 0.56, 0.52)
 	cw_mesh.material = cw_mat
 	var cw := MeshInstance3D.new()
 	cw.name = "JammerWave"
 	cw.mesh = cw_mesh
-	cw.position = Vector3(0.0, 3.60, 0.0)
+	cw.position = Vector3(0.0, 3.45, 0.0)
 	cw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.add_child(cw)
 

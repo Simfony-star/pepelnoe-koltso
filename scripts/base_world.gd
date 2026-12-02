@@ -103,7 +103,7 @@ func _process(dt:float)->void:
 		if is_instance_valid(barrel):
 			view.recoil=maxf(0.0,float(view.recoil)-dt*5.5)
 			barrel.position.z=0.13-float(view.recoil)*0.28
-		if str(b.kind) in ["jammer", "sound_stage", "proxy_core", "metro_feeder"]:
+		if str(b.kind) in ["jammer", "sound_stage", "proxy_core", "metro_feeder", "gost_breaker"]:
 			var is_feeder := str(b.kind) == "metro_feeder"
 			var jhead:Node3D=view.get("head")
 			if is_instance_valid(jhead):
