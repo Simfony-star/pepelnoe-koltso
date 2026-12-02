@@ -376,10 +376,21 @@ func _build_streams() -> void:
 		var src_k := str(alias_pair[1])
 		if streams.has(src_k):
 			streams[dst_k] = streams[src_k]
+	# Mastered Ogg Vorbis ambient loops (seamless loop; synchronous procedural fallback if missing)
+	for amb_key: String in ["wind", "rain", "metro_bed", "combat_bed", "battle_rhythm"]:
+		var amb_path := "res://assets/audio/amb_%s.ogg" % amb_key
+		if ResourceLoader.exists(amb_path):
+			var amb_st := load(amb_path) as AudioStream
+			if amb_st != null:
+				if amb_st is AudioStreamOggVorbis:
+					(amb_st as AudioStreamOggVorbis).loop = true
+				streams[amb_key] = amb_st
 	# Soft, warm, click-free 6.4s Moscow city breeze bed with crossfaded seamless loop
-	streams["wind"] = _make_soft_wind(6.4)
+	if not streams.has("wind"):
+		streams["wind"] = _make_soft_wind(6.4)
 	# Soft, warm, click-free 7.2s rainfall bed with crossfaded seamless loop
-	streams["rain"] = _make_soft_rain(7.2)
+	if not streams.has("rain"):
+		streams["rain"] = _make_soft_rain(7.2)
 	# Daytime park songbird chirps
 	# Graceful two-note Patriarch's Pond swan / goose honk
 	streams["honk"] = _make_wav(0.38, func(t: float, _d: float, _st: Array) -> float:
@@ -433,53 +444,56 @@ func _build_streams() -> void:
 		var body: float = float(st[0]) * 1.6 + sin(TAU * 62.0 * t) * 0.15 + sin(TAU * 93.0 * t) * 0.09
 		return clampf(body * sin(u * PI) * 0.42, -1.0, 1.0)
 	)
-	# Underground subway drone bed (seamless 4.8s loop)
-	var metro_bed := _make_wav(4.8, func(t: float, d: float, st: Array) -> float:
-		var n := _rng.randf_range(-1.0, 1.0)
-		var s0 := lerpf(float(st[0]), n, 0.04)
-		var s1 := lerpf(float(st[1]), s0, 0.04)
-		st[0] = s0
-		st[1] = s1
-		var vent := sin(TAU * 50.0 * t) * 0.14 + sin(TAU * 100.0 * t) * 0.06
-		var swell := 0.72 + 0.28 * sin(TAU * t / d)
-		return clampf((s1 * 2.4 + vent) * swell, -1.0, 1.0)
-	)
-	metro_bed.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	metro_bed.loop_end = int(4.8 * RATE)
-	streams["metro_bed"] = metro_bed
-	# Adaptive combat tension bed (~96 BPM tactical pulse + sub drone, seamless 4.8s loop)
-	var combat_bed := _make_wav(4.8, func(t: float, d: float, st: Array) -> float:
-		var n := _rng.randf_range(-1.0, 1.0)
-		var s0 := lerpf(float(st[0]), n, 0.06)
-		st[0] = s0
-		var beat_t := fmod(t, 0.6) / 0.6
-		var pulse := exp(-beat_t * 6.5) * sin(TAU * lerpf(78.0, 38.0, beat_t) * beat_t * 0.6) * 0.58
-		var drone := (sin(TAU * 55.0 * t) * 0.22 + sin(TAU * 82.4 * t) * 0.12) * (0.75 + 0.25 * sin(TAU * t / d))
-		return clampf(pulse + drone + s0 * 0.32, -1.0, 1.0)
-	)
-	combat_bed.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	combat_bed.loop_end = int(4.8 * RATE)
-	streams["combat_bed"] = combat_bed
-	# Driving industrial battle bass & snare pulse synced to the 0.6s beat grid
-	var battle_rhythm := _make_wav(4.8, func(t: float, _d: float, st: Array) -> float:
-		var bar_step := int(floor(t / 0.15))
-		var step_t := fmod(t, 0.15)
-		var sub_u := step_t / 0.15
-		var notes := [55.0, 55.0, 65.41, 55.0, 73.42, 65.41, 55.0, 82.41]
-		var bf := float(notes[bar_step % notes.size()])
-		var ph := float(st[0]) + TAU * bf / RATE
-		st[0] = ph
-		var saw := (sin(ph) * 0.55 + sin(ph * 2.0) * 0.30 + sin(ph * 3.0) * 0.18) * exp(-sub_u * 2.8)
-		var snare := 0.0
-		if bar_step % 4 == 2:
-			snare = _rng.randf_range(-1.0, 1.0) * exp(-sub_u * 7.5) * 0.42
-		elif bar_step % 2 == 1:
-			snare = _rng.randf_range(-1.0, 1.0) * exp(-sub_u * 14.0) * 0.18
-		return clampf(saw * 0.62 + snare, -1.0, 1.0)
-	)
-	battle_rhythm.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	battle_rhythm.loop_end = int(4.8 * RATE)
-	streams["battle_rhythm"] = battle_rhythm
+	# Underground subway drone bed fallback (seamless 4.8s loop)
+	if not streams.has("metro_bed"):
+		var metro_bed := _make_wav(4.8, func(t: float, d: float, st: Array) -> float:
+			var n := _rng.randf_range(-1.0, 1.0)
+			var s0 := lerpf(float(st[0]), n, 0.04)
+			var s1 := lerpf(float(st[1]), s0, 0.04)
+			st[0] = s0
+			st[1] = s1
+			var vent := sin(TAU * 50.0 * t) * 0.14 + sin(TAU * 100.0 * t) * 0.06
+			var swell := 0.72 + 0.28 * sin(TAU * t / d)
+			return clampf((s1 * 2.4 + vent) * swell, -1.0, 1.0)
+		)
+		metro_bed.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		metro_bed.loop_end = int(4.8 * RATE)
+		streams["metro_bed"] = metro_bed
+	# Adaptive combat tension bed fallback (~96 BPM tactical pulse + sub drone, seamless 4.8s loop)
+	if not streams.has("combat_bed"):
+		var combat_bed := _make_wav(4.8, func(t: float, d: float, st: Array) -> float:
+			var n := _rng.randf_range(-1.0, 1.0)
+			var s0 := lerpf(float(st[0]), n, 0.06)
+			st[0] = s0
+			var beat_t := fmod(t, 0.6) / 0.6
+			var pulse := exp(-beat_t * 6.5) * sin(TAU * lerpf(78.0, 38.0, beat_t) * beat_t * 0.6) * 0.58
+			var drone := (sin(TAU * 55.0 * t) * 0.22 + sin(TAU * 82.4 * t) * 0.12) * (0.75 + 0.25 * sin(TAU * t / d))
+			return clampf(pulse + drone + s0 * 0.32, -1.0, 1.0)
+		)
+		combat_bed.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		combat_bed.loop_end = int(4.8 * RATE)
+		streams["combat_bed"] = combat_bed
+	# Driving industrial battle bass & snare pulse fallback synced to the 0.6s beat grid
+	if not streams.has("battle_rhythm"):
+		var battle_rhythm := _make_wav(4.8, func(t: float, _d: float, st: Array) -> float:
+			var bar_step := int(floor(t / 0.15))
+			var step_t := fmod(t, 0.15)
+			var sub_u := step_t / 0.15
+			var notes := [55.0, 55.0, 65.41, 55.0, 73.42, 65.41, 55.0, 82.41]
+			var bf := float(notes[bar_step % notes.size()])
+			var ph := float(st[0]) + TAU * bf / RATE
+			st[0] = ph
+			var saw := (sin(ph) * 0.55 + sin(ph * 2.0) * 0.30 + sin(ph * 3.0) * 0.18) * exp(-sub_u * 2.8)
+			var snare := 0.0
+			if bar_step % 4 == 2:
+				snare = _rng.randf_range(-1.0, 1.0) * exp(-sub_u * 7.5) * 0.42
+			elif bar_step % 2 == 1:
+				snare = _rng.randf_range(-1.0, 1.0) * exp(-sub_u * 14.0) * 0.18
+			return clampf(saw * 0.62 + snare, -1.0, 1.0)
+		)
+		battle_rhythm.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		battle_rhythm.loop_end = int(4.8 * RATE)
+		streams["battle_rhythm"] = battle_rhythm
 	# Distant wailing city air-raid siren
 	streams["siren_far"] = _make_wav(2.0, func(t: float, d: float, st: Array) -> float:
 		var u := t / d

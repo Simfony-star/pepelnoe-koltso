@@ -50,7 +50,7 @@ func _ready() -> void:
 	add_child(center)
 
 	card_panel = Panel.new()
-	card_panel.custom_minimum_size = Vector2(400, 412)
+	card_panel.custom_minimum_size = Vector2(432, 424)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#131d21fa")
 	style.border_width_left = 4
@@ -58,25 +58,26 @@ func _ready() -> void:
 	card_panel.add_theme_stylebox_override("panel", style)
 	center.add_child(card_panel)
 
-	_label(card_panel, "ПЕПЕЛЬНОЕ КОЛЬЦО  /  ПАУЗА", Vector2(24, 18), 352, 20, 12, COPPER, "mono")
-	_label(card_panel, "Меню паузы", Vector2(24, 38), 352, 34, 28, PAPER, "display")
-	_label(card_panel, "Кофе-брейк · время на паузе (ипотека — нет)", Vector2(24, 70), 352, 18, 11, MUTED, "body")
+	_label(card_panel, "ПЕПЕЛЬНОЕ КОЛЬЦО  /  ПАУЗА", Vector2(24, 18), 384, 20, 12, COPPER, "mono")
+	_label(card_panel, "Меню паузы", Vector2(24, 38), 384, 34, 28, PAPER, "display")
+	_label(card_panel, "Кофе-брейк · время на паузе (ипотека — нет)", Vector2(24, 70), 384, 18, 11, MUTED, "body")
 
-	_label(card_panel, "СКОРОСТЬ ИГРЫ", Vector2(24, 90), 352, 18, 12, MINT, "mono")
+	_label(card_panel, "СКОРОСТЬ ИГРЫ", Vector2(24, 90), 384, 18, 12, MINT, "mono")
 	var speeds := [1.0, 1.5, 2.0]
 	var labels := ["1×", "1.5×", "2×"]
 	for i in speeds.size():
 		var spd: float = speeds[i]
-		var b := _btn(card_panel, labels[i], Vector2(24 + i * 120, 114), Vector2(112, 34), MINT if i == 0 else Color("#4a5c58"), func(): _pick_speed(spd))
+		var b := _btn(card_panel, labels[i], Vector2(24 + i * 132, 114), Vector2(120, 34), MINT if i == 0 else Color("#4a5c58"), func(): _pick_speed(spd))
 		speed_buttons.append(b)
 	_apply_speed_styles()
 
-	_label(card_panel, "ГРОМКОСТЬ МУЗЫКИ", Vector2(24, 162), 250, 18, 12, MUTED, "mono")
-	music_val_lbl = _label(card_panel, "72%", Vector2(280, 162), 96, 18, 12, PAPER, "mono")
+	_label(card_panel, "ГРОМКОСТЬ МУЗЫКИ", Vector2(24, 162), 280, 18, 12, MUTED, "mono")
+	music_val_lbl = _label(card_panel, "72%", Vector2(312, 162), 96, 18, 12, PAPER, "mono")
 	music_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	music_slider = HSlider.new()
+	music_slider.focus_mode = Control.FOCUS_NONE
 	music_slider.position = Vector2(24, 184)
-	music_slider.size = Vector2(352, 20)
+	music_slider.size = Vector2(384, 20)
 	music_slider.min_value = 0.0
 	music_slider.max_value = 1.0
 	music_slider.step = 0.05
@@ -87,12 +88,13 @@ func _ready() -> void:
 		music_volume_changed.emit(v))
 	card_panel.add_child(music_slider)
 
-	_label(card_panel, "ГРОМКОСТЬ ЭФФЕКТОВ", Vector2(24, 214), 250, 18, 12, MUTED, "mono")
-	sfx_val_lbl = _label(card_panel, "100%", Vector2(280, 214), 96, 18, 12, PAPER, "mono")
+	_label(card_panel, "ГРОМКОСТЬ ЭФФЕКТОВ", Vector2(24, 214), 280, 18, 12, MUTED, "mono")
+	sfx_val_lbl = _label(card_panel, "100%", Vector2(312, 214), 96, 18, 12, PAPER, "mono")
 	sfx_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sfx_slider = HSlider.new()
+	sfx_slider.focus_mode = Control.FOCUS_NONE
 	sfx_slider.position = Vector2(24, 236)
-	sfx_slider.size = Vector2(352, 20)
+	sfx_slider.size = Vector2(384, 20)
 	sfx_slider.min_value = 0.0
 	sfx_slider.max_value = 1.0
 	sfx_slider.step = 0.05
@@ -103,12 +105,13 @@ func _ready() -> void:
 		sfx_volume_changed.emit(v))
 	card_panel.add_child(sfx_slider)
 
-	resume_btn = _btn(card_panel, "Продолжить (Esc / P)", Vector2(24, 274), Vector2(352, 38), MINT, func(): resumed.emit(), "ResumeBtn")
-	restart_btn = _btn(card_panel, "Начать заново", Vector2(24, 320), Vector2(170, 36), COPPER, func(): restart_requested.emit(), "RestartBtn")
-	campaign_btn = _btn(card_panel, "К миссиям", Vector2(206, 320), Vector2(170, 36), GOLD, func(): campaign_map_requested.emit(), "CampaignMapBtn")
-	menu_btn = _btn(card_panel, "В главное меню", Vector2(206, 320), Vector2(170, 36), Color("#ff8a65"), func(): menu_requested.emit(), "MainMenuBtn")
-	hint_lbl = _label(card_panel, "Esc / P — пауза · Пробел — событие · Q — абилка · A — атака · 1-5 — отряды", Vector2(24, 368), 352, 34, 11, MUTED, "body")
+	resume_btn = _btn(card_panel, "Продолжить (Esc / P)", Vector2(24, 274), Vector2(384, 38), MINT, func(): resumed.emit(), "ResumeBtn")
+	restart_btn = _btn(card_panel, "Начать заново", Vector2(24, 320), Vector2(186, 36), COPPER, func(): restart_requested.emit(), "RestartBtn")
+	campaign_btn = _btn(card_panel, "К миссиям", Vector2(222, 320), Vector2(186, 36), GOLD, func(): campaign_map_requested.emit(), "CampaignMapBtn")
+	menu_btn = _btn(card_panel, "В главное меню", Vector2(222, 320), Vector2(186, 36), Color("#ff8a65"), func(): menu_requested.emit(), "MainMenuBtn")
+	hint_lbl = _label(card_panel, "Esc / P — пауза · Пробел — событие · Q — абилка · A — атака · 1-5 — отряды", Vector2(24, 368), 384, 44, 11, MUTED, "body")
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	set_campaign_mode(false)
 
 
@@ -153,18 +156,19 @@ func set_sfx_volume(v: float) -> void:
 func set_campaign_mode(in_campaign: bool) -> void:
 	_in_campaign = in_campaign
 	if is_instance_valid(card_panel):
-		card_panel.custom_minimum_size = Vector2(400, 456 if in_campaign else 412)
+		card_panel.custom_minimum_size = Vector2(432, 468 if in_campaign else 424)
 	if is_instance_valid(campaign_btn):
 		campaign_btn.visible = in_campaign
 	if is_instance_valid(menu_btn):
 		if in_campaign:
 			menu_btn.position = Vector2(24, 364)
-			menu_btn.size = Vector2(352, 36)
+			menu_btn.size = Vector2(384, 36)
 		else:
-			menu_btn.position = Vector2(206, 320)
-			menu_btn.size = Vector2(170, 36)
+			menu_btn.position = Vector2(222, 320)
+			menu_btn.size = Vector2(186, 36)
 	if is_instance_valid(hint_lbl):
-		hint_lbl.position = Vector2(24, 410 if in_campaign else 368)
+		hint_lbl.position = Vector2(24, 412 if in_campaign else 368)
+		hint_lbl.size = Vector2(384, 44)
 
 
 func _label(parent: Control, txt: String, pos: Vector2, w: float, h: float, pts: int, col: Color, face: String) -> Label:
@@ -186,6 +190,7 @@ func _btn(parent: Control, txt: String, pos: Vector2, sz: Vector2, accent: Color
 	b.text = txt
 	b.position = pos
 	b.size = sz
+	b.focus_mode = Control.FOCUS_NONE
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_override("font", _fonts["display"])
 	b.add_theme_font_size_override("font_size", 15)

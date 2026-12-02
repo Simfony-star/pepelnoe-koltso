@@ -100,6 +100,14 @@ func _build_clipped_car_mesh() -> ArrayMesh:
 					sm.set_shader_parameter("albedo_col", bm.albedo_color)
 					sm.set_shader_parameter("metal_val", bm.metallic)
 					sm.set_shader_parameter("rough_val", bm.roughness)
+					if bm.albedo_texture != null:
+						sm.set_shader_parameter("albedo_tex", bm.albedo_texture)
+					if bm.normal_enabled and bm.normal_texture != null:
+						sm.set_shader_parameter("normal_tex", bm.normal_texture)
+						sm.set_shader_parameter("use_normal_map", 1.0)
+						sm.set_shader_parameter("normal_strength", 0.85)
+					else:
+						sm.set_shader_parameter("use_normal_map", 0.0)
 					if bm.emission_enabled:
 						sm.set_shader_parameter("emissive_col", bm.emission)
 						sm.set_shader_parameter("emissive_str", bm.emission_energy_multiplier)

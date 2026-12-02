@@ -419,6 +419,15 @@ func _run_all() -> void:
 	assert(str(train_anim.get("state")) == "tunnel_wait" and not (train_anim.get("_train_root") as Node3D).visible, "Train must hide inside tunnel_wait before cycling")
 	train_anim.advance_train(3.5)
 	assert(str(train_anim.get("state")) == "arrive" and (train_anim.get("_train_root") as Node3D).visible, "Train must re-emerge from North tunnel on next cycle")
+	var train_car := train_anim.get_node_or_null("AnimatedTrain/Car_0") as MeshInstance3D
+	assert(train_car != null and train_car.mesh != null, "Z2 train must instantiate AnimatedTrain/Car_0")
+	var train_pbr_ok := false
+	for ts_i in train_car.mesh.get_surface_count():
+		var tmat := train_car.mesh.surface_get_material(ts_i) as ShaderMaterial
+		if tmat != null and tmat.get_shader_parameter("albedo_tex") != null and tmat.get_shader_parameter("normal_tex") != null and float(tmat.get_shader_parameter("use_normal_map")) > 0.5:
+			train_pbr_ok = true
+			break
+	assert(train_pbr_ok, "metro_train_car ShaderMaterial must bind PBR albedo_tex & normal_tex")
 	assert(is_instance_valid(d_z2.ambient_life), "Z2 must init AmbientLife")
 	assert(is_equal_approx(float(d_z2.god_rays_mat.get_shader_parameter("ray_intensity")), 0.0), "Underground metro must keep God Rays off")
 	assert(d_z2.day_night.sun.light_energy <= 0.35, "Z2 must use dim artificial underground lighting instead of daylight sun")
@@ -1277,6 +1286,10 @@ func _run_all() -> void:
 	]:
 		assert(ResourceLoader.exists("res://assets/audio/sfx_%s.wav" % wav_key), "Missing mastered WAV asset: sfx_" + wav_key)
 		assert(d_sk.sound.streams.has(wav_key) and d_sk.sound.streams[wav_key] is AudioStream, "SoundBank must load sfx_%s.wav" % wav_key)
+	for amb_key: String in ["wind", "rain", "metro_bed", "combat_bed", "battle_rhythm"]:
+		var amb_p := "res://assets/audio/amb_%s.ogg" % amb_key
+		assert(ResourceLoader.exists(amb_p), "Missing ambient loop asset: " + amb_p)
+		assert(d_sk.sound.streams.has(amb_key) and d_sk.sound.streams[amb_key] is AudioStreamOggVorbis and (d_sk.sound.streams[amb_key] as AudioStreamOggVorbis).loop, "SoundBank must load looping Ogg ambient bed: " + amb_key)
 	d_sk.sound.play_weapon("rifle", Vector3.ZERO)
 	d_sk.sound.play_weapon("shell", Vector3.ZERO)
 	d_sk.sound.play_burst(true, Vector3.ZERO)
@@ -1340,7 +1353,7 @@ func _run_all() -> void:
 		"refinery_0", "refinery_1", "factory_0", "factory_1", "harvester_0", "harvester_1",
 		"scout", "streamer", "drone", "cyber_buggy", "neuro_tank",
 		"survivor", "barista", "engineer", "office_apc", "craft_tank",
-		"moscow_metro", "moscow_electrobus", "moscow_taxi",
+		"moscow_metro", "moscow_electrobus", "moscow_taxi", "metro_train_car",
 	]:
 		var lm_sc := load("res://assets/models/%s.glb" % lm_glb) as PackedScene
 		assert(lm_sc != null, "Missing upgraded landmark GLB: " + lm_glb)
@@ -1887,6 +1900,16 @@ func _run_all() -> void:
 	assert(shell.game.commander.elapsed < 1.0, "Restarted match must reset commander.elapsed near 0")
 	shell.open_menu()
 	assert(shell.music_context == "menu", "Returning to main menu must restore music_context=menu")
+	var pm_chk := preload("res://scripts/pause_menu.gd").new()
+	shell.add_child(pm_chk)
+	await process_frame
+	var pm_ctrls: Array = [pm_chk.resume_btn, pm_chk.restart_btn, pm_chk.campaign_btn, pm_chk.menu_btn, pm_chk.music_slider, pm_chk.sfx_slider]
+	pm_ctrls.append_array(pm_chk.speed_buttons)
+	for pm_ctrl: Control in pm_ctrls:
+		assert(pm_ctrl != null and pm_ctrl.focus_mode == Control.FOCUS_NONE, "PauseMenu control must use FOCUS_NONE")
+	assert(pm_chk.hint_lbl != null and pm_chk.hint_lbl.size.x >= 380.0 and pm_chk.hint_lbl.size.y >= 40.0, "PauseMenu hint_lbl must have comfortable multi-line width/height")
+	pm_chk.queue_free()
+	await process_frame
 	shell.queue_free()
 	await process_frame
 	await process_frame
