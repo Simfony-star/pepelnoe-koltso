@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Pepelnoe Koltso 1.1.0\n"
+"Project-Id-Version: Pepelnoe Koltso 1.3.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -5515,3 +5515,225 @@ msgstr "ASHEN RING"
 
 msgid "Комната не найдена или уже занята"
 msgstr "Room not found or already full"
+
+msgid "Первый заказ доставлен"
+msgstr "First Order Delivered"
+
+msgid "Победить в любом матче или миссии кампании"
+msgstr "Win any match or campaign mission"
+
+msgid "Курьер года"
+msgstr "Courier of the Year"
+
+msgid "Одержать 3 победы за Синдикат Самоката"
+msgstr "Win 3 matches as Scooter Syndicate"
+
+msgid "Ипотека без просрочек"
+msgstr "Zero Late Payments"
+
+msgid "Одержать 3 победы за Орден Ипотеки"
+msgstr "Win 3 matches as Order of the Mortgage"
+
+msgid "Доставка за 5 минут"
+msgstr "5-Minute Express"
+
+msgid "Победить в схватке быстрее чем за 5:00"
+msgstr "Win a skirmish in under 5:00"
+
+msgid "Ночная смена у МКАД"
+msgstr "MKAD Night Shift"
+
+msgid "Дожить до 5-й волны в режиме Выживание"
+msgstr "Survive to Wave 5 in Survival mode"
+
+msgid "Бессмертный самокат"
+msgstr "Immortal Scooter"
+
+msgid "Дожить до 10-й волны в режиме Выживание"
+msgstr "Survive to Wave 10 in Survival mode"
+
+msgid "Программа реновации"
+msgstr "Urban Renovation"
+
+msgid "Расчистить 15 руин на картах Москвы"
+msgstr "Clear 15 ruins across Moscow maps"
+
+msgid "Охотник за гуманитаркой"
+msgstr "Supply Drop Hunter"
+
+msgid "Подобрать 20 ящиков снабжения"
+msgstr "Pick up 20 supply crates"
+
+msgid "Хозяин ветки метро"
+msgstr "Metro Line Master"
+
+msgid "Пройти все 6 миссий за любую фракцию"
+msgstr "Complete all 6 missions for either faction"
+
+msgid "Протокол 451 отменён"
+msgstr "Protocol 451 Revoked"
+
+msgid "Пройти финал кампании у Кремля и открыть Роскомнадзор-тян"
+msgstr "Clear the Kremlin finale and unlock Roskomnadzor-chan"
+
+msgid "Отличник по ГОСТу"
+msgstr "GOST Perfectionist"
+
+msgid "Собрать 20 звёзд в сюжетной кампании"
+msgstr "Earn 20 stars in the story campaign"
+
+msgid "Легенда Пепельного кольца"
+msgstr "Legend of the Ashen Ring"
+
+msgid "Собрать все 39 из 39 звёзд в сюжетной кампании"
+msgstr "Earn all 39 out of 39 stars in the story campaign"
+
+msgid "Не удалось подключиться к серверу рейтингов"
+msgstr "Could not connect to leaderboard server"
+
+msgid "Не удалось отправить рекорд на сервер"
+msgstr "Failed to submit score to server"
+
+msgid "Сервер рейтингов временно недоступен"
+msgstr "Leaderboard server temporarily unavailable"
+
+msgid "Ошибка ответа сервера рейтингов"
+msgstr "Invalid response from leaderboard server"
+
+msgid "Не удалось сохранить рекорд"
+msgstr "Failed to save score"
+
+msgid "ДОСТИЖЕНИЕ ОТКРЫТО · %s"
+msgstr "ACHIEVEMENT UNLOCKED · %s"
+
+msgid "Рекорды · %d/%d"
+msgstr "Records · %d/%d"
+
+msgid "ОТКРЫТО ДОСТИЖЕНИЕ: %s"
+msgstr "ACHIEVEMENT UNLOCKED: %s"
+
+msgid "Загружаем глобальный рейтинг с amvfeed.com…"
+msgstr "Loading global leaderboard from amvfeed.com…"
+
+msgid "Данные обновлены с amvfeed.com"
+msgstr "Synced with amvfeed.com"
+
+msgid "Рекорд отправлен! Ваше место: #%d"
+msgstr "Score submitted! Your rank: #%d"
+
+msgid "Рекорд сохранён на сервере"
+msgstr "Score saved on server"
+
+msgid "Позывной сохранён: %s"
+msgstr "Callsign saved: %s"
+
+msgid "Позывной и рекорды синхронизированы с сервером…"
+msgstr "Syncing callsign and records with server…"
+
+msgid "Пока нет локальных рекордов — сыграйте в Кампанию, Схватку или Выживание"
+msgstr "No local records yet — play Campaign, Skirmish, or Survival first"
+
+msgid "Отправляем ваши лучшие рекорды на amvfeed.com…"
+msgstr "Uploading your best records to amvfeed.com…"
+
+msgid "ПЕПЕЛЬНОЕ КОЛЬЦО   /   ГЛОБАЛЬНЫЙ РЕЙТИНГ И ДОСТИЖЕНИЯ"
+msgstr "ASHEN RING   /   GLOBAL LEADERBOARD & ACHIEVEMENTS"
+
+msgid "РЕКОРДЫ И ДОСТИЖЕНИЯ"
+msgstr "RECORDS & ACHIEVEMENTS"
+
+msgid "Позывной:"
+msgstr "Callsign:"
+
+msgid "Ваш позывной"
+msgstr "Your callsign"
+
+msgid "Сохранить"
+msgstr "Save"
+
+msgid "Закрыть"
+msgstr "Close"
+
+msgid "ОНЛАЙН-ЛИДЕРБОРД"
+msgstr "ONLINE LEADERBOARD"
+
+msgid "ДОСТИЖЕНИЯ (%d / %d)"
+msgstr "ACHIEVEMENTS (%d / %d)"
+
+msgid "Отправить мои рекорды"
+msgstr "Submit My Records"
+
+msgid "Обновить"
+msgstr "Refresh"
+
+msgid "Выживание · волны"
+msgstr "Survival · Waves"
+
+msgid "Кампания · звёзды"
+msgstr "Campaign · Stars"
+
+msgid "Схватка · скорость"
+msgstr "Skirmish · Speed"
+
+msgid "Ваш лучший результат: волна %d"
+msgstr "Your best run: Wave %d"
+
+msgid "Ваш прогресс: %d / 39 звёзд · %d / 13 миссий"
+msgstr "Your progress: %d / 39 stars · %d / 13 missions"
+
+msgid "Ваша быстрейшая победа: %s"
+msgstr "Your fastest win: %s"
+
+msgid "Место в мире: #%d"
+msgstr "World rank: #%d"
+
+msgid "ПОЗЫВНОЙ"
+msgstr "CALLSIGN"
+
+msgid "ФРАКЦИЯ"
+msgstr "FACTION"
+
+msgid "ВОЛНЫ"
+msgstr "WAVES"
+
+msgid "ЗВЁЗДЫ / МИССИИ"
+msgstr "STARS / MISSIONS"
+
+msgid "ВРЕМЯ ПОБЕДЫ"
+msgstr "WIN TIME"
+
+msgid "ВРЕМЯ / ФРАГИ"
+msgstr "TIME / KILLS"
+
+msgid "ОБЩЕЕ ВРЕМЯ"
+msgstr "TOTAL TIME"
+
+msgid "СЛОЖНОСТЬ / ФРАГИ"
+msgstr "DIFFICULTY / KILLS"
+
+msgid "Загрузка данных с amvfeed.com…"
+msgstr "Loading data from amvfeed.com…"
+
+msgid "Пока нет записей — станьте первым в глобальном рейтинге Москвы!"
+msgstr "No entries yet — be the first on Moscow's global leaderboard!"
+
+msgid "Сыграйте матч или нажмите «Отправить мои рекорды», чтобы занять 1-е место."
+msgstr "Play a match or click \"Submit My Records\" to claim #1."
+
+msgid "Игрок"
+msgstr "Player"
+
+msgid "Волна %d"
+msgstr "Wave %d"
+
+msgid "%d / 39 зв. · %d / 13"
+msgstr "%d / 39 st. · %d / 13"
+
+msgid "ОТКРЫТО"
+msgstr "UNLOCKED"
+
+msgid "ЗАКРЫТО"
+msgstr "LOCKED"
+
+msgid "Курьер %d"
+msgstr "Courier %d"

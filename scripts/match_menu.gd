@@ -16,6 +16,8 @@ signal pvp_cancel_requested()
 
 const StatsStore := preload("res://scripts/stats_store.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
+const Achievements := preload("res://scripts/achievements.gd")
+const RecordsModal := preload("res://scripts/records_modal.gd")
 
 const INK := Color("#0e1518")
 const PAPER := Color("#f6eed9")
@@ -67,6 +69,11 @@ var lang_button: Button
 var lang_label: Label
 var fs_button: Button
 var fs_label: Label
+var records_button: Button
+var records_label: Label
+var records_icon: Control
+var records_modal: Control
+var leaderboard_client: Node
 var current_locale := "ru"
 var _last_result_args: Dictionary = {}
 var _last_campaign_summary: Dictionary = {}
@@ -202,6 +209,16 @@ func prepare() -> void:
 	loading_status_label = null
 	loading_pct_label = null
 	loading_bar = null
+	records_modal = null
+	records_button = choice("RecordsToggle",Vector2(674,656),152,38,Color("#ffd166"),func(): open_records("leaderboard"))
+	records_icon = Control.new()
+	records_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	records_icon.position = Vector2(12, 7)
+	records_icon.size = Vector2(22, 24)
+	records_icon.draw.connect(_draw_trophy_icon)
+	records_button.add_child(records_icon)
+	records_label = label(records_button,tr("Рекорды · %d/%d") % [Achievements.unlocked_count(), Achievements.DEFS.size()],Vector2(36,0),112,36,13,PAPER,"headline")
+	records_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	fs_button = choice("FullscreenToggle",Vector2(836,656),126,38,MINT,func(): fullscreen_toggled.emit())
 	fs_label = label(fs_button,"В окне (F11)" if _is_fullscreen() else "Полный экран",Vector2(0,0),126,36,13,PAPER,"headline")
 	fs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -221,6 +238,35 @@ func prepare() -> void:
 	visible = true
 	fit_content()
 	queue_redraw()
+
+func _draw_trophy_icon() -> void:
+	if not is_instance_valid(records_icon): return
+	var col := Color("#ffd166")
+	var cup := PackedVector2Array([Vector2(4, 4), Vector2(18, 4), Vector2(16, 13), Vector2(12.5, 16), Vector2(9.5, 16), Vector2(6, 13)])
+	records_icon.draw_colored_polygon(cup, col)
+	records_icon.draw_rect(Rect2(9.5, 16, 3, 3.5), col, true)
+	records_icon.draw_rect(Rect2(6, 19.5, 10, 2.5), col, true)
+	records_icon.draw_arc(Vector2(4.5, 8.5), 3.0, PI * 0.5, PI * 1.5, 8, col, 1.5, true)
+	records_icon.draw_arc(Vector2(17.5, 8.5), 3.0, -PI * 0.5, PI * 0.5, 8, col, 1.5, true)
+
+func set_leaderboard_client(client: Node) -> void:
+	leaderboard_client = client
+	if is_instance_valid(records_modal):
+		records_modal.setup(leaderboard_client, records_modal.active_section)
+
+func open_records(start_section: String = "leaderboard") -> void:
+	if content == null or loading_screen:
+		return
+	if not is_instance_valid(records_modal):
+		records_modal = RecordsModal.new()
+		records_modal.name = "RecordsModal"
+		records_modal.closed.connect(func() -> void:
+			if is_instance_valid(records_label):
+				records_label.text = tr("Рекорды · %d/%d") % [Achievements.unlocked_count(), Achievements.DEFS.size()])
+		content.add_child(records_modal)
+	content.move_child(records_modal, content.get_child_count() - 1)
+	records_modal.setup(leaderboard_client, start_section)
+	records_modal.visible = true
 
 func _draw_music_icon() -> void:
 	if not is_instance_valid(music_icon): return
@@ -257,6 +303,11 @@ func set_locale_state(loc: String) -> void:
 		lang_label.text = "Lang: EN" if current_locale == "en" else "Язык: RU"
 	if content == null or loading_screen:
 		return
+	var reopen_section := ""
+	var reopen_board := "survival"
+	if is_instance_valid(records_modal) and records_modal.visible:
+		reopen_section = str(records_modal.active_section)
+		reopen_board = str(records_modal.active_board)
 	if end_screen:
 		if not _last_campaign_summary.is_empty():
 			show_campaign_result(_last_campaign_summary)
@@ -265,6 +316,11 @@ func set_locale_state(loc: String) -> void:
 			show_result(bool(r.won), int(r.faction), float(r.elapsed), int(r.delivered), int(r.waves), r.extra)
 	else:
 		show_start()
+	if not reopen_section.is_empty():
+		open_records(reopen_section)
+		if is_instance_valid(records_modal):
+			records_modal.active_board = reopen_board
+			records_modal.refresh_locale()
 
 func fit_content() -> void:
 	if content == null: return
@@ -401,8 +457,9 @@ func show_start() -> void:
 	var best_t := "—" if int(st.best_time_s) <= 0 else ("%d:%02d" % [int(st.best_time_s) / 60, int(st.best_time_s) % 60])
 	var show_rkn_stats: bool = CampaignStore.is_rkn_unlocked() or int(st.get("wins_2", 0)) > 0
 	var wins_txt := "%d / %d / %d" % [int(st.wins_0), int(st.wins_1), int(st.get("wins_2", 0))] if show_rkn_stats else "%d / %d" % [int(st.wins_0), int(st.wins_1)]
-	label(content,tr("РЕКОРДЫ: Победы %s  ·  Лучшее время %s  ·  Выживание: волна %d") % [wins_txt, best_t, int(st.best_survival_wave)],
-		Vector2(70, 662), 620, 22, 13, MUTED, "mono")
+	var rec_lbl := label(content,tr("РЕКОРДЫ: Победы %s  ·  Лучшее время %s  ·  Выживание: волна %d") % [wins_txt, best_t, int(st.best_survival_wave)],
+		Vector2(70, 662), 592, 22, 13, MUTED, "mono")
+	rec_lbl.clip_text = true
 
 func _select_mode(m: int) -> void:
 	if m == 0:
@@ -539,6 +596,8 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 	loading_accent = MINT if selected_side == 0 else (COPPER if selected_side == 1 else RKN_PINK)
 	loading_progress = 0.16
 	prepare()
+	if is_instance_valid(records_button):
+		records_button.hide()
 	if is_instance_valid(music_button):
 		music_button.hide()
 	if is_instance_valid(lang_button):
@@ -688,6 +747,28 @@ func show_result(won: bool, faction: int, elapsed: float, delivered: int, waves:
 	menu_button = choice("ChangeFaction",Vector2(291,521),239,54,COPPER,menu_requested.emit)
 	label(restart_button,"Ещё раз",Vector2(18,4),170,44,21,PAPER,"headline")
 	label(menu_button,"Сменить фракцию",Vector2(18,4),205,44,21,PAPER,"headline")
+	var new_achs: Array = extra.get("new_achievements", [])
+	if not new_achs.is_empty():
+		_add_achievement_strip(Vector2(70, 588), 460, new_achs)
+
+func _add_achievement_strip(at: Vector2, width: float, new_achs: Array) -> void:
+	var strip := Panel.new()
+	strip.position = at
+	strip.size = Vector2(width, 42)
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.14, 0.12, 0.05, 0.94)
+	st.border_width_left = 4
+	st.border_color = Color("#ffd166")
+	strip.add_theme_stylebox_override("panel", st)
+	content.add_child(strip)
+	var names: Array[String] = []
+	for a: Variant in new_achs:
+		if a is Dictionary:
+			names.append(tr(str((a as Dictionary).get("title", ""))))
+	var msg := tr("ОТКРЫТО ДОСТИЖЕНИЕ: %s") % ", ".join(names)
+	var sl := label(strip, msg, Vector2(14, 0), width - 24, 42, 14, Color("#ffe68a"), "headline")
+	sl.clip_text = true
 
 func _draw_vector_star(ctrl: Control, center: Vector2, r_out: float, r_in: float, filled: bool, fill_col: Color, edge_col: Color) -> void:
 	var pts := PackedVector2Array()
@@ -853,6 +934,10 @@ func show_campaign_result(summary: Dictionary) -> void:
 		label(restart_button, "Ещё раз", Vector2(18, 4), 174, 44, 21, PAPER, "headline")
 		menu_button = choice("CampaignMapBtn", Vector2(296, 472), 220, 54, COPPER, campaign_map_requested.emit)
 		label(menu_button, "К миссиям", Vector2(18, 4), 184, 44, 21, PAPER, "headline")
+	var c_achs: Array = summary.get("new_achievements", [])
+	if not c_achs.is_empty():
+		var ay := 616.0 if (won and code == "F7") else 540.0
+		_add_achievement_strip(Vector2(70, ay), 590, c_achs)
 
 func polygon(points: Array, tint: Color) -> void:
 	var verts := PackedVector2Array()

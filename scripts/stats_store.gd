@@ -72,13 +72,76 @@ static func _normalize_speed(raw: Variant) -> float:
 	return best_spd
 
 
+static func locale_from_tag(tag: String) -> String:
+	var t := tag.strip_edges().to_lower()
+	if t.is_empty():
+		return "ru"
+	if t.begins_with("ru") or t.begins_with("be") or t.begins_with("kk") or t.begins_with("ky"):
+		return "ru"
+	return "en"
+
+
+static func detect_default_locale() -> String:
+	if OS.has_feature("web"):
+		var v: Variant = JavaScriptBridge.eval("(function(){try{var m=document.cookie.match(/(?:^|;\\s*)amv_lang=(ru|en)/i);if(m)return m[1].toLowerCase();var l=(navigator.languages&&navigator.languages[0])||navigator.language||'';return String(l).toLowerCase();}catch(e){return '';}})()")
+		if v is String and not (v as String).is_empty():
+			return locale_from_tag(v as String)
+	var os_lang := OS.get_locale_language()
+	if os_lang.is_empty():
+		os_lang = OS.get_locale()
+	return locale_from_tag(os_lang)
+
+
+static func _generate_player_id() -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var chars := "0123456789abcdef"
+	var out := ""
+	for _i in 16:
+		out += chars.substr(rng.randi_range(0, 15), 1)
+	return out
+
+
+static func _is_valid_player_id(pid: String) -> bool:
+	if pid.length() < 8 or pid.length() > 32:
+		return false
+	for i in pid.length():
+		var c := pid.unicode_at(i)
+		var ok := (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 95 or c == 45
+		if not ok:
+			return false
+	return true
+
+
+static func sanitize_player_name(raw_name: String, fallback_locale: String = "ru") -> String:
+	var cleaned := raw_name.replace("\n", " ").replace("\r", " ").replace("\t", " ").strip_edges()
+	if cleaned.length() > 18:
+		cleaned = cleaned.substr(0, 18).strip_edges()
+	if not cleaned.is_empty():
+		return cleaned
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var num := rng.randi_range(100, 999)
+	return ("Courier %d" if fallback_locale == "en" else "Курьер %d") % num
+
+
 static func _sanitize_settings(raw: Dictionary) -> Dictionary:
+	var loc := detect_default_locale()
+	if raw.has("locale"):
+		var raw_loc := str(raw["locale"]).to_lower()
+		loc = "en" if raw_loc == "en" else "ru"
+	var pid := str(raw.get("player_id", "")).strip_edges()
+	if not _is_valid_player_id(pid):
+		pid = _generate_player_id()
+	var pname := sanitize_player_name(str(raw.get("player_name", "")), loc)
 	var base := {
 		"music_muted": false,
 		"music_volume": 0.72,
 		"sfx_volume": 1.0,
 		"game_speed": 1.0,
-		"locale": "ru"
+		"locale": loc,
+		"player_id": pid,
+		"player_name": pname
 	}
 	if raw.has("music_muted"):
 		base["music_muted"] = bool(raw["music_muted"])
@@ -88,24 +151,28 @@ static func _sanitize_settings(raw: Dictionary) -> Dictionary:
 		base["sfx_volume"] = clampf(float(raw["sfx_volume"]), 0.0, 1.0)
 	if raw.has("game_speed"):
 		base["game_speed"] = _normalize_speed(raw["game_speed"])
-	if raw.has("locale"):
-		var loc := str(raw["locale"]).to_lower()
-		base["locale"] = "en" if loc == "en" else "ru"
 	return base
 
 
 static func load_settings() -> Dictionary:
-	var defaults := _sanitize_settings({})
 	if not FileAccess.file_exists(SETTINGS_PATH):
+		var defaults := _sanitize_settings({})
+		save_settings(defaults)
 		return defaults
 	var f := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
 	if f == null:
-		return defaults
+		return _sanitize_settings({})
 	var parsed: Variant = JSON.parse_string(f.get_as_text())
 	f.close()
 	if parsed is Dictionary:
-		return _sanitize_settings(parsed as Dictionary)
-	return defaults
+		var pd := parsed as Dictionary
+		var clean := _sanitize_settings(pd)
+		if not pd.has("player_id") or not pd.has("player_name") or not pd.has("locale"):
+			save_settings(clean)
+		return clean
+	var fallback := _sanitize_settings({})
+	save_settings(fallback)
+	return fallback
 
 
 static func save_settings(data: Dictionary) -> void:
@@ -115,3 +182,12 @@ static func save_settings(data: Dictionary) -> void:
 		return
 	f.store_string(JSON.stringify(clean))
 	f.close()
+
+
+static func update_settings(patch: Dictionary) -> Dictionary:
+	var cur := load_settings()
+	for k in patch:
+		cur[k] = patch[k]
+	var clean := _sanitize_settings(cur)
+	save_settings(clean)
+	return clean

@@ -1,0 +1,97 @@
+<p align="center">
+  <img src="docs/banner.jpg" alt="Пепельное кольцо / Ashen Ring Banner" width="960" />
+</p>
+
+<h1 align="center">Пепельное кольцо / Ashen Ring</h1>
+
+<p align="center">
+  <strong>Сатирическая 3D-стратегия в реальном времени (RTS) в руинах Москвы · Satirical 3D Real-Time Strategy in Ruined Moscow</strong>
+</p>
+
+<p align="center">
+  <a href="https://amvfeed.com/games/pepelnoe-koltso/"><img src="https://img.shields.io/badge/Play%20Now-AMVfeed%20WebGL-5cb8ff?style=for-the-badge" alt="Play on AMVfeed" /></a>
+  <a href="https://simfony-star.itch.io/pepelnoe-koltso"><img src="https://img.shields.io/badge/itch.io-WebGL%20%7C%20Win%20%7C%20Linux%20%7C%20macOS-ecad7e?style=for-the-badge" alt="itch.io Storefront" /></a>
+  <a href="https://amvfeed.com/games/pepelnoe-koltso/trailer.mp4"><img src="https://img.shields.io/badge/Watch-Trailer%20MP4-ffd166?style=for-the-badge" alt="Watch Trailer" /></a>
+  <img src="https://img.shields.io/badge/Godot-4.7.2--stable-478cbf?style=for-the-badge" alt="Godot 4.7.2" />
+  <img src="https://img.shields.io/badge/Release-v1.3.0-58e0b0?style=for-the-badge" alt="v1.3.0" />
+</p>
+
+<p align="center">
+  <img src="docs/teaser.gif" alt="Ashen Ring Gameplay Teaser" width="640" />
+</p>
+
+---
+
+## О игре (Русский)
+
+**«Пепельное кольцо»** — классическая 3D-RTS в духе *Command & Conquer / Red Alert*, действие которой разворачивается в разрушенной Москве. В городе не осталось ни Wi-Fi, ни скидок на кофе — две враждующие стороны делят последний литий в руинах столицы, пока за всем этим наблюдает третья сила.
+
+### Ключевые особенности (`v1.3.0`)
+- **3 игровые фракции** со своими базами, техами, репликами, музыкой и супер-юнитами:
+  - **Синдикат Самоката** — мобильные курьеры, квадрокоптеры, стримеры, каршеринг-багги, нейро-артиллерия и титан **«ЕВА-015»**.
+  - **Орден Ипотеки** — стойкие защитники ГОСТа, бариста с 900 °C лавандовым рафом, инженеры ЖКХ, крафтовые броневики, 152-мм квитанции и **«Мамонт-ЖЭК»**.
+  - **Роскомнадзор-тян** *(открывается после прохождения сюжетной кампании)* — патрульные роверы, лучевые цензоры, брандмауэры, обелиски-банхаммеры и протокол **«Блокировка 451»**.
+- **Сюжетная кампания на 13 миссий** с 11 харизматичными командирами, озвученными/стилизованными брифингами в духе *Advance Wars*, оценкой до 39 звёзд, стелс-спецоперацией в метро («Комсомольская») и двухфазным босс-финалом на Красной площади.
+- **10 узнаваемых районов Москвы**: Центр · Зарядье, Патриаршие пруды, Старый Арбат, Москва-Сити (Ночь), Промзона ЗИЛ, Развязка МКАД, ВДНХ · Космос, Останкино (Ночь), МГУ · Воробьёвы горы и Красная площадь (Шторм).
+- **Кросс-плей PvP 1×1 онлайн** — быстрый поиск или приватные комнаты по 4-значному коду между браузерами (`amvfeed.com`, `itch.io`) и ПК-версиями (Windows, Linux, macOS).
+- **Глобальный онлайн-лидерборд и 12 достижений** — единая таблица рекордов (Выживание, Кампания, Схватка) на `amvfeed.com` + внутриигровые ачивки с живыми уведомлениями.
+- **Полная локализация `RU / EN`** — автоматическое определение языка браузера/ОС при первом запуске и мгновенное переключение на лету в меню и паузе.
+
+---
+
+## About the Game (English)
+
+**Ashen Ring (`Пепельное кольцо`)** is a satirical 3D real-time strategy game inspired by classic *Command & Conquer / Red Alert*, set across the ruins of Moscow. With Wi-Fi dead and coffee discounts gone, rival generations wage war over the city's last lithium deposits.
+
+### Highlights (`v1.3.0`)
+- **3 Playable Factions** with unique bases, tech trees, barks, adaptive soundtracks, and uber-units:
+  - **Scooter Syndicate** — e-scooter couriers, drones, streamers, car-sharing buggies, AI artillery, and the **EVA-015** titan mech.
+  - **Order of the Mortgage** — GOST traditionalists, 900 °C lavender-raf baristas, utility engineers, craft-beer armor, 152 mm utility bills, and the **Mammoth-ZHEK** dreadnought.
+  - **Roskomnadzor-chan** *(unlockable after beating the campaign)* — patrol rovers, censor beams, firewall tanks, banhammer obelisks, and **Protocol 451**.
+- **13-Mission Story Campaign** featuring 11 CO characters, *Advance Wars*-style tactical briefings, 39 collectible stars, a solo metro spec-op stealth mission, and a two-phase Kremlin boss finale.
+- **10 Hand-Crafted Moscow Districts** — Zaryadye Center, Patriarch's Ponds, Old Arbat, Moscow-City (Night), ZIL Factory, MKAD Interchange, VDNH Space Pavilion, Ostankino (Night), MSU Sparrow Hills, and Red Square (Storm).
+- **Cross-Play 1v1 Online PvP** — quick match or 4-character room codes across WebGL (`amvfeed.com` & `itch.io`) and native Windows / Linux / macOS builds.
+- **Global Online Leaderboard & 12 Achievements** — unified cross-platform rankings (Survival Waves, Campaign Mastery, Skirmish Speedruns) hosted on `amvfeed.com`, plus 12 trackable achievements with live unlock notifications.
+- **Full `RU / EN` Localization** — automatic browser/OS language detection on first launch with instant switching in menus and pause screen.
+
+---
+
+## Управление / Controls
+
+| Клавиша / Key | Действие (RU) | Action (EN) |
+| :--- | :--- | :--- |
+| `WASD` / Стрелки / `MMB` | Движение камеры | Pan camera |
+| Колесо мыши / Mouse Wheel | Приближение / отдаление | Zoom in / out |
+| `ЛКМ` / `LMB` (рамка / клик) | Выбор юнитов и зданий | Select units & buildings |
+| `ПКМ` / `RMB` | Движение / атака / сбор | Move / attack / harvest |
+| `Ctrl + 1..9` / `1..9` | Сохранить / выбрать группу | Assign / recall control group |
+| `Пробел` / `Space` | Камера на базу | Center camera on HQ |
+| `F` | Камера на последнее событие | Jump to last combat / alert |
+| `F1` / `F2` / `F3` | Армия на экране / вся армия / харвестер | Screen army / all army / harvester |
+| `F11` / `Alt + Enter` | Полноэкранный режим | Toggle fullscreen |
+| `Esc` | Меню паузы / отмена | Pause menu / cancel |
+
+---
+
+## Сборка и тестирование / Building & Testing
+
+- **Engine**: [Godot 4.7.2-stable](https://godotengine.org/) (`GL Compatibility` renderer)
+- **WebGL & Desktop Export Presets**: configured in [export_presets.cfg](export_presets.cfg) (`Web`, `Windows Desktop`, `Linux`, `macOS` Universal)
+- **Localization**: [assets/i18n/en.po](assets/i18n/en.po) (`locale/fallback="ru"`, 1 840+ translated strings)
+- **Automated Headless Verification Suite**:
+
+```bash
+godot --headless --path . --import --quit
+godot --headless --path . --script art_src/test_full_campaign.gd
+```
+
+Expected output: `TEST_FULL_CAMPAIGN_OK (scripts=..., missions=13)`.
+
+---
+
+## Ссылки / Links
+
+- **Play in Browser (AMVfeed)**: https://amvfeed.com/games/pepelnoe-koltso/
+- **AMVfeed Games Catalog**: https://amvfeed.com/games/
+- **itch.io Page (WebGL + Win / Linux / macOS)**: https://simfony-star.itch.io/pepelnoe-koltso
+- **Author Profile**: https://simfony-star.itch.io/

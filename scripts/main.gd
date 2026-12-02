@@ -30,6 +30,7 @@ const WeatherRain = preload("res://scripts/weather_rain.gd")
 const PauseMenu = preload("res://scripts/pause_menu.gd")
 const TerminalHackModal = preload("res://scripts/terminal_hack_modal.gd")
 const StatsStore = preload("res://scripts/stats_store.gd")
+const Achievements = preload("res://scripts/achievements.gd")
 const MapEvents = preload("res://scripts/map_events.gd")
 const CampaignData = preload("res://scripts/campaign_data.gd")
 const CampaignRadio = preload("res://scripts/campaign_radio.gd")
@@ -55,6 +56,7 @@ var boss_hud_panel: Panel
 var boss_hud_icon: TextureRect
 var boss_hud_atlas: AtlasTexture
 var _boss_anim_t := 0.0
+var _last_ach_wave := 0
 var boss_title_label: Label
 var boss_hp_fill: ColorRect
 var boss_hp_label: Label
@@ -3099,6 +3101,9 @@ func _refresh_objectives() -> void:
 		objectives_label.text = _campaign_title
 	else:
 		objectives_label.text = (TranslationServer.translate("ВЫЖИВАНИЕ · ВОЛНА #%d") % commander.waves_sent) if survival_mode else "ЗАДАЧИ РАЙОНА"
+		if survival_mode and commander.waves_sent > _last_ach_wave:
+			_last_ach_wave = commander.waves_sent
+			_check_live_achievements()
 	for key: String in objectives_rows:
 		var row: Dictionary = objectives_rows[key]
 		var done: bool = bool(objectives_done.get(key, false))
@@ -3190,10 +3195,19 @@ func _on_mine_detonated(pos: Vector3, _team: int) -> void:
 	var idx := absi(int(round(pos.x + pos.z))) % MINE_QUIPS.size()
 	tactics.add_popup(pos, MINE_QUIPS[idx], Color("#ff9852"))
 
+func _check_live_achievements() -> void:
+	var w := int(commander.waves_sent) if (survival_mode and is_instance_valid(commander)) else 0
+	var newly := Achievements.evaluate_all(w)
+	for ach: Dictionary in newly:
+		if is_instance_valid(economy):
+			economy._notify(TranslationServer.translate("ДОСТИЖЕНИЕ ОТКРЫТО · %s") % TranslationServer.translate(str(ach.title)))
+
+
 func _on_crate_picked(_cid: int, team: int, reward_text: String, pos: Vector3) -> void:
 	if team == local_team:
 		session_crates += 1
 		StatsStore.add_counter("crates_picked", 1)
+		_check_live_achievements()
 		last_event_pos = pos
 		tactics.add_popup(pos, reward_text, Color("#ffd95e"))
 		var ckind := "credits"
@@ -3221,6 +3235,7 @@ func _on_ruin_cleared(ruin_idx: int, rect: Rect2i, center: Vector3, team: int) -
 	if team == local_team:
 		session_ruins += 1
 		StatsStore.add_counter("ruins_cleared", 1)
+		_check_live_achievements()
 		if not pvp_mode and not objectives_done.ruin:
 			objectives_done.ruin = true
 			economy.deliver(0, 120, center)

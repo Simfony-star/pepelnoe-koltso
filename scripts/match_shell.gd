@@ -4,6 +4,8 @@ const District := preload("res://scenes/district.tscn")
 const Match := preload("res://scripts/main.gd")
 const Menu := preload("res://scripts/match_menu.gd")
 const StatsStore := preload("res://scripts/stats_store.gd")
+const Achievements := preload("res://scripts/achievements.gd")
+const LeaderboardClient := preload("res://scripts/leaderboard_client.gd")
 const PvpClient := preload("res://scripts/pvp_client.gd")
 const CampaignData := preload("res://scripts/campaign_data.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
@@ -68,6 +70,7 @@ var faction := 0
 var difficulty := 1
 var survival_mode := false
 var pvp_client: Node
+var leaderboard_client: Node
 var pvp_active := false
 var pvp_info: Dictionary = {}
 
@@ -110,7 +113,12 @@ func _ready() -> void:
 		if in_menu and not loading:
 			menu.set_pvp_error(reason))
 	pvp_client.matched.connect(start_pvp_match)
+	leaderboard_client = LeaderboardClient.new()
+	leaderboard_client.name = "LeaderboardClient"
+	add_child(leaderboard_client)
+	menu.set_leaderboard_client(leaderboard_client)
 	var saved_cfg := StatsStore.load_settings()
+	Achievements.evaluate_all()
 	music_muted = bool(saved_cfg.get("music_muted", false))
 	music_volume = clampf(float(saved_cfg.get("music_volume", 0.72)), 0.0, 1.0)
 	sfx_volume = clampf(float(saved_cfg.get("sfx_volume", 1.0)), 0.0, 1.0)
@@ -212,7 +220,7 @@ func _apply_locale(next_loc: String) -> void:
 
 
 func _save_settings() -> void:
-	StatsStore.save_settings({
+	StatsStore.update_settings({
 		"music_muted": music_muted,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
@@ -427,6 +435,9 @@ func _apply_track(player: AudioStreamPlayer, active: bool, target_db: float, smo
 		music_tween = tw
 
 func _pvp_name() -> String:
+	var saved_name := str(StatsStore.load_settings().get("player_name", "")).strip_edges()
+	if not saved_name.is_empty():
+		return saved_name
 	return TranslationServer.translate("Игрок %d") % (randi() % 900 + 100)
 
 func start_pvp_match(info: Dictionary) -> void:
@@ -617,8 +628,12 @@ func _on_match_ended(won: bool) -> void:
 			CampaignStore.mark_completed(mid, elapsed_s, int(summary.get("stars", 1)))
 		else:
 			summary["best_stars_prev"] = CampaignStore.get_stars(mid)
-		_pending_campaign_result = summary
 		StatsStore.record_match(won, faction, elapsed_s, false, 0)
+		var camp_achs := Achievements.evaluate_all(0)
+		summary["new_achievements"] = camp_achs
+		if won and is_instance_valid(leaderboard_client):
+			leaderboard_client.submit_campaign_progress(faction)
+		_pending_campaign_result = summary
 		_clear_match()
 		battle_muted = false
 		_radio_duck = false
@@ -628,14 +643,42 @@ func _on_match_ended(won: bool) -> void:
 		campaign_briefing.set_muted(music_muted)
 		campaign_briefing.start_sequence(mid, "epilogue_win" if won else "epilogue_lose", false)
 		return
-	StatsStore.record_match(won, faction, game.commander.elapsed, survival_mode, game.commander.waves_sent)
+	var elapsed_m := game.commander.elapsed
+	var waves_m := int(game.commander.waves_sent)
+	var kills_m := int(game.combat.match_stats.get("kills_%d" % game.local_team, 0))
+	StatsStore.record_match(won, faction, elapsed_m, survival_mode, waves_m)
+	var newly_achs := Achievements.evaluate_all(waves_m if survival_mode else 0)
+	if is_instance_valid(leaderboard_client):
+		if survival_mode and waves_m >= 1:
+			leaderboard_client.submit_score({
+				"board": "survival",
+				"faction": faction,
+				"difficulty": difficulty,
+				"waves": waves_m,
+				"time_s": maxi(5, roundi(elapsed_m)),
+				"stars": 0,
+				"completed": 0,
+				"kills": kills_m
+			})
+		elif not pvp_active and not survival_mode and won and elapsed_m >= 15.0:
+			leaderboard_client.submit_score({
+				"board": "skirmish",
+				"faction": faction,
+				"difficulty": difficulty,
+				"waves": 0,
+				"time_s": roundi(elapsed_m),
+				"stars": 0,
+				"completed": 0,
+				"kills": kills_m
+			})
 	var extra := {
-		"kills": int(game.combat.match_stats.get("kills_%d" % game.local_team, 0)),
+		"kills": kills_m,
 		"losses": int(game.combat.match_stats.get("losses_%d" % game.local_team, 0)),
 		"ruins": int(game.session_ruins),
-		"crates": int(game.session_crates)
+		"crates": int(game.session_crates),
+		"new_achievements": newly_achs
 	}
-	menu.show_result(won,faction,game.commander.elapsed,game.economy.unloaded_total,game.commander.waves_sent,extra)
+	menu.show_result(won,faction,elapsed_m,game.economy.unloaded_total,waves_m,extra)
 	battle_muted = false
 	_radio_duck = false
 	music_context = "menu"

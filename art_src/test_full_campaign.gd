@@ -1949,6 +1949,50 @@ func _run_all() -> void:
 	TranslationServer.set_locale("ru")
 	assert(String(TranslationServer.translate("Синдикат Самоката")) == "Синдикат Самоката", "Restoring RU locale must return Russian text")
 
+	# 10b. Auto-locale detection, 12 Achievements, LeaderboardClient signature & RecordsModal (RU + EN)
+	var StatsStoreCls := preload("res://scripts/stats_store.gd")
+	assert(StatsStoreCls.locale_from_tag("en-US") == "en", "en-US must map to en")
+	assert(StatsStoreCls.locale_from_tag("fr-FR") == "en", "fr-FR must map to en")
+	assert(StatsStoreCls.locale_from_tag("ru-RU") == "ru", "ru-RU must map to ru")
+	assert(StatsStoreCls.locale_from_tag("kk-KZ") == "ru", "kk-KZ must map to ru")
+	assert(StatsStoreCls.locale_from_tag("") == "ru", "empty locale tag must default to ru")
+	var AchCls := preload("res://scripts/achievements.gd")
+	assert(AchCls.DEFS.size() == 12, "Expected 12 achievements, got %d" % AchCls.DEFS.size())
+	TranslationServer.set_locale("en")
+	for ad: Dictionary in AchCls.DEFS:
+		assert(String(TranslationServer.translate(str(ad.title))) != str(ad.title), "Missing EN title for achievement: " + str(ad.id))
+		assert(String(TranslationServer.translate(str(ad.desc))) != str(ad.desc), "Missing EN desc for achievement: " + str(ad.id))
+	var LbClientCls := preload("res://scripts/leaderboard_client.gd")
+	var sig_test: String = LbClientCls.make_signature("survival", "deadbeef12345678", 0, 10, 400, 0, 0)
+	assert(sig_test.length() == 64, "SHA-256 signature must be 64 hex chars")
+	var lb_inst := LbClientCls.new()
+	assert(lb_inst._resolve_api_url() == "https://amvfeed.com/games/pepelnoe-koltso/leaderboard.php", "Default leaderboard URL mismatch")
+	var rec_modal := preload("res://scripts/records_modal.gd").new()
+	get_root().add_child(lb_inst)
+	get_root().add_child(rec_modal)
+	await process_frame
+	rec_modal.board_data = {
+		"ok": true,
+		"survival": [{"player_id": "deadbeef12345678", "name": "Tester", "faction": 0, "difficulty": 1, "waves": 10, "time_s": 400, "stars": 0, "completed": 0, "kills": 55}],
+		"campaign": [{"player_id": "deadbeef12345678", "name": "Tester", "faction": 1, "difficulty": 1, "waves": 0, "time_s": 2400, "stars": 39, "completed": 13, "kills": 0}],
+		"skirmish": [{"player_id": "deadbeef12345678", "name": "Tester", "faction": 2, "difficulty": 2, "waves": 0, "time_s": 215, "stars": 0, "completed": 0, "kills": 48}],
+		"ranks": {"survival": 1, "campaign": 1, "skirmish": 1}
+	}
+	for loc_mode: String in ["en", "ru"]:
+		TranslationServer.set_locale(loc_mode)
+		rec_modal.active_section = "leaderboard"
+		for bname: String in ["survival", "campaign", "skirmish"]:
+			rec_modal.active_board = bname
+			rec_modal._rebuild()
+			await process_frame
+		rec_modal.active_section = "achievements"
+		rec_modal._rebuild()
+		await process_frame
+	rec_modal.queue_free()
+	lb_inst.queue_free()
+	await process_frame
+	TranslationServer.set_locale("ru")
+
 	preload("res://scripts/street_decals.gd").clear_cache()
 	preload("res://scripts/ambient_life.gd").clear_cache()
 
