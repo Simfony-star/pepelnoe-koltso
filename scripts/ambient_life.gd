@@ -683,16 +683,8 @@ func _tick_pond_swan(ag: Dictionary, dt: float, _vis: bool) -> void:
 
 
 func _water_surface_y_for_map(mid: String) -> float:
-	if mid == "metro_mayakovskaya":
+	if mid.begins_with("metro_"):
 		return -0.24
-	if mid == "patriki":
-		return -0.82
-	if mid == "ostankino":
-		return -0.78
-	if mid == "center":
-		return -1.22
-	if mid == "moscow_city":
-		return -1.72
 	return -999.0
 
 
@@ -723,7 +715,7 @@ func _collect_water_basins(pool: Array[Vector2i]) -> Array:
 
 
 func _spawn_water_crocodiles() -> void:
-	if not is_instance_valid(grid):
+	if not is_instance_valid(grid) or not grid.is_underground:
 		return
 	var mid := str(grid.map_id)
 	var surface_y := _water_surface_y_for_map(mid)

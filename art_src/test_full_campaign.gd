@@ -120,10 +120,19 @@ func _run_all() -> void:
 			else:
 				assert(seen_bgs.size() == frames.size(), "%s.%s must have zero repeated CGs (%d/%d)" % [mid, mode_k, seen_bgs.size(), frames.size()])
 
-	# 3. CampaignStore unlock graph + stars check
+	# 3. CampaignStore unlock graph + stars check (2 unlocked per side at start, then sequential)
 	var mock_prog := {"completed": {}, "stars": {}}
-	assert(CampaignStore.is_unlocked("z1", 0, 0, mock_prog) and CampaignStore.is_unlocked("m1", 1, 0, mock_prog), "Starers must be unlocked")
+	assert(CampaignStore.is_unlocked("z1", 0, 0, mock_prog) and CampaignStore.is_unlocked("z2", 0, 1, mock_prog), "First two Syndicate missions must be unlocked for new users")
+	assert(CampaignStore.is_unlocked("m1", 1, 0, mock_prog) and CampaignStore.is_unlocked("m2", 1, 1, mock_prog), "First two Order missions must be unlocked for new users")
+	for li in range(2, 6):
+		assert(not CampaignStore.is_unlocked("z%d" % (li + 1), 0, li, mock_prog), "z%d must stay locked for new users" % (li + 1))
+		assert(not CampaignStore.is_unlocked("m%d" % (li + 1), 1, li, mock_prog), "m%d must stay locked for new users" % (li + 1))
 	assert(not CampaignStore.is_unlocked("f7", 2, 6, mock_prog), "f7 should lock when nothing beaten")
+	mock_prog.completed["z2"] = true
+	assert(CampaignStore.is_unlocked("z3", 0, 2, mock_prog) and not CampaignStore.is_unlocked("z4", 0, 3, mock_prog), "Completing z2 must unlock only z3")
+	mock_prog.completed["m2"] = true
+	assert(CampaignStore.is_unlocked("m3", 1, 2, mock_prog) and not CampaignStore.is_unlocked("m4", 1, 3, mock_prog), "Completing m2 must unlock only m3")
+	mock_prog.completed.clear()
 	assert(CampaignStore.get_stars("z1", mock_prog) == 0, "Unbeaten mission must have 0 stars")
 	mock_prog.completed["z1"] = true
 	assert(CampaignStore.get_stars("z1", mock_prog) == 1, "Legacy completed mission without stars field defaults to 1 star")
@@ -215,10 +224,16 @@ func _run_all() -> void:
 	cmap.progress = {"completed": {}}
 	cmap.refresh()
 	assert(cmap.count_lbl.text.ends_with("/ 13"), "CampaignMap count must reflect 13 active missions (got %s)" % cmap.count_lbl.text)
-	cmap.selected_id = "m1"
-	cmap._rebuild_dossier()
-	assert(cmap.dossier_panel.get_node_or_null("BriefAndPlay") != null, "Unlocked Order M1 must show BriefAndPlay button")
-	assert(cmap.dossier_panel.get_node_or_null("OrderClosedBar") == null, "Active Order M1 must not show OrderClosedBar")
+	for open_id: String in ["z1", "z2", "m1", "m2"]:
+		cmap.selected_id = open_id
+		cmap._rebuild_dossier()
+		assert(cmap.dossier_panel.get_node_or_null("BriefAndPlay") != null, "Starter mission %s must show BriefAndPlay button" % open_id)
+		assert(cmap.dossier_panel.get_node_or_null("OrderClosedBar") == null and cmap.dossier_panel.get_node_or_null("LockedMissionBar") == null, "Starter mission %s must not show locked bar" % open_id)
+	for lock_id: String in ["z3", "m3"]:
+		cmap.selected_id = lock_id
+		cmap._rebuild_dossier()
+		assert(cmap.dossier_panel.get_node_or_null("LockedMissionBar") != null, "Locked mission %s must show LockedMissionBar" % lock_id)
+		assert(cmap.dossier_panel.get_node_or_null("BriefAndPlay") == null and cmap.dossier_panel.get_node_or_null("QuickStart") == null and cmap.dossier_panel.get_node_or_null("WatchLocked") == null, "Locked mission %s must hide play & spoiler briefing buttons" % lock_id)
 	ui_root.queue_free()
 	await process_frame
 
@@ -348,6 +363,8 @@ func _run_all() -> void:
 	assert(d_z1.day_night.sun.shadow_opacity >= 0.70 and d_z1.day_night.paving_mat != null and d_z1.day_night.weathered_mats.size() >= 1, "DayNight must drive rich shadows, cloud shadows, and building highlight materials")
 	assert(d_z1.get_node_or_null("FXAALayer/GodRaysRect") != null and float(d_z1.god_rays_mat.get_shader_parameter("ray_intensity")) >= 0.18, "Daytime Patriki must mount visible soft GodRaysRect above scene and below HUD")
 	assert(d_z1.fxaa_mat != null and float(d_z1.fxaa_mat.get_shader_parameter("bloom_intensity")) >= 0.30, "WebGL2 FXAA/Bloom post shader must drive soft bloom")
+	for ag_z1: Dictionary in d_z1.ambient_life.agents:
+		assert(str(ag_z1.kind) != "water_croc", "Surface Z1 Patriki pond must not spawn crocodiles")
 	d_z1.advance_match(1.0)
 	assert(_ended_count == 0, "Z1 outro delay must hold before ending")
 	d_z1.advance_match(2.2)
@@ -1525,9 +1542,9 @@ func _run_all() -> void:
 			test_civ = ag
 		elif str(ag.kind) == "peace_rover" and test_rover.is_empty():
 			test_rover = ag
-		elif str(ag.kind) == "water_croc" and absf(Vector3(ag.pos).y - (-1.22)) < 0.05:
+		elif str(ag.kind) == "water_croc":
 			has_sk_croc = true
-	assert(not test_civ.is_empty() and not test_rover.is_empty() and has_sk_croc, "Skirmish must have peaceful civilians, rovers, and Moskva River crocodiles")
+	assert(not test_civ.is_empty() and not test_rover.is_empty() and not has_sk_croc, "Surface skirmish must have peaceful civilians and rovers, with zero crocodiles outside metro")
 	assert(test_rover.get("lidar") != null and test_rover.get("flag") != null and test_rover.get("hazard") != null and (test_rover.get("wheels", []) as Array).size() == 6, "delivery_rover.glb must expose lidar, flag, hazard and 6 wheels")
 	assert(test_civ.get("leg_l") != null and test_civ.get("leg_r") != null and test_civ.get("head") != null, "Sculpted civilian GLB must expose LegL, LegR and Head pivots")
 	d_sk.fog.add_reveal(Vector3(test_civ.pos), 3, 5.0)

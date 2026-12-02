@@ -6982,3 +6982,6 @@ msgstr "Main target on the square! All barrels center — push alongside the Ord
 
 msgid "Глушилка снесена, подкрепление на площади, заряд ЭМИ полный!"
 msgstr "Jammer destroyed, backup on the square, EMP fully charged!"
+
+msgid "ЗАКРЫТО · ПРОЙДИТЕ %s"
+msgstr "LOCKED · COMPLETE %s"

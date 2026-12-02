@@ -245,6 +245,8 @@ func _rebuild_station_nodes() -> void:
 			btn.tooltip_text = "F7 · ЗАСЕКРЕЧЕНО (пройдите любую ветку до конца)"
 		elif not playable:
 			btn.tooltip_text = TranslationServer.translate("%s · %s (Временно закрыто — кампания Ордена в разработке)") % [str(m.code), str(m.title)]
+		elif not unlocked:
+			btn.tooltip_text = "%s · %s" % [String(TranslationServer.translate("%s · ЗАКРЫТО")) % str(m.code), String(TranslationServer.translate(str(m.title)))]
 		else:
 			btn.tooltip_text = "%s · %s (%s)" % [str(m.code), str(m.title), str(m.location)]
 		btn.mouse_entered.connect(func():
@@ -318,8 +320,10 @@ func _draw_station_node(btn: Button, m: Dictionary, unlocked: bool, done: bool) 
 		btn.draw_arc(c, 8.2, 0.0, TAU, 24, ring, 3.0 if is_sel else 2.6, true)
 		btn.draw_circle(c, 3.2, Color("#f6eed9") if is_sel else ring)
 	else:
-		btn.draw_circle(c, 7.2, Color("#0b141b"))
-		btn.draw_arc(c, 7.2, 0.0, TAU, 22, ring, 2.2, true)
+		btn.draw_circle(c, 7.6, Color("#0b141b"))
+		btn.draw_arc(c, 7.6, 0.0, TAU, 22, Color("#4b5f6b"), 2.0, true)
+		btn.draw_arc(c + Vector2(0.0, -1.6), 2.2, PI, TAU, 10, Color("#8ba0ad"), 1.4, true)
+		btn.draw_rect(Rect2(c.x - 3.0, c.y - 1.2, 6.0, 4.6), Color("#8ba0ad"), true)
 
 
 static func _get_track_samples(faction: int) -> Dictionary:
@@ -469,7 +473,7 @@ func _draw_metro_map() -> void:
 
 		var fin_secret := is_fin and not unlocked
 		var st_str := String(TranslationServer.translate("Кремль · ???" if fin_secret else str(m.station)))
-		var sub_str := (String(TranslationServer.translate("ФИНАЛ · ДОСЬЕ ЗАСЕКРЕЧЕНО" if fin_secret else "ФИНАЛ · РЕШАЮЩИЙ ШТУРМ КРЕМЛЯ"))) if is_fin else ((String(TranslationServer.translate("%s · ЗАКРЫТО")) % str(m.code)) if not playable else ("%s · %s" % [str(m.code), String(TranslationServer.translate("МЕТРО" if bool(m.is_metro) else "ГОРОД"))]))
+		var sub_str := (String(TranslationServer.translate("ФИНАЛ · ДОСЬЕ ЗАСЕКРЕЧЕНО" if fin_secret else "ФИНАЛ · РЕШАЮЩИЙ ШТУРМ КРЕМЛЯ"))) if is_fin else ((String(TranslationServer.translate("%s · ЗАКРЫТО")) % str(m.code)) if (not playable or not unlocked) else ("%s · %s" % [str(m.code), String(TranslationServer.translate("МЕТРО" if bool(m.is_metro) else "ГОРОД"))]))
 		var title_font := bold if (is_sel or is_hov or is_fin) else font
 		var title_sz := 15 if is_fin else 14
 		var sz_t := title_font.get_string_size(st_str, HORIZONTAL_ALIGNMENT_LEFT, -1, title_sz)
@@ -481,7 +485,7 @@ func _draw_metro_map() -> void:
 			title_col = Color("#b8c2c8") if (is_sel or is_hov) else Color("#7e8a92")
 		elif is_fin:
 			title_col = GOLD_UI if (unlocked or done or is_sel or is_hov) else Color("#c9a966")
-		var sub_col := col if (is_sel or is_hov) else (Color("#7a6866") if (not playable and not is_fin) else Color("#728d9a"))
+		var sub_col := col if (is_sel or is_hov) else (Color("#7a6866") if (not playable and not is_fin) else (Color("#677d89") if (not unlocked and not is_fin) else Color("#728d9a")))
 
 		var star_x := 0.0
 		var align := str(m.get("label_align", "right"))
@@ -614,6 +618,8 @@ func _rebuild_dossier() -> void:
 		preview_rect.modulate = Color(0.14, 0.17, 0.21, 1.0)
 	elif not playable:
 		preview_rect.modulate = Color(0.34, 0.36, 0.40, 1.0)
+	elif not unlocked:
+		preview_rect.modulate = Color(0.24, 0.28, 0.34, 1.0)
 	preview_mat = ShaderMaterial.new()
 	preview_mat.shader = ART_SHADER
 	preview_mat.set_shader_parameter("view_size", Vector2(392.0, 162.0))
@@ -654,6 +660,18 @@ func _rebuild_dossier() -> void:
 		frame.add_child(closed_ov)
 		var cl_lbl := _make_label(closed_ov, "ЗАКРЫТО · В РАЗРАБОТКЕ", Vector2(76, 69), Vector2(240, 26), 13, Color("#e0bab4"), "mono")
 		cl_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	elif not unlocked:
+		var locked_ov := Control.new()
+		locked_ov.position = Vector2.ZERO
+		locked_ov.size = Vector2(392, 162)
+		locked_ov.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		locked_ov.draw.connect(func():
+			locked_ov.draw_rect(Rect2(0, 0, 392, 162), Color(0.03, 0.05, 0.08, 0.56), true)
+			locked_ov.draw_rect(Rect2(116, 62, 160, 38), Color(0.06, 0.10, 0.14, 0.94), true)
+			locked_ov.draw_rect(Rect2(116, 62, 160, 38), accent.darkened(0.25), false, 1.5))
+		frame.add_child(locked_ov)
+		var lk_lbl := _make_label(locked_ov, "ЗАКРЫТО", Vector2(116, 69), Vector2(160, 26), 14, accent.lightened(0.15), "mono")
+		lk_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	elif done:
 		var m_stars: int = CampaignStore.get_stars(selected_id, progress)
 		var bt_sec: int = int((progress.get("best_times", {}) as Dictionary).get(selected_id, 0))
@@ -864,10 +882,23 @@ func _rebuild_dossier() -> void:
 		_make_btn(dossier_panel, "QuickStart", "Сразу в бой", Vector2(280, 518), Vector2(130, 54), Color("#6f858d"), func():
 			quick_start_requested.emit(selected_id))
 	elif playable and not unlocked:
-		_make_btn(dossier_panel, "WatchLocked", "СМОТРЕТЬ БРИФИНГ ›", Vector2(18, 518), Vector2(238, 54), accent, func():
-			briefing_requested.emit(selected_id, false))
-		var l_lbl := _make_label(dossier_panel, "Пройдите прошлую\nстанцию ветки", Vector2(266, 520), Vector2(146, 48), 12, MUTED, "body")
-		l_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var prev_code := "%s%d" % ["Z" if f == 0 else "M", int(m.index)]
+		var lock_txt := String(TranslationServer.translate("ЗАКРЫТО · ПРОЙДИТЕ %s")) % prev_code
+		var locked_bar := Panel.new()
+		locked_bar.name = "LockedMissionBar"
+		locked_bar.position = Vector2(18, 518)
+		locked_bar.size = Vector2(392, 54)
+		locked_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var lkst := StyleBoxFlat.new()
+		lkst.bg_color = Color("#111b22")
+		lkst.set_border_width_all(1)
+		lkst.border_width_left = 3
+		lkst.border_color = accent.darkened(0.35)
+		locked_bar.add_theme_stylebox_override("panel", lkst)
+		dossier_panel.add_child(locked_bar)
+		var lk_bar_lbl := _make_label(locked_bar, lock_txt, Vector2(0, 14), Vector2(392, 26), 13, MUTED, "mono")
+		lk_bar_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lk_bar_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	else:
 		var closed_bar := Panel.new()
 		closed_bar.name = "OrderClosedBar"

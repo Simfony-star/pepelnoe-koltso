@@ -258,6 +258,11 @@ func _setup_campaign_ui() -> void:
 		_apply_music(true)
 		menu.show_start())
 	campaign_map.briefing_requested.connect(func(mid: String, launch_after: bool) -> void:
+		var bm := CampaignData.get_mission(mid)
+		if bm.is_empty() or not bool(bm.get("playable", false)):
+			return
+		if not CampaignStore.is_unlocked(mid, int(bm.faction), int(bm.index)):
+			return
 		campaign_map.hide()
 		_set_campaign_music_for(mid, "briefing")
 		music_context = "briefing"
@@ -328,6 +333,8 @@ func _open_campaign_map() -> void:
 func start_campaign_mission(mid: String) -> void:
 	var m := CampaignData.get_mission(mid)
 	if m.is_empty() or not bool(m.get("playable", false)):
+		return
+	if not CampaignStore.is_unlocked(mid, int(m.faction), int(m.index)):
 		return
 	daily_active = false
 	daily_spec = {}
