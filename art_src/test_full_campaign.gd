@@ -1316,6 +1316,11 @@ func _run_all() -> void:
 		"ostankino_tv_tower", "ostankino_rkn_monolith",
 		"city_evolution_tower", "city_federation_tower", "city_mercury_tower", "city_datacenter_node",
 		"arbat_mid_tower", "vdnh_fountain", "d6_proxy_core", "moscow_vysotka", "moscow_church",
+		"city_bagration_bridge", "ostankino_pond_bridge", "zil_crane", "msu_overlook",
+		"krylov_monument", "moscow_kremlin_ruin", "metro_escalator", "moscow_river_tram",
+		"d6_laser_turret_gate", "lithium_node", "ostankino_relay_dish", "d6_bunker_pillar",
+		"mayak_steel_arch", "metro_column_koms", "metro_controller_booth", "metro_sculpture_art",
+		"metro_stained_glass", "metro_turnstile_gate", "metro_vent_grille", "scientist_vault",
 	]:
 		var lm_sc := load("res://assets/models/%s.glb" % lm_glb) as PackedScene
 		assert(lm_sc != null, "Missing upgraded landmark GLB: " + lm_glb)
