@@ -307,7 +307,7 @@ static func _build_zil_factory(grid: Node) -> void:
 	grid.corridor_waypoints.assign([Vector2i(12, 22), Vector2i(24, 21), Vector2i(34, 22)])
 	grid.crate_spots.assign([Vector2i(21, 16), Vector2i(26, 27), Vector2i(15, 15), Vector2i(27, 26), Vector2i(8, 25), Vector2i(36, 17)])
 	_place_ruin_blocks(grid, [
-		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(20, 2, 3, 2), Rect2i(28, 3, 3, 3),
+		Rect2i(16, 5, 3, 3), Rect2i(25, 6, 3, 3), Rect2i(20, 2, 3, 2), Rect2i(28, 3, 3, 3),
 		# NE Industrial Depot & Warehouses
 		Rect2i(36, 2, 4, 3), Rect2i(42, 2, 4, 3), Rect2i(36, 7, 4, 3), Rect2i(42, 7, 4, 3),
 		# West & East factory halls
@@ -316,7 +316,7 @@ static func _build_zil_factory(grid: Node) -> void:
 		# SW Foundry & Rail Workshops
 		Rect2i(2, 34, 4, 3), Rect2i(7, 34, 3, 3), Rect2i(2, 40, 4, 3), Rect2i(7, 41, 3, 3),
 		# South industrial blocks
-		Rect2i(16, 35, 3, 3), Rect2i(23, 35, 3, 3), Rect2i(15, 41, 4, 3), Rect2i(24, 41, 4, 3),
+		Rect2i(16, 35, 3, 3), Rect2i(26, 35, 3, 3), Rect2i(15, 41, 4, 3), Rect2i(26, 41, 4, 3),
 		Rect2i(28, 25, 3, 3), Rect2i(27, 13, 2, 2)
 	])
 
@@ -728,14 +728,28 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		s.append('<rect x="16.25" y="20.25" width="13.5" height="5.5" fill="none" stroke="#d6c3ab" stroke-width="0.16" opacity="0.78"/>')
 		s.append('<circle cx="21.5" cy="23.0" r="1.85" fill="#7a5846" stroke="#e8b86d" stroke-width="0.12" opacity="0.82"/>')
 	elif mid == "zil_factory":
-		# Industrial freight rail corridor along ZIL central yard + BTI Garage hazard apron near Dispatcher #0
-		s.append('<rect x="23.55" y="14.0" width="0.90" height="18.0" fill="#3a3d42" opacity="0.85"/>')
-		for ry in range(14, 32):
-			s.append('<rect x="23.60" y="%.2f" width="0.80" height="0.14" fill="#6b523b" opacity="0.82"/>' % (float(ry) + 0.35))
-		s.append('<rect x="23.72" y="14.0" width="0.07" height="18.0" fill="#aeb6bf"/>')
-		s.append('<rect x="24.21" y="14.0" width="0.07" height="18.0" fill="#aeb6bf"/>')
-		s.append('<rect x="14.0" y="9.2" width="2.4" height="2.2" fill="#3e4248" opacity="0.84"/>')
-		s.append('<rect x="14.0" y="9.2" width="2.4" height="2.2" fill="none" stroke="#f0b83a" stroke-width="0.12" stroke-dasharray="0.45 0.25" opacity="0.78"/>')
+		# Continuous edge-to-edge ZIL industrial freight rail line (y=0..48) + gravel embankments + 2 road level crossings
+		# Off-road crushed-gravel embankment shoulders (North y=0..12, South y=33..48)
+		s.append('<rect x="23.36" y="0.0" width="1.28" height="12.0" fill="#524e4a" opacity="0.88"/>')
+		s.append('<rect x="23.36" y="33.0" width="1.28" height="15.0" fill="#524e4a" opacity="0.88"/>')
+		# Continuous inner track bed from North edge to South edge
+		s.append('<rect x="23.56" y="0.0" width="0.88" height="48.0" fill="#3a3d42" opacity="0.88"/>')
+		# Concrete road-rail level crossing decks + yellow hazard stripes at North (y=12..15) & South (y=30..33) avenues
+		for cross_y: float in [12.0, 30.0]:
+			s.append('<rect x="23.34" y="%.1f" width="1.32" height="3.0" fill="#686d73" opacity="0.92"/>' % cross_y)
+			s.append('<rect x="23.22" y="%.1f" width="0.10" height="3.0" fill="#e6a82e" opacity="0.88"/>' % cross_y)
+			s.append('<rect x="24.68" y="%.1f" width="0.10" height="3.0" fill="#e6a82e" opacity="0.88"/>' % cross_y)
+		# Wooden sleepers every 0.5 tiles (omitted under the flush concrete road-crossing decks)
+		for ri in range(0, 96):
+			var ry := float(ri) * 0.5 + 0.18
+			if (ry >= 12.0 and ry <= 14.9) or (ry >= 30.0 and ry <= 32.9):
+				continue
+			s.append('<rect x="23.56" y="%.2f" width="0.88" height="0.13" fill="#6b523b" opacity="0.86"/>' % ry)
+		# Continuous steel rails + dark flange grooves edge-to-edge (y=0..48)
+		s.append('<rect x="23.69" y="0.0" width="0.13" height="48.0" fill="#262a2f" opacity="0.85"/>')
+		s.append('<rect x="24.18" y="0.0" width="0.13" height="48.0" fill="#262a2f" opacity="0.85"/>')
+		s.append('<rect x="23.72" y="0.0" width="0.07" height="48.0" fill="#bcc4cc"/>')
+		s.append('<rect x="24.21" y="0.0" width="0.07" height="48.0" fill="#bcc4cc"/>')
 	elif mid == "vdnh_park":
 		s.append('<rect x="17" y="21" width="14" height="5" fill="#c9bba3"/>')
 		s.append('<circle cx="24" cy="23.5" r="2.1" fill="#dba944"/>')
@@ -828,6 +842,11 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		s.append('<rect x="%.2f" y="%.2f" width="1.26" height="1.26" rx="0.10" fill="#2c3038" fill-opacity="0.62"/>' % [
 			float(mc.x) - 0.13, float(mc.y) - 0.13
 		])
+	if mid == "zil_factory":
+		for gc: Vector2i in grid.metro_cells:
+			s.append('<rect x="%.2f" y="%.2f" width="2.70" height="2.70" rx="0.24" fill="none" stroke="#f0b83a" stroke-width="0.13" stroke-dasharray="0.45 0.25" opacity="0.84"/>' % [
+				float(gc.x) - 0.85, float(gc.y) - 0.85
+			])
 
 	# AO under landmarks & ruins (with paved university courtyard aprons on msu_hills)
 	if mid == "msu_hills":
@@ -1172,6 +1191,12 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	elif mid == "moscow_city":
 		for mc_p: Vector2i in [Vector2i(19, 13), Vector2i(19, 14), Vector2i(20, 13), Vector2i(20, 14), Vector2i(18, 21), Vector2i(19, 21)]:
 			grid.prop_cells[mc_p] = "city_prop"
+	elif mid == "zil_factory":
+		for rz in grid.CELLS:
+			grid.prop_cells[Vector2i(23, rz)] = "rail"
+			grid.prop_cells[Vector2i(24, rz)] = "rail"
+		for rc_c: Vector2i in [Vector2i(22, 11), Vector2i(25, 11), Vector2i(22, 33), Vector2i(25, 33)]:
+			grid.prop_cells[rc_c] = "rail_crossing"
 
 	preload("res://scripts/biome_props.gd").populate(art, parent, grid, mid)
 	# Sidewalk micro-details run AFTER biome_props so scooters/lamps/cones never overlap kiosks, bus stops or LED pylons

@@ -374,6 +374,23 @@ static func _populate_industrial_unique(art, grid: Node, is_safe: Callable, used
 		art.box(gp + Vector3(0.0, 4.45, 0.0), Vector3(9.4, 0.36, 0.62), Color("#b84232"))
 		art.box(gp + Vector3(0.0, 4.82, -0.18), Vector3(9.4, 0.24, 0.24), Color("#d9a23b"))
 		art.part("city_lamp", gp + Vector3(0.0, 4.24, 0.0), Vector3(4.2, 0.08, 0.16), Color("#ffb86c"))
+		# Railroad crossing signal posts (светофоры переезда) flanking North (y=12..15) & South (y=30..33) avenues
+		for post_spec: Array in [
+			[22.85, 11.55, 0.0], [25.15, 11.55, 0.0],
+			[22.85, 33.45, PI], [25.15, 33.45, PI]
+		]:
+			var rp := Vector3(float(post_spec[0]) * g_step - g_half, 0.0, float(post_spec[1]) * g_step - g_half)
+			art.frame = Transform3D(Basis(Vector3.UP, float(post_spec[2])), rp)
+			art.box(Vector3(0.0, 1.25, 0.0), Vector3(0.11, 2.50, 0.11), Color("#252c34"))
+			art.box(Vector3(0.0, 0.14, 0.0), Vector3(0.32, 0.28, 0.32), Color("#6d7278"))
+			# St. Andrew's crossbuck (red/white)
+			art.part("box", Vector3(0.0, 2.18, 0.07), Vector3(0.68, 0.11, 0.04), Color("#e6e8ec"), Vector3(0.0, 0.0, 0.65))
+			art.part("box", Vector3(0.0, 2.18, 0.08), Vector3(0.68, 0.11, 0.04), Color("#d9382c"), Vector3(0.0, 0.0, -0.65))
+			# Twin red crossing signal lamps
+			art.box(Vector3(0.0, 1.72, 0.06), Vector3(0.56, 0.24, 0.10), Color("#181d22"))
+			art.part("city_lamp", Vector3(-0.16, 1.72, 0.12), Vector3(0.13, 0.13, 0.04), Color("#ff3b30"))
+			art.part("city_lamp", Vector3(0.16, 1.72, 0.12), Vector3(0.13, 0.13, 0.04), Color("#ff3b30"))
+			art.frame = Transform3D.IDENTITY
 
 
 static func _populate_park_unique(art, grid: Node, step: float, half: float, is_safe: Callable, used: Dictionary, mid: String) -> void:

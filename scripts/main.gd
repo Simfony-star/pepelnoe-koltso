@@ -228,7 +228,7 @@ var d6_terminals_total := 0
 var d6_gate_qrf_spawned := false
 var d6_core_surge_spawned := false
 var d6_no_qrf := false
-var m3_garage_unlocked := false
+var m3_garages_unlocked: Dictionary = {}
 var mission_pow_mode := false
 var mission_scouts_trained := 0
 var mission_scouts_target := 0
@@ -433,7 +433,7 @@ func _ready() -> void:
 	d6_gate_qrf_spawned = false
 	d6_core_surge_spawned = false
 	d6_no_qrf = false
-	m3_garage_unlocked = false
+	m3_garages_unlocked.clear()
 	mission_pow_mode = false
 	mission_scouts_trained = 0
 	mission_scouts_target = 0
@@ -682,6 +682,8 @@ func _ready() -> void:
 	troops.sync(selected)
 	tactics.setup(rig.camera,combat,economy,base,fog)
 	tactics.spec_op_terminals_mode = mission_spec_op_mode
+	tactics.m3_garage_mode = (campaign_mission_id == "m3" and not pvp_mode)
+	tactics.m3_garages_unlocked = m3_garages_unlocked
 	hud = TacticalHud.new()
 	hud.name = "TacticalHud"
 	$SurveyUI.add_child(hud)
@@ -3364,13 +3366,15 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 			var done_msg := "Доп. задание выполнено: все пульты ГОСТ-74 взломаны (+150 кр.)!" if campaign_mission_id == "m6" else ("Доп. задание выполнено: все гермоузлы Маяковской захвачены (+150 кр.)!" if d6_no_qrf else "Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!")
 			panel.show_message(done_msg)
 		_refresh_objectives()
-	if mine and campaign_mission_id == "m3" and not pvp_mode and not m3_garage_unlocked:
-		m3_garage_unlocked = true
+	if mine and campaign_mission_id == "m3" and not pvp_mode and not m3_garages_unlocked.has(idx):
+		m3_garages_unlocked[idx] = true
+		var unlocked_cnt: int = m3_garages_unlocked.size()
+		var total_garages: int = maxi(1, grid.metro_cells.size())
 		var mc_m3: Vector2i = grid.metro_cells[idx] if idx >= 0 and idx < grid.metro_cells.size() else grid.world_to_cell(pos)
 		for m3_off: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0)]:
 			combat._spawn("apc", local_team, combat._nearest_free_cell(mc_m3 + m3_off))
-		tactics.add_popup(pos + Vector3.UP * 2.4, "ГАРАЖ БТИ ВСКРЫТ · +2 БТР!", Color("#ffb347"))
-		panel.show_message("Диспетчерская ЗИЛа открыла гараж БТИ: +2 Офисных БТР в строю!")
+		tactics.add_popup(pos + Vector3.UP * 2.4, "ГАРАЖ БТИ %d/%d · +2 БТР!" % [unlocked_cnt, total_garages], Color("#ffb347"))
+		panel.show_message("Гараж БТИ (%d/%d) вскрыт: +2 Офисных БТР в строю!" % [unlocked_cnt, total_garages])
 		troops.sync(selected)
 	if mine and campaign_mission_id == "f7" and not pvp_mode and not f7_allied_beacons.has(idx):
 		f7_allied_beacons[idx] = true
@@ -3436,7 +3440,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if mine and not pvp_mode and not objectives_done.metro:
 		objectives_done.metro = true
 		economy.deliver(0, 150, pos)
-		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else ("Задача выполнена: Смотровая МГУ взята (+150 кр.)!" if is_msu else ("Задача выполнена: Терминал Д-6 отключён (+150 кр.)!" if is_d6_m else ("Задача выполнена: Маяк Красной площади захвачен (+150 кр.)!" if is_krem else ("Задача выполнена: Диспетчерская ЗИЛа взята (+150 кр.)!" if is_zil else ("Задача выполнена: Электроузел у фонтана взят (+150 кр.)!" if is_vdnh else "Задача выполнена: Станция метро захвачена (+150 кр.)!"))))))))
+		panel.show_message("Задача выполнена: Дата-центр захвачен (+150 кр.)!" if is_dc else ("Задача выполнена: КПП МКАД захвачен (+150 кр.)!" if is_mkad else ("Задача выполнена: Ретранслятор захвачен (+150 кр.)!" if is_ost else ("Задача выполнена: Смотровая МГУ взята (+150 кр.)!" if is_msu else ("Задача выполнена: Терминал Д-6 отключён (+150 кр.)!" if is_d6_m else ("Задача выполнена: Маяк Красной площади захвачен (+150 кр.)!" if is_krem else ("Задача выполнена: Гараж БТИ взят (+150 кр. и +2 БТР)!" if is_zil else ("Задача выполнена: Электроузел у фонтана взят (+150 кр.)!" if is_vdnh else "Задача выполнена: Станция метро захвачена (+150 кр.)!"))))))))
 		if is_instance_valid(campaign_director):
 			campaign_director.on_metro_captured()
 		_refresh_objectives()

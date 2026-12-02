@@ -412,12 +412,18 @@ func _apply_tech_visibility() -> void:
 	if is_instance_valid(order_track):
 		order_track.visible = not no_base
 	if combat != null:
+		var owns_facility := {"barracks": false, "factory": false}
+		for b: Dictionary in economy.buildings.values():
+			if int(b.get("team", 0)) == economy.local_team and not bool(b.get("ally", false)) and owns_facility.has(b.kind):
+				owns_facility[b.kind] = true
 		var lineup: Array = ARMIES[clampi(catalog_faction, 0, 1)]
 		var allowed_list: Array[String] = []
 		for kind: String in lineup:
 			if not unit_cards.has(kind):
 				continue
-			if combat.is_unit_allowed(kind):
+			var facility: String = str(combat.DATA[kind].get("facility", ""))
+			var facility_ok: bool = no_base or facility.is_empty() or economy.is_building_allowed(facility) or bool(owns_facility.get(facility, false))
+			if combat.is_unit_allowed(kind) and facility_ok:
 				allowed_list.append(kind)
 			else:
 				(unit_cards[kind].button as Button).visible = false
@@ -434,6 +440,23 @@ func _apply_tech_visibility() -> void:
 			(uc.caption as Label).position.y = 14.0 if compact else 16.0
 			if kind in ["eva_mech", "mammoth_zhek"]:
 				(uc.title as Label).add_theme_color_override("font_color", Color("#ffd878"))
+		var vis_q := 0
+		for q_fac: String in ["barracks", "factory"]:
+			if not queue_rows.has(q_fac):
+				continue
+			var qr: Dictionary = queue_rows[q_fac]
+			var show_q: bool = no_base or economy.is_building_allowed(q_fac) or bool(owns_facility.get(q_fac, false))
+			(qr.title as Control).visible = show_q
+			(qr.status as Control).visible = show_q
+			if qr.has("meter"):
+				(qr.meter as Control).visible = show_q
+			if show_q:
+				var qy := 445 + vis_q * 34
+				(qr.title as Control).position.y = qy
+				(qr.status as Control).position.y = qy + 14
+				if qr.has("meter"):
+					(qr.meter as Control).position.y = qy + 30
+				vis_q += 1
 	var vis_up := 0
 	for uk: String in ["armor", "speed", "weapon"]:
 		if not upgrade_buttons.has(uk):
@@ -456,6 +479,7 @@ func set_tab(value: String) -> void:
 	if tab == "troops":
 		if not active_kind.is_empty(): build_cancelled.emit()
 		sync_catalog()
+		_apply_tech_visibility()
 		update_production()
 
 func sync_catalog() -> void:
@@ -509,7 +533,7 @@ func sync_catalog() -> void:
 		var badge := text(troops_section,Economy.building_title(facility, economy.faction),15,y,130,15,13,PAPER,"display")
 		var status := text(troops_section,"",15,y+14,295,15,11,MUTED)
 		var meter := bar(troops_section,15,y+30,296,2,RULE)
-		queue_rows[facility] = {"title":badge,"status":status,"fill":bar(meter,0,0,0,3,MINT)}
+		queue_rows[facility] = {"title":badge,"status":status,"meter":meter,"fill":bar(meter,0,0,0,3,MINT)}
 	_refresh_building_labels()
 
 func _refresh_building_labels() -> void:

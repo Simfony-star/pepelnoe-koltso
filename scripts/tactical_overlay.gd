@@ -41,6 +41,8 @@ var spec_op_pow_active := false
 var spec_op_vault_pos := Vector3.ZERO
 var spec_op_vault_active := false
 var spec_op_terminals_mode := false
+var m3_garage_mode := false
+var m3_garages_unlocked: Dictionary = {}
 var secret_lab_active := false
 var secret_lab_pos := Vector3.ZERO
 var secret_lab_progress := 0.0
@@ -401,6 +403,16 @@ func _draw() -> void:
 		var rate_i: int = roundi(economy.metro_income_rate()) if is_instance_valid(economy) else 5
 		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else ("%s  ВРАГ" % prefix if own >= 0 else "%s  НЕЙТР." % prefix)
 		var badge_w := 80.0 if prefix.length() >= 4 else (72.0 if prefix.length() == 3 else 64.0)
+		if m3_garage_mode and is_zil:
+			var garage_ready: bool = not m3_garages_unlocked.has(int(m.get("idx", -1)))
+			if garage_ready:
+				label_txt = "ГАРАЖ · +2 БТР"
+				badge_w = 104.0
+				if own < 0:
+					col = Color("#ffd878")
+			else:
+				label_txt = "ГАРАЖ  +%d" % rate_i if own == lt_m else ("ГАРАЖ  ВРАГ" if own >= 0 else "ГАРАЖ  НЕЙТР.")
+				badge_w = 88.0
 		var half_bw := badge_w * 0.5
 		draw_rect(Rect2(mp - Vector2(half_bw, 12.0), Vector2(badge_w, 16.0)), Color(0.08, 0.13, 0.15, 0.86))
 		draw_rect(Rect2(mp - Vector2(half_bw, 12.0), Vector2(badge_w, 16.0)), col, false, 1.2)
