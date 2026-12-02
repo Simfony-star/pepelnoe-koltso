@@ -24,10 +24,14 @@ var _glide_target := Vector2.ZERO
 var _touches: Dictionary = {}
 var _pinch_dist := 0.0
 var _pinch_mid := Vector2.ZERO
+var _target_size: float = 40.0
+var _zoom_pivot := Vector2.ZERO
+var _zooming := false
 
 func _ready() -> void:
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = clampf(initial_size, minimum_size, maximum_size)
+	_target_size = camera.size
 	camera.near = 0.25
 	camera.far = 125.0
 	camera.current = true
@@ -47,18 +51,29 @@ func set_bounds(extent: float) -> void:
 	half_extent = extent
 	focus_on(Vector3(focus.x, 0.0, focus.y))
 
+func _apply_focus(point: Vector3) -> void:
+	if not point.is_finite():
+		return
+	focus = Vector2(point.x, point.z).clamp(Vector2.ONE * -half_extent, Vector2.ONE * half_extent)
+	if is_node_ready():
+		apply_pose()
+
 func focus_on(point: Vector3) -> void:
 	if not point.is_finite():
 		return
 	_glide_active = false
-	focus = Vector2(point.x, point.z).clamp(Vector2.ONE * -half_extent, Vector2.ONE * half_extent)
-	if is_node_ready():
-		apply_pose()
+	_zooming = false
+	if is_instance_valid(camera):
+		_target_size = camera.size
+	_apply_focus(point)
 
 
 func glide_to(point: Vector3) -> void:
 	if not point.is_finite():
 		return
+	_zooming = false
+	if is_instance_valid(camera):
+		_target_size = camera.size
 	_glide_target = Vector2(point.x, point.z).clamp(Vector2.ONE * -half_extent, Vector2.ONE * half_extent)
 	_glide_active = true
 
@@ -76,6 +91,27 @@ func _process(delta: float) -> void:
 	elif _shake_offset != Vector3.ZERO:
 		_shake_offset = Vector3.ZERO
 		apply_pose()
+	if input_locked:
+		if _zooming and is_instance_valid(camera):
+			_zooming = false
+			_target_size = camera.size
+	elif _zooming and is_instance_valid(camera):
+		var t_z := 1.0 - exp(-18.0 * delta)
+		var next_sz := lerpf(camera.size, _target_size, t_z)
+		if absf(_target_size - next_sz) <= 0.04:
+			next_sz = _target_size
+			_zooming = false
+		if not is_equal_approx(next_sz, camera.size):
+			var z_before := ground_at(_zoom_pivot)
+			camera.size = next_sz
+			var z_after := ground_at(_zoom_pivot)
+			_apply_focus(Vector3(focus.x, 0.0, focus.y) + z_before - z_after)
+			if dragging:
+				drag_anchor = ground_at(_zoom_pivot)
+		elif not _zooming:
+			camera.size = _target_size
+	elif is_instance_valid(camera):
+		_target_size = camera.size
 	if _glide_active and not dragging:
 		focus = focus.lerp(_glide_target, clampf(delta * 10.5, 0.0, 1.0))
 		if focus.distance_to(_glide_target) <= 0.15:
@@ -105,7 +141,7 @@ func _process(delta: float) -> void:
 	var right := camera.global_basis.x
 	var screen_down := Vector3(camera.global_basis.z.x, 0.0, camera.global_basis.z.z).normalized()
 	var offset := (right * input.x + screen_down * input.y) * pan_speed * camera.size * delta
-	focus_on(Vector3(focus.x, 0.0, focus.y) + offset)
+	_apply_focus(Vector3(focus.x, 0.0, focus.y) + offset)
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
@@ -135,10 +171,10 @@ func _input(event: InputEvent) -> void:
 			var new_mid := (p0 + p1) * 0.5
 			if _pinch_dist > 10.0:
 				var pan_delta := ground_at(_pinch_mid) - ground_at(new_mid)
-				focus_on(Vector3(focus.x, 0.0, focus.y) + pan_delta)
+				_apply_focus(Vector3(focus.x, 0.0, focus.y) + pan_delta)
 				var zf := clampf(_pinch_dist / new_dist, 0.78, 1.28)
 				if absf(zf - 1.0) > 0.004:
-					zoom_at(zf, new_mid)
+					zoom_at(zf, new_mid, true)
 			_pinch_dist = new_dist
 			_pinch_mid = new_mid
 			get_viewport().set_input_as_handled()
@@ -153,7 +189,7 @@ func _input(event: InputEvent) -> void:
 			end_drag()
 			return
 		var translation := drag_anchor - ground_at(event.position)
-		focus_on(Vector3(focus.x, 0.0, focus.y) + translation)
+		_apply_focus(Vector3(focus.x, 0.0, focus.y) + translation)
 		drag_anchor = ground_at(event.position)
 		get_viewport().set_input_as_handled()
 
@@ -182,18 +218,30 @@ func touch_pan_delta(prev_px: Vector2, cur_px: Vector2) -> void:
 		return
 	_glide_active = false
 	var translation := ground_at(prev_px) - ground_at(cur_px)
-	focus_on(Vector3(focus.x, 0.0, focus.y) + translation)
+	_apply_focus(Vector3(focus.x, 0.0, focus.y) + translation)
 
-func zoom_at(factor: float, pivot: Vector2) -> void:
-	var new_size := clampf(camera.size * factor, minimum_size, maximum_size)
-	if is_equal_approx(new_size, camera.size):
+func zoom_at(factor: float, pivot: Vector2, immediate: bool = false) -> void:
+	var base_sz: float = _target_size if (_zooming and not immediate) else camera.size
+	var new_size := clampf(base_sz * factor, minimum_size, maximum_size)
+	if immediate:
+		_zooming = false
+		_target_size = new_size
+		if is_equal_approx(new_size, camera.size):
+			return
+		var before := ground_at(pivot)
+		camera.size = new_size
+		var after := ground_at(pivot)
+		_apply_focus(Vector3(focus.x, 0.0, focus.y) + before - after)
+		if dragging:
+			drag_anchor = ground_at(pivot)
 		return
-	var before := ground_at(pivot)
-	camera.size = new_size
-	var after := ground_at(pivot)
-	focus_on(Vector3(focus.x, 0.0, focus.y) + before - after)
-	if dragging:
-		drag_anchor = ground_at(pivot)
+	if _zooming and is_equal_approx(new_size, _target_size):
+		return
+	if not _zooming and is_equal_approx(new_size, camera.size):
+		return
+	_target_size = new_size
+	_zoom_pivot = pivot
+	_zooming = true
 
 func ground_at(pixel: Vector2) -> Vector3:
 	var origin := camera.project_ray_origin(pixel)

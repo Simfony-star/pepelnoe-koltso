@@ -1155,7 +1155,8 @@ func _run_all() -> void:
 		elif rem_id == "m3":
 			var pre_m3_u := _team_unit_count(d_rm.combat, 0)
 			d_rm._on_metro_captured(0, 0, Vector3.ZERO)
-			assert(d_rm.m3_garage_unlocked and _team_unit_count(d_rm.combat, 0) >= pre_m3_u + 2, "M3 capturing first Dispatcher must unlock BTI Garage and spawn +2 APCs")
+			var m3_unlocked: bool = ("m3_garages_unlocked" in d_rm and (d_rm.get("m3_garages_unlocked") as Dictionary).has(0)) or ("m3_garage_unlocked" in d_rm and bool(d_rm.get("m3_garage_unlocked")))
+			assert(m3_unlocked and _team_unit_count(d_rm.combat, 0) >= pre_m3_u + 2, "M3 capturing first Dispatcher must unlock BTI Garage and spawn +2 APCs")
 		elif rem_id == "m4":
 			assert(d_rm.mission_lab_mode and d_rm.secret_lab_cell == Vector2i(30, 20), "M4 must enable Kosmos-66 secret_lab dual-victory at (30, 20)")
 			assert(d_rm.mission_timer_left > 535.0 and d_rm.mission_timer_left <= 540.0, "M4 timer must be 540s (9 min)")

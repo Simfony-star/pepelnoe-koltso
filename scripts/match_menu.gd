@@ -360,7 +360,9 @@ func show_start() -> void:
 			faction_buttons.append(btn)
 	var st := StatsStore.load_stats()
 	var best_t := "—" if int(st.best_time_s) <= 0 else ("%d:%02d" % [int(st.best_time_s) / 60, int(st.best_time_s) % 60])
-	label(content,"РЕКОРДЫ: Победы %d / %d  ·  Лучшее время %s  ·  Выживание: волна %d" % [int(st.wins_0), int(st.wins_1), best_t, int(st.best_survival_wave)],
+	var show_rkn_stats: bool = CampaignStore.is_rkn_unlocked() or int(st.get("wins_2", 0)) > 0
+	var wins_txt := "%d / %d / %d" % [int(st.wins_0), int(st.wins_1), int(st.get("wins_2", 0))] if show_rkn_stats else "%d / %d" % [int(st.wins_0), int(st.wins_1)]
+	label(content,"РЕКОРДЫ: Победы %s  ·  Лучшее время %s  ·  Выживание: волна %d" % [wins_txt, best_t, int(st.best_survival_wave)],
 		Vector2(70, 662), 620, 22, 13, MUTED, "mono")
 
 func _select_mode(m: int) -> void:
@@ -590,7 +592,7 @@ func show_result(won: bool, faction: int, elapsed: float, delivered: int, waves:
 	won_round = won
 	selected_side = clampi(faction,0,2)
 	prepare()
-	var accent: Color = MINT if won else COPPER
+	var accent: Color = (RKN_PINK if selected_side == 2 else MINT) if won else COPPER
 	stripe(content,Vector2(70,110),Vector2(37,3),accent)
 	label(content,"ПЕПЕЛЬНОЕ КОЛЬЦО   /   ИТОГ МАТЧА",Vector2(70,125),460,27,14,accent,"mono")
 	label(content,"Победа!" if won else "Район слит",Vector2(66,177),492,92,76,PAPER,"headline")
@@ -608,7 +610,12 @@ func show_result(won: bool, faction: int, elapsed: float, delivered: int, waves:
 			"Самокаты разрядились, ЖКХ выставило счёт: победа строго по ГОСТу!",
 			"Вражеский бунт подавлен — все на корпоратив с оливье!"
 		]
-		verdict = z_wins[v_idx] if selected_side == 0 else m_wins[v_idx]
+		var rkn_wins := [
+			"Протокол 451 исполнен! Район переведён в суверенный интранет по реестру.",
+			"Банхаммер очистил квартал — несертифицированный трафик заблокирован!",
+			"Порты закрыты, жалобы отклонены: порядок наведён строго по предписанию."
+		]
+		verdict = rkn_wins[v_idx] if selected_side == 2 else (z_wins[v_idx] if selected_side == 0 else m_wins[v_idx])
 	else:
 		var loses := [
 			"Вашу базу снесли под реновацию. Придётся искать новую хрущёвку.",

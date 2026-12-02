@@ -4,9 +4,12 @@ signal match_ended(won: bool)
 signal restart_requested()
 signal menu_requested()
 signal music_volume_changed(vol: float)
+signal sfx_volume_changed(vol: float)
+signal game_speed_changed(spd: float)
 signal audio_mute_changed(is_muted: bool)
 signal radio_duck_changed(duck: bool)
 signal boss_phase_started()
+signal campaign_map_requested()
 
 const DistrictGrid = preload("res://scripts/district_grid.gd")
 const CameraRig = preload("res://scripts/rts_camera.gd")
@@ -76,10 +79,17 @@ const UNIT_BARKS := {
 	"howitzer": {"move": ["Отключаем горячую воду!", "Сверлим в субботу в 8 утра!", "Капремонт подъехал!"], "atk": ["Платёжка за ЖКХ пришла!", "Лови квитанцию 152 мм!", "Прорыв трубы на районе!"]},
 	"eva_mech": {"move": ["Синхронизация 400%, заказ принят!", "Перешагну любую пробку!", "Титан-курьер на марше!"], "atk": ["Копие Лонгиния: экспресс-доставка!", "Ангел без шансов, рельса пошла!", "Соблюдайте дистанцию, 015-й в деле!"]},
 	"alisa_hero": {"move": ["Роутер на 5 ГГц — сигнал есть!", "Иду тихо по перегону!", "Ща взломаем их шлюзы!"], "atk": ["Лови ЭМИ-импульс, дед!", "Не загораживай тоннель!", "Канал расчищен!"]},
-	"mammoth_zhek": {"move": ["ЖЭК-дредноут выехал на заявку!", "Бур прогрет, асфальт держись!", "Капремонт в масштабе 1:1!"], "atk": ["Два калибра 152 мм — без сдачи!", "Пробурим любую ипотеку!", "Смета подписана кровью!"]}
+	"mammoth_zhek": {"move": ["ЖЭК-дредноут выехал на заявку!", "Бур прогрет, асфальт держись!", "Капремонт в масштабе 1:1!"], "atk": ["Два калибра 152 мм — без сдачи!", "Пробурим любую ипотеку!", "Смета подписана кровью!"]},
+	"rkn_rover": {"move": ["Сканирую частоту!", "Еду по реестру!", "Патруль связи в пути!"], "atk": ["Нарушение! Блокирую!", "Выписан цифровой штраф!", "Трафик остановлен!"]},
+	"rkn_censor": {"move": ["Поднимаюсь на проверку!", "Пакетный досмотр включён!", "Канал под наблюдением!"], "atk": ["Контент удалён лучом!", "Тэг не найден — снос!", "Глушу сигнал!"]},
+	"rkn_enforcer": {"move": ["Выдвижение на кордон!", "Щит протокола поднят!", "Сдерживаем периметр!"], "atk": ["Доступ запрещён!", "Статья 451 в действии!", "Бан без апелляции!"]},
+	"rkn_firewall": {"move": ["Брандмауэр на марше!", "Фильтрую сектор!", "Броня сертифицирована!"], "atk": ["Фатальный бан-пакет!", "Соединение разорвано!", "Порт 443 закрыт!"]},
+	"rkn_obelisk": {"move": ["Несу банхаммер!", "Колонна цензуры идёт!", "Готов к обнулению!"], "atk": ["ПЕРМАЧ В ГОЛОВУ!", "Сервер зачищен!", "Полная деавторизация!"]},
+	"rkn_boss": {"move": ["ПРОТОКОЛ 451: ВСЕХ ЗАБЛОКИРОВАТЬ!", "Кремль под моим контролем!", "Никто не выйдет в сеть!"], "atk": ["ВЕЧНЫЙ БАН БЕЗ ПРАВА ПЕРЕПИСКИ!", "УДАЛЯЮ ВАШ РАЙОН ИЗ РЕЕСТРА!", "ТРАФИК ОБНУЛЁН НАВСЕГДА!"]}
 }
 const ZOOMER_ANNOYED := ["Бро, хватит тыкать!", "Ты мне экран сломаешь!", "Я ща ливну из катки!", "Всё, ты в ЧС!"]
 const MILLEN_ANNOYED := ["У меня вообще-то обед!", "За переработку доплатишь?", "Напиши в почту, не дёргай!", "Звоню в трудовую инспекцию!"]
+const RKN_ANNOYED := ["Гражданин, не мешайте проверке!", "Ваш клик внесён в реестр!", "Предупреждение по статье 451!", "Ещё раз ткнёшь — заблокирую мышь!"]
 const ATTACK_ALERTS := [
 	"Тревога! По вашей жилплощади прилетает!",
 	"Алярм! Враг топчет свежую плитку!",
@@ -94,13 +104,15 @@ const SPEC_OP_ALERTS := [
 const HARVESTER_QUIPS := ["Везёт литий без пробок!", "Курьер уже в пути!", "Зато без платной парковки!"]
 const MINE_QUIPS := ["БАХ! ЯМА ПО ГОСТУ!", "КАСКО НЕ ПОКРОЕТ!", "СЮРПРИЗ ОТ ДОРОЖНИКОВ!"]
 
-@export_enum("Синдикат Самоката", "Орден Ипотеки") var faction: int = 0
+@export_enum("Синдикат Самоката", "Орден Ипотеки", "Роскомнадзор-тян") var faction: int = 0
 @export var difficulty: int = 1
 @export var survival_mode: bool = false
 @export var campaign_mission_id: String = ""
 @export var map_id: String = "center"
 var initial_music_muted := false
 var initial_music_volume := 0.72
+var initial_sfx_volume := 1.0
+var initial_game_speed := 1.0
 var campaign_radio: Control
 var campaign_director: Node
 var _campaign_title := ""
@@ -630,17 +642,27 @@ func _ready() -> void:
 	pause_layer.name = "PauseLayer"
 	pause_layer.layer = 40
 	add_child(pause_layer)
+	game_speed = 1.0 if pvp_mode else initial_game_speed
 	pause_menu = PauseMenu.new()
 	pause_layer.add_child(pause_menu)
 	pause_menu.resumed.connect(func(): _set_paused(false))
-	pause_menu.speed_changed.connect(func(spd: float): game_speed = spd)
+	pause_menu.speed_changed.connect(func(spd: float):
+		game_speed = spd
+		game_speed_changed.emit(spd))
+	pause_menu.set_speed(game_speed)
 	pause_menu.set_music_volume(initial_music_volume)
+	pause_menu.set_sfx_volume(initial_sfx_volume)
+	pause_menu.set_campaign_mode(not campaign_mission_id.is_empty() and not pvp_mode)
 	sound.set_music_volume(initial_music_volume)
+	sound.set_sfx_volume(initial_sfx_volume)
 	pause_menu.music_volume_changed.connect(func(v: float):
 		if is_instance_valid(sound): sound.set_music_volume(v)
 		music_volume_changed.emit(v))
-	pause_menu.sfx_volume_changed.connect(func(v: float): if is_instance_valid(sound): sound.set_sfx_volume(v))
+	pause_menu.sfx_volume_changed.connect(func(v: float):
+		if is_instance_valid(sound): sound.set_sfx_volume(v)
+		sfx_volume_changed.emit(v))
 	pause_menu.restart_requested.connect(func(): _set_paused(false); restart_requested.emit())
+	pause_menu.campaign_map_requested.connect(func(): _set_paused(false); campaign_map_requested.emit())
 	pause_menu.menu_requested.connect(func(): _set_paused(false); menu_requested.emit())
 	var hack_layer := CanvasLayer.new()
 	hack_layer.name = "HackLayer"
@@ -715,6 +737,8 @@ func _ready() -> void:
 	panel.map_focused.connect(rig.focus_on)
 	panel.map_ordered.connect(_order_minimap)
 	panel.mute_toggled.connect(_toggle_mute)
+	if AudioServer.is_bus_mute(0):
+		panel.set_muted(true)
 	panel.time_cycled.connect(_cycle_time)
 	panel.ability_requested.connect(_begin_ability)
 	panel.pause_requested.connect(func(): _set_paused(not match_paused))
@@ -899,10 +923,11 @@ func _bark(attack: bool) -> void:
 	var kind_key := str(u.get("kind", ""))
 	var by_kind: Dictionary = UNIT_BARKS.get(kind_key, {})
 	var pool: Array = by_kind.get("atk" if attack else "move", [])
+	var uf := int(u.get("faction", 0))
 	if pool.is_empty():
-		pool = (ZOOMER_ATK if attack else ZOOMER_MOVE) if int(u.faction) == 0 else (MILLEN_ATK if attack else MILLEN_MOVE)
+		pool = (ZOOMER_ATK if attack else ZOOMER_MOVE) if uf == 0 else (MILLEN_ATK if attack else MILLEN_MOVE)
 	var phrase: String = str(pool[int(now / 7 + int(u.id)) % pool.size()])
-	var col := Color("#6ec8ff") if int(u.faction) == 0 else Color("#ffd28a")
+	var col := Color("#ff66a3") if uf == 2 else (Color("#6ec8ff") if uf == 0 else Color("#ffd28a"))
 	tactics.add_popup(Vector3(u.pos) + Vector3.UP * 0.4, phrase, col)
 	if is_instance_valid(sound):
 		sound.play_unit_voice("attack" if attack else "move", int(u.faction))
@@ -1267,6 +1292,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	if touch_mode and event is InputEventMouseButton and event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
+		if (event.keycode == KEY_P or event.keycode == KEY_PAUSE) and not pvp_mode and not hack_modal_open:
+			_set_paused(not match_paused)
+			get_viewport().set_input_as_handled()
+			return
+		if event.keycode == KEY_M:
+			_toggle_master_mute()
+			get_viewport().set_input_as_handled()
+			return
+	if match_paused:
+		if event.is_action_pressed("ui_cancel"):
+			_set_paused(false)
+			get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode >= KEY_1 and event.keycode <= KEY_5:
 			_handle_group_key(event.keycode - KEY_0, event.ctrl_pressed)
 			get_viewport().set_input_as_handled()
@@ -1311,10 +1350,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		if event.keycode == KEY_F1 or event.keycode == KEY_F2 or event.keycode == KEY_F3:
 			_handle_army_hotkey(event.keycode)
-			get_viewport().set_input_as_handled()
-			return
-		if event.keycode == KEY_M:
-			_toggle_master_mute()
 			get_viewport().set_input_as_handled()
 			return
 	if event.is_action_pressed("base_home"):
@@ -2147,6 +2182,8 @@ func _enable_touch_mode() -> void:
 func _toggle_master_mute() -> void:
 	var muted := not AudioServer.is_bus_mute(0)
 	AudioServer.set_bus_mute(0, muted)
+	if is_instance_valid(panel):
+		panel.set_muted(muted or (is_instance_valid(sound) and sound.muted))
 	if is_instance_valid(touch_mute_btn):
 		touch_mute_btn.text = "ТИХО" if muted else "ЗВУК"
 		touch_mute_btn.modulate = Color("#ff8a65") if muted else Color.WHITE
@@ -2811,9 +2848,10 @@ func _inspect(hit: Dictionary, extend: bool) -> void:
 					_poke_count = 1
 				_poke_ms = now
 				if _poke_count >= 3:
-					var apool := ZOOMER_ANNOYED if int(actor.get("faction", 0)) == 0 else MILLEN_ANNOYED
+					var uf_p := int(actor.get("faction", 0))
+					var apool := RKN_ANNOYED if uf_p == 2 else (ZOOMER_ANNOYED if uf_p == 0 else MILLEN_ANNOYED)
 					var aphrase: String = apool[(_poke_count - 3) % apool.size()]
-					var acol := Color("#6ec8ff") if int(actor.get("faction", 0)) == 0 else Color("#ffd28a")
+					var acol := Color("#ff66a3") if uf_p == 2 else (Color("#6ec8ff") if uf_p == 0 else Color("#ffd28a"))
 					tactics.add_popup(Vector3(actor.pos) + Vector3.UP * 0.6, aphrase, acol)
 					troops.emote_unit(id, "angry")
 					if is_instance_valid(sound):

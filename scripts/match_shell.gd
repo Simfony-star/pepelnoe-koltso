@@ -53,6 +53,8 @@ var _battle_track_idx := 0
 var _audio_unlocked := false
 var music_muted := false
 var music_volume := 0.72
+var sfx_volume := 1.0
+var game_speed := 1.0
 var battle_muted := false
 var music_context := "menu"
 var _default_campaign_stream: AudioStream
@@ -105,6 +107,12 @@ func _ready() -> void:
 		if in_menu and not loading:
 			menu.set_pvp_error(reason))
 	pvp_client.matched.connect(start_pvp_match)
+	var saved_cfg := StatsStore.load_settings()
+	music_muted = bool(saved_cfg.get("music_muted", false))
+	music_volume = clampf(float(saved_cfg.get("music_volume", 0.72)), 0.0, 1.0)
+	sfx_volume = clampf(float(saved_cfg.get("sfx_volume", 1.0)), 0.0, 1.0)
+	game_speed = float(saved_cfg.get("game_speed", 1.0))
+	menu.set_music_muted(music_muted)
 	_setup_music()
 
 # Menu & campaign music are ordinary Godot players on every platform. The web build ships
@@ -155,6 +163,16 @@ func _toggle_music() -> void:
 	if is_instance_valid(campaign_briefing):
 		campaign_briefing.set_muted(music_muted)
 	_apply_music(false)
+	_save_settings()
+
+
+func _save_settings() -> void:
+	StatsStore.save_settings({
+		"music_muted": music_muted,
+		"music_volume": music_volume,
+		"sfx_volume": sfx_volume,
+		"game_speed": game_speed
+	})
 
 func _setup_campaign_ui() -> void:
 	var fe := $FrontEnd
@@ -260,6 +278,10 @@ func _build_battle_playlist(side: int, mid: String, survival: bool) -> Array[Str
 		if survival or mid in ["m4", "m5", "f7"]:
 			return [ORDER_COMBAT[0], ORDER_COMBAT[1], ORDER_MAIN[0], ORDER_MAIN[1]]
 		return [ORDER_MAIN[0], ORDER_MAIN[1], ORDER_COMBAT[0], ORDER_STEALTH[0], ORDER_COMBAT[1], ORDER_STEALTH[1]]
+	if side == 2:
+		if ResourceLoader.exists(F7_BOSS_TRACK):
+			return [F7_BOSS_TRACK, SYNDICATE_COMBAT[0], ORDER_COMBAT[0], SYNDICATE_COMBAT[1]]
+		return [SYNDICATE_COMBAT[0], ORDER_COMBAT[0], SYNDICATE_COMBAT[1], ORDER_COMBAT[1]]
 	if side != 0:
 		return []
 	if mid in ["z1", "z2", "z6"]:
@@ -407,9 +429,18 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 		game.map_id = menu.selected_map_id
 	game.initial_music_muted = music_muted
 	game.initial_music_volume = music_volume
+	game.initial_sfx_volume = sfx_volume
+	game.initial_game_speed = game_speed
 	game.music_volume_changed.connect(func(v: float):
 		music_volume = clampf(v, 0.0, 1.0)
-		_apply_music(false))
+		_apply_music(false)
+		_save_settings())
+	game.sfx_volume_changed.connect(func(v: float):
+		sfx_volume = clampf(v, 0.0, 1.0)
+		_save_settings())
+	game.game_speed_changed.connect(func(spd: float):
+		game_speed = spd
+		_save_settings())
 	game.audio_mute_changed.connect(func(m: bool):
 		battle_muted = m
 		_apply_music(false))
@@ -429,6 +460,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.boss_phase_started.connect(_on_boss_phase_started)
 	game.restart_requested.connect(_restart)
 	game.menu_requested.connect(open_menu)
+	game.campaign_map_requested.connect(_return_to_campaign_map)
 	_battle_playlist = _build_battle_playlist(faction, "" if pvp_active else campaign_mission_id, survival_mode)
 	_battle_track_idx = 0
 	menu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
@@ -482,9 +514,7 @@ func _restart() -> void:
 		_clear_match()
 	start_match(faction, difficulty, survival_mode)
 
-func open_menu() -> void:
-	if loading:
-		return
+func _leave_match_to_frontend() -> void:
 	pvp_active = false
 	campaign_mission_id = ""
 	_pending_campaign_result.clear()
@@ -497,10 +527,21 @@ func open_menu() -> void:
 	in_menu = true
 	battle_muted = false
 	_radio_duck = false
-	music_context = "menu"
 	_clear_match()
+
+func open_menu() -> void:
+	if loading:
+		return
+	_leave_match_to_frontend()
+	music_context = "menu"
 	menu.show_start()
 	_apply_music(true)
+
+func _return_to_campaign_map() -> void:
+	if loading:
+		return
+	_leave_match_to_frontend()
+	_open_campaign_map()
 
 func _clear_match() -> void:
 	if is_instance_valid(battle_music_player):

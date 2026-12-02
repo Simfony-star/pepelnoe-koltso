@@ -19,7 +19,13 @@ const SHORT_NAMES := {
 	"apc": "БТР",
 	"craft": "Крафт",
 	"howitzer": "ЖЭК-САУ",
-	"mammoth_zhek": "Мамонт"
+	"mammoth_zhek": "Мамонт",
+	"rkn_rover": "Ровер",
+	"rkn_censor": "Цензор",
+	"rkn_enforcer": "Блок-бот",
+	"rkn_firewall": "Файрвол",
+	"rkn_obelisk": "Банхаммер",
+	"rkn_boss": "РКН-тян"
 }
 
 const PAPER := Color("#f6f1dc")
