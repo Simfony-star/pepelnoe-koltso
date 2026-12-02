@@ -118,8 +118,12 @@ func notify_combat(weight: float = 0.35) -> void:
 	_combat_heat = minf(1.0, _combat_heat + weight)
 
 func play_infantry_scream(world_pos: Vector3 = Vector3.ZERO) -> void:
-	var picks := ["scream_1", "scream_2", "scream_4"]
-	play(picks[_rng.randi_range(0, picks.size() - 1)], -3.5 + atten_for(world_pos), _rng.randf_range(0.86, 1.18), 0.14)
+	var now := Time.get_ticks_msec() * 0.001
+	if streams.has("scream_wilhelm") and _rng.randf() < 0.24 and now >= float(cooldowns.get("scream_wilhelm", 0.0)):
+		play("scream_wilhelm", -3.0 + atten_for(world_pos), 1.0, 4.5)
+	else:
+		var picks := ["scream_1", "scream_2", "scream_4"]
+		play(picks[_rng.randi_range(0, picks.size() - 1)], -3.5 + atten_for(world_pos), _rng.randf_range(0.86, 1.18), 0.14)
 	notify_combat(0.22)
 
 func play_hit(is_infantry: bool, heavy: bool, world_pos: Vector3 = Vector3.ZERO) -> void:
@@ -228,7 +232,7 @@ func play(name_: String, vol_db: float = -5.0, pitch: float = 1.0, min_gap: floa
 	_next_player = (_next_player + 1) % POOL
 	p.stream = streams[name_]
 	p.volume_db = vol_db + linear_to_db(sfx_volume)
-	var jitter := 1.0 if name_ in ["victory", "defeat"] else _rng.randf_range(0.94, 1.06)
+	var jitter := 1.0 if name_ in ["victory", "defeat", "scream_wilhelm"] else _rng.randf_range(0.94, 1.06)
 	p.pitch_scale = clampf(pitch * jitter, 0.5, 2.0)
 	p.play()
 
@@ -355,7 +359,7 @@ func _build_streams() -> void:
 		"ruin_collapse", "wood_shatter", "build", "slab", "emp",
 		"water_splash_1", "water_splash_2",
 		"click", "order", "attack_order", "repair", "alert", "ready", "cash",
-		"scream_1", "scream_2", "scream_4",
+		"scream_1", "scream_2", "scream_4", "scream_wilhelm",
 		"promotion", "streak", "uber_deploy", "victory", "defeat",
 		"thunder", "metal_creak", "distant_battle",
 	]:
