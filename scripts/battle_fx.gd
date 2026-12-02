@@ -419,6 +419,9 @@ func spawn_armor_hit(pos:Vector3, dir:Vector3, heavy:bool)->void:
 		if ch:
 			ch.v = base_dir * rng.randf_range(1.5, 3.6) + Vector3(rng.randf_range(-1.2, 1.2), rng.randf_range(2.0, 4.2), rng.randf_range(-1.2, 1.2))
 	_ball("flash", pos, Vector3.ZERO, HOT, 0.38 if heavy else 0.22, 0.10)
+	if heavy:
+		_shockwave(pos, 2.2, HOT, FLAME, 0.24)
+		_starburst(pos, 1.35, HOT, FLAME, 0.16)
 
 func spawn_foliage_blast(pos:Vector3, intensity:int = 1)->void:
 	if not _camera_near(pos, pos + Vector3.UP * 2.0): return
@@ -981,20 +984,23 @@ func _heat_haze(pos:Vector3, size_:float, life:float, strength:float=0.014)->voi
 		f.node.rotation = Vector3(0.72, 0.78, 0.0)
 		f.node.material_override = _heat_shock_mat(1, 0, strength, Color("#ffdfab"))
 
-func spawn_emp_dome(pos:Vector3, radius:float=11.5)->void:
+func spawn_emp_dome(pos:Vector3, radius:float=11.5, tint:Color=CYAN_EDGE)->void:
 	if not _camera_near(pos, pos + Vector3.UP * 4.0): return
-	_flash_light(pos + Vector3.UP * 2.4, 3.6, radius * 1.4, 0.55, CYAN_EDGE)
-	var dome:=_spawn("emp_dome", "dome", Vector3(pos.x, 0.05, pos.z), CYAN_EDGE, true, 0.88, radius * 2.15)
+	var is_pink := tint.r > 0.7
+	var core_c := Color("#ffd6ea") if is_pink else CYAN_CORE
+	var ring2_c := Color("#ff68a8") if is_pink else Color("#52a8ff")
+	_flash_light(pos + Vector3.UP * 2.4, 3.6, radius * 1.4, 0.55, tint)
+	var dome:=_spawn("emp_dome", "dome", Vector3(pos.x, 0.05, pos.z), tint, true, 0.88, radius * 2.15)
 	if dome:
-		dome.node.material_override = _ra3_add(2, 0, CYAN_CORE, CYAN_EDGE, 2.45)
-	_shockwave(pos, radius * 2.15, CYAN_CORE, CYAN_EDGE, 0.68)
-	_shockwave(pos + Vector3.UP * 0.08, radius * 1.55, Color("#ffffff"), Color("#52a8ff"), 0.50)
-	_refract_shock(pos, radius * 2.25, 0.72, 0.038, CYAN_EDGE)
-	_starburst(pos + Vector3.UP * 0.85, 5.2, CYAN_CORE, CYAN_EDGE, 0.36)
+		dome.node.material_override = _ra3_add(2, 0, core_c, tint, 2.45)
+	_shockwave(pos, radius * 2.15, core_c, tint, 0.68)
+	_shockwave(pos + Vector3.UP * 0.08, radius * 1.55, Color("#ffffff"), ring2_c, 0.50)
+	_refract_shock(pos, radius * 2.25, 0.72, 0.038, tint)
+	_starburst(pos + Vector3.UP * 0.85, 5.2, core_c, tint, 0.36)
 	for i in 6:
 		var ang:=TAU * float(i) / 6.0 + rng.randf_range(-0.2, 0.2)
 		var tip:=pos + Vector3(cos(ang) * radius * 0.72, rng.randf_range(0.3, 1.4), sin(ang) * radius * 0.72)
-		_lightning(pos + Vector3.UP * 1.2, tip, CYAN_EDGE, CYAN_CORE, 5, 0.65, 0.13, 0.32)
+		_lightning(pos + Vector3.UP * 1.2, tip, tint, core_c, 5, 0.65, 0.13, 0.32)
 
 func spawn_emp_sparks(pos:Vector3)->void:
 	if not _camera_near(pos, pos + Vector3.UP): return

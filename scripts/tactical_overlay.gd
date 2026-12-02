@@ -1,6 +1,8 @@
 extends Control
 
 const ALLY := Color("#5cb8ff")
+const ALLY_AI := Color("#4ce8a4")
+const RKN_PINK := Color("#ff3d8b")
 const FOE := Color("#ff8765")
 const LOW := Color("#ffcf72")
 const BACK := Color("#142226")
@@ -14,6 +16,7 @@ var events: Node3D
 var selected: Array = []
 var unit_groups: Dictionary = {}
 var popups: Array[Dictionary] = []
+var hp_trails: Dictionary = {}
 var pick_type := ""
 var pick_id := -1
 var boxing := false
@@ -54,12 +57,15 @@ func _ready() -> void:
 	sf.font_names = PackedStringArray(["Consolas", "Bahnschrift", "DejaVu Sans"])
 	sf.font_weight = 700
 	_font = sf
-	# Pre-warm Cyrillic glyph cache at sizes 10..14 so first combat popup never stalls FreeType.
+	# Pre-warm Cyrillic glyph cache at sizes 10..17 so combat popups and crit pulses never stall FreeType.
 	var sample := "АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюя0123456789+-·!%.«»…—?:,()°WiFiGPSIPACBU"
 	_font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 10)
 	_font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 	_font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 	_font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 14)
+	_font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 15)
+	_font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 16)
+	_font.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
 
 func get_ore_clusters() -> Array[Dictionary]:
 	if not is_instance_valid(economy) or not is_instance_valid(economy.grid):
@@ -160,14 +166,88 @@ func add_popup(world_pos: Vector3, text: String, color: Color = ALLY) -> void:
 	if popups.size() > 30:
 		popups.pop_front()
 
+func track_hp_trail(trail_key: String, ratio: float) -> float:
+	if trail_key.is_empty():
+		return ratio
+	var now_ms := Time.get_ticks_msec()
+	if not hp_trails.has(trail_key):
+		hp_trails[trail_key] = {"ratio": ratio, "target": ratio, "hold": 0.0, "seen_ms": now_ms}
+		return ratio
+	var e: Dictionary = hp_trails[trail_key]
+	e.seen_ms = now_ms
+	if ratio < float(e.target) - 0.005:
+		e.target = ratio
+		e.hold = 0.16
+	elif ratio > float(e.ratio):
+		e.ratio = ratio
+		e.target = ratio
+		e.hold = 0.0
+	else:
+		e.target = ratio
+	return maxf(ratio, float(e.ratio))
+
+func _actor_bar_color(actor: Dictionary) -> Color:
+	var lt := int(economy.local_team) if is_instance_valid(economy) else 0
+	if int(actor.get("team", 0)) != lt:
+		return FOE
+	return ALLY_AI if bool(actor.get("ally", false)) else ALLY
+
+static func _ability_accent_color(fac: int) -> Color:
+	return Color("#4affdf") if fac == 0 else (RKN_PINK if fac == 2 else Color("#ff9852"))
+
+static func _deoverlap_popup_y(px: Vector2, half_w: float, row_h: float, placed: Array) -> float:
+	var y: float = px.y
+	for _pass_i in 5:
+		var moved := false
+		for p: Variant in placed:
+			var arr: Array = p
+			if absf(px.x - float(arr[0])) < (half_w + float(arr[2]) + 4.0) and absf(y - float(arr[1])) < maxf(row_h, float(arr[3])):
+				y = minf(y, float(arr[1]) - maxf(row_h, float(arr[3])))
+				moved = true
+		if not moved:
+			break
+	return y
+
 func add_damage_popup(world_pos: Vector3, amount: float, is_crit: bool, is_ally_hit: bool) -> void:
 	var val := roundi(amount)
 	if val < 2:
 		return
+	for idx in range(popups.size() - 1, -1, -1):
+		var p: Dictionary = popups[idx]
+		if not bool(p.get("is_dmg", false)):
+			continue
+		if bool(p.get("ally_hit", false)) != is_ally_hit or float(p.get("age", 9.0)) >= 0.24:
+			continue
+		if Vector3(p.get("anchor", p.pos)).distance_squared_to(world_pos) < 3.6:
+			var merged_val := int(p.get("dmg_val", 0)) + val
+			var merged_crit := bool(p.get("is_crit", false)) or is_crit
+			p.dmg_val = merged_val
+			p.is_crit = merged_crit
+			p.text = "КРИТ -%d!" % merged_val if merged_crit else "-%d" % merged_val
+			p.color = Color("#ff4d42") if is_ally_hit else (Color("#ffd85e") if merged_crit else Color("#ff9c5a"))
+			p.size = 15 if merged_crit else 12
+			p.age = minf(float(p.age), 0.06)
+			p.life = maxf(float(p.life), 1.0 if merged_crit else 0.95)
+			p.pop_boost = 1.0
+			return
 	var txt := "КРИТ -%d!" % val if is_crit else "-%d" % val
 	var col := Color("#ff4d42") if is_ally_hit else (Color("#ffd85e") if is_crit else Color("#ff9c5a"))
 	var jitter := Vector3(_dmg_rng.randf_range(-0.55, 0.55), _dmg_rng.randf_range(0.95, 1.45), _dmg_rng.randf_range(-0.55, 0.55))
-	popups.append({"pos": world_pos + jitter, "text": txt, "color": col, "age": 0.0, "life": 0.95, "size": 15 if is_crit else 12, "rise": 1.9})
+	popups.append({
+		"pos": world_pos + jitter,
+		"anchor": world_pos,
+		"text": txt,
+		"color": col,
+		"age": 0.0,
+		"life": 1.0 if is_crit else 0.95,
+		"size": 15 if is_crit else 12,
+		"rise": 1.9,
+		"is_dmg": true,
+		"dmg_val": val,
+		"is_crit": is_crit,
+		"ally_hit": is_ally_hit,
+		"pop_boost": 1.0 if is_crit else 0.0,
+	})
 	if popups.size() > 30:
 		popups.pop_front()
 
@@ -177,9 +257,31 @@ func setup(cam: Camera3D, sim: Node, resources: Node, world: Node3D, vision: Nod
 	economy = resources
 	base = world
 	fog = vision
+	hp_trails.clear()
 
 func _process(delta: float) -> void:
 	damage_vignette = maxf(0.0, damage_vignette - delta * 1.45)
+	var trail_animating := false
+	if not hp_trails.is_empty():
+		var now_ms := Time.get_ticks_msec()
+		var stale_keys: Array[String] = []
+		for k: Variant in hp_trails:
+			var e: Dictionary = hp_trails[k]
+			if now_ms - int(e.get("seen_ms", now_ms)) > 3000:
+				stale_keys.append(str(k))
+			elif float(e.ratio) > float(e.target) + 0.004:
+				trail_animating = true
+				var rem_dt := delta
+				if float(e.hold) > 0.0:
+					var used := minf(float(e.hold), rem_dt)
+					e.hold = float(e.hold) - used
+					rem_dt -= used
+				if rem_dt > 0.0:
+					e.ratio = maxf(float(e.target), float(e.ratio) - rem_dt * 0.58)
+			else:
+				e.ratio = float(e.target)
+		for sk: String in stale_keys:
+			hp_trails.erase(sk)
 	for i in range(edge_alerts.size() - 1, -1, -1):
 		edge_alerts[i].age = float(edge_alerts[i].age) + delta
 		if float(edge_alerts[i].age) >= float(edge_alerts[i].life):
@@ -192,7 +294,7 @@ func _process(delta: float) -> void:
 		popups[i].age = float(popups[i].age) + delta
 		if float(popups[i].age) >= float(popups[i].life):
 			popups.remove_at(i)
-	if boxing or not popups.is_empty() or damage_vignette > 0.01 or not edge_alerts.is_empty() or not boss_telegraphs.is_empty() or not command_mode.is_empty() or not selected.is_empty():
+	if boxing or not popups.is_empty() or damage_vignette > 0.01 or trail_animating or not edge_alerts.is_empty() or not boss_telegraphs.is_empty() or not command_mode.is_empty() or not selected.is_empty():
 		_redraw_cd = 0.0
 		queue_redraw()
 	else:
@@ -318,7 +420,7 @@ func _draw() -> void:
 		if u.kind == "drone":
 			height = 2.45
 		var highlight: bool = u.id in selected or (pick_type == "unit" and pick_id == u.id)
-		_health(u.pos + Vector3.UP*height, u, 32 if heavy else 23, highlight, int(unit_groups.get(u.id, 0)))
+		_health(u.pos + Vector3.UP*height, u, 32 if heavy else 23, highlight, int(unit_groups.get(u.id, 0)), "u_%d" % int(u.id))
 		if str(u.kind) == "alisa_hero" and _font != null:
 			var hp_w: Vector3 = Vector3(u.pos) + Vector3.UP * (height + 0.45)
 			if not camera.is_position_behind(hp_w):
@@ -330,7 +432,13 @@ func _draw() -> void:
 					draw_string(_font, hpx + Vector2(-26, -13), "АЛИСА", HORIZONTAL_ALIGNMENT_CENTER, 52, 10, Color("#b8fff6"))
 	for h: Dictionary in economy.harvesters.values():
 		if h.has("hp") and fog.entity_visible("harvester",h.id):
-			_health(h.pos + Vector3.UP*1.6,h,31,pick_type == "harvester" and pick_id == h.id)
+			_health(h.pos + Vector3.UP*1.6,h,31,pick_type == "harvester" and pick_id == h.id, 0, "h_%d" % int(h.id))
+	var has_selected_engineer := false
+	for suid in selected:
+		var eng_u: Dictionary = combat.units.get(suid, {})
+		if not eng_u.is_empty() and int(eng_u.team) == int(economy.local_team) and str(eng_u.kind) == "engineer":
+			has_selected_engineer = true
+			break
 	for b: Dictionary in economy.buildings.values():
 		if not fog.entity_visible("building",b.id):
 			continue
@@ -339,7 +447,24 @@ func _draw() -> void:
 		var is_jammer: bool = bkind_s in ["jammer", "sound_stage", "metro_feeder", "proxy_core", "gost_breaker"]
 		if highlight or is_jammer or b.hp < b.max_hp or b.team != int(economy.local_team) or float(b.get("emp_timer", 0.0)) > 0.05:
 			var top: Vector3 = base.footprint_center(b.rect) + Vector3.UP * (float(base.HEIGHT[b.kind])+0.60)
-			_health(top,b,44,highlight)
+			_health(top,b,44,highlight, 0, "b_%d" % int(b.id))
+			if int(b.team) == int(economy.local_team) and not bool(b.get("ally", false)) and bool(b.get("ready", false)) and not is_jammer and float(b.get("emp_timer", 0.0)) <= 0.05:
+				var bratio := clampf(float(b.hp) / maxf(1.0, float(b.max_hp)), 0.0, 1.0)
+				if bratio < 0.25 and _font != null and not camera.is_position_behind(top):
+					var bp_c := camera.unproject_position(top).round()
+					if Rect2(Vector2.ZERO, size).has_point(bp_c):
+						var cpulse := 0.68 + 0.32 * sin(float(Time.get_ticks_msec()) * 0.011)
+						var cbox := Rect2(bp_c + Vector2(-23.0, -21.0), Vector2(46.0, 13.0))
+						draw_rect(cbox, Color(0.20, 0.03, 0.04, 0.88))
+						draw_rect(cbox, Color(1.0, 0.26, 0.22, cpulse), false, 1.2)
+						draw_string(_font, bp_c + Vector2(-21.0, -11.0), "КРИТ!", HORIZONTAL_ALIGNMENT_CENTER, 42.0, 9, Color("#ffd0cc"))
+				elif has_selected_engineer and bratio < 0.90 and not camera.is_position_behind(top):
+					var bp_r := camera.unproject_position(top).round()
+					if Rect2(Vector2.ZERO, size).has_point(bp_r):
+						var rpos := bp_r + Vector2(28.0, -2.0)
+						draw_rect(Rect2(rpos - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color(0.05, 0.11, 0.09, 0.88))
+						draw_rect(Rect2(rpos.x - 4.0, rpos.y - 1.5, 8.0, 3.0), ALLY_AI)
+						draw_rect(Rect2(rpos.x - 1.5, rpos.y - 4.0, 3.0, 8.0), ALLY_AI)
 			if is_jammer and _font != null and not camera.is_position_behind(top):
 				var jp := camera.unproject_position(top).round()
 				if Rect2(Vector2.ZERO, size).has_point(jp):
@@ -594,25 +719,43 @@ func _draw() -> void:
 				draw_rect(Rect2(cpx - Vector2(50, 10), Vector2(100, 17)), Color(0.10, 0.12, 0.08, 0.90))
 				draw_rect(Rect2(cpx - Vector2(50, 10), Vector2(100, 17)), Color("#ffd95e"), false, 1.3)
 				draw_string(_font, cpx + Vector2(-48, 2), "ФУРА +300" if is_mkad_c else "ЭЛЕКТРОБУС +300", HORIZONTAL_ALIGNMENT_CENTER, 96, 10, Color("#ffd95e"))
-	for pop: Dictionary in popups:
-		var t := clampf(float(pop.age) / float(pop.life), 0.0, 1.0)
+	var placed_pops: Array = []
+	for p_idx in range(popups.size() - 1, -1, -1):
+		var pop: Dictionary = popups[p_idx]
+		var t := clampf(float(pop.age) / maxf(0.05, float(pop.life)), 0.0, 1.0)
 		var wp: Vector3 = Vector3(pop.pos) + Vector3.UP * (t * float(pop.get("rise", 1.45)))
-		if camera.is_position_behind(wp): continue
+		if camera.is_position_behind(wp):
+			continue
 		var px := camera.unproject_position(wp).round()
 		var col := Color(pop.color, 1.0 - t * t)
 		var txt := str(pop.text)
 		var fsize := int(pop.get("size", 14))
+		if float(pop.get("pop_boost", 0.0)) > 0.0 and float(pop.age) < 0.14:
+			fsize = mini(17, fsize + 2)
 		var w := maxf(48.0, txt.length() * float(fsize) * 0.72)
-		draw_string(_font, px + Vector2(-w * 0.5 + 1.0, 1), txt, HORIZONTAL_ALIGNMENT_CENTER, w, fsize, Color(0, 0, 0, col.a * 0.90))
-		draw_string(_font, px + Vector2(-w * 0.5, 0), txt, HORIZONTAL_ALIGNMENT_CENTER, w, fsize, col)
+		var row_h := maxf(15.0, float(fsize) + 3.0)
+		px.y = _deoverlap_popup_y(px, w * 0.44, row_h, placed_pops)
+		placed_pops.append([px.x, px.y, w * 0.44, row_h])
+		if _font != null:
+			var sc := Color(0, 0, 0, col.a * 0.85)
+			var base_p := px + Vector2(-w * 0.5, 0.0)
+			for off_v: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1), Vector2(1, 2)]:
+				draw_string(_font, base_p + off_v, txt, HORIZONTAL_ALIGNMENT_CENTER, w, fsize, sc)
+			draw_string(_font, base_p, txt, HORIZONTAL_ALIGNMENT_CENTER, w, fsize, col)
 	if damage_vignette > 0.01:
-		var a := damage_vignette * 0.28
-		var vcol := Color(0.88, 0.08, 0.06, a)
-		var edge := 18.0 + damage_vignette * 26.0
-		draw_rect(Rect2(Vector2.ZERO, Vector2(size.x, edge)), vcol)
-		draw_rect(Rect2(Vector2(0.0, size.y - edge), Vector2(size.x, edge)), vcol)
-		draw_rect(Rect2(Vector2.ZERO, Vector2(edge, size.y)), vcol)
-		draw_rect(Rect2(Vector2(size.x - edge, 0.0), Vector2(edge, size.y)), vcol)
+		var total_edge := 16.0 + damage_vignette * 30.0
+		var band_w := total_edge / 3.0
+		var alphas: Array[float] = [1.0, 0.50, 0.20]
+		for bi in 3:
+			var i0 := float(bi) * band_w
+			var i1 := i0 + band_w
+			var vcol := Color(0.88, 0.07, 0.06, damage_vignette * 0.26 * alphas[bi])
+			var top_w := maxf(0.0, size.x - i0 * 2.0)
+			var side_h := maxf(0.0, size.y - i1 * 2.0)
+			draw_rect(Rect2(Vector2(i0, i0), Vector2(top_w, band_w)), vcol)
+			draw_rect(Rect2(Vector2(i0, size.y - i1), Vector2(top_w, band_w)), vcol)
+			draw_rect(Rect2(Vector2(i0, i1), Vector2(band_w, side_h)), vcol)
+			draw_rect(Rect2(Vector2(size.x - i1, i1), Vector2(band_w, side_h)), vcol)
 	# Off-screen combat edge alerts
 	var safe_rect := Rect2(Vector2(28.0, 28.0), Vector2(maxf(80.0, size.x - 365.0), maxf(80.0, size.y - 56.0)))
 	var sc_center := safe_rect.get_center()
@@ -694,8 +837,8 @@ func _draw() -> void:
 				draw_line(pointer_pos + d_v * 5.0, pointer_pos + d_v * 14.0, cc, 1.6, true)
 			draw_circle(pointer_pos, 2.0, cc)
 		else:
-			var is_emp := is_instance_valid(economy) and int(economy.faction) == 0
-			var ac := Color("#4affdf") if is_emp else Color("#ff9852")
+			var fac := int(economy.faction) if is_instance_valid(economy) else 0
+			var ac := _ability_accent_color(fac)
 			var r_a := 14.0
 			for sx: float in [-1.0, 1.0]:
 				for sy: float in [-1.0, 1.0]:
@@ -716,20 +859,24 @@ func _draw() -> void:
 			var badge_y := maxf(24.0, circle_center.y - circle_radius - 10.0)
 			draw_string(_font, Vector2(circle_center.x - 60.0, badge_y), "ВЫБРАНО: %d" % circle_count, HORIZONTAL_ALIGNMENT_CENTER, 120.0, 12, Color("#dff6ff"))
 
-func _health(world_pos: Vector3, actor: Dictionary, width: int, highlighted: bool, group_num: int = 0) -> void:
+func _health(world_pos: Vector3, actor: Dictionary, width: int, highlighted: bool, group_num: int = 0, trail_key: String = "") -> void:
 	if camera.is_position_behind(world_pos):
 		return
 	var pixel := camera.unproject_position(world_pos).round()
 	if not Rect2(Vector2.ZERO,size).has_point(pixel):
 		return
 	var ratio := clampf(float(actor.hp) / maxf(float(actor.max_hp),1.0),0.0,1.0)
+	var trail_ratio := track_hp_trail(trail_key, ratio)
 	var height := 5 if highlighted else 3
 	var at := pixel - Vector2(floorf(width*0.5), 4.0)
 	var hit_age := Time.get_ticks_msec() - int(actor.get("hit_flash_ms", -9999))
 	var flashing := hit_age >= 0 and hit_age < 220
-	var base_col := ALLY if int(actor.get("team",0)) == int(economy.local_team) else FOE
+	var base_col := _actor_bar_color(actor)
 	var color := Color("#ff3b30") if ratio < 0.25 else (LOW if ratio < 0.55 else base_col)
 	draw_rect(Rect2(at-Vector2.ONE,Vector2(width+2,height+2)), Color("#ffd7cc") if flashing else BACK)
+	if trail_ratio > ratio + 0.008:
+		var tw := maxf(1.0, roundf(float(width) * trail_ratio))
+		draw_rect(Rect2(at, Vector2(tw, height)), Color(1.0, 0.89, 0.62, 0.92))
 	if ratio > 0.0:
 		var fw := maxf(1.0, roundf(float(width) * ratio))
 		draw_rect(Rect2(at, Vector2(fw, height)), Color.WHITE if flashing else color)

@@ -731,7 +731,7 @@ func refresh(selected_kind: String, picked_id: int, pick_type: String, preview: 
 				ability_label.add_theme_color_override("font_color", MUTED)
 			else:
 				ability_label.text = "Q · %s [ГОТОВО]" % title_ab
-				ability_label.add_theme_color_override("font_color", MINT if economy.faction == 0 else COPPER)
+				ability_label.add_theme_color_override("font_color", MINT if economy.faction == 0 else (Color("#ff5ea8") if economy.faction == 2 else COPPER))
 	if visibility_model != null and pick_type in ["unit","building","harvester"] and picked_id >= 0 and not visibility_model.entity_visible(pick_type,picked_id):
 		pick_type = ""
 		picked_id = -1

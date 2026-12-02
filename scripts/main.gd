@@ -1210,8 +1210,9 @@ func update_preview() -> void:
 	if command_mode == "ability":
 		var covered_ab := get_viewport().gui_get_hovered_control() != null
 		var ab_pos := rig.ground_at(pointer)
-		var rad := 11.5 if economy.faction == 0 else 8.5
-		var col := Color("#4affdf") if economy.faction == 0 else Color("#ff8a52")
+		var fac_ab := int(economy.faction)
+		var rad := 11.5 if fac_ab == 0 else (11.0 if fac_ab == 2 else 8.5)
+		var col := Color("#4affdf") if fac_ab == 0 else (Color("#ff3d8b") if fac_ab == 2 else Color("#ff8a52"))
 		base.show_ability_ring(ab_pos, rad, col, not covered_ab)
 		return
 	base.show_ability_ring(Vector3.ZERO, 1.0, Color.WHITE, false)
@@ -3701,19 +3702,33 @@ func _on_environment_damaged(ruin_idx: int, rect: Rect2i, center: Vector3, destr
 
 func _on_ability_triggered(kind: String, pos: Vector3, team: int) -> void:
 	last_event_pos = pos
-	panel.add_ping(pos, Color("#4affdf") if kind == "emp" else Color("#ff9852"))
+	var is_rkn_ab := is_instance_valid(economy) and economy.faction_for(team) == 2
+	panel.add_ping(pos, Color("#ff3d8b") if (kind == "emp" and is_rkn_ab) else (Color("#4affdf") if kind == "emp" else Color("#ff9852")))
 	if kind == "emp":
-		if team == local_team:
-			fog.add_reveal(pos, 6, 10.0)
-			panel.show_message("EMP-дроны отключили врагу Wi-Fi и технику!")
+		if is_rkn_ab:
+			if team == local_team:
+				fog.add_reveal(pos, 6, 10.0)
+				panel.show_message("Протокол 451 активирован: вражеская техника заблокирована и поражена!")
+			else:
+				panel.show_message("Враг активировал Блокировку 451! Техника и турели под ударом!")
+				if is_instance_valid(hud):
+					hud.add_feed("Враг применил Блокировку 451!", Color("#ff68a8"), "alert")
+			if is_instance_valid(troops) and is_instance_valid(troops.effects):
+				troops.effects.spawn_emp_dome(pos, 11.0, Color("#ff3d8b"))
+			if is_instance_valid(rig): rig.shake(0.85, pos)
+			tactics.add_popup(pos, "БЛОКИРОВКА 451!", Color("#ff4d94"))
 		else:
-			panel.show_message("Враг применил EMP-дроны! Техника и турели под угрозой!")
-			if is_instance_valid(hud):
-				hud.add_feed("Враг применил EMP-дроны!", Color("#ff7c68"), "alert")
-		if is_instance_valid(troops) and is_instance_valid(troops.effects):
-			troops.effects.spawn_emp_dome(pos, 11.5)
-		if is_instance_valid(rig): rig.shake(0.85, pos)
-		tactics.add_popup(pos, "ВАЙ-ФАЙ ЛЁГ! (EMP)", Color("#4affdf"))
+			if team == local_team:
+				fog.add_reveal(pos, 6, 10.0)
+				panel.show_message("EMP-дроны отключили врагу Wi-Fi и технику!")
+			else:
+				panel.show_message("Враг применил EMP-дроны! Техника и турели под угрозой!")
+				if is_instance_valid(hud):
+					hud.add_feed("Враг применил EMP-дроны!", Color("#ff7c68"), "alert")
+			if is_instance_valid(troops) and is_instance_valid(troops.effects):
+				troops.effects.spawn_emp_dome(pos, 11.5)
+			if is_instance_valid(rig): rig.shake(0.85, pos)
+			tactics.add_popup(pos, "ВАЙ-ФАЙ ЛЁГ! (EMP)", Color("#4affdf"))
 		if is_instance_valid(sound): sound.play("emp", -3.5)
 	else:
 		if team == local_team:

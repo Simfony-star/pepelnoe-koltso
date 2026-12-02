@@ -1628,6 +1628,28 @@ func _run_all() -> void:
 	var pops_before: int = d_sk.tactics.popups.size()
 	d_sk.combat._damage("unit", test_u, 25.0)
 	assert(test_u.has("hit_flash_ms") and d_sk.tactics.popups.size() > pops_before, "Damage must set hit_flash_ms & spawn popup")
+	var pops_after_first: int = d_sk.tactics.popups.size()
+	d_sk.combat._damage("unit", test_u, 15.0)
+	assert(d_sk.tactics.popups.size() == pops_after_first, "Rapid small hits on same spot must coalesce into single popup")
+	var last_pop: Dictionary = d_sk.tactics.popups[d_sk.tactics.popups.size() - 1]
+	assert(int(last_pop.get("dmg_val", 0)) == 40 and str(last_pop.text) == "-40", "Coalesced damage popup must sum damage cleanly")
+	assert(d_sk.tactics._deoverlap_popup_y(Vector2(200.0, 200.0), 40.0, 16.0, [[200.0, 200.0, 40.0, 16.0]]) <= 184.0, "Overlapping popups must stack cleanly")
+	d_sk.tactics.track_hp_trail("u_test_trail", 1.0)
+	d_sk.tactics.track_hp_trail("u_test_trail", 0.45)
+	assert(float(d_sk.tactics.hp_trails["u_test_trail"].ratio) > 0.99, "HP trail must hold initially at pre-damage ratio")
+	d_sk.tactics._process(0.5)
+	var mid_trail: float = float(d_sk.tactics.hp_trails["u_test_trail"].ratio)
+	assert(mid_trail < 0.95 and mid_trail > 0.45, "HP trail must decay smoothly after hold")
+	d_sk.tactics._process(2.0)
+	assert(absf(float(d_sk.tactics.hp_trails["u_test_trail"].ratio) - 0.45) < 0.01, "HP trail must settle to current ratio")
+	d_sk.tactics.hp_trails.erase("u_test_trail")
+	assert(d_sk.tactics._actor_bar_color({"team": 0, "ally": true}) == d_sk.tactics.ALLY_AI and d_sk.tactics._actor_bar_color({"team": 0}) == d_sk.tactics.ALLY and d_sk.tactics.ALLY_AI != d_sk.tactics.ALLY, "F7 ally units must use distinct mint HP color")
+	assert(d_sk.tactics._ability_accent_color(2) == d_sk.tactics.RKN_PINK and d_sk.tactics._ability_accent_color(2) != d_sk.tactics._ability_accent_color(0) and d_sk.tactics._ability_accent_color(2) != d_sk.tactics._ability_accent_color(1), "RKN ability must use dedicated pink accent")
+	d_sk.troops.effects.spawn_emp_dome(Vector3(10.0, 0.0, 10.0), 11.0, Color("#ff3d8b"))
+	d_sk.troops.effects.spawn_armor_hit(Vector3(10.0, 1.0, 10.0), Vector3.FORWARD, true)
+	d_sk.tactics.damage_vignette = 0.75
+	await process_frame
+	assert(d_sk.tactics.damage_vignette < 0.75, "Damage vignette must decay cleanly across frames")
 
 	# Scout vs Survivor balance, crowded-melee approach, fog-flicker attack order persistence, RMB snap, lunge FX, and AI tactics
 	var sd: Dictionary = d_sk.combat.DATA.scout
