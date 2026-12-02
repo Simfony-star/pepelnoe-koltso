@@ -1311,6 +1311,31 @@ func _run_all() -> void:
 	for pbr_k: String in ["pbr_cobble_normal", "pbr_cobble_orm", "pbr_asphalt_normal", "pbr_asphalt_orm", "pbr_facade_normal", "pbr_facade_orm"]:
 		var pbr_path := "res://assets/textures/%s.png" % pbr_k
 		assert(ResourceLoader.exists(pbr_path) and load(pbr_path) is Texture2D, "PBR map must load as Texture2D: " + pbr_path)
+	for lm_glb: String in [
+		"kremlin_ai_citadel", "kremlin_spasskaya", "kremlin_basil", "kremlin_banner_node",
+		"ostankino_tv_tower", "ostankino_rkn_monolith",
+		"city_evolution_tower", "city_federation_tower", "city_mercury_tower", "city_datacenter_node",
+		"arbat_mid_tower", "vdnh_fountain", "d6_proxy_core", "moscow_vysotka", "moscow_church",
+	]:
+		var lm_sc := load("res://assets/models/%s.glb" % lm_glb) as PackedScene
+		assert(lm_sc != null, "Missing upgraded landmark GLB: " + lm_glb)
+		var lm_inst := lm_sc.instantiate()
+		var lm_meshes := lm_inst.find_children("*", "MeshInstance3D", true, false)
+		assert(not lm_meshes.is_empty(), "Landmark GLB has no MeshInstance3D: " + lm_glb)
+		var has_pbr_tex := false
+		for lm_mn: Node in lm_meshes:
+			var lm_m := (lm_mn as MeshInstance3D).mesh
+			if lm_m == null:
+				continue
+			for si in lm_m.get_surface_count():
+				var smat := lm_m.surface_get_material(si) as StandardMaterial3D
+				if smat != null and smat.albedo_texture != null:
+					has_pbr_tex = true
+					break
+			if has_pbr_tex:
+				break
+		lm_inst.free()
+		assert(has_pbr_tex, "Landmark GLB must carry parsed PBR albedo_texture: " + lm_glb)
 	assert(not FileAccess.get_file_as_string("res://scripts/street_decals.gd").contains('GROUND_UVS["road_bus_a"]'), "road_bus_a decal placement must stay removed")
 	# Crate economy cap, visual differentiation & HUD badges
 	d_sk.economy.crates.clear()
