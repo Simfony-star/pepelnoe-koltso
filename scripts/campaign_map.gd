@@ -935,7 +935,7 @@ func _primary_objective_text(m: Dictionary) -> String:
 		"defense":
 			return "Удержать позиции до подкрепления (%02d:00)" % int(roundf(float(m.get("timer_seconds", 360.0)) / 60.0))
 		"finale":
-			return "Уничтожить цитадель Роскомнадзор-тян у Кремля"
+			return "Уничтожить цитадель РКН у Кремля"
 		_:
 			return "Развить базу и уничтожить постройки противника"
 

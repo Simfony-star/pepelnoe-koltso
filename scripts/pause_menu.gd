@@ -60,7 +60,7 @@ func _ready() -> void:
 
 	_label(card_panel, "ПЕПЕЛЬНОЕ КОЛЬЦО  /  ПАУЗА", Vector2(24, 18), 384, 20, 12, COPPER, "mono")
 	_label(card_panel, "Меню паузы", Vector2(24, 38), 384, 34, 28, PAPER, "display")
-	_label(card_panel, "Кофе-брейк · время на паузе (ипотека — нет)", Vector2(24, 70), 384, 18, 11, MUTED, "body")
+	_label(card_panel, "Оперативная пауза · тактическая обстановка зафиксирована", Vector2(24, 70), 384, 18, 11, MUTED, "body")
 
 	_label(card_panel, "СКОРОСТЬ ИГРЫ", Vector2(24, 90), 384, 18, 12, MINT, "mono")
 	var speeds := [1.0, 1.5, 2.0]

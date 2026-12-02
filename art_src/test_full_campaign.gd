@@ -80,6 +80,31 @@ func _run_all() -> void:
 						assert(fb_font.has_char(cp), "Unsupported glyph U+%04X ('%s') in %s" % [cp, ch, fpath])
 			fname = fdir.get_next()
 
+	# 1b. Permanent anti-cringe regression scan across res://scripts/*.gd
+	var banned_phrases: Array[String] = [
+		"лавандовый раф", "роскомнадзор-тян", "ярэ-ярэ", "гиас тимлида",
+		"кибер-цундэре", "хокаге", "мкад-бибоп", "надзор-9000", "котик в очках",
+		"не по материнке", "багет без глютена", "том-ям", "каско не покроет",
+		"вай-фай лёг", "no wi-fi", "999 триллионов"
+	]
+	var cringe_dir := DirAccess.open("res://scripts")
+	assert(cringe_dir != null, "Failed to open res://scripts")
+	cringe_dir.list_dir_begin()
+	var cringe_fname := cringe_dir.get_next()
+	while not cringe_fname.is_empty():
+		if cringe_fname.ends_with(".gd"):
+			var cringe_f := FileAccess.open("res://scripts/" + cringe_fname, FileAccess.READ)
+			var cringe_txt := cringe_f.get_as_text() if cringe_f != null else ""
+			cringe_f = null
+			for raw_line: String in cringe_txt.split("\n"):
+				var tr := raw_line.strip_edges()
+				if tr.begins_with("#"):
+					continue
+				var low := tr.to_lower()
+				for bad: String in banned_phrases:
+					assert(low.find(bad) < 0 and tr.findn(bad) < 0, "Cringe phrase '%s' regressed in scripts/%s: %s" % [bad, cringe_fname, tr.left(90)])
+		cringe_fname = cringe_dir.get_next()
+
 	# 2. Validate 11 CO portraits & 13 mission briefings + epilogues
 	assert(CampaignData.CHARACTERS.size() == 11, "Expected 11 COs")
 	for ck: String in CampaignData.CHARACTERS:
@@ -361,8 +386,8 @@ func _run_all() -> void:
 	await process_frame
 	mmenu.show_campaign_result(sum3)
 	await process_frame
-	mmenu.show_loading(0, 0, "Z1 · Дедлайн на Патриках")
-	mmenu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
+	mmenu.show_loading(0, 0, "Z1 · Связь на Патриарших")
+	mmenu.set_loading_progress(0.78, "Развёртывание сектора Москвы…")
 	await process_frame
 	assert(is_instance_valid(mmenu.loading_pct_label) and mmenu.loading_pct_label.text == "78%", "Loading bar must display updated percentage")
 	mmenu.queue_free()
@@ -484,7 +509,7 @@ func _run_all() -> void:
 	d_z2._open_terminal_hack(0)
 	assert(d_z2.terminal_hack_modal.puzzle_mode == "captcha", "Terminal 0 must use Evil-AI parody CAPTCHA")
 	var cb_r: Rect2 = d_z2.terminal_hack_modal._board._checkbox_rect()
-	var cb_tw: float = ThemeDB.fallback_font.get_string_size("Я точно человек (и отличаю светофор от котика)", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	var cb_tw: float = ThemeDB.fallback_font.get_string_size("Подтвердить ручной допуск оператора", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	assert(cb_r.size.x - 50.0 > cb_tw, "Terminal 0 checkbox width must fit full label without clipping (avail %.1f <= text %.1f)" % [cb_r.size.x - 50.0, cb_tw])
 	d_z2.terminal_hack_modal.click_captcha_tile(4) # Cat instead of traffic light!
 	assert(not d_z2.terminal_hack_modal.submit_captcha(true) and not d_z2.grid.blast_doors[0].open, "Wrong cat CAPTCHA + unchecked box must stay locked")
@@ -1189,7 +1214,7 @@ func _run_all() -> void:
 			d_rm.economy.metro_points[1].owner = 0
 			assert(is_equal_approx(d_rm._ostankino_hack_rate(), 1.45), "M5 MSU holding 2 beacons must boost timer to 1.45x")
 			d_rm._update_mission_timer_ui()
-			assert("999" in d_rm.mission_timer_label.text, "M5 timer label must show 999 TRLN gag")
+			assert("БЛОКАДА" in d_rm.mission_timer_label.text, "M5 timer label must show БЛОКАДА status")
 		elif rem_id == "m6":
 			assert(d_rm.mission_d6_core_id >= 0 and str(d_rm.economy.buildings[d_rm.mission_d6_core_id].kind) == "gost_breaker", "M6 must spawn destructible gost_breaker objective")
 			assert(float(d_rm.combat.ability_cd[0]) <= 0.01, "M6 must start with Artillery Strike Q ready")

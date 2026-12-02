@@ -26,31 +26,31 @@ const ARMIES := [
 	["rkn_rover","rkn_censor","rkn_enforcer","rkn_firewall","rkn_obelisk"]
 ]
 const BUILDING_FLAVOR := {
-	"slab": "Вечная московская традиция — весной переложим!",
-	"yard": "Отсюда согласуется любая несанкционированная стройка.",
-	"generator": "Жужжит, искрит и позволяет не сидеть без роутера.",
-	"refinery": "Принимает литий без очереди, паспорта и СНИЛС.",
-	"barracks": "Обучает бойцов за секунды, но без ДМС.",
-	"factory": "Тяжёлая техника собирается строго из старых каршерингов.",
-	"turret": "Не спрашивает прописку — сразу открывает огонь.",
-	"wall": "Надёжнее, чем обещания застройщика сдать дом в срок.",
-	"mine": "Фирменная дорожная яма для нежданных гостей."
+	"slab": "Подготовка площадки: даёт полную прочность зданий и ускоряет технику на +18%.",
+	"yard": "Центральный узел управления застройкой и развёртыванием периметра.",
+	"generator": "Резервная электростанция · обеспечивает питание турелей и цехов.",
+	"refinery": "Приёмка и обогащение рудного лития. Открывает заказ харвестеров.",
+	"barracks": "Подготовка пехотных и разведывательных отрядов сектора.",
+	"factory": "Тяжёлый сборочный цех для бронетехники и САУ.",
+	"turret": "Стационарная огневая точка периметра. Требует питания сети.",
+	"wall": "Инженерное заграждение для перекрытия подходов к базе.",
+	"mine": "Противотанковый заряд скрытой установки на маршрутах техники."
 }
 const UNIT_FLAVOR := {
-	"scout": "Несёт смерть по выделенке со скоростью 40 км/ч.",
-	"drone": "Принесёт посылку прямо на голову (если GPS не промажет).",
-	"streamer": "Отменяет врагов в прямом эфире за донаты.",
-	"buggy": "Взял каршеринг, поставил неон и поехал на разборки.",
-	"neuro": "Генерирует лучи смерти и галлюцинации по промпту.",
-	"carrier": "Пункт выдачи заказов на гусеницах: доставка за 15 минут.",
-	"eva_mech": "Убер-мех Синдиката: ЕВА-015 с рельсотроном, сплешем и самовосстановлением щита.",
-	"survivor": "Запасся перцовкой и гречкой с 2007 года.",
-	"barista": "Варит раф 900°C — врагу точно не понравится прожарка.",
-	"engineer": "Чинит базу синей изолентой, захватывает здания по акту.",
-	"apc": "Бронированный опенспейс с печеньками и дедлайнами.",
-	"craft": "Танк с двойной прочностью и хмелем IBU 1000.",
-	"howitzer": "Разрушительный капремонт на выезд: платёжка прилетит с неба.",
-	"mammoth_zhek": "Убер-танк Ордена: двойные стволы, мега-бур спереди и авторемонт от бригады ЖЭКа."
+	"scout": "Сверхлёгкая разведка ближнего боя и быстрый перехват точек.",
+	"drone": "Ударный расчёт БПЛА · дальняя разведка и импульсный огонь по технике.",
+	"streamer": "Автоматчик поддержки с высокой плотностью огня по пехоте.",
+	"buggy": "Скоростная дозорная машина с автоматической турелью.",
+	"neuro": "Опытный средний танк сфокусированного энергетического луча.",
+	"carrier": "Тяжёлая гусеничная платформа дальнего наведения дронов.",
+	"eva_mech": "Штурмовой экзо-комплекс «ЕВА-015»: рельсотрон, сплеш-урон и регенерация.",
+	"survivor": "Пехотинец ближней дистанции из усиленных расчётов укрытий.",
+	"barista": "Штурмовик с термосмесью ближнего боя для зачистки укреплений.",
+	"engineer": "Полевой техник: ремонтирует союзную технику и захватывает объекты.",
+	"apc": "Лёгкий колёсный бронетранспортёр огневой поддержки.",
+	"craft": "Тяжёлый штурмовой танк прорыва с усиленной лобовой бронёй.",
+	"howitzer": "Дальнобойная самоходная гаубица для подавления укреплений.",
+	"mammoth_zhek": "Сверхтяжёлый танк Ордена: спаренные орудия, таранный бур и авторемонт."
 }
 const JOBS := {
 	"to_ore":"Едет на месторождение",
@@ -374,7 +374,7 @@ func make_catalog() -> void:
 func make_order() -> void:
 	order_divider = bar(build_section,15,440,296,1,RULE)
 	order_button = control_button(build_section,12,447,301,38,func(): harvester_ordered.emit())
-	order_button.tooltip_text = "Курьерский харвестер: возит литий и сносит старые дома под реновацию."
+	order_button.tooltip_text = "Грузовой харвестер: добывает литий и разбирает руины на лом."
 	icon(order_button,"harvester",COPPER,8,7,24)
 	text(order_button,"Заказать харвестер",41,3,179,31,16,PAPER,"display")
 	order_cost = text(order_button,"",244,5,45,28,16,COPPER,"mono")
@@ -550,7 +550,7 @@ func _refresh_building_labels() -> void:
 			(card.title as Label).text = title_str
 		var flavor: String = str(BUILDING_FLAVOR.get(kind, ""))
 		if kind == "barracks":
-			flavor = "Выдаёт терморюкзаки и ставит курьеров на смену за секунды — без ДМС." if economy.faction == 0 else "Собирает народную дружину ТСЖ по чату подъезда и по ГОСТу."
+			flavor = "Формирование передовых курьерских расчётов и операторов БПЛА." if economy.faction == 0 else "Сборный пункт ополчения и инженерно-штурмовых групп."
 		(card.button as Button).tooltip_text = "%s · %d кр. · %d с%s" % [title_str, int(spec.cost), ceili(spec.seconds), ("" if flavor.is_empty() else "\n" + flavor)]
 	if queue_rows.has("barracks"):
 		(queue_rows["barracks"].title as Label).text = Economy.building_title("barracks", economy.faction)
@@ -823,9 +823,9 @@ func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
 		detail_title.text = Economy.building_title(bkind_p, int(b.get("faction", economy.faction)))
 		if is_jammer:
 			detail_stats.text = "Прочность %d / %d" % [ceili(b.hp), ceili(b.max_hp)]
-			detail_line.text = "Прокси-сервер РКН · уничтожьте для прорыва!" if is_core else ("Тяговый фидер метро 825В · захватите или уничтожьте!" if is_feeder else ("Ручной рубильник ГОСТ-74 · захватите или уничтожьте!" if is_breaker else ("Концертная саунд-сцена · заглушите звук!" if is_stage else "Подавляет сигнал 5G · уничтожьте!")))
+			detail_line.text = "Прокси-сервер РКН · уничтожьте для прорыва!" if is_core else ("Тяговый фидер метро 825В · захватите или уничтожьте!" if is_feeder else ("Ручной рубильник ГОСТ-74 · захватите или уничтожьте!" if is_breaker else ("Узел РЭБ Синдиката · уничтожьте!" if is_stage else "Подавляет сигнал 5G · уничтожьте!")))
 			set_detail_progress(float(b.hp)/maxf(1.0,float(b.max_hp)))
-			last_hint = "Уничтожьте Прокси-ядро Д-6, чтобы снять блокировку Кремля." if is_core else ("Уничтожьте или захватите главный фидер, чтобы обесточить узел." if is_feeder else ("Захватите инженером или уничтожьте рубильник ГОСТ-74." if is_breaker else ("Уничтожьте концертную саунд-сцену, чтобы восстановить связь 5G." if is_stage else "Уничтожьте глушилку связи, чтобы восстановить сигнал 5G.")))
+			last_hint = "Уничтожьте Прокси-ядро Д-6, чтобы снять блокировку Кремля." if is_core else ("Уничтожьте или захватите главный фидер, чтобы обесточить узел." if is_feeder else ("Захватите инженером или уничтожьте рубильник ГОСТ-74." if is_breaker else ("Уничтожьте узел РЭБ, чтобы восстановить связь в секторе." if is_stage else "Уничтожьте глушилку связи, чтобы восстановить сигнал 5G.")))
 			return
 		detail_stats.text = "Плитка %d%% · здоровье %d/%d" % [roundi(100*float(b.coverage)),ceili(b.hp),ceili(b.max_hp)]
 		if b.get("team", 0) == economy.local_team and b.kind in ["barracks", "factory"]:
@@ -882,12 +882,12 @@ func show_unit(unit: Dictionary) -> void:
 	var is_rkn_rover := rover_enemy_skin and int(unit.team) != economy.local_team
 	var is_zombie_5g := zombie_5g_enemy_skin and int(unit.team) != economy.local_team
 	if is_zombie_5g:
-		detail_kicker.text = "ЗОМБИ 5G · «НАДЗОР-9000»" + (" · РАНГ %d" % rnk if rnk > 0 else "")
+		detail_kicker.text = "ПОД СИГНАЛОМ 5G" + (" · РАНГ %d" % rnk if rnk > 0 else "")
 		detail_kicker.add_theme_color_override("font_color", Color("#e068ff"))
 		detail_fill.color = Color("#cf4eff")
-		detail_title.text = "Пиро-зомби Ордена (5G)" if str(unit.kind) == "barista" else "Зомби Ордена (5G)"
+		detail_title.text = "Пиро-боец под 5G" if str(unit.kind) == "barista" else "Облучённый Ордена (5G)"
 	else:
-		detail_kicker.text = ("РОБОТ РКН-ТЯН" if is_rkn_rover else ("ПРОТИВНИК" if unit.team != economy.local_team else "СВОЙ БОЕЦ")) + (" · РАНГ %d" % rnk if rnk > 0 else "")
+		detail_kicker.text = ("ЮНИТ РКН" if is_rkn_rover else ("ПРОТИВНИК" if unit.team != economy.local_team else "СВОЙ БОЕЦ")) + (" · РАНГ %d" % rnk if rnk > 0 else "")
 		if unit.team != economy.local_team:
 			detail_kicker.add_theme_color_override("font_color",ALERT)
 			detail_fill.color = ALERT

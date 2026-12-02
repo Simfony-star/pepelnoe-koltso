@@ -33,7 +33,7 @@ const DATA := {
 	"wall":{"title":"Баррикада","size":Vector2i(1,1),"cost":25,"seconds":2.0,"hp":280,"power":0},
 	"mine":{"title":"ПТ-мина","size":Vector2i(1,1),"cost":35,"seconds":1.5,"hp":0,"power":0},
 	"jammer":{"title":"Глушилка связи","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
-	"sound_stage":{"title":"Концертная саунд-сцена","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
+	"sound_stage":{"title":"Узел РЭБ","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":320,"power":0},
 	"metro_feeder":{"title":"Главный фидер метро","size":Vector2i(2,2),"cost":0,"seconds":1.0,"hp":720,"power":0},
 	"proxy_core":{"title":"Прокси-ядро Д-6","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1850,"power":120},
 	"gost_breaker":{"title":"Рубильник ГОСТ-74","size":Vector2i(3,3),"cost":0,"seconds":1.0,"hp":1850,"power":120}
@@ -317,7 +317,7 @@ func assess(kind: String, anchor: Vector2i, team: int = 0) -> Dictionary:
 	elif kind != "mine" and not _within_reach(rect,team):
 		info.reason = "Дальше семи клеток от готового здания"
 	elif kind == "slab" and covered == area:
-		info.reason = "Здесь плитка уже лежит (переложим осенью)"
+		info.reason = "На этом участке плитка уже уложена"
 	elif mobile_blocks(rect):
 		info.reason = "На площадке движется техника"
 	elif balances[team] < info.cost:
@@ -349,12 +349,7 @@ func place(kind: String, anchor: Vector2i, team: int = 0) -> bool:
 		pay(team,info.cost)
 		ground_cleared.emit(rect)
 		building_finished.emit(team, "slab")
-		var tile_quips := [
-			"Плитка уложена мгновенно (весной переложим!)",
-			"Плитка уложена · программа «Моя улица»",
-			"Плитка уложена · бордюр свежий!"
-		]
-		_notify_team(team, tile_quips[slabs.size() % tile_quips.size()])
+		_notify_team(team, "Плитка уложена · площадка подготовлена")
 		return true
 	if not grid.reserve_footprint(rect,_next_id):
 		_notify_team(team, "Площадка занята")
@@ -574,7 +569,7 @@ func order_harvester(team: int = 0) -> bool:
 		_order_homes[team] = -1
 		return false
 	harvest_orders[team] = 0.0
-	_notify_team(team, "Харвестер вызван · уже ищет курьерский маршрут")
+	_notify_team(team, "Харвестер вызван · выходит на маршрут")
 	return true
 
 
@@ -727,16 +722,16 @@ func advance_crates(units_dict: Dictionary, dt: float) -> void:
 				if c.kind == "credits":
 					deliver(tm, 160, cpos)
 					var credit_quips := [
-						"+160 кр. (кэшбэк от банка)",
-						"+160 кр. (заначка в хрущёвке)",
-						"+160 кр. (донат от чата)"
+						"+160 кр. (резервный фонд)",
+						"+160 кр. (тайник снабжения)",
+						"+160 кр. (трофейный груз)"
 					]
 					txt = credit_quips[cid % credit_quips.size()]
 				elif c.kind == "heal":
 					for ally: Dictionary in units_dict.values():
 						if int(ally.team) == tm and Vector3(ally.pos).distance_to(cpos) <= 10.0:
 							ally.hp = float(ally.max_hp)
-					txt = "Шаурма у метро: отряд полностью здоров!"
+					txt = "Полевой медпакет: боеспособность восстановлена"
 				else:
 					var next_r := mini(3, int(u.get("rank", 0)) + 1)
 					if next_r > int(u.get("rank", 0)):
@@ -746,7 +741,7 @@ func advance_crates(units_dict: Dictionary, dt: float) -> void:
 						u.hp = float(u.max_hp)
 					else:
 						deliver(tm, 120, cpos)
-					txt = "Повышение без индексации зарплаты!"
+					txt = "Боевой опыт · повышение на 1 ранг"
 				crates.erase(cid)
 				crate_picked.emit(cid, tm, txt, cpos)
 				_notify_team(tm, "Ящик снабжения · %s" % txt)

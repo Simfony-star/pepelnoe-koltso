@@ -25,7 +25,7 @@ const SHORT_NAMES := {
 	"rkn_enforcer": "Блок-бот",
 	"rkn_firewall": "Файрвол",
 	"rkn_obelisk": "Банхаммер",
-	"rkn_boss": "РКН-тян"
+	"rkn_boss": "Колосс"
 }
 
 const PAPER := Color("#f6f1dc")

@@ -15,7 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Пепельное кольцо"
-config/description="Стратегия в реальном времени. Две фракции сражаются за литий в разрушенной Москве."
+config/description="Тактическая RTS в разрушенной и обесточенной Москве. Борьба за литий, энергосети и контроль над Садовым кольцом."
 config/use_custom_user_dir=true
 config/custom_user_dir_name="pepelnoe_koltso"
 run/main_scene="res://scenes/command.tscn"

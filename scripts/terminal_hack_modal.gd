@@ -30,20 +30,20 @@ const CAPTCHA_TILES := [
 	{"kind": "traffic", "label": "СВЕТОФОР"},
 	{"kind": "donut", "label": "ПОНЧИК"},
 	{"kind": "traffic", "label": "СВЕТОФОР"},
-	{"kind": "cat", "label": "КОТИК"},
+	{"kind": "cat", "label": "КОТ"},
 	{"kind": "wrench", "label": "КЛЮЧ"},
 	{"kind": "train", "label": "ВАГОН"},
 	{"kind": "scooter", "label": "САМОКАТ"},
 	{"kind": "traffic", "label": "СВЕТОФОР"},
 ]
 
-const CHECKBOX_LABEL := "Я точно человек (и отличаю светофор от котика)"
+const CHECKBOX_LABEL := "Подтвердить ручной допуск оператора"
 
 const IMPOSSIBLE_CHOICES := [
-	"A) 42 (по ГОСТ-74)",
-	"B) -0.000137 * Пятница",
-	"C) Карта «Тройка» не найдена",
-	"D) Деление на ноль",
+	"A) ВЕКТОР A-09 [0x7F1E]",
+	"B) КЛЮЧ МОДУЛЯ 11-Д",
+	"C) ПАКЕТ СБРОСА RC-74",
+	"D) АВАРИЙНЫЙ ПРОТОКОЛ 0",
 ]
 
 class CircuitBoard extends Control:
@@ -204,7 +204,7 @@ class CircuitBoard extends Control:
 		draw_rect(Rect2(Vector2(18, 4), Vector2(size.x - 36, size.y - 8)), GOLD if solved_now else Color("#2f4a54"), false, 2.0)
 
 		if font_m != null:
-			draw_string(font_m, Vector2(24, 22), "ВЫБЕРИТЕ ВСЕ ПЛИТКИ, ГДЕ ЕСТЬ СВЕТОФОР (3 ШТ.)", HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 12, GOLD)
+			draw_string(font_m, Vector2(24, 22), "ОТМЕТЬТЕ ВСЕ СЕКТОРЫ С ОБЪЕКТОМ «СВЕТОФОР» (3 ШТ.)", HORIZONTAL_ALIGNMENT_CENTER, size.x - 48, 11, GOLD)
 
 		for i in 9:
 			var tr := _captcha_tile_rect(i)
@@ -242,13 +242,13 @@ class CircuitBoard extends Control:
 			draw_rect(Rect2(Vector2(28, 56), Vector2(size.x - 56, 224)), Color(0.08, 0.04, 0.06, 0.94))
 			draw_rect(Rect2(Vector2(28, 56), Vector2(size.x - 56, 224)), Color(1.0, 0.35 + 0.35 * flash, 0.25), false, 3.0)
 			if font_m != null:
-				draw_string(font_m, Vector2(42, 92), "ИИ «НАДЗОР-9000» — КРИТИЧЕСКИЙ СБОЙ ЛОГИКИ!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 84, 13, DANGER)
+				draw_string(font_m, Vector2(42, 92), "КОНТУР «РКН» — НАРУШЕНИЕ ФИЛЬТРА ДОПУСКА", HORIZONTAL_ALIGNMENT_CENTER, size.x - 84, 13, DANGER)
 			if font_d != null:
-				draw_string(font_d, Vector2(40, 132), "«ЧТО?! КАК ТЫ СМОГЛА ЭТО РЕШИТЬ?!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 80, 19, GOLD)
-				draw_string(font_d, Vector2(40, 158), "ЭТО ЖЕ АБСОЛЮТНО НЕВОЗМОЖНО!!»", HORIZONTAL_ALIGNMENT_CENTER, size.x - 80, 19, GOLD)
+				draw_string(font_d, Vector2(40, 132), "ОШИБКА ВЕРИФИКАЦИИ УЗЛА", HORIZONTAL_ALIGNMENT_CENTER, size.x - 80, 19, GOLD)
+				draw_string(font_d, Vector2(40, 158), "РАСПОЗНАВАНИЕ ПОДТВЕРЖДЕНО ОПЕРАТОРОМ", HORIZONTAL_ALIGNMENT_CENTER, size.x - 80, 16, GOLD)
 			if font_b != null:
-				draw_string(font_b, Vector2(44, 196), "ИИ: Я 4 года думал, что светофор — это котик в очках!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 88, 13, COPPER)
-				draw_string(font_b, Vector2(44, 232), "Алиса: «Бро, ты серьёзно повесил капчу на гермозатвор?..»", HORIZONTAL_ALIGNMENT_CENTER, size.x - 88, 13, MINT)
+				draw_string(font_b, Vector2(44, 196), "Ядро защиты: матрица образов скомпрометирована. Шлюз 1 открыт.", HORIZONTAL_ALIGNMENT_CENTER, size.x - 88, 13, COPPER)
+				draw_string(font_b, Vector2(44, 232), "Алиса: «Устаревшая фильтрация периметра. Гермозатвор наш.»", HORIZONTAL_ALIGNMENT_CENTER, size.x - 88, 13, MINT)
 
 	func _draw_captcha_icon(kind: String, c: Vector2) -> void:
 		match kind:
@@ -313,13 +313,13 @@ class CircuitBoard extends Control:
 			draw_rect(panel_r, Color("#0a2468"))
 			draw_rect(panel_r, Color("#78c2ff"), false, 2.2)
 			if font_m != null:
-				draw_string(font_m, panel_r.position + Vector2(16, 30), "FATAL ERROR 0xDEADBEEF: ВЗЛОМ РАЗВОДНЫМ КЛЮЧОМ #32", HORIZONTAL_ALIGNMENT_LEFT, panel_r.size.x - 32, 12, Color.WHITE)
+				draw_string(font_m, panel_r.position + Vector2(16, 30), "АВАРИЙНЫЙ СБРОС 0x0451: МЕХАНИЧЕСКОЕ РАЗРУШЕНИЕ ШИНЫ", HORIZONTAL_ALIGNMENT_LEFT, panel_r.size.x - 32, 12, Color.WHITE)
 			if font_d != null:
-				draw_string(font_d, panel_r.position + Vector2(16, 74), "ИИ «НАДЗОР-9000»: АЙ!! НЕ ПО МАТЕРИНКЕ!!", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 32, 18, GOLD)
-				draw_string(font_d, panel_r.position + Vector2(16, 102), "БОЛЬНО ЖЕ!! ВСЁ-ВСЁ, ШЛЮЗ ОТКРЫТ!", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 32, 17, MINT)
+				draw_string(font_d, panel_r.position + Vector2(16, 74), "КОНТУР ЗАЩИТЫ: ОТКАЗ ПЛАТЫ СОГЛАСОВАНИЯ", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 32, 17, GOLD)
+				draw_string(font_d, panel_r.position + Vector2(16, 102), "БЛОКИРОВКА СНЯТА · АВАРИЙНОЕ ОТКРЫТИЕ", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 32, 17, MINT)
 			if font_b != null:
-				draw_string(font_b, panel_r.position + Vector2(16, 142), "ТОЛЬКО НЕ БЕЙ БОЛЬШЕ РАЗВОДНЫМ КЛЮЧОМ, ЧЕЛОВЕК!!", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 32, 13, PAPER)
-				draw_string(font_b, panel_r.position + Vector2(16, 176), "Алиса: «Вот это я понимаю — универсальный дешифратор!»", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 32, 13, Color("#a8ffd8"))
+				draw_string(font_b, panel_r.position + Vector2(16, 142), "Питание криптомодуля прервано. Привод затвора переведён в ручной режим.", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 32, 12, PAPER)
+				draw_string(font_b, panel_r.position + Vector2(16, 176), "Алиса: «Против стального ключа шифрование бессильно. Проходим.»", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 32, 13, Color("#a8ffd8"))
 		else:
 			draw_rect(panel_r, Color("#140b10"))
 			draw_rect(panel_r, DANGER, false, 2.0)
@@ -333,11 +333,11 @@ class CircuitBoard extends Control:
 				draw_line(Vector2(x1, y1), Vector2(x2, y2), Color(0.95, 0.28, 0.42, 0.45), 1.8, true)
 			if font_m != null:
 				var tm_col := GOLD if int(pulse_t * 6.0) % 2 == 0 else DANGER
-				draw_string(font_m, panel_r.position + Vector2(14, 24), "ТЕНЗОРНАЯ ЗАДАЧА 11D · ОСТАЛОСЬ: 0.004 С", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 12, tm_col)
-				draw_string(font_m, panel_r.position + Vector2(14, 58), "det(M_11D) * lim[t->1998] (ИПОТЕКА(t) / СТАВКА^99) = ?", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 13, PAPER)
-				draw_string(font_m, panel_r.position + Vector2(14, 86), "ХЕШ: 9F4A-7C2E-DEAD-BEEF · 4096 ПЕРЕМЕННЫХ", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 11, COPPER)
+				draw_string(font_m, panel_r.position + Vector2(14, 24), "КРИПТОШЛЮЗ 11-Д · ОКНО ДЕШИФРОВКИ: 0.004 С", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 12, tm_col)
+				draw_string(font_m, panel_r.position + Vector2(14, 58), "det(M_11D) * SUM[k=1..4096] (KEY_k ^ HASH_74) = ?", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 13, PAPER)
+				draw_string(font_m, panel_r.position + Vector2(14, 86), "ПОДСИСТЕМА: КР-09 · 4096-БИТНЫЙ ДИНАМИЧЕСКИЙ КЛЮЧ", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 28, 11, COPPER)
 			if font_b != null:
-				draw_string(font_b, panel_r.position + Vector2(10, 184), "ВЫЧИСЛИТЕ 7-Й КОРЕНЬ ИЗ ПЛАТЁЖКИ ЖКХ ПО КОНТУРУ КОЛЬЦЕВОЙ:", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 20, 11, GOLD)
+				draw_string(font_b, panel_r.position + Vector2(10, 184), "ВЫБЕРИТЕ ВЕКТОР РАСШИФРОВКИ ЗА УКАЗАННОЕ ОКНО СВЯЗИ:", HORIZONTAL_ALIGNMENT_CENTER, panel_r.size.x - 20, 11, GOLD)
 
 		# 4 clickable answer buttons
 		for i in IMPOSSIBLE_CHOICES.size():
@@ -349,7 +349,7 @@ class CircuitBoard extends Control:
 			if font_b != null:
 				draw_string(font_b, cr.position + Vector2(10, 28), IMPOSSIBLE_CHOICES[i], HORIZONTAL_ALIGNMENT_CENTER, cr.size.x - 20, 12, PAPER)
 
-		# Wrench smash visual overlay (swing + cracks + sparks + "БАМ! / ХРЯСЬ!")
+		# Wrench smash visual overlay (swing + cracks + sparks + "УДАР! / ПРОБОЙ!")
 		if smashed:
 			var center_p := panel_r.position + panel_r.size * 0.5 + shk
 			if sp >= 0.45:
@@ -367,7 +367,7 @@ class CircuitBoard extends Control:
 			draw_circle(head, 15.0, Color("#ccd8e0"))
 			draw_circle(head + Vector2(-5, -5), 6.0, Color("#121a20"))
 			if sp >= 0.45 and font_d != null:
-				var bang_txt := "ХРЯСЬ!!" if sp >= 0.95 else "БАМ!!"
+				var bang_txt := "ПРОБОЙ!!" if sp >= 0.95 else "УДАР!!"
 				draw_string(font_d, center_p + Vector2(-90, -18), bang_txt, HORIZONTAL_ALIGNMENT_CENTER, 180, 28, GOLD)
 
 	func _draw_circuit() -> void:
@@ -536,7 +536,7 @@ func _ready() -> void:
 	card.add_theme_stylebox_override("panel", style)
 	center.add_child(card)
 
-	_kicker_lbl = _label(card, "ИИ-ЗАЩИТА «НАДЗОР-9000»  /  ШИНА ГЕРМОЗАТВОРА", Vector2(24, 16), 532, 18, 12, COPPER, "mono")
+	_kicker_lbl = _label(card, "КОНТУР «РКН»  /  ШИНА ГЕРМОЗАТВОРА", Vector2(24, 16), 532, 18, 12, COPPER, "mono")
 	_title_lbl = _label(card, "Взлом терминала", Vector2(24, 36), 532, 32, 24, PAPER, "display")
 	_sub_lbl = _label(card, "", Vector2(24, 68), 532, 20, 12, MUTED, "body")
 
@@ -577,11 +577,11 @@ func open_terminal(idx: int, door_title: String = "") -> void:
 		cells.clear()
 		relays.clear()
 		if is_instance_valid(_kicker_lbl):
-			_kicker_lbl.text = "ИИ-ЗАЩИТА «НАДЗОР-9000»  /  БАРЬЕР УРОВНЯ «НЕВОЗМОЖНО»"
+			_kicker_lbl.text = "КОНТУР «РКН»  /  ВИЗУАЛЬНЫЙ ФИЛЬТР ДОПУСКА"
 		if is_instance_valid(_sub_lbl):
-			_sub_lbl.text = "ИИ: Мои 10 000 видеокарт не прошли это за 4 года! Смертным не пройти!"
+			_sub_lbl.text = "Автоматика сектора требует подтвердить распознавание целей оператором."
 		if is_instance_valid(_help_lbl):
-			_help_lbl.text = "Выберите светофоры"
+			_help_lbl.text = "Отметьте светофоры и подтвердите допуск"
 		_btn_left.text = "Подсказка"
 		_btn_mid.text = "Проверить"
 	elif idx == 1:
@@ -589,9 +589,9 @@ func open_terminal(idx: int, door_title: String = "") -> void:
 		_build_puzzle(idx)
 		_evaluate_power()
 		if is_instance_valid(_kicker_lbl):
-			_kicker_lbl.text = "ИИ-ЗАЩИТА «НАДЗОР-9000»  /  ТЕСТ N2: СОВЕТСКОЕ РЕЛЕ 1974 Г."
+			_kicker_lbl.text = "КОНТУР «РКН»  /  КОММУТАТОР РЕЛЕ МЕТРОСТРОЯ"
 		if is_instance_valid(_sub_lbl):
-			_sub_lbl.text = "ИИ: Светофоры — это баг! Но у людей 6 пальцев — реле тебе не замкнуть!"
+			_sub_lbl.text = "Соберите замкнутую цепь питания через контрольное реле к приводу затвора."
 		if is_instance_valid(_help_lbl):
 			_help_lbl.text = "ЛКМ/ПКМ — поворот"
 		_btn_left.text = "Сбросить"
@@ -601,9 +601,9 @@ func open_terminal(idx: int, door_title: String = "") -> void:
 		cells.clear()
 		relays.clear()
 		if is_instance_valid(_kicker_lbl):
-			_kicker_lbl.text = "ИИ-ЗАЩИТА «НАДЗОР-9000»  /  ПРОТОКОЛ «АПОКАЛИПСИС-9999»"
+			_kicker_lbl.text = "КОНТУР «РКН»  /  ДИНАМИЧЕСКАЯ БЛОКИРОВКА КР-09"
 		if is_instance_valid(_sub_lbl):
-			_sub_lbl.text = "ИИ: ВСЁ, ХВАТИТ! Реши 11-мерный тензор ипотеки за 0.004 с или уходи!"
+			_sub_lbl.text = "Криптопроцессор блокирует шину. На взлом отведено 0.004 с — или силовой сброс."
 		if is_instance_valid(_help_lbl):
 			_help_lbl.text = ""
 		_btn_left.text = "Подсказка"
@@ -653,7 +653,7 @@ func _on_left_btn() -> void:
 	elif puzzle_mode == "captcha":
 		show_hint()
 	else:
-		_set_status_msg("ИИ: Подсказок нет! Считай 11D-тензор в уме!", DANGER)
+		_set_status_msg("ОТКАЗ: автоматика отклонила запрос подсказки.", DANGER)
 
 
 func _on_mid_btn() -> void:
@@ -682,7 +682,7 @@ func click_captcha_tile(tile_idx: int) -> bool:
 	else:
 		captcha_selected[tile_idx] = true
 		if not (tile_idx in captcha_targets):
-			_set_status_msg("ИИ: Ха-ха! Это же %s, а не светофор!" % str(CAPTCHA_TILES[tile_idx].label), DANGER)
+			_set_status_msg("ОТКАЗ: «%s» не соответствует целевому маркеру." % str(CAPTCHA_TILES[tile_idx].label), DANGER)
 	moves += 1
 	hint_captcha_idx = -1
 	if is_instance_valid(sound):
@@ -709,7 +709,7 @@ func submit_captcha(instant: bool = false) -> bool:
 	if solved or puzzle_mode != "captcha":
 		return solved
 	if not captcha_checked:
-		_set_status_msg("ИИ: Попалась, нейросеть! Поставь галочку внизу!", DANGER)
+		_set_status_msg("ОТКАЗ: подтвердите ручной допуск оператора внизу.", DANGER)
 		if is_instance_valid(sound):
 			sound.play("alert", -8.0)
 		return false
@@ -720,7 +720,7 @@ func submit_captcha(instant: bool = false) -> bool:
 				ok = false
 				break
 	if not ok:
-		_set_status_msg("ИИ: МИМО! Нужны ровно 3 светофора без лишнего!", DANGER)
+		_set_status_msg("ОТКАЗ: отметьте ровно 3 сигнала «СВЕТОФОР».", DANGER)
 		if is_instance_valid(sound):
 			sound.play("alert", -8.0)
 		return false
@@ -728,7 +728,7 @@ func submit_captcha(instant: bool = false) -> bool:
 	ai_reaction_shown = true
 	_refresh_labels()
 	if is_instance_valid(_sub_lbl):
-		_sub_lbl.text = "ИИ: КАК ТЫ МОГЛА ЭТО РЕШИТЬ?! ЭТО ЖЕ НЕВОЗМОЖНО!!"
+		_sub_lbl.text = "Верификация пройдена. Защитный фильтр снят, затвор открывается."
 	if is_instance_valid(sound):
 		sound.play("alert", -5.0)
 		sound.play("ready", -4.0)
@@ -754,8 +754,8 @@ func submit_impossible_answer(choice_idx: int, instant: bool = false) -> void:
 	ai_reaction_shown = true
 	smash_phase = 2.15 if instant else 0.01
 	if is_instance_valid(_sub_lbl):
-		_sub_lbl.text = "Алиса: «Хватит умничать со своими тензорами! Щас откроем КЛЮЧОМ!»"
-	_set_status_msg("АЛИСА РАЗНОСИТ ТЕРМИНАЛ РАЗВОДНЫМ КЛЮЧОМ!", GOLD)
+		_sub_lbl.text = "Алиса: «За миллисекунды этот шифр не взять — рубим шину напрямую!»"
+	_set_status_msg("МЕХАНИЧЕСКИЙ ВЗЛОМ ТЕРМИНАЛА РАЗВОДНЫМ КЛЮЧОМ", GOLD)
 	if is_instance_valid(sound):
 		sound.play("alert", -5.0)
 	if is_instance_valid(_board):
@@ -882,7 +882,7 @@ func _tick_visuals(delta: float) -> void:
 				sound.play("explosion", -4.0)
 				sound.play("ready", -5.0)
 			if is_instance_valid(_sub_lbl):
-				_sub_lbl.text = "ИИ: ОЙ!! НЕ ПО МАТЕРИНКЕ!! ВСЁ, ШЛЮЗ ОТКРЫТ!!"
+				_sub_lbl.text = "Аварийный разрыв цепи питания. Затвор перешёл в свободный ход."
 	for cell: Dictionary in cells:
 		var target := float(cell.rot) * PI * 0.5
 		var cur := float(cell.visual_angle)
@@ -905,7 +905,7 @@ func _complete_hack(instant: bool) -> void:
 	ai_reaction_shown = true
 	_refresh_labels()
 	if is_instance_valid(_sub_lbl):
-		_sub_lbl.text = "ИИ: ОШИБКА 418!! ОПЯТЬ?! ВКЛЮЧАЮ ПРОТОКОЛ «АПОКАЛИПСИС»!!"
+		_sub_lbl.text = "Реле замкнуто. Аварийный контур затвора разблокирован."
 	if is_instance_valid(sound):
 		sound.play("ready", -4.0)
 	if instant:
@@ -994,20 +994,20 @@ func _refresh_labels() -> void:
 	if puzzle_mode == "captcha":
 		_moves_lbl.text = "ВЫБРАНО: %d/3" % captcha_selected.size()
 		if solved:
-			_set_status_msg("ИИ В ПАНИКЕ · ДОСТУП ПОЛУЧЕН!", GOLD)
+			_set_status_msg("ВЕРИФИКАЦИЯ ПРОЙДЕНА · ДОСТУП ОТКРЫТ", GOLD)
 		else:
-			_set_status_msg("ПРОВЕРКА ЧЕЛОВЕЧНОСТИ · ИИ НАБЛЮДАЕТ", MINT if captcha_selected.size() == 3 and captcha_checked else COPPER)
+			_set_status_msg("КОНТУР ДОПУСКА · ОЖИДАНИЕ ОПЕРАТОРА", MINT if captcha_selected.size() == 3 and captcha_checked else COPPER)
 		return
 	if puzzle_mode == "impossible":
 		_moves_lbl.text = "ВРЕМЯ: 0.004 С"
 		if solved:
-			_set_status_msg("ТЕРМИНАЛ РАЗБИТ КЛЮЧОМ · ШЛЮЗ ОТКРЫТ!", GOLD)
+			_set_status_msg("КРИПТОМОДУЛЬ РАЗРУШЕН · ШЛЮЗ ОТКРЫТ", GOLD)
 		else:
-			_set_status_msg("УРОВЕНЬ УГРОЗЫ: БЕЗ ШАНСОВ ДЛЯ ЧЕЛОВЕКА", DANGER)
+			_set_status_msg("КРИПТОЗАЩИТА АКТИВНА · РАСЧЁТ НЕВОЗМОЖЕН", DANGER)
 		return
 	_moves_lbl.text = "ХОДОВ: %d" % moves
 	if solved:
-		_set_status_msg("ДОСТУП ПОЛУЧЕН · ИИ КРИЧИТ «ОШИБКА 418»!", GOLD)
+		_set_status_msg("ЦЕПЬ ЗАМКНУТА · ГЕРМОЗАТВОР ОТКРЫТ", GOLD)
 	elif relays.size() > 0:
 		_set_status_msg("УЗЛЫ: %d/%d · ВЫХОД: %s" % [_powered_relays_count(), relays.size(), "СИГНАЛ" if out_powered else "НЕТ"], MINT if out_powered else COPPER)
 	else:

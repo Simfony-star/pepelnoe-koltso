@@ -21,14 +21,14 @@ const MUTED := Color("#c6d1cb")
 const MINT := Color("#5cb8ff")
 const COPPER := Color("#ecad7e")
 const RKN_PINK := Color("#ff3578")
-const SIDES := ["Синдикат Самоката","Орден Ипотеки","Роскомнадзор-тян"]
+const SIDES := ["Синдикат Самоката","Орден Ипотеки","Контур РКН"]
 const EMBLEM_PATHS := [
 	"res://assets/icons/factions/emblem_syndicate.png",
 	"res://assets/icons/factions/emblem_order.png",
 	"res://assets/icons/factions/emblem_rkn.png",
 ]
 const EMBLEM_LOCKED := "res://assets/icons/factions/emblem_locked.png"
-const DIFFICULTIES := ["Чилл","Нормис","Душнила"]
+const DIFFICULTIES := ["Лёгкий","Средний","Сложный"]
 const SKIRMISH_MAPS := [
 	["center", "Центр · Зарядье"],
 	["patriki", "Патриаршие пруды"],
@@ -281,7 +281,7 @@ func show_start() -> void:
 	prepare()
 	label(content,"ПЕПЕЛЬНОЕ",Vector2(66,126),520,90,77,PAPER,"headline")
 	label(content,"КОЛЬЦО",Vector2(66,196),470,92,81,PAPER,"headline")
-	label(content,"В руинах Москвы не осталось ни Wi-Fi, ни скидок на кофе.\nДелите последний литий и выясните, чьё поколение право.",Vector2(70,295),490,56,17,MUTED,"body")
+	label(content,"Обесточенная Москва расколота на сектора.\nЗахватите запасы лития и удержите кольцо.",Vector2(70,295),490,56,17,MUTED,"body")
 	label(content,"РЕЖИМ И СЛОЖНОСТЬ ПРОТИВНИКА" if not selected_pvp else "РЕЖИМ · ОНЛАЙН 1×1",Vector2(70,356),490,20,13,MINT,"mono")
 	var mode_names := ["Кампания", "Схватка", "Выживание", "PvP 1×1"]
 	for m in 4:
@@ -315,9 +315,9 @@ func show_start() -> void:
 		nl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label(content,"ВЫБЕРИТЕ ФРАКЦИЮ ДЛЯ НАЧАЛА МАТЧА",Vector2(70,486),490,18,12,COPPER,"mono")
 		var descriptions := [
-			"Влетают на самокатах, стримят бой и кидают дроны",
-			"Платили ипотеку 30 лет — не отдадут ни метра",
-			"Роверы, лазеры и протокол «Блокировка 451»"
+			"Мобильная разведка, дроны, ЭМИ и перехват маршрутов",
+			"Тяжёлая броня, огнемётные отряды и укреплённая оборона",
+			"Автономные роверы, лазерные барьеры и Протокол 451"
 		]
 		var btn_names := ["SyndicateStart", "OrderStart", "RknStart"]
 		var rkn_unlocked := CampaignStore.is_rkn_unlocked()
@@ -540,7 +540,7 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 	loading_bar.size = Vector2(458, 18)
 	loading_bar.draw.connect(_draw_loading_bar)
 	card.add_child(loading_bar)
-	loading_status_label = label(card, "Разворачиваем карту Москвы…", Vector2(26, 162), 376, 26, 15, PAPER, "body")
+	loading_status_label = label(card, "Развёртывание сектора Москвы…", Vector2(26, 162), 376, 26, 15, PAPER, "body")
 	loading_status_label.clip_text = true
 	loading_pct_label = label(card, "%d%%" % roundi(loading_progress * 100.0), Vector2(410, 162), 74, 26, 14, loading_accent, "mono")
 	loading_pct_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -595,32 +595,32 @@ func show_result(won: bool, faction: int, elapsed: float, delivered: int, waves:
 	var accent: Color = (RKN_PINK if selected_side == 2 else MINT) if won else COPPER
 	stripe(content,Vector2(70,110),Vector2(37,3),accent)
 	label(content,"ПЕПЕЛЬНОЕ КОЛЬЦО   /   ИТОГ МАТЧА",Vector2(70,125),460,27,14,accent,"mono")
-	label(content,"Победа!" if won else "Район слит",Vector2(66,177),492,92,76,PAPER,"headline")
+	label(content,"Победа" if won else "Поражение",Vector2(66,177),492,92,76,PAPER,"headline")
 	label(content,SIDES[selected_side],Vector2(69,272),456,35,27,PAPER,"headline")
 	var verdict := ""
 	var v_idx := floori(elapsed) % 3
 	if won:
 		var z_wins := [
-			"Миллениалы отменены! Самокаты безраздельно правят Садовым.",
-			"Стрим набрал миллион донатов! Все хрущёвки сданы в каршеринг.",
-			"Нейросети победили ипотеку: на Арбате теперь сплошной коворкинг."
+			"Линии связи восстановлены. Синдикат установил контроль над узлами сектора.",
+			"Передовые отряды прорвали оборону — месторождения лития перешли под ваш контроль.",
+			"ЭМИ-завеса сняла вражескую защиту, гарнизон противника полностью подавлен."
 		]
 		var m_wins := [
-			"Ипотека закрыта досрочно! На районе тихо и пахнет лавандовым рафом.",
-			"Самокаты разрядились, ЖКХ выставило счёт: победа строго по ГОСТу!",
-			"Вражеский бунт подавлен — все на корпоратив с оливье!"
+			"Бронегруппа смяла фланги противника. Сектор зачищен и взят под охрану.",
+			"Укреплённый периметр устоял; линии снабжения Синдиката отрезаны.",
+			"Противник отброшен за Садовое кольцо — энергосеть района под нашим контролем."
 		]
 		var rkn_wins := [
-			"Протокол 451 исполнен! Район переведён в суверенный интранет по реестру.",
-			"Банхаммер очистил квартал — несертифицированный трафик заблокирован!",
-			"Порты закрыты, жалобы отклонены: порядок наведён строго по предписанию."
+			"Протокол 451 исполнен. Периметр заблокирован, весь несанкционированный трафик подавлен.",
+			"Автономные расчёты зачистили квартал — узел связи переведён в закрытый контур.",
+			"Огневые точки РКН удержали сектор. Внешние частоты заглушены."
 		]
 		verdict = rkn_wins[v_idx] if selected_side == 2 else (z_wins[v_idx] if selected_side == 0 else m_wins[v_idx])
 	else:
 		var loses := [
-			"Вашу базу снесли под реновацию. Придётся искать новую хрущёвку.",
-			"Управляющая компания отключила свет и отобрала литий за неуплату.",
-			"Ваш штаб отменили в комментариях и закатали в свежую плитку."
+			"Командный узел разрушен. Остатки отряда отступают к ближайшей станции.",
+			"Противник прорвал периметр и захватил запасы лития. База потеряна.",
+			"Энергоснабжение штаба прервано, связь с сектором потеряна."
 		]
 		verdict = loses[v_idx]
 	label(content,verdict,Vector2(70,309),490,48,17,MUTED,"body")
@@ -791,7 +791,7 @@ func show_campaign_result(summary: Dictionary) -> void:
 		content.add_child(fin_banner)
 		label(fin_banner, "КАМПАНИЯ «ПЕПЕЛЬНОЕ КОЛЬЦО» ПРОЙДЕНА!", Vector2(14, 6), 560, 20, 14, gold, "mono")
 		label(fin_banner, "Пройдено миссий: %d / 13   ·   Собрано звёзд: %d / 39   ·   Москва свободна!" % [comp_dict.size(), total_stars], Vector2(14, 27), 560, 20, 13, PAPER, "body")
-		label(fin_banner, "ОТКРЫТО: 3-я фракция «Роскомнадзор-тян» в режимах Схватка и Выживание!", Vector2(14, 49), 560, 20, 13, RKN_PINK.lightened(0.18), "headline")
+		label(fin_banner, "ОТКРЫТО: 3-я фракция «Контур РКН» в режимах Схватка и Выживание.", Vector2(14, 49), 560, 20, 13, RKN_PINK.lightened(0.18), "headline")
 
 	var next_id := str(summary.get("next_id", ""))
 	if won and not next_id.is_empty():

@@ -470,7 +470,7 @@ func _draw() -> void:
 				if Rect2(Vector2.ZERO, size).has_point(jp):
 					var is_core: bool = bkind_s in ["proxy_core", "gost_breaker"]
 					var mid_b: String = str(economy.grid.map_id) if is_instance_valid(economy.grid) else ""
-					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · САУНД-СЦЕНА" if (bkind_s == "sound_stage" or mid_b == "arbat") else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА"))))
+					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · УЗЕЛ РЭБ" if (bkind_s == "sound_stage" or mid_b == "arbat") else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА"))))
 					var bw := 154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if (bkind_s == "metro_feeder" or mid_b == "metro_mayakovskaya") else (128.0 if (bkind_s == "sound_stage" or mid_b == "arbat") else 110.0)))
 					var jbox := Rect2(jp + Vector2(-bw * 0.5, -24.0), Vector2(bw, 16.0))
 					draw_rect(jbox, Color(0.07, 0.11, 0.08, 0.90) if is_core else Color(0.11, 0.08, 0.06, 0.90))
@@ -700,7 +700,7 @@ func _draw() -> void:
 					var lpulse := 0.74 + 0.26 * sin(float(Time.get_ticks_msec()) * 0.007)
 					var lcol := Color("#ff7966") if secret_lab_contested else Color(0.32, 1.0, 0.60, lpulse)
 					var is_vdnh_l := str(economy.grid.map_id) == "vdnh_park"
-					var ltxt := ("БОЙ У «КОСМОСА» · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ОТКЛЮЧЕНИЕ · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · ПОДСТАНЦИЯ «КОСМОС-66»")) if is_vdnh_l else ("БОЙ У ЛАБЫ · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ЗАХВАТ ЛАБЫ · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · СЕКРЕТНАЯ ЛАБА БД-14"))
+					var ltxt := ("БОЙ У «КОСМОСА» · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ОТКЛЮЧЕНИЕ · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · ПОДСТАНЦИЯ «КОСМОС-66»")) if is_vdnh_l else ("БОЙ У ОБЪЕКТА · ЗАЧИСТИТЕ!" if secret_lab_contested else ("ЗАХВАТ УЗЛА · %d%%" % roundi(secret_lab_progress * 100.0) if secret_lab_progress > 0.01 else "ЦЕЛЬ · ЛАБОРАТОРИЯ БД-14"))
 					var lw_box := 192.0 if is_vdnh_l else 176.0
 					var lbox := Rect2(lpx + Vector2(-lw_box * 0.5, -15), Vector2(lw_box, 17))
 					draw_rect(lbox, Color(0.05, 0.11, 0.09, 0.92))
@@ -915,7 +915,7 @@ func _health(world_pos: Vector3, actor: Dictionary, width: int, highlighted: boo
 			var badge := Rect2(pixel + Vector2(-28, -28), Vector2(56, 13))
 			draw_rect(badge, Color(0.04, 0.09, 0.14, 0.90))
 			draw_rect(badge, border_c, false, 1.1)
-			draw_string(_font, pixel + Vector2(-26, -18), "NO WI-FI!", HORIZONTAL_ALIGNMENT_CENTER, 52, 9, Color("#e8fbff"))
+			draw_string(_font, pixel + Vector2(-26, -18), "ЭМИ-СБОЙ", HORIZONTAL_ALIGNMENT_CENTER, 52, 9, Color("#e8fbff"))
 
 func _draw_lock_brackets(center: Vector2, rad: float, outer_col: Color, tick_col: Color) -> void:
 	var arm: float = maxf(5.5, rad * 0.42)

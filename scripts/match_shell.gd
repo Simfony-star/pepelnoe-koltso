@@ -418,7 +418,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_clear_match()
-	menu.set_loading_progress(0.45, "Перекладываем плитку в центре Москвы…")
+	menu.set_loading_progress(0.45, "Загрузка геометрии и рельефа…")
 	await get_tree().process_frame
 	game = District.instantiate() as Match
 	game.faction = faction
@@ -463,14 +463,14 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.campaign_map_requested.connect(_return_to_campaign_map)
 	_battle_playlist = _build_battle_playlist(faction, "" if pvp_active else campaign_mission_id, survival_mode)
 	_battle_track_idx = 0
-	menu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
+	menu.set_loading_progress(0.78, "Инициализация боевой техники и аудио…")
 	await get_tree().process_frame
 	UnitModels.prewarm_glbs(UnitModels.GLB_PATHS.keys())
 	battlefield.add_child(game)
 	if is_instance_valid(game.sound):
 		game.sound.has_battle_music = not _battle_playlist.is_empty()
 		game.sound._apply_volumes()
-	menu.set_loading_progress(0.92, "Прогреваем шейдеры и отключаем врагу воду…")
+	menu.set_loading_progress(0.92, "Подготовка систем рендеринга…")
 	# Frame the whole map for 1 frame behind the loading screen with ALL units/buildings
 	# temporarily visible + FX shader variants active so landmarks, river, enemy GLBs,
 	# FX alpha/emission shaders, and dynamic OmniLight3D compile up front with zero in-combat hitch.
@@ -489,7 +489,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.troops.sync(game.selected)
 	game.rig.camera.size = 32.0
 	game.go_home()
-	menu.set_loading_progress(1.0, "Вход в район…")
+	menu.set_loading_progress(1.0, "Вход в сектор…")
 	await get_tree().process_frame
 	menu.hide()
 	loading = false
