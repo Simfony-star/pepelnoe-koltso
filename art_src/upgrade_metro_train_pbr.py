@@ -26,10 +26,10 @@ KEEP_UNTEXTURED = {"TrainWindow", "TrainHeadlight", "TrainTail"}
 
 # material_name -> (pattern_kind, uv_scale, normal_strength)
 MAT_CONFIG = {
-    "TrainBlue": ("metro_fluted", 0.70, 2.0),
-    "TrainWhite": ("metro_livery", 0.75, 1.6),
-    "TrainRoof": ("roof_corrugated", 0.85, 2.1),
-    "TrainChassis": ("armor_riveted", 1.00, 2.2),
+    "TrainBlue": ("metro_fluted", 0.70, 1.1),
+    "TrainWhite": ("metro_livery", 0.75, 0.5),
+    "TrainRoof": ("roof_corrugated", 0.85, 1.1),
+    "TrainChassis": ("armor_riveted", 1.00, 0.85),
 }
 
 
@@ -99,59 +99,27 @@ def generate_train_pattern(kind: str, res: int = 256) -> tuple[np.ndarray, np.nd
     mid = _fbm(res, 8, 3, seed=149)
 
     if kind == "metro_fluted":
-        # Classic Moscow Metro 81-717 horizontal fluted lower side body ribs + vertical panel seams & rivets
+        # Classic Moscow Metro 81-717 horizontal fluted lower side body ribs (zero vertical grids)
         flute = 0.5 + 0.5 * np.sin(v * math.tau * 8.0)
         flute_band = (v > 0.14) & (v < 0.86)
         flute_effect = np.where(flute_band, flute, 0.5)
-        seam_u = ((u * 2.0) % 1.0) < 0.025
-        seam_v = (v < 0.03) | (v > 0.97)
-        seam = seam_u | seam_v
-        rivet = (np.abs(((u * 2.0) % 1.0) - 0.06) < 0.015) & (np.abs(((v * 8.0) % 1.0) - 0.5) < 0.14)
-        val = 0.93 + (flute_effect - 0.5) * 0.16 + (mid - 0.5) * 0.05 + (fine - 0.5) * 0.04
-        val = np.where(rivet, 1.0, val)
-        val = np.where(seam, val * 0.55, val)
-        h = 0.52 + 0.30 * flute_effect + 0.05 * fine
-        h = np.where(rivet, 0.88, h)
-        h = np.where(seam, 0.18, h)
+        val = 0.95 + (flute_effect - 0.5) * 0.14 + (mid - 0.5) * 0.04 + (fine - 0.5) * 0.03
+        h = 0.50 + 0.28 * flute_effect + 0.05 * fine
 
     elif kind == "metro_livery":
-        # White enameled stripe with clean riveted carriage panel seams
-        ur, vr = u * 3.0, v * 2.0
-        fx, fy = ur - np.floor(ur), vr - np.floor(vr)
-        seam = (fx < 0.028) | (fy < 0.032)
-        bevel = (((fx >= 0.028) & (fx < 0.055)) | ((fy >= 0.032) & (fy < 0.060))) & (~seam)
-        val = 0.96 + (mid - 0.5) * 0.035 + (fine - 0.5) * 0.03
-        val = np.where(bevel, 1.0, val)
-        val = np.where(seam, val * 0.65, val)
-        h = 0.58 + 0.06 * fine
-        h = np.where(bevel, 0.68, h)
-        h = np.where(seam, 0.22, h)
+        # Smooth painted carriage enamel (zero square seams)
+        val = 0.97 + (mid - 0.5) * 0.03 + (fine - 0.5) * 0.025
+        h = 0.50 + 0.08 * fine
 
     elif kind == "roof_corrugated":
-        # Brushed steel corrugated roof ribs + access hatch seams
+        # Brushed steel corrugated roof ribs (zero square hatch seams)
         rib = 0.5 + 0.5 * np.sin(u * math.tau * 10.0)
-        hatch = ((u * 2.0) % 1.0 < 0.03) | ((v * 2.0) % 1.0 < 0.03)
-        val = 0.93 + (rib - 0.5) * 0.16 + (fine - 0.5) * 0.05 + (mid - 0.5) * 0.04
-        val = np.where(hatch, val * 0.58, val)
-        h = 0.52 + 0.32 * rib + 0.06 * fine
-        h = np.where(hatch, 0.20, h)
+        val = 0.95 + (rib - 0.5) * 0.14 + (fine - 0.5) * 0.04 + (mid - 0.5) * 0.035
+        h = 0.50 + 0.28 * rib + 0.06 * fine
 
-    else:  # armor_riveted
-        ur, vr = u * 3.0, v * 3.0
-        ci, ri = np.floor(ur).astype(np.int32), np.floor(vr).astype(np.int32)
-        fx, fy = ur - ci, vr - ri
-        seam = (fx < 0.045) | (fy < 0.045)
-        bevel = (((fx >= 0.045) & (fx < 0.085)) | ((fy >= 0.045) & (fy < 0.085))) & (~seam)
-        rivet = (
-            ((np.abs(fx - 0.13) < 0.030) | (np.abs(fx - 0.91) < 0.030))
-            & ((np.abs(fy - 0.13) < 0.030) | (np.abs(fy - 0.91) < 0.030))
-        )
-        pvar = (_hash2(ci % 3, ri % 3, 61) - 0.5) * 0.08
-        val = 0.95 + pvar + (fine - 0.5) * 0.08
-        val = np.where(bevel, 1.0, val)
-        val = np.where(rivet, 1.0, val)
-        val = np.where(seam, val * 0.52, val)
-        h = np.where(seam, 0.18, np.where(rivet, 0.90, 0.58 + 0.10 * fine))
+    else:  # armor_riveted -> smooth weathered chassis steel (zero grid squares/rivets)
+        val = 0.96 + (mid - 0.5) * 0.06 + (fine - 0.5) * 0.05
+        h = 0.50 + 0.14 * fine + 0.08 * mid
 
     out = np.ones((res, res, 4), dtype=np.float32)
     out[:, :, :3] = np.clip(val, 0.0, 1.0)[:, :, None]

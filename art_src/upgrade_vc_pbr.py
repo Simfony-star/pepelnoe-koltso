@@ -90,9 +90,9 @@ ACCENT_PATTERN_MAP = {
 
 # (uv_scale, normal_strength)
 ACCENT_META = {
-    "armor_panel": (1.40, 2.0),
-    "brushed_metal": (1.80, 1.8),
-    "fabric_weave": (4.40, 0.9),
+    "armor_panel": (1.40, 0.85),
+    "brushed_metal": (1.80, 0.90),
+    "fabric_weave": (4.40, 0.65),
 }
 
 
@@ -200,78 +200,40 @@ def generate_pk_shared_textures(res: int = 256) -> dict[str, tuple[str, str]]:
     fine = _fbm(res, 24, 3, seed=41)
     mid = _fbm(res, 10, 3, seed=97)
 
-    # 1. PK_Paint: staggered 4x4 tactical armor / architectural panel seams, clean high value (~0.96 mean)
-    rows, cols = 4.0, 4.0
-    vr = v * rows
-    ri = np.floor(vr).astype(np.int32)
-    ur = u * cols + (ri % 2) * 0.5
-    ci = np.floor(ur).astype(np.int32)
-    fx, fy = ur - ci, vr - ri
-    seam = (fx < 0.036) | (fy < 0.036)
-    bevel = (((fx >= 0.036) & (fx < 0.072)) | ((fy >= 0.036) & (fy < 0.072))) & (~seam)
-    rivet_dist = np.minimum(
-        np.minimum(np.hypot(fx - 0.11, fy - 0.11), np.hypot(fx - 0.92, fy - 0.11)),
-        np.minimum(np.hypot(fx - 0.11, fy - 0.92), np.hypot(fx - 0.92, fy - 0.92)),
-    )
-    rivet_cap = rivet_dist < 0.024
-    rivet_ring = (rivet_dist >= 0.024) & (rivet_dist < 0.042)
-    plate_var = (_hash2(ci % 4, ri % 4, 131) - 0.5) * 0.045
-    paint_val = 0.965 + plate_var + (mid - 0.5) * 0.045 + (fine - 0.5) * 0.040
-    paint_val = np.where(bevel, np.clip(paint_val + 0.035, 0.0, 1.0), paint_val)
-    paint_val = np.where(rivet_ring, paint_val * 0.80, paint_val)
-    paint_val = np.where(rivet_cap, 1.0, paint_val)
-    paint_val = np.where(seam, paint_val * 0.63, paint_val)
-    paint_h = 0.58 + 0.08 * fine + 0.05 * mid
-    paint_h = np.where(bevel, 0.68, paint_h)
-    paint_h = np.where(rivet_ring, 0.42, paint_h)
-    paint_h = np.where(rivet_cap, 0.86, paint_h)
-    paint_h = np.where(seam, 0.18, paint_h)
+    # 1. PK_Paint: smooth satin industrial paint micro-grain (zero dark grid seams or rivets)
+    paint_val = 0.975 + (mid - 0.5) * 0.032 + (fine - 0.5) * 0.026
+    paint_h = 0.50 + 0.14 * fine + 0.08 * mid
     paint_rgba = np.ones((res, res, 4), dtype=np.float32)
     paint_rgba[:, :, :3] = np.clip(paint_val, 0.0, 1.0)[:, :, None]
-    paint_nrm = _height_to_normal(paint_h, strength=2.0)
+    paint_nrm = _height_to_normal(paint_h, strength=0.65)
 
     paint_alb_path = f"{TEXTURES_DIR}/pk_paint_detail.png"
     paint_nrm_path = f"{TEXTURES_DIR}/pk_paint_normal.png"
     _write_png_file(paint_rgba, paint_alb_path, is_normal=False)
     _write_png_file(paint_nrm, paint_nrm_path, is_normal=True)
 
-    # 2. PK_Metal: brushed structural steel streaks + 2x2 weld seams + rivets
+    # 2. PK_Metal: smooth fine horizontal brushed structural steel (zero grid lines)
     row_brush = _hash2(np.zeros_like(u, dtype=np.int32), np.floor(v * res).astype(np.int32), 211)
     streak = _value_noise(res, 20, seed=223)
     brush = 0.52 * row_brush + 0.30 * streak + 0.18 * fine
-    mseam = ((u * 2.0) % 1.0 < 0.028) | ((v * 2.0) % 1.0 < 0.028)
-    mbevel = ((((u * 2.0) % 1.0) >= 0.028) & (((u * 2.0) % 1.0) < 0.052)) | (
-        (((v * 2.0) % 1.0) >= 0.028) & (((v * 2.0) % 1.0) < 0.052)
-    )
-    mbevel = mbevel & (~mseam)
-    metal_val = 0.945 + (brush - 0.5) * 0.08 + (mid - 0.5) * 0.035
-    metal_val = np.where(mbevel, 1.0, metal_val)
-    metal_val = np.where(mseam, metal_val * 0.58, metal_val)
-    metal_h = 0.56 + 0.18 * brush
-    metal_h = np.where(mbevel, 0.68, metal_h)
-    metal_h = np.where(mseam, 0.20, metal_h)
+    metal_val = 0.965 + (brush - 0.5) * 0.055 + (mid - 0.5) * 0.025
+    metal_h = 0.50 + 0.22 * brush
     metal_rgba = np.ones((res, res, 4), dtype=np.float32)
     metal_rgba[:, :, :3] = np.clip(metal_val, 0.0, 1.0)[:, :, None]
-    metal_nrm = _height_to_normal(metal_h, strength=2.1)
+    metal_nrm = _height_to_normal(metal_h, strength=0.90)
 
     metal_alb_path = f"{TEXTURES_DIR}/pk_metal_detail.png"
     metal_nrm_path = f"{TEXTURES_DIR}/pk_metal_normal.png"
     _write_png_file(metal_rgba, metal_alb_path, is_normal=False)
     _write_png_file(metal_nrm, metal_nrm_path, is_normal=True)
 
-    # 3. PK_Glass: crisp 2x2 architectural/cockpit window mullion frame + sky sheen
-    gu = (u * 2.0) % 1.0
-    gv = (v * 2.0) % 1.0
-    mullion = (gu < 0.075) | (gv < 0.075)
-    frame_lip = (((gu >= 0.075) & (gu < 0.105)) | ((gv >= 0.075) & (gv < 0.105))) & (~mullion)
-    diag = np.exp(-(((gu * 0.85 + gv * 0.55) - 0.72) ** 2) / 0.020)
-    sky_grad = 0.92 + 0.08 * gv
-    pane_val = np.clip(sky_grad + 0.08 * diag + (fine - 0.5) * 0.015, 0.0, 1.0)
-    glass_val = np.where(mullion, 0.56, np.where(frame_lip, 1.0, pane_val))
-    glass_h = np.where(mullion, 0.82, np.where(frame_lip, 0.66, 0.44))
+    # 3. PK_Glass: clean architectural sky-sheen glass gradient (zero dark grid bars)
+    diag = np.exp(-(((u * 0.85 + v * 0.55) - 0.72) ** 2) / 0.060)
+    glass_val = np.clip(0.94 + 0.05 * v + 0.04 * diag + (fine - 0.5) * 0.012, 0.0, 1.0)
+    glass_h = 0.50 + 0.04 * fine
     glass_rgba = np.ones((res, res, 4), dtype=np.float32)
     glass_rgba[:, :, :3] = np.clip(glass_val, 0.0, 1.0)[:, :, None]
-    glass_nrm = _height_to_normal(glass_h, strength=1.8)
+    glass_nrm = _height_to_normal(glass_h, strength=0.35)
 
     glass_alb_path = f"{TEXTURES_DIR}/pk_glass_detail.png"
     glass_nrm_path = f"{TEXTURES_DIR}/pk_glass_normal.png"
@@ -302,27 +264,12 @@ def generate_accent_pattern(kind: str, base_srgb: tuple[float, float, float], re
     elif kind == "brushed_metal":
         row_noise = _hash2(np.zeros_like(u, dtype=np.int32), np.floor(v * res).astype(np.int32), 233)
         brush = 0.5 * row_noise + 0.5 * _value_noise(res, 16, seed=241)
-        seam = ((u * 2.0) % 1.0 < 0.03) | ((v * 2.0) % 1.0 < 0.03)
-        alb = np.maximum(bc, 0.055) * (0.92 + (brush - 0.5) * 0.18 + (noise_coarse - 0.5) * 0.08)[:, :, None]
-        alb = np.where(seam[:, :, None], alb * 0.62, alb)
-        h = np.where(seam, 0.25, 0.55 + 0.20 * brush)
+        alb = np.maximum(bc, 0.05) * (0.96 + (brush - 0.5) * 0.12 + (noise_coarse - 0.5) * 0.05)[:, :, None]
+        h = 0.50 + 0.20 * brush
     else:  # armor_panel
-        ur, vr = u * 3.0, v * 3.0
-        ci, ri = np.floor(ur).astype(np.int32), np.floor(vr).astype(np.int32)
-        fx, fy = ur - ci, vr - ri
-        seam = (fx < 0.045) | (fy < 0.045)
-        edge_hi = ((fx >= 0.045) & (fx < 0.09)) | ((fy >= 0.045) & (fy < 0.09))
-        rivet = (
-            ((np.abs(fx - 0.13) < 0.032) | (np.abs(fx - 0.91) < 0.032))
-            & ((np.abs(fy - 0.13) < 0.032) | (np.abs(fy - 0.91) < 0.032))
-        )
-        streak = _fbm(res, 24, 2, seed=71)
-        plate_var = (_hash2(ci % 3, ri % 3, 59) - 0.5) * 0.12
-        alb = np.maximum(bc, 0.045) * (1.0 + plate_var + (streak - 0.5) * 0.16)[:, :, None]
-        alb = np.where(edge_hi[:, :, None], np.clip(alb * 1.20 + 0.025, 0.0, 1.0), alb)
-        alb = np.where(rivet[:, :, None], np.clip(alb * 1.30 + 0.04, 0.0, 1.0), alb)
-        alb = np.where(seam[:, :, None], alb * 0.48, alb)
-        h = np.where(seam, 0.18, np.where(rivet, 0.90, 0.60 + 0.12 * streak))
+        streak = _fbm(res, 20, 3, seed=71)
+        alb = np.maximum(bc, 0.04) * (0.98 + (streak - 0.5) * 0.10 + (noise_coarse - 0.5) * 0.06)[:, :, None]
+        h = 0.50 + 0.18 * streak + 0.08 * noise_fine
 
     out = np.empty((res, res, 4), dtype=np.float32)
     out[:, :, :3] = np.clip(alb, 0.0, 1.0)

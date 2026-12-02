@@ -12,5 +12,5 @@ metallic = 0.5
 metallic_specular = 0.88
 roughness = 0.28
 normal_enabled = true
-normal_scale = 0.45
+normal_scale = 0.22
 normal_texture = ExtResource("2_nrm")

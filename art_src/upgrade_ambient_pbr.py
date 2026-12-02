@@ -101,15 +101,15 @@ PATTERN_MAP = {
 
 # (uv_scale, normal_strength, metallic_override, roughness_override)
 PATTERN_META = {
-    "croc_scales": (2.40, 2.8, None, None),
-    "feathers": (3.60, 1.5, None, None),
-    "fabric_weave": (4.40, 0.85, None, None),
-    "leather": (2.60, 1.8, None, None),
-    "wood_grain": (1.60, 1.9, None, None),
-    "armor_panel": (1.40, 2.0, None, None),
-    "brushed_metal": (1.80, 1.7, None, None),
-    "tread_plate": (2.60, 2.6, None, None),
-    "enamel_dial": (1.80, 1.1, None, None),
+    "croc_scales": (2.40, 2.4, None, None),
+    "feathers": (3.60, 1.3, None, None),
+    "fabric_weave": (4.40, 0.70, None, None),
+    "leather": (2.60, 1.4, None, None),
+    "wood_grain": (1.60, 1.1, None, None),
+    "armor_panel": (1.40, 0.75, None, None),
+    "brushed_metal": (1.80, 0.85, None, None),
+    "tread_plate": (2.60, 1.4, None, None),
+    "enamel_dial": (1.80, 0.75, None, None),
 }
 
 
@@ -235,47 +235,27 @@ def generate_pattern(kind: str, base_srgb: tuple[float, float, float], res: int)
 
     elif kind == "wood_grain":
         rings = 0.5 + 0.5 * np.sin((v * 14.0 + (noise_coarse - 0.5) * 2.6 + (noise_fine - 0.5) * 0.4) * math.pi)
-        plank = ((v * 4.0) % 1.0) < 0.045
-        alb = np.maximum(bc, 0.045) * (0.80 + 0.34 * rings + (noise_fine - 0.5) * 0.08)[:, :, None]
-        alb = np.where(plank[:, :, None], alb * 0.55, alb)
-        h = np.where(plank, 0.20, 0.50 + 0.25 * rings + 0.08 * noise_fine)
+        alb = np.maximum(bc, 0.045) * (0.86 + 0.22 * rings + (noise_fine - 0.5) * 0.08)[:, :, None]
+        h = 0.50 + 0.25 * rings + 0.08 * noise_fine
 
     elif kind == "armor_panel":
-        cols, rows = 3.0, 3.0
-        ur, vr = u * cols, v * rows
-        ci, ri = np.floor(ur).astype(np.int32), np.floor(vr).astype(np.int32)
-        fx, fy = ur - ci, vr - ri
-        seam = (fx < 0.045) | (fy < 0.045)
-        edge_hi = ((fx >= 0.045) & (fx < 0.09)) | ((fy >= 0.045) & (fy < 0.09))
-        rivet = (
-            ((np.abs(fx - 0.13) < 0.032) | (np.abs(fx - 0.91) < 0.032))
-            & ((np.abs(fy - 0.13) < 0.032) | (np.abs(fy - 0.91) < 0.032))
-        )
-        streak = _fbm(res, 24, 2, seed=71)
+        streak = _fbm(res, 20, 3, seed=71)
         floor_bc = np.maximum(bc, 0.045)
-        plate_var = (_hash2(ci % 3, ri % 3, 59) - 0.5) * 0.14
-        alb = floor_bc * (1.0 + plate_var + (streak - 0.5) * 0.18)[:, :, None]
-        alb = np.where(edge_hi[:, :, None], np.clip(alb * 1.22 + 0.03, 0.0, 1.0), alb)
-        alb = np.where(rivet[:, :, None], np.clip(alb * 1.34 + 0.05, 0.0, 1.0), alb)
-        alb = np.where(seam[:, :, None], alb * 0.44, alb)
-        h = np.where(seam, 0.18, np.where(rivet, 0.90, 0.60 + 0.12 * streak))
+        alb = floor_bc * (0.98 + (streak - 0.5) * 0.08 + (noise_coarse - 0.5) * 0.05)[:, :, None]
+        h = 0.50 + 0.15 * streak + 0.06 * noise_fine
 
     elif kind == "brushed_metal":
         row_noise = _hash2(np.zeros_like(u, dtype=np.int32), np.floor(v * res).astype(np.int32), 233)
         brush = 0.5 * row_noise + 0.5 * _value_noise(res, 16, seed=241)
-        seam = ((u * 2.0) % 1.0 < 0.03) | ((v * 2.0) % 1.0 < 0.03)
-        alb = np.maximum(bc, 0.055) * (0.90 + (brush - 0.5) * 0.20 + (noise_coarse - 0.5) * 0.08)[:, :, None]
-        alb = np.where(seam[:, :, None], alb * 0.60, alb)
-        h = np.where(seam, 0.25, 0.55 + 0.20 * brush)
+        alb = np.maximum(bc, 0.055) * (0.96 + (brush - 0.5) * 0.12 + (noise_coarse - 0.5) * 0.05)[:, :, None]
+        h = 0.50 + 0.20 * brush
 
     elif kind == "tread_plate":
         phase = (v * 14.0) % 1.0
         groove = phase < 0.40
-        cross = ((u * 6.0) % 1.0) < 0.08
-        alb = np.maximum(bc, 0.045) * (0.94 + (noise_fine - 0.5) * 0.10)[:, :, None]
-        alb = np.where(groove[:, :, None], alb * 0.56, alb * 1.12)
-        alb = np.where(cross[:, :, None], alb * 0.72, alb)
-        h = np.where(groove | cross, 0.18, 0.84)
+        alb = np.maximum(bc, 0.045) * (0.96 + (noise_fine - 0.5) * 0.08)[:, :, None]
+        alb = np.where(groove[:, :, None], alb * 0.72, alb * 1.06)
+        h = np.where(groove, 0.25, 0.78)
 
     else:  # enamel_dial
         brush = _value_noise(res, 24, seed=149) * 0.55 + noise_fine * 0.45

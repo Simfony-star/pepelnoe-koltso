@@ -102,17 +102,17 @@ PATTERN_MAP = {
 }
 
 PATTERN_META = {
-    "brick": (0.55, 2.8, None, None),
-    "ashlar": (0.42, 2.2, None, None),
-    "granite": (0.50, 2.0, None, None),
-    "concrete": (0.36, 2.1, None, None),
-    "curtain_glass": (0.45, 2.2, 0.72, 0.16),
-    "dome_ornate": (0.75, 2.6, 0.24, 0.28),
-    "roof_seam": (0.60, 2.4, None, None),
-    "armor_panel": (0.55, 2.4, 0.74, 0.30),
-    "server_rack": (0.75, 2.6, 0.58, 0.38),
-    "hazard_stripe": (0.90, 2.2, 0.20, 0.38),
-    "enamel_dial": (0.80, 1.4, 0.35, 0.26),
+    "brick": (0.55, 1.1, None, None),
+    "ashlar": (0.42, 0.95, None, None),
+    "granite": (0.50, 1.0, None, None),
+    "concrete": (0.36, 0.90, None, None),
+    "curtain_glass": (0.45, 0.45, 0.72, 0.16),
+    "dome_ornate": (0.75, 1.1, 0.24, 0.28),
+    "roof_seam": (0.60, 1.4, None, None),
+    "armor_panel": (0.55, 0.90, 0.74, 0.30),
+    "server_rack": (0.75, 1.4, 0.58, 0.38),
+    "hazard_stripe": (0.90, 1.2, 0.20, 0.38),
+    "enamel_dial": (0.80, 0.70, 0.35, 0.26),
 }
 
 RES = 256
@@ -192,63 +192,42 @@ def generate_pattern(kind: str, base_srgb: tuple[float, float, float]) -> tuple[
         col_i = np.floor(ur).astype(np.int32)
         fx = ur - col_i
         fy = vr - row_i
-        mortar = (fx < 0.07) | (fy < 0.12)
-        cell_var = (_hash2(col_i % 5, row_i % 10, 7) - 0.5) * 0.24
-        shade = 1.0 + cell_var + (noise_fine - 0.5) * 0.18 - (noise_coarse - 0.5) * 0.10
+        mortar = (fx < 0.045) | (fy < 0.08)
+        cell_var = (_hash2(col_i % 5, row_i % 10, 7) - 0.5) * 0.14
+        shade = 1.0 + cell_var + (noise_fine - 0.5) * 0.14 - (noise_coarse - 0.5) * 0.08
         alb = alb * shade[:, :, None]
-        mortar_col = np.clip(bc * 0.48 + 0.16, 0.0, 1.0)
-        alb = np.where(mortar[:, :, None], mortar_col * (0.85 + 0.3 * noise_fine[:, :, None]), alb)
-        h = np.where(mortar, 0.18 + 0.08 * noise_fine, 0.72 + 0.18 * noise_fine)
+        mortar_col = np.clip(bc * 0.84 + 0.08, 0.0, 1.0)
+        alb = np.where(mortar[:, :, None], mortar_col * (0.92 + 0.14 * noise_fine[:, :, None]), alb)
+        h = np.where(mortar, 0.32 + 0.08 * noise_fine, 0.68 + 0.14 * noise_fine)
 
     elif kind == "ashlar":
-        rows, cols = 6.0, 3.0
-        vr = v * rows
-        row_i = np.floor(vr).astype(np.int32)
-        ur = u * cols + (row_i % 2) * 0.5
-        col_i = np.floor(ur).astype(np.int32)
-        fx = ur - col_i
-        fy = vr - row_i
-        joint = (fx < 0.035) | (fy < 0.055)
-        cell_var = (_hash2(col_i % 3, row_i % 6, 13) - 0.5) * 0.14
-        alb = alb * (1.0 + cell_var + (noise_fine - 0.5) * 0.14 + (noise_coarse - 0.5) * 0.08)[:, :, None]
-        alb = np.where(joint[:, :, None], alb * 0.58, alb)
-        h = np.where(joint, 0.22, 0.68 + 0.18 * noise_fine + 0.08 * noise_coarse)
+        alb = alb * (0.98 + (noise_fine - 0.5) * 0.12 + (noise_coarse - 0.5) * 0.12)[:, :, None]
+        h = 0.50 + 0.18 * noise_fine + 0.10 * noise_coarse
 
     elif kind == "granite":
-        rows, cols = 4.0, 3.0
-        vr, ur = v * rows, u * cols
-        fx = ur - np.floor(ur)
-        fy = vr - np.floor(vr)
-        seam = (fx < 0.04) | (fy < 0.05)
-        speck = (_hash2((u * 128).astype(np.int32), (v * 128).astype(np.int32), 29) - 0.5) * 0.28
-        alb = alb * (1.0 + speck + (noise_coarse - 0.5) * 0.18)[:, :, None]
-        alb = np.where(seam[:, :, None], alb * 0.55, alb)
-        h = np.where(seam, 0.25, 0.66 + 0.16 * noise_fine)
+        speck = (_hash2((u * 128).astype(np.int32), (v * 128).astype(np.int32), 29) - 0.5) * 0.22
+        alb = alb * (0.98 + speck + (noise_coarse - 0.5) * 0.14)[:, :, None]
+        h = 0.50 + 0.20 * noise_fine
 
     elif kind == "concrete":
-        rib = 0.5 + 0.5 * np.cos(u * math.tau * 8.0)
-        lift = ((v * 4.0) % 1.0) < 0.055
-        tie = (np.abs(((u * 4.0) % 1.0) - 0.5) < 0.05) & (np.abs(((v * 4.0) % 1.0) - 0.5) < 0.05)
-        alb = alb * (0.90 + 0.14 * rib + (noise_coarse - 0.5) * 0.14 + (noise_fine - 0.5) * 0.10)[:, :, None]
-        alb = np.where((lift | tie)[:, :, None], alb * 0.62, alb)
-        h = 0.55 + 0.18 * rib + 0.12 * noise_fine
-        h = np.where(lift | tie, 0.24, h)
+        alb = np.maximum(bc, 0.05) * (0.98 + (noise_coarse - 0.5) * 0.14 + (noise_fine - 0.5) * 0.12)[:, :, None]
+        h = 0.50 + 0.22 * noise_fine + 0.10 * noise_coarse
 
     elif kind == "curtain_glass":
         cols, rows = 6.0, 5.0
         ur, vr = u * cols, v * rows
         ci, ri = np.floor(ur).astype(np.int32), np.floor(vr).astype(np.int32)
         fx, fy = ur - ci, vr - ri
-        mullion = (fx < 0.10) | (fy < 0.14)
-        pane_grad = 0.72 + 0.45 * (1.0 - fy) + 0.15 * np.sin(u * math.tau * 2.0 + v * math.pi)
+        mullion = (fx < 0.04) | (fy < 0.05)
+        pane_grad = 0.82 + 0.26 * (1.0 - fy) + 0.10 * np.sin(u * math.tau * 2.0 + v * math.pi)
         cell_hash = _hash2(ci % 6, ri % 5, 43)
         lit_mask = (~mullion) & (cell_hash > 0.86)
         tint_base = np.maximum(bc, 0.04) * pane_grad[:, :, None]
-        mullion_col = np.clip(bc * 0.36 + 0.10, 0.03, 0.45)
+        mullion_col = np.clip(bc * 0.82 + 0.06, 0.04, 0.70)
         alb = np.where(mullion[:, :, None], mullion_col, tint_base)
         warm_win = np.array([0.85, 0.78, 0.55], dtype=np.float32).reshape((1, 1, 3))
-        alb = np.where(lit_mask[:, :, None], np.clip(alb * 0.45 + warm_win * 0.55, 0.0, 1.0), alb)
-        h = np.where(mullion, 0.82, 0.32 + 0.04 * (1.0 - fy))
+        alb = np.where(lit_mask[:, :, None], np.clip(alb * 0.52 + warm_win * 0.48, 0.0, 1.0), alb)
+        h = np.where(mullion, 0.62, 0.42 + 0.04 * (1.0 - fy))
 
     elif kind == "dome_ornate":
         # St. Basil / orthodox glazed ceramic diamond-ribbed facets
@@ -258,10 +237,10 @@ def generate_pattern(kind: str, base_srgb: tuple[float, float, float]) -> tuple[
         db = np.abs((b % 1.0) - 0.5) * 2.0
         facet = np.minimum(da, db)
         rib = facet < 0.16
-        glaze = 0.86 + 0.26 * (facet ** 0.75) + (noise_fine - 0.5) * 0.08
+        glaze = 0.90 + 0.20 * (facet ** 0.75) + (noise_fine - 0.5) * 0.06
         alb = alb * glaze[:, :, None]
-        alb = np.where(rib[:, :, None], np.clip(alb * 0.55 + 0.10, 0.0, 1.0), alb)
-        h = np.where(rib, 0.85, 0.38 + 0.38 * facet)
+        alb = np.where(rib[:, :, None], np.clip(alb * 0.80 + 0.06, 0.0, 1.0), alb)
+        h = np.where(rib, 0.76, 0.42 + 0.32 * facet)
 
     elif kind == "roof_seam":
         phase = (u * 8.0) % 1.0
@@ -271,25 +250,10 @@ def generate_pattern(kind: str, base_srgb: tuple[float, float, float]) -> tuple[
         h = np.where(seam, 0.88, 0.44 + 0.08 * noise_fine)
 
     elif kind == "armor_panel":
-        cols, rows = 3.0, 3.0
-        ur, vr = u * cols, v * rows
-        ci, ri = np.floor(ur).astype(np.int32), np.floor(vr).astype(np.int32)
-        fx, fy = ur - ci, vr - ri
-        seam = (fx < 0.045) | (fy < 0.045)
-        edge_hi = ((fx >= 0.045) & (fx < 0.09)) | ((fy >= 0.045) & (fy < 0.09))
-        rivet = (
-            ((np.abs(fx - 0.13) < 0.032) | (np.abs(fx - 0.91) < 0.032))
-            & ((np.abs(fy - 0.13) < 0.032) | (np.abs(fy - 0.91) < 0.032))
-        )
-        streak = _fbm(RES, 24, 2, seed=71)
-        # Keep dark obsidian/armor seams clearly articulated without crushing to black
-        floor_bc = np.maximum(bc, 0.055)
-        plate_var = (_hash2(ci % 3, ri % 3, 59) - 0.5) * 0.18
-        alb = floor_bc * (1.0 + plate_var + (streak - 0.5) * 0.22)[:, :, None]
-        alb = np.where(edge_hi[:, :, None], np.clip(alb * 1.28 + 0.04, 0.0, 1.0), alb)
-        alb = np.where(rivet[:, :, None], np.clip(alb * 1.45 + 0.07, 0.0, 1.0), alb)
-        alb = np.where(seam[:, :, None], alb * 0.38, alb)
-        h = np.where(seam, 0.18, np.where(rivet, 0.90, 0.60 + 0.12 * streak))
+        streak = _fbm(RES, 20, 3, seed=71)
+        floor_bc = np.maximum(bc, 0.05)
+        alb = floor_bc * (0.98 + (streak - 0.5) * 0.12 + (noise_coarse - 0.5) * 0.08)[:, :, None]
+        h = 0.50 + 0.18 * streak + 0.08 * noise_fine
 
     elif kind == "server_rack":
         slot = ((v * 14.0) % 1.0) < 0.34

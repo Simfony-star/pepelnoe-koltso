@@ -156,13 +156,13 @@ PATTERN_MAP = {
 
 # (uv_scale, normal_strength, metallic_override, roughness_override)
 PATTERN_META = {
-    "armor_panel": (0.90, 2.2, None, None),
-    "brushed_metal": (1.25, 1.8, None, None),
-    "tread_plate": (1.80, 2.6, None, None),
-    "concrete": (0.70, 2.1, None, None),
-    "curtain_glass": (0.90, 2.0, None, 0.14),
-    "hazard_stripe": (1.25, 2.1, 0.18, 0.40),
-    "enamel_dial": (1.30, 1.3, None, None),
+    "armor_panel": (0.90, 0.90, None, None),
+    "brushed_metal": (1.25, 0.90, None, None),
+    "tread_plate": (1.80, 1.40, None, None),
+    "concrete": (0.70, 1.00, None, None),
+    "curtain_glass": (0.90, 0.35, None, 0.14),
+    "hazard_stripe": (1.25, 1.20, 0.18, 0.40),
+    "enamel_dial": (1.30, 0.70, None, None),
 }
 
 
@@ -233,61 +233,32 @@ def generate_pattern(kind: str, base_srgb: tuple[float, float, float], res: int)
     h = np.full((res, res), 0.55, dtype=np.float32)
 
     if kind == "armor_panel":
-        cols, rows = 3.0, 3.0
-        ur, vr = u * cols, v * rows
-        ci, ri = np.floor(ur).astype(np.int32), np.floor(vr).astype(np.int32)
-        fx, fy = ur - ci, vr - ri
-        seam = (fx < 0.045) | (fy < 0.045)
-        edge_hi = ((fx >= 0.045) & (fx < 0.09)) | ((fy >= 0.045) & (fy < 0.09))
-        rivet = (
-            ((np.abs(fx - 0.13) < 0.032) | (np.abs(fx - 0.91) < 0.032))
-            & ((np.abs(fy - 0.13) < 0.032) | (np.abs(fy - 0.91) < 0.032))
-        )
-        streak = _fbm(res, 24, 2, seed=71)
+        streak = _fbm(res, 20, 3, seed=71)
         floor_bc = np.maximum(bc, 0.045)
-        plate_var = (_hash2(ci % 3, ri % 3, 59) - 0.5) * 0.15
-        alb = floor_bc * (1.0 + plate_var + (streak - 0.5) * 0.18)[:, :, None]
-        alb = np.where(edge_hi[:, :, None], np.clip(alb * 1.22 + 0.03, 0.0, 1.0), alb)
-        alb = np.where(rivet[:, :, None], np.clip(alb * 1.34 + 0.05, 0.0, 1.0), alb)
-        alb = np.where(seam[:, :, None], alb * 0.44, alb)
-        h = np.where(seam, 0.18, np.where(rivet, 0.90, 0.60 + 0.12 * streak))
+        alb = floor_bc * (0.98 + (streak - 0.5) * 0.11 + (noise_coarse - 0.5) * 0.07)[:, :, None]
+        h = 0.50 + 0.18 * streak + 0.08 * noise_fine
 
     elif kind == "brushed_metal":
         row_noise = _hash2(np.zeros_like(u, dtype=np.int32), np.floor(v * res).astype(np.int32), 233)
         brush = 0.5 * row_noise + 0.5 * _value_noise(res, 16, seed=241)
-        seam = ((u * 2.0) % 1.0 < 0.03) | ((v * 2.0) % 1.0 < 0.03)
-        alb = np.maximum(bc, 0.055) * (0.90 + (brush - 0.5) * 0.20 + (noise_coarse - 0.5) * 0.08)[:, :, None]
-        alb = np.where(seam[:, :, None], alb * 0.60, alb)
-        h = np.where(seam, 0.25, 0.55 + 0.20 * brush)
+        alb = np.maximum(bc, 0.055) * (0.96 + (brush - 0.5) * 0.12 + (noise_coarse - 0.5) * 0.05)[:, :, None]
+        h = 0.50 + 0.20 * brush
 
     elif kind == "tread_plate":
         phase = (v * 14.0) % 1.0
         groove = phase < 0.40
-        cross = ((u * 6.0) % 1.0) < 0.08
-        alb = np.maximum(bc, 0.05) * (0.94 + (noise_fine - 0.5) * 0.10)[:, :, None]
-        alb = np.where(groove[:, :, None], alb * 0.56, alb * 1.12)
-        alb = np.where(cross[:, :, None], alb * 0.72, alb)
-        h = np.where(groove | cross, 0.18, 0.84)
+        alb = np.maximum(bc, 0.05) * (0.96 + (noise_fine - 0.5) * 0.08)[:, :, None]
+        alb = np.where(groove[:, :, None], alb * 0.72, alb * 1.06)
+        h = np.where(groove, 0.25, 0.78)
 
     elif kind == "concrete":
-        rib = 0.5 + 0.5 * np.cos(u * math.tau * 8.0)
-        lift = ((v * 4.0) % 1.0) < 0.055
-        tie = (np.abs(((u * 4.0) % 1.0) - 0.5) < 0.05) & (np.abs(((v * 4.0) % 1.0) - 0.5) < 0.05)
-        alb = np.maximum(bc, 0.06) * (0.90 + 0.14 * rib + (noise_coarse - 0.5) * 0.14 + (noise_fine - 0.5) * 0.10)[:, :, None]
-        alb = np.where((lift | tie)[:, :, None], alb * 0.62, alb)
-        h = np.where(lift | tie, 0.24, 0.55 + 0.18 * rib + 0.12 * noise_fine)
+        alb = np.maximum(bc, 0.06) * (0.98 + (noise_coarse - 0.5) * 0.14 + (noise_fine - 0.5) * 0.12)[:, :, None]
+        h = 0.50 + 0.22 * noise_fine + 0.10 * noise_coarse
 
     elif kind == "curtain_glass":
-        cols, rows = 6.0, 5.0
-        ur, vr = u * cols, v * rows
-        ci, ri = np.floor(ur).astype(np.int32), np.floor(vr).astype(np.int32)
-        fx, fy = ur - ci, vr - ri
-        mullion = (fx < 0.10) | (fy < 0.14)
-        pane_grad = 0.75 + 0.40 * (1.0 - fy) + 0.15 * np.sin(u * math.tau * 2.0 + v * math.pi)
-        tint_base = np.maximum(bc, 0.04) * pane_grad[:, :, None]
-        mullion_col = np.clip(bc * 0.36 + 0.09, 0.03, 0.42)
-        alb = np.where(mullion[:, :, None], mullion_col, tint_base)
-        h = np.where(mullion, 0.82, 0.32 + 0.04 * (1.0 - fy))
+        pane_grad = 0.88 + 0.18 * (1.0 - v) + 0.08 * np.sin(u * math.tau + v * math.pi)
+        alb = np.maximum(bc, 0.04) * pane_grad[:, :, None]
+        h = 0.50 + 0.04 * noise_fine
 
     elif kind == "hazard_stripe":
         diag = ((u + v) * 4.0) % 1.0
