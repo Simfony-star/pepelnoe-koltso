@@ -92,6 +92,7 @@ var _body_box: Control
 var _viewport: SubViewport
 var _vp_container: SubViewportContainer
 var _stage_pivot: Node3D
+var _stage_disc: MeshInstance3D
 var _preview_root: Node3D
 var _cam: Camera3D
 var _rim_light: OmniLight3D
@@ -215,10 +216,23 @@ func _btn(parent: Control, name_: String, at: Vector2, width: float, height: flo
 	return b
 
 
+func _apply_locked_btn(b: Button) -> void:
+	b.disabled = true
+	b.mouse_default_cursor_shape = Control.CURSOR_FORBIDDEN
+	b.tooltip_text = "Пройдите сюжетную кампанию, чтобы открыть секретную фракцию"
+	var dstyle := StyleBoxFlat.new()
+	dstyle.bg_color = Color("#141b20")
+	dstyle.border_width_left = 3
+	dstyle.border_color = Color("#4a5864")
+	dstyle.set_content_margin_all(0)
+	b.add_theme_stylebox_override("disabled", dstyle)
+
+
 func _rebuild() -> void:
 	_viewport = null
 	_vp_container = null
 	_stage_pivot = null
+	_stage_disc = null
 	_preview_root = null
 	_cam = null
 	_rim_light = null
@@ -371,6 +385,7 @@ func _build_3d_stage(parent: Control) -> void:
 	disc.material_override = dmat
 	disc.position = Vector3(0.0, -0.09, 0.0)
 	_stage_pivot.add_child(disc)
+	_stage_disc = disc
 
 	_preview_root = Node3D.new()
 	_preview_root.name = "PreviewRoot"
@@ -394,6 +409,8 @@ func _spawn_preview_model() -> void:
 		ch.queue_free()
 	if is_instance_valid(_rim_light):
 		_rim_light.light_color = SIDE_COLORS[active_faction]
+	if is_instance_valid(_stage_disc):
+		_stage_disc.scale = Vector3(1.22, 1.0, 1.22) if (active_tab == "units" and selected_unit == "rkn_boss") else Vector3.ONE
 
 	var model: Node3D = null
 	var cam_dist := 4.4
@@ -406,15 +423,15 @@ func _spawn_preview_model() -> void:
 		var ufac := int(udata.get("faction", active_faction))
 		if ukind == "rkn_boss":
 			model = UnitModels.make_rkn_boss()
-			cam_dist = 8.4
-			cam_h = 4.2
-			look_y = 2.0
+			cam_dist = 13.2
+			cam_h = 4.4
+			look_y = 3.15
 		else:
 			model = UnitModels.make(ukind, ufac)
 			if bool(udata.get("uber", false)):
-				cam_dist = 6.2
-				cam_h = 3.1
-				look_y = 1.2
+				cam_dist = 6.6
+				cam_h = 2.8
+				look_y = 1.35
 			elif ukind in UnitModels.VEHICLES:
 				cam_dist = 4.8
 				cam_h = 2.3
@@ -446,18 +463,32 @@ func _spawn_preview_model() -> void:
 
 
 func _build_3d_inspector_view() -> void:
+	var rkn_ok := CampaignStore.is_rkn_unlocked()
+	var d6_ok := rkn_ok or CampaignStore.is_completed("z6") or CampaignStore.is_completed("m6")
+	if active_faction == 2 and not rkn_ok:
+		active_faction = 0
+		selected_unit = str(UNIT_ORDER[0][0])
+	if active_tab == "buildings" and selected_building == "proxy_core" and not d6_ok:
+		selected_building = "yard"
+
 	# Faction selector pills at top of body
 	for fi in 3:
-		var on := active_faction == fi
-		var fb := _btn(_body_box, "CodexFac_%d" % fi, Vector2(fi * 224, 0), 214, 34, SIDE_COLORS[fi] if on else Color("#4a5c58"), on, func() -> void:
-			active_faction = fi
-			if active_tab == "units":
-				selected_unit = str(UNIT_ORDER[fi][0])
-			_rebuild())
-		_label(fb, SIDES[fi], Vector2(0, 0), 214, 32, 13, PAPER if on else MUTED, "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var fac_locked := (fi == 2 and not rkn_ok)
+		var on := (active_faction == fi) and not fac_locked
+		var fac_acc: Color = Color("#4a5864") if fac_locked else (SIDE_COLORS[fi] if on else Color("#4a5c58"))
+		var fb := _btn(_body_box, "CodexFac_%d" % fi, Vector2(fi * 224, 0), 214, 34, fac_acc, on, func() -> void:
+			if not fac_locked:
+				active_faction = fi
+				if active_tab == "units":
+					selected_unit = str(UNIT_ORDER[fi][0])
+				_rebuild())
+		if fac_locked:
+			_apply_locked_btn(fb)
+			_label(fb, "??? · ЗАСЕКРЕЧЕНО", Vector2(0, 0), 214, 32, 13, MUTED.darkened(0.28), "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		else:
+			_label(fb, SIDES[fi], Vector2(0, 0), 214, 32, 13, PAPER if on else MUTED, "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# Left item list (max 9 items cleanly fitting in 440px height)
-	var rkn_ok := CampaignStore.is_rkn_unlocked()
 	if active_tab == "units":
 		var ulist: Array = UNIT_ORDER[active_faction]
 		if not (selected_unit in ulist):
@@ -475,7 +506,7 @@ func _build_3d_inspector_view() -> void:
 					selected_unit = uid
 					_rebuild())
 			if is_boss_locked:
-				ib.disabled = true
+				_apply_locked_btn(ib)
 				_label(ib, "??? · Секретный объект", Vector2(14, 4), 296, 22, 15, MUTED.darkened(0.25), "headline")
 				_label(ib, "Откроется после финала кампании", Vector2(14, 24), 296, 18, 11, MUTED.darkened(0.35), "body")
 			else:
@@ -488,13 +519,19 @@ func _build_3d_inspector_view() -> void:
 		for idx in BUILDING_LIST.size():
 			var bd: Dictionary = BUILDING_LIST[idx]
 			var bid := str(bd.id)
-			var on := selected_building == bid
-			var acc: Color = SIDE_COLORS[active_faction] if on else Color("#3c4b52")
+			var b_locked := (bid == "proxy_core" and not d6_ok)
+			var on := (selected_building == bid) and not b_locked
+			var acc: Color = Color("#4a5864") if b_locked else (SIDE_COLORS[active_faction] if on else Color("#3c4b52"))
 			var ib := _btn(_body_box, "CodexBldg_%s" % bid, Vector2(0, 46 + idx * 48), 326, 42, acc, on, func() -> void:
-				selected_building = bid
-				_rebuild())
-			var bl := _label(ib, str(bd.title), Vector2(14, 0), 296, 40, 15, PAPER if on else MUTED, "headline")
-			bl.clip_text = true
+				if not b_locked:
+					selected_building = bid
+					_rebuild())
+			if b_locked:
+				_apply_locked_btn(ib)
+				_label(ib, "??? · ЗАСЕКРЕЧЕНО", Vector2(14, 0), 296, 40, 14, MUTED.darkened(0.28), "headline")
+			else:
+				var bl := _label(ib, str(bd.title), Vector2(14, 0), 296, 40, 15, PAPER if on else MUTED, "headline")
+				bl.clip_text = true
 
 	# Center 3D turntable viewport
 	_build_3d_stage(_body_box)
@@ -593,16 +630,26 @@ func _add_stat_bar(parent: Control, title: String, val_txt: String, ratio: float
 
 
 func _build_commanders_view() -> void:
+	var rkn_ok := CampaignStore.is_rkn_unlocked()
+	if not rkn_ok and int((CampaignData.CHARACTERS.get(selected_co, {}) as Dictionary).get("faction", 0)) == 2:
+		selected_co = "max"
 	for idx in CO_ORDER.size():
 		var cid := str(CO_ORDER[idx])
 		var ch: Dictionary = CampaignData.CHARACTERS.get(cid, {})
-		var on := selected_co == cid
+		var co_locked := (int(ch.get("faction", 0)) == 2 and not rkn_ok)
+		var on := (selected_co == cid) and not co_locked
 		var col: Color = ch.get("color", COPPER)
-		var cb := _btn(_body_box, "CodexCO_%s" % cid, Vector2(0, idx * 44), 326, 39, col if on else Color("#3c4b52"), on, func() -> void:
-			selected_co = cid
-			_rebuild())
-		var cl := _label(cb, str(ch.get("name", cid)), Vector2(14, 0), 298, 37, 14, PAPER if on else MUTED, "headline")
-		cl.clip_text = true
+		var acc: Color = Color("#4a5864") if co_locked else (col if on else Color("#3c4b52"))
+		var cb := _btn(_body_box, "CodexCO_%s" % cid, Vector2(0, idx * 44), 326, 39, acc, on, func() -> void:
+			if not co_locked:
+				selected_co = cid
+				_rebuild())
+		if co_locked:
+			_apply_locked_btn(cb)
+			_label(cb, "??? · ЗАСЕКРЕЧЕНО", Vector2(14, 0), 298, 37, 13, MUTED.darkened(0.28), "headline")
+		else:
+			var cl := _label(cb, str(ch.get("name", cid)), Vector2(14, 0), 298, 37, 14, PAPER if on else MUTED, "headline")
+			cl.clip_text = true
 
 	var cur: Dictionary = CampaignData.CHARACTERS.get(selected_co, {})
 	var ccol: Color = cur.get("color", COPPER)

@@ -2034,6 +2034,28 @@ func _run_all() -> void:
 		for ctab: String in ["units", "buildings", "commanders"]:
 			codex_inst.open_modal(ctab)
 			await process_frame
+	if not CampaignStore.is_rkn_unlocked():
+		codex_inst.active_faction = 2
+		codex_inst.open_modal("units")
+		await process_frame
+		assert(codex_inst.active_faction == 0, "Locked RKN faction must reset active_faction to 0 in Codex")
+		var fac2_btn := codex_inst._body_box.get_node_or_null("CodexFac_2") as Button
+		assert(fac2_btn != null and fac2_btn.disabled, "CodexFac_2 must be disabled until F7 is completed")
+		codex_inst.selected_co = "mosadmin"
+		codex_inst.open_modal("commanders")
+		await process_frame
+		assert(codex_inst.selected_co == "max", "Locked RKN commander must reset selected_co to max")
+		var co_mos := codex_inst._body_box.get_node_or_null("CodexCO_mosadmin") as Button
+		var co_rila := codex_inst._body_box.get_node_or_null("CodexCO_rila") as Button
+		assert(co_mos != null and co_mos.disabled and co_rila != null and co_rila.disabled, "RKN commanders must stay locked in Codex before F7")
+	codex_inst.open_modal("units")
+	await process_frame
+	codex_inst.selected_unit = "rkn_boss"
+	codex_inst._spawn_preview_model()
+	await process_frame
+	var boss_top_px: Vector2 = codex_inst._cam.unproject_position(Vector3(0.0, 6.79, -0.65))
+	var boss_feet_px: Vector2 = codex_inst._cam.unproject_position(Vector3(0.0, 0.0, 0.0))
+	assert(boss_top_px.y >= 12.0 and boss_feet_px.y <= 328.0, "Codex rkn_boss must fit cleanly inside 430x356 viewport (top_y=%.1f, feet_y=%.1f)" % [boss_top_px.y, boss_feet_px.y])
 	codex_inst.close_modal()
 	codex_inst.queue_free()
 	await process_frame
