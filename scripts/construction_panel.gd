@@ -779,10 +779,11 @@ func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
 	elif pick_type == "building" and economy.buildings.has(id):
 		var b: Dictionary = economy.buildings[id]
 		var bkind_p: String = str(b.kind)
-		var is_jammer: bool = bkind_p in ["jammer", "metro_feeder", "proxy_core", "gost_breaker"]
+		var is_jammer: bool = bkind_p in ["jammer", "sound_stage", "metro_feeder", "proxy_core", "gost_breaker"]
 		var is_core: bool = bkind_p == "proxy_core"
 		var is_feeder: bool = bkind_p == "metro_feeder"
 		var is_breaker: bool = bkind_p == "gost_breaker"
+		var is_stage: bool = bkind_p == "sound_stage"
 		detail_kicker.text = "ЦЕЛЬ МИССИИ · ПРОТИВНИК" if is_jammer else ("ЗДАНИЕ ПРОТИВНИКА" if b.get("team",0) != economy.local_team else "ВЫБРАНО ЗДАНИЕ")
 		if b.get("team",0) != economy.local_team:
 			detail_kicker.add_theme_color_override("font_color",ALERT)
@@ -798,9 +799,9 @@ func update_detail(id: int, pick_type: String, preview: Dictionary) -> void:
 		detail_title.text = Economy.building_title(bkind_p, int(b.get("faction", economy.faction)))
 		if is_jammer:
 			detail_stats.text = "Прочность %d / %d" % [ceili(b.hp), ceili(b.max_hp)]
-			detail_line.text = "Прокси-сервер РКН · уничтожьте для прорыва!" if is_core else ("Тяговый фидер метро 825В · захватите или уничтожьте!" if is_feeder else ("Ручной рубильник ГОСТ-74 · захватите или уничтожьте!" if is_breaker else "Подавляет сигнал 5G · уничтожьте!"))
+			detail_line.text = "Прокси-сервер РКН · уничтожьте для прорыва!" if is_core else ("Тяговый фидер метро 825В · захватите или уничтожьте!" if is_feeder else ("Ручной рубильник ГОСТ-74 · захватите или уничтожьте!" if is_breaker else ("Концертная саунд-сцена · заглушите звук!" if is_stage else "Подавляет сигнал 5G · уничтожьте!")))
 			set_detail_progress(float(b.hp)/maxf(1.0,float(b.max_hp)))
-			last_hint = "Уничтожьте Прокси-ядро Д-6, чтобы снять блокировку Кремля." if is_core else ("Уничтожьте или захватите главный фидер, чтобы обесточить узел." if is_feeder else ("Захватите инженером или уничтожьте рубильник ГОСТ-74." if is_breaker else "Уничтожьте глушилку связи, чтобы восстановить сигнал 5G."))
+			last_hint = "Уничтожьте Прокси-ядро Д-6, чтобы снять блокировку Кремля." if is_core else ("Уничтожьте или захватите главный фидер, чтобы обесточить узел." if is_feeder else ("Захватите инженером или уничтожьте рубильник ГОСТ-74." if is_breaker else ("Уничтожьте концертную саунд-сцену, чтобы восстановить связь 5G." if is_stage else "Уничтожьте глушилку связи, чтобы восстановить сигнал 5G.")))
 			return
 		detail_stats.text = "Плитка %d%% · здоровье %d/%d" % [roundi(100*float(b.coverage)),ceili(b.hp),ceili(b.max_hp)]
 		if b.get("team", 0) == economy.local_team and b.kind in ["barracks", "factory"]:

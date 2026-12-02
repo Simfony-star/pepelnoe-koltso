@@ -14,6 +14,7 @@ signal attacker_spotted(pos: Vector3, team: int)
 signal damaged(target_type: String, target_id: int, pos: Vector3, amount: float, team: int, is_infantry: bool, killed: bool, hit_dir: Vector3)
 signal environment_damaged(ruin_idx: int, rect: Rect2i, center: Vector3, destroyed: bool)
 signal boss_pulse(pos: Vector3, radius: float)
+signal boss_pulse_warn(pos: Vector3, radius: float, duration: float)
 
 const Motion := preload("res://scripts/combat_motion.gd")
 const DATA := {
@@ -1136,16 +1137,13 @@ func command_stop(ids: Array, team: int = 0) -> void:
 
 func _advance_boss(u: Dictionary, dt: float) -> void:
 	var is_overdrive: bool = float(u.hp) <= float(u.max_hp) * 0.5
-	var pulse_cd: float = float(u.get("boss_pulse_cd", 7.0)) - dt
-	if pulse_cd <= 0.0:
-		var pulse_r := 14.5 if is_overdrive else 12.5
-		var pulse_dmg := 135.0 if is_overdrive else 95.0
-		var near_foe := false
-		for oe: Dictionary in units.values():
-			if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= 16.5:
-				near_foe = true
-				break
-		if near_foe:
+	var pulse_windup: float = float(u.get("boss_pulse_windup", 0.0))
+	if pulse_windup > 0.0:
+		pulse_windup -= dt
+		if pulse_windup <= 0.0:
+			u["boss_pulse_windup"] = 0.0
+			var pulse_r: float = float(u.get("boss_pulse_r", 14.5 if is_overdrive else 12.5))
+			var pulse_dmg := 135.0 if is_overdrive else 95.0
 			u["boss_pulse_cd"] = 6.5 if is_overdrive else 10.0
 			for oid in units.keys():
 				var ou: Dictionary = units.get(oid, {})
@@ -1157,9 +1155,25 @@ func _advance_boss(u: Dictionary, dt: float) -> void:
 			boss_pulse.emit(Vector3(u.pos), pulse_r)
 			exploded.emit(Vector3(u.pos), true)
 		else:
-			u["boss_pulse_cd"] = 1.5
+			u["boss_pulse_windup"] = pulse_windup
 	else:
-		u["boss_pulse_cd"] = pulse_cd
+		var pulse_cd: float = float(u.get("boss_pulse_cd", 7.0)) - dt
+		if pulse_cd <= 0.0:
+			var pulse_r := 14.5 if is_overdrive else 12.5
+			var near_foe := false
+			for oe: Dictionary in units.values():
+				if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= 16.5:
+					near_foe = true
+					break
+			if near_foe:
+				u["boss_pulse_windup"] = 0.85
+				u["boss_pulse_r"] = pulse_r
+				u["boss_pulse_cd"] = 0.0
+				boss_pulse_warn.emit(Vector3(u.pos), pulse_r, 0.85)
+			else:
+				u["boss_pulse_cd"] = 1.5
+		else:
+			u["boss_pulse_cd"] = pulse_cd
 
 	var sum_cd: float = float(u.get("boss_summon_cd", 12.0)) - dt
 	if sum_cd <= 0.0:

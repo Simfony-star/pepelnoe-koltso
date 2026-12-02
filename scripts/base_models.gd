@@ -417,6 +417,9 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 		"jammer":
 			canonical=Vector2i(2,2)
 			_jammer(root)
+		"sound_stage":
+			canonical=Vector2i(2,2)
+			_sound_stage(root)
 		"metro_feeder":
 			canonical=Vector2i(2,2)
 			_metro_feeder(root)
@@ -855,6 +858,83 @@ static func harvester(faction:int, color_slot:int=-1)->Node3D:
 		var x:float=-0.61+i*0.205
 		_beam(n,Vector3(x,0.28,0.79),Vector3(x,0.12,0.95),0.087,0.09,CAUTION if i%2==0 else ALLOY)
 	return n
+
+
+static func _sound_stage(n: Node3D) -> void:
+	_foundation(n, 3.84, 3.84, true)
+	# Matte stage deck + stepped front apron + caution trim
+	_box(n, 0.0, 0.36, 0.0, 3.68, 0.20, 3.55, SLATE)
+	_box(n, 0.0, 0.24, 1.65, 2.20, 0.14, 0.42, ALLOY)
+	_box(n, 0.0, 0.47, -1.55, 3.50, 0.05, 0.16, CAUTION)
+	_box(n, 0.0, 0.47, 1.55, 3.50, 0.05, 0.16, CAUTION)
+	# 4 steel truss towers + overhead concert lighting rig
+	for sx: float in [-1.52, 1.52]:
+		for sz: float in [-1.42, 1.38]:
+			_box(n, sx, 1.66, sz, 0.13, 2.42, 0.13, ALLOY)
+		_beam(n, Vector3(sx, 2.86, -1.42), Vector3(sx, 2.86, 1.38), 0.13, 0.13, STEEL)
+	for sz: float in [-1.42, 1.38]:
+		_beam(n, Vector3(-1.52, 2.86, sz), Vector3(1.52, 2.86, sz), 0.14, 0.14, STEEL)
+	_beam(n, Vector3(-1.52, 2.86, -0.05), Vector3(1.52, 2.86, -0.05), 0.10, 0.10, ALLOY)
+	# Left & right concert speaker line-arrays with glowing trim strips
+	var neon_pink := Color("#ff3ed2")
+	var neon_cyan := Color("#26f2ff")
+	var neon_gold := Color("#ffe04a")
+	for side: int in [-1, 1]:
+		var sx: float = float(side) * 1.24
+		_box(n, sx, 0.80, 0.48, 0.68, 0.68, 0.72, RUBBER)
+		_box(n, sx, 0.80, 0.84, 0.50, 0.50, 0.04, STEEL)
+		_part(n, "box", Vector3(sx, 0.80, 0.865), Vector3(0.56, 0.08, 0.03), neon_cyan, Vector3.ZERO, true)
+		_box(n, sx, 1.56, 0.34, 0.62, 0.62, 0.56, SLATE)
+		_part(n, "box", Vector3(sx, 1.56, 0.635), Vector3(0.48, 0.12, 0.03), neon_pink, Vector3.ZERO, true)
+		_box(n, sx, 2.18, 0.22, 0.54, 0.44, 0.44, STEEL)
+		_part(n, "box", Vector3(sx, 2.18, 0.455), Vector3(0.42, 0.08, 0.03), neon_gold, Vector3.ZERO, true)
+	# Rear neon LED equalizer backdrop + overhead marquee banner
+	_box(n, 0.0, 1.56, -1.24, 2.48, 2.08, 0.16, SLATE)
+	var eq_xs: Array[float] = [-0.88, -0.44, 0.0, 0.44, 0.88]
+	var eq_hs: Array[float] = [1.05, 1.50, 1.78, 1.38, 1.12]
+	var eq_cols: Array[Color] = [neon_cyan, neon_pink, neon_gold, neon_pink, neon_cyan]
+	for idx in 5:
+		var eh: float = eq_hs[idx]
+		_part(n, "box", Vector3(eq_xs[idx], 0.52 + eh * 0.5, -1.13), Vector3(0.26, eh, 0.05), eq_cols[idx], Vector3.ZERO, true)
+	_part(n, "box", Vector3(0.0, 2.74, 1.38), Vector3(2.86, 0.20, 0.12), neon_pink, Vector3.ZERO, true)
+	_part(n, "box", Vector3(0.0, 2.74, 1.45), Vector3(2.50, 0.07, 0.04), neon_cyan, Vector3.ZERO, true)
+	# Overhead concert spotlights along front truss
+	for lx: float in [-0.95, -0.32, 0.32, 0.95]:
+		_box(n, lx, 2.68, 1.30, 0.16, 0.18, 0.22, RUBBER)
+		_part(n, "box", Vector3(lx, 2.61, 1.38), Vector3(0.11, 0.10, 0.06), neon_cyan if lx < 0.0 else neon_pink, Vector3(0.35, 0.0, 0.0), true)
+	# Center DJ controller booth + twin turntables + mixer laptop
+	_box(n, 0.0, 0.74, -0.18, 1.38, 0.62, 0.68, STEEL)
+	_part(n, "box", Vector3(0.0, 0.74, 0.175), Vector3(1.12, 0.32, 0.04), neon_cyan, Vector3.ZERO, true)
+	_round(n, -0.34, 1.07, -0.18, 0.44, 0.05, RUBBER)
+	_round(n, 0.34, 1.07, -0.18, 0.44, 0.05, RUBBER)
+	_part(n, "box", Vector3(-0.34, 1.105, -0.18), Vector3(0.14, 0.02, 0.14), neon_pink, Vector3.ZERO, true)
+	_part(n, "box", Vector3(0.34, 1.105, -0.18), Vector3(0.14, 0.02, 0.14), neon_cyan, Vector3.ZERO, true)
+	_part(n, "box", Vector3(0.0, 1.18, -0.30), Vector3(0.32, 0.22, 0.03), WINDOW, Vector3(-0.35, 0.0, 0.0), true)
+	# Roof strobe beacon + expanding cyber soundwave ring
+	var beacon := _part(n, "sphere", Vector3(0.0, 3.06, 0.0), Vector3(0.24, 0.24, 0.24), neon_pink, Vector3.ZERO, true)
+	beacon.name = "Beacon"
+	var sw_mesh := CylinderMesh.new()
+	sw_mesh.top_radius = 1.90
+	sw_mesh.bottom_radius = 1.90
+	sw_mesh.height = 0.08
+	sw_mesh.radial_segments = 24
+	sw_mesh.rings = 1
+	sw_mesh.cap_top = false
+	sw_mesh.cap_bottom = false
+	var sw_mat := StandardMaterial3D.new()
+	sw_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sw_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sw_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	sw_mat.no_depth_test = false
+	sw_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	sw_mat.albedo_color = Color(0.22, 0.92, 1.0, 0.72)
+	sw_mesh.material = sw_mat
+	var sw := MeshInstance3D.new()
+	sw.name = "JammerWave"
+	sw.mesh = sw_mesh
+	sw.position = Vector3(0.0, 2.95, 0.0)
+	sw.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.add_child(sw)
 
 
 static func slab() -> Node3D:

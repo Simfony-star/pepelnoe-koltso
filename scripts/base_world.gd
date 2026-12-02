@@ -6,7 +6,7 @@ const Models = preload("res://scripts/base_models.gd")
 const DayNight = preload("res://scripts/day_night.gd")
 const VehicleLights = preload("res://scripts/vehicle_lights.gd")
 const ContactAO = preload("res://scripts/contact_ao.gdshader")
-const HEIGHT := {"yard": 3.2, "generator": 2.4, "refinery": 3.0, "barracks": 1.8, "factory": 2.8, "turret": 1.7, "wall": 0.95, "jammer": 3.5, "metro_feeder": 3.4, "proxy_core": 5.2, "gost_breaker": 5.0}
+const HEIGHT := {"yard": 3.2, "generator": 2.4, "refinery": 3.0, "barracks": 1.8, "factory": 2.8, "turret": 1.7, "wall": 0.95, "jammer": 3.5, "sound_stage": 3.2, "metro_feeder": 3.4, "proxy_core": 5.2, "gost_breaker": 5.0}
 # Working smoke leaves the top of the chimney, model space of assets/models/<kind>_<faction>.glb
 # (Godot axes: Y up, Blender Y is -Z). Measured on the vertices: 0.05 m above the pipe mouth, on its axis.
 const CHIMNEY := {
@@ -103,7 +103,7 @@ func _process(dt:float)->void:
 		if is_instance_valid(barrel):
 			view.recoil=maxf(0.0,float(view.recoil)-dt*5.5)
 			barrel.position.z=0.13-float(view.recoil)*0.28
-		if str(b.kind) in ["jammer", "proxy_core", "metro_feeder"]:
+		if str(b.kind) in ["jammer", "sound_stage", "proxy_core", "metro_feeder"]:
 			var is_feeder := str(b.kind) == "metro_feeder"
 			var jhead:Node3D=view.get("head")
 			if is_instance_valid(jhead):

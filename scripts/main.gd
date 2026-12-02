@@ -528,11 +528,13 @@ func _ready() -> void:
 	if not m_cfg.is_empty() and not pvp_mode and m_cfg.has("jammers"):
 		mission_sabotage_mode = true
 		for jcfg: Dictionary in m_cfg.get("jammers", []):
+			var jkind: String = str(jcfg.get("kind", "sound_stage" if str(grid.map_id) == "arbat" else "jammer"))
 			var jcell: Vector2i = jcfg.cell
-			var jrect := Rect2i(jcell, BaseEconomy.DATA.jammer.size)
+			var jsize: Vector2i = BaseEconomy.DATA[jkind].size
+			var jrect := Rect2i(jcell, jsize)
 			var jid: int = int(economy._next_id)
 			if grid.reserve_footprint(jrect, jid):
-				economy._make_building("jammer", jrect, 1.0, true, 1)
+				economy._make_building(jkind, jrect, 1.0, true, 1)
 				mission_jammer_ids.append(jid)
 				mission_jammer_pos[jid] = grid.cell_center(jrect.position) + Vector3(jrect.size.x - 1, 0, jrect.size.y - 1) * (DistrictGrid.STEP * 0.5)
 			for g_entry: Array in jcfg.get("guards", []):
@@ -585,6 +587,8 @@ func _ready() -> void:
 	combat.damaged.connect(_on_combat_damaged)
 	combat.environment_damaged.connect(_on_environment_damaged)
 	combat.exploded.connect(_on_combat_exploded)
+	if combat.has_signal("boss_pulse_warn"):
+		combat.boss_pulse_warn.connect(func(p: Vector3, r: float, d: float): if is_instance_valid(tactics): tactics.add_boss_telegraph(p, r, d))
 	combat.attacker_spotted.connect(func(p: Vector3, tm: int): if tm == local_team: fog.add_reveal(p, 2, 2.8))
 	map_events = MapEvents.new()
 	map_events.name = "MapEvents"
@@ -1098,6 +1102,9 @@ func cancel_tool() -> void:
 	tool = ""
 	preview.clear()
 	base.end_preview()
+	if is_instance_valid(tactics):
+		tactics.build_range_rad = 0.0
+		tactics.queue_redraw()
 	queries.clear()
 	if is_instance_valid(hud):
 		hud.clear_sticky_toast()
@@ -1180,16 +1187,31 @@ func update_preview() -> void:
 		return
 	base.show_ability_ring(Vector3.ZERO, 1.0, Color.WHITE, false)
 	if tool.is_empty():
+		if is_instance_valid(tactics) and tactics.build_range_rad > 0.0:
+			tactics.build_range_rad = 0.0
+			tactics.queue_redraw()
 		return
 	var covered := get_viewport().gui_get_hovered_control() != null
 	var cell := grid.world_to_cell(rig.ground_at(pointer))
 	if covered or not grid.is_inside(cell):
 		preview = {}
 		base.show_preview(NO_CELL,false,false)
+		if is_instance_valid(tactics):
+			tactics.build_range_rad = 0.0
+			tactics.queue_redraw()
 		return
 	var anchor := preview_anchor(cell,tool)
 	preview = _assess_site(anchor)
 	base.show_preview(anchor,preview.ok,true)
+	if is_instance_valid(tactics):
+		if tool == "turret":
+			var ts: Vector2i = BaseEconomy.DATA.turret.size
+			tactics.build_range_pos = grid.cell_center(anchor) + Vector3(ts.x - 1, 0, ts.y - 1) * (DistrictGrid.STEP * 0.5)
+			tactics.build_range_rad = 11.0
+			tactics.build_range_ok = bool(preview.ok)
+		else:
+			tactics.build_range_rad = 0.0
+		tactics.queue_redraw()
 
 func _assess_site(anchor: Vector2i) -> Dictionary:
 	var size: Vector2i = BaseEconomy.DATA[tool].size

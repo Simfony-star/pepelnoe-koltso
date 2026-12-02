@@ -9,6 +9,7 @@ const TacticalRing := preload("res://scripts/tactical_ring.gdshader")
 
 var sim:Node
 var views:Dictionary={}
+var dying_bosses:Array[Dictionary]=[]
 var effects:=BattleFX.new()
 var rings:Dictionary={}
 var shadows:Dictionary={}
@@ -43,9 +44,13 @@ func setup(model:Node)->void:
 		if sim.is_connected("artillery_incoming",_on_artillery_incoming):sim.disconnect("artillery_incoming",_on_artillery_incoming)
 		if sim.is_connected("damaged",_on_damaged):sim.disconnect("damaged",_on_damaged)
 		if sim.has_signal("boss_pulse") and sim.is_connected("boss_pulse",_on_boss_pulse):sim.disconnect("boss_pulse",_on_boss_pulse)
+		if sim.has_signal("boss_pulse_warn") and sim.is_connected("boss_pulse_warn",_on_boss_pulse_warn):sim.disconnect("boss_pulse_warn",_on_boss_pulse_warn)
 	for view:Dictionary in views.values():
 		_discard(view.body)
 	views.clear()
+	for db:Dictionary in dying_bosses:
+		if is_instance_valid(db.get("body")):_discard(db.body)
+	dying_bosses.clear()
 	if effects.get_parent()==null:
 		effects.name="BattleEffects"
 		add_child(effects)
@@ -60,6 +65,8 @@ func setup(model:Node)->void:
 	sim.connect("damaged",_on_damaged)
 	if sim.has_signal("boss_pulse"):
 		sim.connect("boss_pulse",_on_boss_pulse)
+	if sim.has_signal("boss_pulse_warn"):
+		sim.connect("boss_pulse_warn",_on_boss_pulse_warn)
 	sync([])
 
 func _on_damaged(target_type:String, target_id:int, pos:Vector3, amount:float, _team:int, is_infantry:bool, killed:bool, hit_dir:Vector3)->void:
@@ -99,9 +106,16 @@ func _on_artillery_incoming(pos:Vector3)->void:
 	if fog!=null and not fog.world_visible(pos):return
 	effects.spawn_artillery_shell(pos)
 
+func _on_boss_pulse_warn(_pos:Vector3, _radius:float, duration:float)->void:
+	for v:Dictionary in views.values():
+		if str(v.kind)=="rkn_boss":
+			v["hammer_charge"]=maxf(0.2, duration)
+			v["hammer_charge_max"]=maxf(0.2, duration)
+
 func _on_boss_pulse(pos:Vector3, _radius:float)->void:
 	for v:Dictionary in views.values():
 		if str(v.kind)=="rkn_boss":
+			v["hammer_charge"]=0.0
 			v["hammer_swing"]=1.0
 			v["lunge"]=0.8
 	if fog!=null and not fog.world_visible(pos):return
@@ -412,6 +426,41 @@ func _process(dt:float)->void:
 	if not is_instance_valid(sim):return
 	var now:=Time.get_ticks_msec()*0.001
 	var sdt:=minf(dt,0.05)
+	for di in range(dying_bosses.size() - 1, -1, -1):
+		var db: Dictionary = dying_bosses[di]
+		var body_d: Node3D = db.get("body")
+		var model_d: Node3D = db.get("model")
+		if not is_instance_valid(body_d):
+			dying_bosses.remove_at(di)
+			continue
+		var age: float = float(db.age) + sdt
+		var life: float = float(db.life)
+		db["age"] = age
+		var prog: float = clampf(age / life, 0.0, 1.0)
+		var next_fx: float = float(db.get("next_fx", 0.0))
+		if age >= next_fx and prog < 0.92:
+			db["next_fx"] = age + 0.24
+			var r_off := Vector3(sin(age * 19.0) * 1.15, 0.9 + (1.0 - prog) * 1.9, cos(age * 23.0) * 1.15)
+			effects.burst(body_d.position + r_off, prog > 0.65)
+			effects.spawn_emp_sparks(body_d.position + r_off)
+		if is_instance_valid(model_d):
+			var tremor := Vector3(sin(age * 48.0), 0.0, cos(age * 53.0)) * (0.14 * (1.0 - prog))
+			var fall_k := clampf((prog - 0.18) / 0.82, 0.0, 1.0)
+			var ease_fall := fall_k * fall_k
+			model_d.position = Vector3(0.0, -2.65 * ease_fall, 0.0) + tremor
+			model_d.rotation.x = -1.12 * ease_fall
+			model_d.rotation.z = sin(age * 11.0) * 0.14 * (1.0 - prog)
+		var d_wl: Node3D = db.get("wing_l")
+		var d_wr: Node3D = db.get("wing_r")
+		if is_instance_valid(d_wl) and is_instance_valid(d_wr):
+			d_wl.rotation.z = 0.55 * prog
+			d_wr.rotation.z = -0.55 * prog
+		if age >= life:
+			effects.burst(body_d.position + Vector3.UP * 1.1, true)
+			effects.spawn_ban_shockwave(body_d.position, 6.4)
+			if is_instance_valid(sound): sound.play_burst(true, body_d.position)
+			_discard(body_d)
+			dying_bosses.remove_at(di)
 	for id in views:
 		var view:Dictionary=views[id]
 		var unit:Dictionary=sim.units.get(id,{})
@@ -481,12 +530,21 @@ func _process(dt:float)->void:
 			if is_instance_valid(shin_l_b) and is_instance_valid(shin_r_b):
 				shin_l_b.rotation.x=maxf(0.0, -step_sin)*0.48*mb
 				shin_r_b.rotation.x=maxf(0.0, step_sin)*0.48*mb
+			var hc:float=maxf(0.0,float(view.get("hammer_charge",0.0))-dt)
+			view["hammer_charge"]=hc
 			var hsw:float=maxf(0.0,float(view.get("hammer_swing",0.0))-dt*1.45)
 			view["hammer_swing"]=hsw
 			var swing_arm_x:=0.0
 			var swing_torso_x:=0.0
 			var swing_torso_y:=0.0
-			if hsw>0.001:
+			if hc>0.001:
+				var hc_max:=maxf(0.15,float(view.get("hammer_charge_max",0.85)))
+				var ck:=clampf(1.0-hc/hc_max,0.0,1.0)
+				var ease_ck:=ck*ck*(3.0-2.0*ck)
+				swing_arm_x=lerpf(0.0,-1.28,ease_ck)
+				swing_torso_x=lerpf(0.0,-0.26,ease_ck)
+				swing_torso_y=lerpf(0.0,-0.38,ease_ck)
+			elif hsw>0.001:
 				var sp:=1.0-hsw
 				if sp<0.28:
 					# Fast wind-up: raise Banhammer back behind shoulder
@@ -737,7 +795,27 @@ func sync(selected:Array)->void:
 	var now_ms:=Time.get_ticks_msec()
 	for id in views.keys():
 		if not sim.units.has(id):
-			_discard(views[id].body)
+			var dead_v:Dictionary=views[id]
+			if str(dead_v.kind)=="rkn_boss" and is_instance_valid(dead_v.get("body")):
+				var db_body:CharacterBody3D=dead_v.body
+				db_body.collision_layer=0
+				var sel_r:Node=db_body.get_node_or_null("Selected")
+				if sel_r!=null:sel_r.visible=false
+				var sh_r:Node=db_body.get_node_or_null("ContactShadow")
+				if sh_r!=null:sh_r.visible=false
+				dying_bosses.append({
+					"body":db_body,
+					"model":dead_v.get("model"),
+					"wing_l":dead_v.get("wing_l"),
+					"wing_r":dead_v.get("wing_r"),
+					"age":0.0,
+					"life":2.35,
+					"next_fx":0.0
+				})
+				effects.spawn_ban_shockwave(db_body.position, 5.5)
+				if is_instance_valid(sound):sound.play("ban_hammer", 0.0, 0.85, 0.25)
+			else:
+				_discard(dead_v.body)
 			views.erase(id)
 	var chosen:={}
 	for id in selected:chosen[id]=true
@@ -873,6 +951,17 @@ func _fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 func _explode(pos:Vector3,heavy:bool)->void:
 	if fog!=null and not fog.world_visible(pos):return
 	effects.burst(pos,heavy)
+	if sim != null and is_instance_valid(sim.grid):
+		var ec: Vector2i = sim.grid.world_to_cell(pos)
+		var in_water: bool = bool(sim.grid.is_inside(ec)) and int(sim.grid.kind_at(ec)) == int(sim.grid.Tile.WATER)
+		if not in_water and heavy:
+			for dcell: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				var nc := ec + dcell
+				if bool(sim.grid.is_inside(nc)) and int(sim.grid.kind_at(nc)) == int(sim.grid.Tile.WATER):
+					in_water = true
+					break
+		if in_water:
+			effects.spawn_water_splash(Vector3(pos.x, -0.06, pos.z), heavy)
 	if is_instance_valid(sound):sound.play_burst(heavy, pos)
 	var blast_rad:float=10.5 if heavy else 4.5
 	var blast_pow:float=4.6 if heavy else 1.9

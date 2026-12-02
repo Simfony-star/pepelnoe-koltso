@@ -585,7 +585,7 @@ func _run_tactics(prof: Dictionary) -> void:
 func _jammer_anchors() -> Dictionary:
 	var protected := {}
 	for b: Dictionary in economy.buildings.values():
-		if int(b.team) != TEAM or str(b.kind) != "jammer":
+		if int(b.team) != TEAM or not (str(b.kind) in ["jammer", "sound_stage"]):
 			continue
 		var jp: Vector3 = combat._motion.target_position(b)
 		var best_id := -1

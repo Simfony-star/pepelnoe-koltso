@@ -117,7 +117,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func draw_marker(record: Dictionary, kind: String) -> void:
 	var lt: int = int(economy.local_team)
-	var is_jammer: bool = kind == "building" and str(record.get("kind", "")) in ["jammer", "metro_feeder", "proxy_core", "gost_breaker"]
+	var is_jammer: bool = kind == "building" and str(record.get("kind", "")) in ["jammer", "sound_stage", "metro_feeder", "proxy_core", "gost_breaker"]
 	var is_boss: bool = kind == "unit" and str(record.get("kind", "")) == "rkn_boss"
 	if record.team != lt and not is_jammer and not is_boss and not fog.entity_visible(kind,record.id): return
 	var is_ally: bool = bool(record.get("ally", false))

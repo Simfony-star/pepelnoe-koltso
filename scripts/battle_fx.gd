@@ -175,6 +175,38 @@ func spawn_ban_shockwave(pos:Vector3, radius:float=4.2)->void:
 		f.node.material_override=_ban_frame_mats[0]
 		f.node.rotation=Vector3(0.0, f.phase, 0.0)
 
+func spawn_water_splash(pos: Vector3, heavy: bool = false) -> void:
+	if not _camera_near(pos, pos + Vector3.UP):
+		return
+	var surf := Vector3(pos.x, maxf(pos.y, -0.06), pos.z)
+	var ring := _spawn("wave", "ring", surf + Vector3.UP * 0.04, Color("#bceeff"), true, 0.52 if heavy else 0.38, 4.4 if heavy else 2.4)
+	if ring:
+		ring.node.material_override = _surface(Color("#bceeff"), true, 9)
+	var mist := _spawn("dust", "orb", surf + Vector3.UP * 0.22, Color("#d4f4ff"), false, 0.65 if heavy else 0.45, 1.35 if heavy else 0.78)
+	if mist:
+		mist.v = Vector3.UP * (2.2 if heavy else 1.2)
+		mist.glow = 0.65
+		mist.node.material_override = _ra3_smoke(0, Color("#d4f4ff"), 0.65)
+	var drop_count := 12 if heavy else 6
+	for i in drop_count:
+		var ang := TAU * float(i) / float(drop_count) + rng.randf_range(-0.22, 0.22)
+		var spd := rng.randf_range(1.2, 2.8) if heavy else rng.randf_range(0.7, 1.7)
+		var dp := _spawn("water_drop", "orb", surf + Vector3(cos(ang) * 0.22, 0.12, sin(ang) * 0.22), Color("#e2f8ff"), true, rng.randf_range(0.42, 0.68), rng.randf_range(0.14, 0.26))
+		if dp:
+			dp.v = Vector3(cos(ang) * spd, rng.randf_range(4.2, 6.8) if heavy else rng.randf_range(2.6, 4.4), sin(ang) * spd)
+			dp.node.material_override = _surface(Color("#e2f8ff"), true, 9)
+
+func spawn_water_bubbles(pos: Vector3, count: int = 3) -> void:
+	if not _camera_near(pos, pos + Vector3.UP):
+		return
+	for _i in clampi(count, 1, 6):
+		var jitter := Vector3(rng.randf_range(-0.42, 0.42), rng.randf_range(0.0, 0.06), rng.randf_range(-0.42, 0.42))
+		var bb := _spawn("water_bubble", "orb", pos + jitter, Color("#dcf7ff"), true, rng.randf_range(0.55, 0.90), rng.randf_range(0.09, 0.16))
+		if bb:
+			bb.v = Vector3(rng.randf_range(-0.14, 0.14), rng.randf_range(0.55, 0.95), rng.randf_range(-0.14, 0.14))
+			bb.phase = rng.randf() * TAU
+			bb.node.material_override = _surface(Color("#dcf7ff"), true, 9)
+
 func _mesh(form:String)->PrimitiveMesh:
 	if meshes.has(form):return meshes[form]
 	var shape:PrimitiveMesh
@@ -1531,6 +1563,17 @@ func _process(dt:float)->void:
 			"chip":
 				where.y=maxf(0.045,where.y-f.age*f.age*4.8)
 				size_*=1.0-0.70*t
+			"water_drop":
+				f.v.y -= 13.8 * dt
+				f.p += f.v * dt
+				where = f.p
+				size_ *= (1.0 - 0.52 * t)
+				f.node.material_override = _surface(f.tint, true, clampi(ceili((1.0 - t) * 10.0), 1, 11))
+			"water_bubble":
+				f.p += f.v * dt
+				where = f.p + Vector3(sin(f.phase + f.age * 7.5) * 0.07, 0.0, cos(f.phase + f.age * 6.5) * 0.07)
+				size_ *= (0.35 + sin(t * PI) * 0.95)
+				f.node.material_override = _surface(f.tint, true, clampi(ceili((1.0 - t) * 9.0), 1, 11))
 			"wave","mark":
 				var diameter:=f.size*(0.38+t*1.02)
 				size_=Vector3(diameter,0.18,diameter)

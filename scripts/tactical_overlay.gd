@@ -26,6 +26,10 @@ var _font: Font
 var _redraw_cd := 0.0
 var damage_vignette := 0.0
 var edge_alerts: Array[Dictionary] = []
+var boss_telegraphs: Array[Dictionary] = []
+var build_range_pos := Vector3.ZERO
+var build_range_rad := 0.0
+var build_range_ok := true
 var command_mode := ""
 var pointer_pos := Vector2.ZERO
 var _dmg_rng := RandomNumberGenerator.new()
@@ -130,6 +134,11 @@ static func crate_badge_info(kind: String) -> Dictionary:
 		_:
 			return {"label": "+160", "color": Color("#ffd152"), "icon": "coin"}
 
+func add_boss_telegraph(world_pos: Vector3, radius: float, duration: float = 0.85) -> void:
+	boss_telegraphs.append({"pos": world_pos, "radius": radius, "age": 0.0, "life": maxf(0.1, duration)})
+	if boss_telegraphs.size() > 4:
+		boss_telegraphs.pop_front()
+
 func flash_vignette(strength: float = 0.65) -> void:
 	damage_vignette = minf(1.0, maxf(damage_vignette, strength))
 
@@ -173,11 +182,15 @@ func _process(delta: float) -> void:
 		edge_alerts[i].age = float(edge_alerts[i].age) + delta
 		if float(edge_alerts[i].age) >= float(edge_alerts[i].life):
 			edge_alerts.remove_at(i)
+	for i in range(boss_telegraphs.size() - 1, -1, -1):
+		boss_telegraphs[i].age = float(boss_telegraphs[i].age) + delta
+		if float(boss_telegraphs[i].age) >= float(boss_telegraphs[i].life):
+			boss_telegraphs.remove_at(i)
 	for i in range(popups.size() - 1, -1, -1):
 		popups[i].age = float(popups[i].age) + delta
 		if float(popups[i].age) >= float(popups[i].life):
 			popups.remove_at(i)
-	if boxing or not popups.is_empty() or damage_vignette > 0.01 or not edge_alerts.is_empty() or not command_mode.is_empty() or not selected.is_empty():
+	if boxing or not popups.is_empty() or damage_vignette > 0.01 or not edge_alerts.is_empty() or not boss_telegraphs.is_empty() or not command_mode.is_empty() or not selected.is_empty():
 		_redraw_cd = 0.0
 		queue_redraw()
 	else:
@@ -189,34 +202,47 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if not is_instance_valid(camera):
 		return
-	# Firing range ellipse for first selected unit or turret
-	var range_center := Vector3.ZERO
-	var range_rad := 0.0
-	var range_col := Color(0.38, 0.80, 1.0, 0.30)
-	if not selected.is_empty() and selected.size() <= 6 and is_instance_valid(combat):
-		var u0: Dictionary = combat.units.get(selected[0], {})
-		if not u0.is_empty() and int(u0.team) == int(economy.local_team):
-			range_center = Vector3(u0.pos)
-			range_rad = float(combat.DATA[u0.kind].range)
-			if range_rad < 3.0:
-				range_col = Color(0.95, 0.72, 0.38, 0.25)
+	if build_range_rad > 0.5:
+		var br_col := Color(0.32, 0.96, 0.72, 0.58) if build_range_ok else Color(1.0, 0.34, 0.34, 0.54)
+		_draw_world_circle(build_range_pos, build_range_rad, br_col, 1.85, false, 40)
+	elif not selected.is_empty() and selected.size() <= 4 and is_instance_valid(combat):
+		var shown_rings := 0
+		for r_uid in selected:
+			var ru: Dictionary = combat.units.get(r_uid, {})
+			if ru.is_empty() or int(ru.team) != int(economy.local_team):
+				continue
+			var r_rad: float = float(combat.DATA[ru.kind].range)
+			var is_eng: bool = str(ru.kind) == "engineer"
+			if is_eng:
+				r_rad = 3.2
+			elif r_rad < 2.0:
+				continue
+			var r_alpha := 0.32 if shown_rings == 0 else 0.16
+			var r_col := Color(0.95, 0.76, 0.36, r_alpha) if is_eng else Color(0.38, 0.84, 1.0, r_alpha)
+			_draw_world_circle(Vector3(ru.pos), r_rad, r_col, 1.45 if shown_rings == 0 else 1.05, false, 32)
+			shown_rings += 1
 	elif pick_type == "building" and is_instance_valid(economy) and economy.buildings.has(pick_id):
 		var tb: Dictionary = economy.buildings[pick_id]
 		if str(tb.kind) == "turret" and bool(tb.ready) and int(tb.team) == int(economy.local_team):
-			range_center = base.footprint_center(tb.rect)
-			range_rad = 10.5
-	if range_rad > 1.0:
-		var pts := PackedVector2Array()
-		for k in 29:
-			var ang := TAU * float(k) / 28.0
-			var wp := range_center + Vector3(cos(ang) * range_rad, 0.12, sin(ang) * range_rad)
-			if camera.is_position_behind(wp):
-				pts.clear()
-				break
-			pts.append(camera.unproject_position(wp))
-		if pts.size() == 29:
-			draw_polyline(pts, range_col, 1.35, true)
-	# Tactical order lines for selected units (move / Shift+RMB waypoints / attack target)
+			var t_pow := bool(tb.get("powered", true))
+			var t_col := Color(0.38, 0.85, 1.0, 0.38) if t_pow else Color(0.98, 0.68, 0.25, 0.42)
+			_draw_world_circle(base.footprint_center(tb.rect), 11.0, t_col, 1.65, not t_pow, 36)
+	for bt: Dictionary in boss_telegraphs:
+		var bt_pos := Vector3(bt.pos)
+		var bt_rad: float = float(bt.radius)
+		var bt_t := clampf(float(bt.age) / maxf(0.1, float(bt.life)), 0.0, 1.0)
+		var bt_pulse := 0.65 + 0.35 * sin(bt_t * TAU * 3.0)
+		_draw_world_circle(bt_pos, bt_rad, Color(1.0, 0.22, 0.34, 0.88 * bt_pulse), 2.6, false, 40)
+		_draw_world_circle(bt_pos, maxf(1.2, bt_rad * (1.0 - bt_t)), Color(1.0, 0.68, 0.24, 0.84), 1.9, true, 32)
+		var bt_top := bt_pos + Vector3.UP * 3.8
+		if _font != null and not camera.is_position_behind(bt_top):
+			var bp := camera.unproject_position(bt_top).round()
+			if Rect2(Vector2.ZERO, size).has_point(bp):
+				var bbox := Rect2(bp + Vector2(-46.0, -18.0), Vector2(92.0, 16.0))
+				draw_rect(bbox, Color(0.18, 0.03, 0.05, 0.90))
+				draw_rect(bbox, Color(1.0, 0.28, 0.38, 0.95), false, 1.4)
+				draw_string(_font, bp + Vector2(-43.0, -6.0), "БАН-УДАР!", HORIZONTAL_ALIGNMENT_CENTER, 86.0, 10, Color("#ffd4d8"))
+	# Tactical order lines for selected units (real A* path + Shift+RMB waypoints / attack target)
 	var focus_targets: Dictionary = {}
 	for uid in selected:
 		var u: Dictionary = combat.units.get(uid, {})
@@ -225,13 +251,24 @@ func _draw() -> void:
 		if camera.is_position_behind(u_world): continue
 		var p_prev := camera.unproject_position(u_world)
 		if u.order in ["move", "intercept"]:
-			var line_col := Color(FOE.r, FOE.g, FOE.b, 0.55) if u.order == "intercept" else Color(ALLY.r, ALLY.g, ALLY.b, 0.52)
-			var dest_w: Vector3 = economy.grid.cell_center(u.dest) + Vector3.UP * 0.15
-			if not camera.is_position_behind(dest_w):
-				var p_dest := camera.unproject_position(dest_w)
-				draw_line(p_prev, p_dest, line_col, 1.4, true)
-				draw_circle(p_dest, 3.0, line_col)
-				p_prev = p_dest
+			var line_col := Color(FOE.r, FOE.g, FOE.b, 0.58) if u.order == "intercept" else Color(ALLY.r, ALLY.g, ALLY.b, 0.56)
+			var upath: PackedVector3Array = u.get("path", PackedVector3Array())
+			var uidx: int = int(u.get("index", 0))
+			if uidx < upath.size():
+				for pi in range(uidx, upath.size()):
+					var pt_w: Vector3 = upath[pi] + Vector3.UP * 0.15
+					if not camera.is_position_behind(pt_w):
+						var p_pt := camera.unproject_position(pt_w)
+						draw_line(p_prev, p_pt, line_col, 1.55, true)
+						p_prev = p_pt
+				draw_circle(p_prev, 3.2, line_col)
+			else:
+				var dest_w: Vector3 = economy.grid.cell_center(u.dest) + Vector3.UP * 0.15
+				if not camera.is_position_behind(dest_w):
+					var p_dest := camera.unproject_position(dest_w)
+					draw_line(p_prev, p_dest, line_col, 1.4, true)
+					draw_circle(p_dest, 3.0, line_col)
+					p_prev = p_dest
 			for wp_d: Dictionary in u.get("waypoints_q", []):
 				var wp_w: Vector3 = economy.grid.cell_center(wp_d.cell) + Vector3.UP * 0.15
 				if not camera.is_position_behind(wp_w):
@@ -297,7 +334,7 @@ func _draw() -> void:
 			continue
 		var highlight: bool = pick_type == "building" and pick_id == b.id
 		var bkind_s: String = str(b.kind)
-		var is_jammer: bool = bkind_s in ["jammer", "metro_feeder", "proxy_core", "gost_breaker"]
+		var is_jammer: bool = bkind_s in ["jammer", "sound_stage", "metro_feeder", "proxy_core", "gost_breaker"]
 		if highlight or is_jammer or b.hp < b.max_hp or b.team != int(economy.local_team) or float(b.get("emp_timer", 0.0)) > 0.05:
 			var top: Vector3 = base.footprint_center(b.rect) + Vector3.UP * (float(base.HEIGHT[b.kind])+0.60)
 			_health(top,b,44,highlight)
@@ -306,8 +343,8 @@ func _draw() -> void:
 				if Rect2(Vector2.ZERO, size).has_point(jp):
 					var is_core: bool = bkind_s in ["proxy_core", "gost_breaker"]
 					var mid_b: String = str(economy.grid.map_id) if is_instance_valid(economy.grid) else ""
-					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · САУНД-СЦЕНА" if mid_b == "arbat" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА"))))
-					var bw := 154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if (bkind_s == "metro_feeder" or mid_b == "metro_mayakovskaya") else (128.0 if mid_b == "arbat" else 110.0)))
+					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · САУНД-СЦЕНА" if (bkind_s == "sound_stage" or mid_b == "arbat") else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА"))))
+					var bw := 154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if (bkind_s == "metro_feeder" or mid_b == "metro_mayakovskaya") else (128.0 if (bkind_s == "sound_stage" or mid_b == "arbat") else 110.0)))
 					var jbox := Rect2(jp + Vector2(-bw * 0.5, -24.0), Vector2(bw, 16.0))
 					draw_rect(jbox, Color(0.07, 0.11, 0.08, 0.90) if is_core else Color(0.11, 0.08, 0.06, 0.90))
 					var jpulse := 0.72 + 0.28 * sin(float(Time.get_ticks_msec()) * 0.008)
@@ -732,3 +769,21 @@ func _draw_lock_brackets(center: Vector2, rad: float, outer_col: Color, tick_col
 	var tick_out: float = rad + 6.0
 	for d_v: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		draw_line(center + d_v * tick_in, center + d_v * tick_out, tick_col, 1.5, true)
+
+func _draw_world_circle(center: Vector3, radius: float, col: Color, width: float = 1.5, dashed: bool = false, segs: int = 32) -> void:
+	if radius <= 0.2 or segs < 8:
+		return
+	var pts := PackedVector2Array()
+	for k in (segs + 1):
+		var ang := TAU * float(k) / float(segs)
+		var wp := center + Vector3(cos(ang) * radius, 0.14, sin(ang) * radius)
+		if camera.is_position_behind(wp):
+			pts.clear()
+			break
+		pts.append(camera.unproject_position(wp))
+	if pts.size() == segs + 1:
+		if dashed:
+			for k in range(0, segs, 2):
+				draw_line(pts[k], pts[k + 1], col, width, true)
+		else:
+			draw_polyline(pts, col, width, true)

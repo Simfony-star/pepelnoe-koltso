@@ -5,7 +5,7 @@ signal coverage_changed
 const MASK_SHADER := preload("res://scripts/field_visibility.gdshader")
 const SINGLE_CELL := 1 | (1 << 8)
 const UNIT_VISION := {"scout":10,"drone":8,"streamer":7,"buggy":7,"neuro":8,"carrier":9,"eva_mech":10,"alisa_hero":9,"survivor":7,"barista":7,"engineer":6,"apc":7,"craft":8,"howitzer":9,"mammoth_zhek":9,"rkn_rover":7,"rkn_censor":8,"rkn_enforcer":7,"rkn_firewall":8,"rkn_obelisk":9,"rkn_boss":11}
-const BUILDING_VISION := {"yard":7,"turret":7,"refinery":5,"generator":5,"barracks":5,"factory":6,"jammer":4,"metro_feeder":4,"proxy_core":5,"gost_breaker":5}
+const BUILDING_VISION := {"yard":7,"turret":7,"refinery":5,"generator":5,"barracks":5,"factory":6,"jammer":4,"sound_stage":4,"metro_feeder":4,"proxy_core":5,"gost_breaker":5}
 const SOFT_BAND := 2.8
 
 var grid:Node

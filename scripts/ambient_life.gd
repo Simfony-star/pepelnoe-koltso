@@ -928,6 +928,11 @@ func _tick_water_croc(ag: Dictionary, dt: float, _vis: bool) -> void:
 		wake1.position.z = -0.15 - w1 * 0.55
 		wake2.scale = Vector3(1.1 + w2 * 0.95, 0.14, 1.85 + w2 * 1.45)
 		wake2.position.z = -0.15 - w2 * 0.55
+	ag["bubble_cd"] = float(ag.get("bubble_cd", 0.35)) - dt
+	if float(ag.bubble_cd) <= 0.0:
+		ag["bubble_cd"] = 0.22 if fleeing else _rng.randf_range(0.55, 0.90)
+		if is_instance_valid(effects) and _is_visible(pos):
+			effects.spawn_water_bubbles(Vector3(pos.x, surface_y + 0.04, pos.z) - forward * 0.45, 3 if fleeing else 2)
 
 
 func _is_safe_ground(cell: Vector2i, require_water_margin: bool = false) -> bool:
@@ -1494,6 +1499,8 @@ func on_explosion(pos: Vector3, heavy: bool) -> void:
 				ag.flee_t = maxf(float(ag.flee_t), 5.0)
 				ag.chomp_t = maxf(float(ag.chomp_t), 0.8)
 				ag.target = _next_croc_point(ag.get("basin", []) as Array, Vector3(ag.pos), float(ag.get("surface_y", -0.24)))
+				if is_instance_valid(effects) and _is_visible(ag.pos):
+					effects.spawn_water_splash(Vector3(ag.pos.x, float(ag.get("surface_y", -0.24)) + 0.14, ag.pos.z), heavy)
 				if _is_visible(ag.pos):
 					_say(ag.pos, CROC_STARTLE_LINES[_rng.randi() % CROC_STARTLE_LINES.size()], Color("#98f5a8"), false)
 		elif kind == "peace_rover":
@@ -1547,6 +1554,8 @@ func try_click(world_pos: Vector3) -> bool:
 		best.flee_t = 3.5
 		best.chomp_t = 0.9
 		best.target = _next_croc_point(best.get("basin", []) as Array, Vector3(best.pos), float(best.get("surface_y", -0.24)))
+		if is_instance_valid(effects) and _is_visible(best.pos):
+			effects.spawn_water_splash(Vector3(best.pos.x, float(best.get("surface_y", -0.24)) + 0.14, best.pos.z), false)
 		if is_instance_valid(sound):
 			sound.play("grunt", -6.5)
 		_say(best.pos, CROC_CALM_LINES[_rng.randi() % CROC_CALM_LINES.size()], Color("#98f5a8"), true)

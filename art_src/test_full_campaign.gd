@@ -1068,6 +1068,15 @@ func _run_all() -> void:
 		assert(d_f7.sound.streams.has(sfx_k) and d_f7.sound.streams[sfx_k] is AudioStream, "SoundCraft stream '%s' must be loaded in SoundBank" % sfx_k)
 	assert(not d_f7.troops.effects._ban_frame_mats.is_empty(), "EffectCraft Ban-Hammer shockwave frame materials must be prebuilt")
 	d_f7.troops.effects.spawn_ban_shockwave(Vector3.ZERO, 3.5)
+	assert(d_f7.combat.has_signal("boss_pulse_warn"), "CombatSim must expose boss_pulse_warn telegraph signal")
+	d_f7.tactics.add_boss_telegraph(Vector3.ZERO, 12.5, 0.85)
+	assert(d_f7.tactics.boss_telegraphs.size() == 1, "TacticalOverlay must record active boss Ban-Hammer telegraph")
+	d_f7.troops.effects.spawn_water_splash(Vector3.ZERO, true)
+	d_f7.troops.effects.spawn_water_bubbles(Vector3.ZERO, 3)
+	d_f7.tactics.build_range_pos = Vector3(4.0, 0.0, 4.0)
+	d_f7.tactics.build_range_rad = 11.0
+	d_f7.tactics.queue_redraw()
+	d_f7.tactics.build_range_rad = 0.0
 	# Verify spherical Moscow HDRI sky panoramas and PanoramaSkyMaterial storm->dawn switching
 	for hdri_k: String in ["moscow_sky_day", "moscow_sky_storm"]:
 		var htex := load("res://assets/textures/%s.hdr" % hdri_k) as Texture2D
@@ -1083,12 +1092,19 @@ func _run_all() -> void:
 	d_f7.advance_match(0.1)
 	assert(d_f7.f7_overdrive and d_f7.audio_arena.overdrive, "F7 boss <=50% HP must trigger Overdrive mode")
 	assert(_team_unit_count(d_f7.combat, 0) >= pre_od_u + 2 and float(d_f7.combat.ability_cd[0]) <= 0.01, "F7 Overdrive must drop EVA-015 + Mammoth-ZHEK and recharge EMP")
+	d_f7.troops.sync([])
+	assert(d_f7.troops.views.has(d_f7.f7_boss_id), "F7 boss view must be spawned before death collapse test")
 	d_f7.combat.units.erase(d_f7.f7_boss_id)
+	d_f7.troops.sync([])
+	assert(d_f7.troops.dying_bosses.size() == 1, "Defeated F7 boss must enter multi-stage dying_bosses collapse animation")
 	d_f7._check_outcome()
 	assert(d_f7.f7_boss_phase == 2 and d_f7.match_ending and d_f7.match_end_won, "Defeating rkn_boss must win F7 finale")
 	assert(d_f7.weather_rain.forced_rain == 0.0 and d_f7.day_night.hour >= 6.0 and d_f7.day_night.hour <= 6.5, "Defeating F7 boss must clear rain and trigger golden dawn")
 	assert(not d_f7.day_night._using_storm_hdri and d_f7.day_night.pano_sky.panorama == d_f7.day_night._sky_day_tex, "Golden dawn must switch PanoramaSkyMaterial back to moscow_sky_day.hdr")
 	d_f7.advance_match(3.2)
+	for _bi in 55:
+		d_f7.troops._process(0.05)
+	assert(d_f7.troops.dying_bosses.is_empty(), "Boss collapse animation must clean up after completion")
 	assert(_ended_count == 1 and _last_won, "F7 must emit win after 3s outro delay once boss is defeated")
 	d_f7.sound.silence()
 	d_f7.queue_free()
@@ -1121,6 +1137,11 @@ func _run_all() -> void:
 		assert(_team_unit_count(d_rm.combat, 0) >= 3, "Mission %s must spawn >= 3 starting player units" % rem_id)
 		if rem_id == "m1":
 			assert(str(rm.get("mission_type", "")) == "sabotage" and d_rm.mission_jammer_ids.size() == 3 and d_rm.economy.enemy_no_base, "M1 must be sabotage with 3 guarded Sound-Stages and enemy_no_base")
+			for m1_jid: int in d_rm.mission_jammer_ids:
+				assert(str(d_rm.economy.buildings[m1_jid].kind) == "sound_stage", "M1 Arbat targets must spawn as 3D sound_stage buildings")
+			d_rm.base.sync()
+			var m1_sv: Dictionary = d_rm.base.structures[d_rm.mission_jammer_ids[0]]
+			assert(is_instance_valid(m1_sv.get("beacon")) and is_instance_valid(m1_sv.get("jwave")) and not is_instance_valid(m1_sv.get("head")), "M1 sound_stage must mount Neon Beacon + JammerWave and no radar dish Head")
 			assert(d_rm.get_node_or_null("Scenery/District_moscow_metro") == null, "M1 Arbat must render dedicated 3D switchboard kiosks instead of subway pavilions")
 			d_rm.economy.metro_points[0].owner = 0
 			d_rm._on_metro_captured(0, 0, Vector3(d_rm.economy.metro_points[0].pos))
