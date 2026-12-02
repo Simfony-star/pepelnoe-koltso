@@ -118,8 +118,8 @@ func notify_combat(weight: float = 0.35) -> void:
 	_combat_heat = minf(1.0, _combat_heat + weight)
 
 func play_infantry_scream(world_pos: Vector3 = Vector3.ZERO) -> void:
-	var picks := ["scream_1", "scream_2", "scream_3", "scream_4"]
-	play(picks[_rng.randi_range(0, 3)], -3.5 + atten_for(world_pos), _rng.randf_range(0.86, 1.18), 0.14)
+	var picks := ["scream_1", "scream_2", "scream_4"]
+	play(picks[_rng.randi_range(0, picks.size() - 1)], -3.5 + atten_for(world_pos), _rng.randf_range(0.86, 1.18), 0.14)
 	notify_combat(0.22)
 
 func play_hit(is_infantry: bool, heavy: bool, world_pos: Vector3 = Vector3.ZERO) -> void:
@@ -355,7 +355,7 @@ func _build_streams() -> void:
 		"ruin_collapse", "wood_shatter", "build", "slab", "emp",
 		"water_splash_1", "water_splash_2",
 		"click", "order", "attack_order", "repair", "alert", "ready", "cash",
-		"scream_1", "scream_2", "scream_3", "scream_4",
+		"scream_1", "scream_2", "scream_4",
 		"promotion", "streak", "uber_deploy", "victory", "defeat",
 		"thunder", "metal_creak", "distant_battle",
 	]:

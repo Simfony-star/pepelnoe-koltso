@@ -1271,7 +1271,7 @@ func _run_all() -> void:
 	assert(not d_sk.panel.cards.factory.button.visible == false, "Skirmish must show factory")
 
 	# Audio streams + adaptive combat bed + battle rhythm + victory/defeat fanfares + honk + GLB checks
-	for s_key: String in ["scream_1", "scream_2", "scream_3", "scream_4", "grunt", "hit_armor", "ruin_collapse", "combat_bed", "battle_rhythm", "metro_bed", "distant_battle", "siren_far", "promotion", "streak", "wood_shatter", "uber_deploy", "victory", "defeat", "honk", "explosion", "water_splash"]:
+	for s_key: String in ["scream_1", "scream_2", "scream_4", "grunt", "hit_armor", "ruin_collapse", "combat_bed", "battle_rhythm", "metro_bed", "distant_battle", "siren_far", "promotion", "streak", "wood_shatter", "uber_deploy", "victory", "defeat", "honk", "explosion", "water_splash"]:
 		assert(d_sk.sound.streams.has(s_key), "Missing sound stream: " + s_key)
 	for wav_key: String in [
 		"rifle_1", "rifle_2", "rifle_3", "shell_1", "shell_2",
@@ -1281,7 +1281,7 @@ func _run_all() -> void:
 		"ruin_collapse", "wood_shatter", "build", "slab", "emp",
 		"water_splash_1", "water_splash_2",
 		"click", "order", "attack_order", "repair", "alert", "ready", "cash",
-		"scream_1", "scream_2", "scream_3", "scream_4",
+		"scream_1", "scream_2", "scream_4",
 		"promotion", "streak", "uber_deploy", "victory", "defeat",
 		"thunder", "metal_creak", "distant_battle",
 	]:
