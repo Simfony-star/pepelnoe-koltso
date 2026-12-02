@@ -1311,6 +1311,14 @@ func _run_all() -> void:
 	for pbr_k: String in ["pbr_cobble_normal", "pbr_cobble_orm", "pbr_asphalt_normal", "pbr_asphalt_orm", "pbr_facade_normal", "pbr_facade_orm"]:
 		var pbr_path := "res://assets/textures/%s.png" % pbr_k
 		assert(ResourceLoader.exists(pbr_path) and load(pbr_path) is Texture2D, "PBR map must load as Texture2D: " + pbr_path)
+	for pk_k: String in [
+		"pk_paint_detail", "pk_paint_normal",
+		"pk_metal_detail", "pk_metal_normal",
+		"pk_glass_detail", "pk_glass_normal",
+	]:
+		var pk_path := "res://assets/textures/%s.png" % pk_k
+		var pk_tex := load(pk_path) as Texture2D
+		assert(pk_tex != null and pk_tex.get_width() == 256 and pk_tex.get_height() == 256, "PK PBR map %s must load as 256x256 Texture2D" % pk_k)
 	for lm_glb: String in [
 		"kremlin_ai_citadel", "kremlin_spasskaya", "kremlin_basil", "kremlin_banner_node",
 		"ostankino_tv_tower", "ostankino_rkn_monolith",
@@ -1328,6 +1336,11 @@ func _run_all() -> void:
 		"supply_crate_credits", "supply_crate_heal", "supply_crate_rank",
 		"water_crocodile", "delivery_rover", "civ_babushka", "civ_hipster", "civ_janitor",
 		"civ_metro_worker", "pond_swan", "moscow_pigeon", "supply_crate",
+		"yard_0", "yard_1", "generator_0", "generator_1", "barracks_0", "barracks_1",
+		"refinery_0", "refinery_1", "factory_0", "factory_1", "harvester_0", "harvester_1",
+		"scout", "streamer", "drone", "cyber_buggy", "neuro_tank",
+		"survivor", "barista", "engineer", "office_apc", "craft_tank",
+		"moscow_metro", "moscow_electrobus", "moscow_taxi",
 	]:
 		var lm_sc := load("res://assets/models/%s.glb" % lm_glb) as PackedScene
 		assert(lm_sc != null, "Missing upgraded landmark GLB: " + lm_glb)
@@ -1366,6 +1379,44 @@ func _run_all() -> void:
 				break
 		rec_node.free()
 		assert(rec_blue_tex, "PBR unit must retain albedo_texture after Syndicate blue recolor: " + str(rec_pair[0]))
+	var pbr_bm := preload("res://scripts/base_models.gd")
+	var vc_recolor_cases: Array = [
+		[pbr_um.make("craft", 1, 0), "craft"],
+		[pbr_um.make("scout", 0, 0), "scout"],
+		[pbr_bm._load_glb("res://assets/models/yard_0.glb", 0, 0), "yard_0"],
+	]
+	for vc_pair: Array in vc_recolor_cases:
+		var vc_node := vc_pair[0] as Node3D
+		var vc_tag := str(vc_pair[1])
+		assert(vc_node != null, "VC PBR recolor spawn failed: " + vc_tag)
+		var vc_ok := false
+		for rm: Node in vc_node.find_children("*", "MeshInstance3D", true, false):
+			var am := (rm as MeshInstance3D).mesh as ArrayMesh
+			if am == null:
+				continue
+			for rsi in am.get_surface_count():
+				var rsmat := am.surface_get_material(rsi) as StandardMaterial3D
+				if rsmat == null or not rsmat.vertex_color_use_as_albedo:
+					continue
+				if rsmat.albedo_texture == null or not rsmat.normal_enabled or rsmat.normal_texture == null:
+					continue
+				var arrs := am.surface_get_arrays(rsi)
+				if arrs.size() <= Mesh.ARRAY_COLOR or arrs[Mesh.ARRAY_COLOR] == null:
+					continue
+				if arrs.size() <= Mesh.ARRAY_TEX_UV or arrs[Mesh.ARRAY_TEX_UV] == null:
+					continue
+				var cols := arrs[Mesh.ARRAY_COLOR] as PackedColorArray
+				for ci in cols.size():
+					var sc := cols[ci].linear_to_srgb()
+					if sc.b > sc.r * 1.25 and sc.b > 0.25:
+						vc_ok = true
+						break
+				if vc_ok:
+					break
+			if vc_ok:
+				break
+		vc_node.free()
+		assert(vc_ok, "VC PBR asset must retain textures, UVs & blue-remapped COLOR_0: " + vc_tag)
 	assert(not FileAccess.get_file_as_string("res://scripts/street_decals.gd").contains('GROUND_UVS["road_bus_a"]'), "road_bus_a decal placement must stay removed")
 	# Crate economy cap, visual differentiation & HUD badges
 	d_sk.economy.crates.clear()

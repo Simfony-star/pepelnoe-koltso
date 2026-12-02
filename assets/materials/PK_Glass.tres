@@ -1,9 +1,16 @@
-[gd_resource type="StandardMaterial3D" format=3]
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/pk_glass_detail.png" id="1_alb"]
+[ext_resource type="Texture2D" path="res://assets/textures/pk_glass_normal.png" id="2_nrm"]
 
 [resource]
 resource_name = "PK_Glass"
 vertex_color_use_as_albedo = true
 albedo_color = Color(1, 1, 1, 1)
-metallic = 0.35
-metallic_specular = 0.8
-roughness = 0.16
+albedo_texture = ExtResource("1_alb")
+metallic = 0.5
+metallic_specular = 0.88
+roughness = 0.28
+normal_enabled = true
+normal_scale = 0.45
+normal_texture = ExtResource("2_nrm")
