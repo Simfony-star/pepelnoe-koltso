@@ -1321,6 +1321,11 @@ func _run_all() -> void:
 		"d6_laser_turret_gate", "lithium_node", "ostankino_relay_dish", "d6_bunker_pillar",
 		"mayak_steel_arch", "metro_column_koms", "metro_controller_booth", "metro_sculpture_art",
 		"metro_stained_glass", "metro_turnstile_gate", "metro_vent_grille", "scientist_vault",
+		"yard_2", "factory_2", "rkn_obelisk", "eva_mech", "mammoth_zhek", "drone_carrier", "siege_howitzer",
+		"generator_2", "barracks_2", "refinery_2", "harvester_2", "turret_base_2", "turret_head_2",
+		"rkn_censor", "rkn_enforcer", "rkn_firewall", "rkn_rover", "alisa_hero",
+		"turret_base_0", "turret_head_0", "turret_base_1", "turret_head_1",
+		"supply_crate_credits", "supply_crate_heal", "supply_crate_rank",
 	]:
 		var lm_sc := load("res://assets/models/%s.glb" % lm_glb) as PackedScene
 		assert(lm_sc != null, "Missing upgraded landmark GLB: " + lm_glb)
@@ -1341,6 +1346,24 @@ func _run_all() -> void:
 				break
 		lm_inst.free()
 		assert(has_pbr_tex, "Landmark GLB must carry parsed PBR albedo_texture: " + lm_glb)
+	var pbr_um := preload("res://scripts/unit_models.gd")
+	for rec_pair: Array in [["eva_mech", 0], ["mammoth_zhek", 1]]:
+		var rec_node: Node3D = pbr_um.make(str(rec_pair[0]), int(rec_pair[1]), 0)
+		assert(rec_node != null, "PBR unit make failed: " + str(rec_pair[0]))
+		var rec_blue_tex := false
+		for rm: Node in rec_node.find_children("*", "MeshInstance3D", true, false):
+			var rm_mesh := (rm as MeshInstance3D).mesh
+			if rm_mesh == null:
+				continue
+			for rsi in rm_mesh.get_surface_count():
+				var rsmat := rm_mesh.surface_get_material(rsi) as StandardMaterial3D
+				if rsmat != null and rsmat.albedo_texture != null and rsmat.albedo_color.b > rsmat.albedo_color.r * 1.25 and rsmat.albedo_color.b > 0.25:
+					rec_blue_tex = true
+					break
+			if rec_blue_tex:
+				break
+		rec_node.free()
+		assert(rec_blue_tex, "PBR unit must retain albedo_texture after Syndicate blue recolor: " + str(rec_pair[0]))
 	assert(not FileAccess.get_file_as_string("res://scripts/street_decals.gd").contains('GROUND_UVS["road_bus_a"]'), "road_bus_a decal placement must stay removed")
 	# Crate economy cap, visual differentiation & HUD badges
 	d_sk.economy.crates.clear()
