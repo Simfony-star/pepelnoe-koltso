@@ -1926,7 +1926,7 @@ func _check_outcome() -> void:
 					campaign_radio.enqueue("max", "Роскомнадзор-тян отключена! Тучи расступаются — над Москвой снова свободный рассвет!", 5.2, "normal")
 					campaign_radio.enqueue("igor", "Подтверждаю, молодёжь: небо чистое, штрафы аннулированы. С победой!", 4.8, "normal")
 				else:
-					campaign_radio.enqueue("igor", "Ярэ-ярэ… отвоевали столицу! Тучи уходят — можно наконец выпить горячего чаю!", 5.2, "normal")
+					campaign_radio.enqueue("igor", "Отстояли столицу! Тучи расходятся — связь и свет возвращаются в район.", 5.2, "normal")
 					campaign_radio.enqueue("max", "Слышали Коменданта? Блокировки сняты — Москва снова в эфире!", 4.8, "normal")
 			_trigger_match_end(true)
 			return
@@ -2527,7 +2527,7 @@ func _start_f7_boss_phase() -> void:
 	if is_instance_valid(campaign_radio):
 		campaign_radio.enqueue("mosadmin", "Снос парковок не освобождает от квитанции! Активирую протокол: ГИГА-БЛОКИРОВКА! Прошу не расходиться.", 6.8, "mosadmin")
 		var ally_spk := "igor" if faction == 0 else "max"
-		var ally_line := "Ярэ-ярэ… вот это махина! Мужики, все стволы на центр площади — прикроем молодёжь!" if faction == 0 else "Вот это финальный спринт! Все стволы на центр — держим её плечом к плечу с Орденом!"
+		var ally_line := "Вот это махина! Все стволы на центр площади — прикрываем союзников!" if faction == 0 else "Главная цель на площади! Все стволы в центр — жмём вместе с Орденом!"
 		campaign_radio.enqueue(ally_spk, ally_line, 5.8, "alarm")
 	# Redirect all autonomous allied combat units immediately onto the boss
 	var boss_cell := grid.world_to_cell(boss_pos)
@@ -3543,7 +3543,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				tactics.add_popup(pos + Vector3.UP * 2.5, "УДАРНАЯ ГРУППА + EMP ГОТОВ!", Color("#4ef2e0"))
 				panel.show_message("Маяк 2/3 взят! Ударная группа Алисы и Серёги прибыла, EMP (Q) перезаряжен!")
 				if is_instance_valid(campaign_radio):
-					campaign_radio.enqueue("alisa", "Глушилка почила, Серёга уже дрифтит под стеной, а зарядка полная. Люблю, когда всё по-моему!", 5.5, "normal")
+					campaign_radio.enqueue("alisa", "Глушилка снесена, подкрепление на площади, заряд ЭМИ полный!", 5.5, "normal")
 			else:
 				for uk_2: String in ["apc", "craft"]:
 					var sc_2: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_2 == "apc" else Vector2i(-1, 0)))

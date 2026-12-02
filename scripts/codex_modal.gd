@@ -524,7 +524,7 @@ func _build_3d_inspector_view() -> void:
 	if active_tab == "units":
 		var udata: Dictionary = CombatSim.DATA.get(selected_unit, {})
 		var ulore: Dictionary = UNIT_LORE.get(selected_unit, {})
-		_label(spec, SIDES[active_faction].to_upper(), Vector2(16, 12), 252, 18, 11, SIDE_COLORS[active_faction], "mono")
+		_label(spec, tr(SIDES[active_faction]).to_upper(), Vector2(16, 12), 252, 18, 11, SIDE_COLORS[active_faction], "mono")
 		var t_lbl := _label(spec, str(udata.get("title", selected_unit)), Vector2(16, 30), 252, 46, 20, PAPER, "headline")
 		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var fac_key := str(udata.get("facility", ""))
@@ -549,7 +549,7 @@ func _build_3d_inspector_view() -> void:
 			if str(bd.id) == selected_building:
 				b_entry = bd
 				break
-		_label(spec, SIDES[active_faction].to_upper(), Vector2(16, 12), 252, 18, 11, SIDE_COLORS[active_faction], "mono")
+		_label(spec, tr(SIDES[active_faction]).to_upper(), Vector2(16, 12), 252, 18, 11, SIDE_COLORS[active_faction], "mono")
 		var bt_lbl := _label(spec, str(b_entry.title), Vector2(16, 32), 252, 40, 22, PAPER, "headline")
 		bt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 

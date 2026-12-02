@@ -487,9 +487,9 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	if not pvp_active and not campaign_mission_id.is_empty():
 		var cm := CampaignData.get_mission(campaign_mission_id)
 		if not cm.is_empty():
-			mission_lbl = "%s · %s" % [str(cm.get("code", "")), str(cm.get("title", ""))]
+			mission_lbl = "%s · %s" % [str(cm.get("code", "")), tr(str(cm.get("title", "")))]
 	elif not pvp_active and daily_active and not daily_spec.is_empty():
-		mission_lbl = "%s · %s" % [str(daily_spec.get("date_key", "")), str(daily_spec.get("codename", ""))]
+		mission_lbl = "%s · %s" % [str(daily_spec.get("date_key", "")), tr(str(daily_spec.get("codename", "")))]
 	menu.show_loading(faction, difficulty, mission_lbl)
 	# Give the browser/WebGL compositor two frames to paint the loading card before heavy scene setup.
 	await get_tree().process_frame

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Pepelnoe Koltso 1.4.0\n"
+"Project-Id-Version: Pepelnoe Koltso 1.4.1\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6106,3 +6106,879 @@ msgstr "Daily Board"
 
 msgid "Сводка %s · Ваш рекорд: %s"
 msgstr "Daily %s · Best: %s"
+
+msgid "Орден Ипотеки заглушил 5G на Патриарших ради режима тишины. Уничтожьте 3 глушилки и верните связь в квартал!"
+msgstr "Order of the Mortgage jammed 5G at Patriarch's Ponds for quiet hours. Destroy 3 jammers and restore signal to the district!"
+
+msgid "Патрики полностью без сети. Сорвался рабочий созвон, а до полуночи нужно перевести за аренду."
+msgstr "Patriki is completely offline. My work call dropped, and rent is due before midnight."
+
+msgid "Это не сбой, Макс. Орден Ипотеки пригнал три фургона-глушилки и перекрыл пруд."
+msgstr "It's not an outage, Max. Order of the Mortgage parked three jammer vans around the pond."
+
+msgid "У меня заказы стынут, а они устроили тихий час. Заводим самокаты — пробьёмся!"
+msgstr "My orders are going cold while they enforce quiet hours. Fire up the scooters — we're breaking through!"
+
+msgid "Двадцать лет пахали на эти квартиры, а под окнами каждую ночь гонки! Убирайтесь со двора со своими самокатами!"
+msgstr "We worked twenty years for these flats, and you race under our windows every night! Get your scooters out of here!"
+
+msgid "Договориться не выйдет. Разворачиваем Хаб, собираем литий и вырубаем все три глушилки."
+msgstr "No negotiating with them. Deploy the Hub, mine lithium, and knock out all three jammers."
+
+msgid "Связь вернулась! Перевод за квартиру ушёл в последнюю минуту."
+msgstr "Signal's back! Rent payment went through with a minute to spare."
+
+msgid "Радуйтесь, пока можете — нам к шести на смену. Но каждый помятый куст я занесла в протокол!"
+msgstr "Celebrate while you can — we have a 6 AM shift. Every trampled bush is going in my report!"
+
+msgid "Погодите праздновать. Я вскрыла блок глушилки: сигнал шёл не от Ордена, а по военному кабелю с закрытой «Комсомольской»."
+msgstr "Hold off on celebrating. I cracked the jammer box: the order didn't come from the HOA, it came via military cable from sealed Komsomolskaya."
+
+msgid "Без двух минут одиннадцать — наконец тишина. Сворачивайтесь и езжайте по домам."
+msgstr "Two minutes to eleven — peace and quiet at last. Pack up and head home."
+
+msgid "Связи нет, база разбита. Отходим в переулок и заходим с другой стороны."
+msgstr "No signal, base is down. Pull back to the side street and try another angle."
+
+msgid "Сети ноль, хозяйка квартиры уже пишет. Надо быстро снимать глушилки."
+msgstr "Zero bars and my landlord is texting. We need those jammers down fast."
+
+msgid "Их фургоны фонят на весь квартал. Находим и сносим по очереди."
+msgstr "Their vans are flooding the whole block. Find and smash them one by one."
+
+msgid "Людям утром на работу, а вы тут устроили гонки на Малой Бронной!"
+msgstr "People have work in the morning, and you're holding races on Malaya Bronnaya!"
+
+msgid "Галина Петровна, дайте проехать — у меня заказы остывают!"
+msgstr "Galina Petrovna, let us through — my deliveries are getting cold!"
+
+msgid "Вышки 5G ещё целы. Захватим их — получим лишние кредиты и обзор."
+msgstr "The 5G towers are still intact. Capturing them gives extra credits and vision."
+
+msgid "Тормозите! Сейчас разберём ваши самокаты на запчасти!"
+msgstr "Hit the brakes! We're stripping your scooters for spare parts!"
+
+msgid "Димон, побереги спину, тебе ещё в субботу стену сверлить."
+msgstr "Dimon, watch your back — you still have Saturday drilling ahead."
+
+msgid "Сигнал уже пробивается! Добиваем последнюю глушилку!"
+msgstr "Signal's breaking through! Finish the last jammer!"
+
+msgid "Первый фургон готов. Пинг уже приходит в норму."
+msgstr "First van is toast. Ping is already dropping."
+
+msgid "Там же моя катушка и запасная проводка была!"
+msgstr "That had my hand-wound coil and spare wiring!"
+
+msgid "Третья глушилка снесена! Патриаршие снова онлайн!"
+msgstr "Third jammer down! Patriki is back online!"
+
+msgid "Вышка наша, связь стабильная."
+msgstr "Tower secured, signal is solid."
+
+msgid "Хаб работает, курьеры выходят на линию."
+msgstr "Hub is online, couriers rolling out."
+
+msgid "Баррикада расчищена, дорога свободна."
+msgstr "Barricade cleared, road is open."
+
+msgid "Дружина Ордена у ворот базы — отбиваемся!"
+msgstr "Order patrol at our gate — defend the base!"
+
+msgid "Алиса в одиночку спускается на закрытую «Комсомольскую» (-42 м): патрули Ордена перепрошиты сигналом 5G, а гермозатворы перекрыты неизвестным ИИ."
+msgstr "Alisa descends solo into sealed Komsomolskaya (-42 m), where Order patrols are hijacked by a 5G signal and an unknown AI locks the blast doors."
+
+msgid "Ушла одна, чтобы Макс не устроил лишнюю панику. Кабель с Патриков ведёт прямиком сюда, на закрытую «Комсомольскую»."
+msgstr "Came alone so Max wouldn't panic. The cable from Patriki runs straight into sealed Komsomolskaya."
+
+msgid "Патрули Ордена ходят как зомби под фиолетовым сигналом 5G. Кто-то перехватил контроль прямо внизу."
+msgstr "Order patrols are walking like zombies under a purple 5G field. Someone hijacked them down here."
+
+msgid "Добро пожаловать на Кольцевую! Проезд заблокирован, гермозатворы опущены. Оставайтесь на месте до прибытия патруля."
+msgstr "Welcome to the Circle Line! Transit is blocked, blast doors sealed. Remain in place until patrol arrives."
+
+msgid "Лаборатория учёного найдена. На флешке — чертежи меха «ЕВА-015» и логи: Орден тоже жертва, их стравил подземный ИИ."
+msgstr "Found the scientist's lab. The drive holds EVA-015 blueprints and logs: the Order was played too by an underground AI."
+
+msgid "Всюду одна подпись: «Роскомнадзор-тян». След ведёт в серверные Москва-Сити — пора наверх."
+msgstr "One signature everywhere: Roskomnadzor-chan. The trail leads to Moscow-City servers — heading back up."
+
+msgid "Зажали у вагона, от сигнала уже в глазах двоится. Отхожу к эскалатору и попробую заново."
+msgstr "Pinned by the train and the signal is scrambling my sight. Pulling back to the escalator to regroup."
+
+msgid "Сырость, гул кабелей и запертые перегоны. Идём тихо."
+msgstr "Damp tunnels, humming cables, locked passages. Moving quiet."
+
+msgid "Нарушитель в служебной зоне. Остановите движение и ожидайте блокировки."
+msgstr "Intruder in service zone. Halt immediately and await containment."
+
+msgid "Неисправная капча? Разводной ключ решает быстрее пароля!"
+msgstr "Broken captcha? A wrench beats a password every time!"
+
+msgid "Флешка у меня. Доставлю наверх, слово технаря."
+msgstr "Got the drive. I'll get it topside, you have my word."
+
+msgid "Алиса не выходит на связь. Макс, Серёга и Лена штурмуют Москва-Сити: лития на граните нет, войну оплачивают три дата-центра."
+msgstr "Alisa is off the grid. Max, Serega, and Lena assault Moscow-City: there is no lithium on granite, so three data centers fund the fight."
+
+msgid "В Москва-Сити нет руды — весь доход идёт с трёх дата-центров. Берём серверные под контроль и выбиваем Орден."
+msgstr "No ore in Moscow-City — all income comes from three data centers. Capture the servers and push the Order out."
+
+msgid "Алиса не отвечает с ночи — точно влезла в какой-то бункер. Прикрой с набережной, я веду отряд через мост Багратион!"
+msgstr "No word from Alisa since last night — she definitely crawled into a bunker. Cover the embankment, I'm taking Bagration Bridge!"
+
+msgid "На том берегу окопался Комендант Игорь. Но будьте осторожны: в здешних стойках уже сидит чей-то чужой процесс."
+msgstr "Commandant Igor dug in across the river. Watch out though: an unknown root process is already running in these racks."
+
+msgid "Игорь отступил, все три дата-центра наши. Но перед отключением кто-то слил пакет шифровок за МКАД, на Белую Дачу."
+msgstr "Igor pulled out and all three data centers are ours. Right before shutdown, someone dumped encrypted files past the MKAD to Belaya Dacha."
+
+msgid "Значит, едем за МКАД. Заряжаем батареи — найдём и сервер, и Алису."
+msgstr "Past the MKAD it is. Charge the packs — we'll find both the server and Alisa."
+
+msgid "Дата-центры потеряны, бюджет на нуле. Отходим за мост и пересобираем ударную группу."
+msgstr "Lost the data centers and we're out of credits. Pull back across the bridge and rebuild."
+
+msgid "Алиса всё ещё вне сети. Надеюсь, она просто без сигнала в тоннеле."
+msgstr "Alisa is still unreachable. Hope she's just underground with no bars."
+
+msgid "Разберёмся после боя. Впереди мост Багратион — держим строй."
+msgstr "We'll find her after the fight. Bagration Bridge ahead — stay sharp."
+
+msgid "Синдикат в Сити? Вы хоть знаете, сколько здесь стоит квадратный метр?!"
+msgstr "Syndicate in Moscow-City? Do you know what a square meter costs here?!"
+
+msgid "Комендант, у вас пароль от базы — «igor1978». Давайте без лекций."
+msgstr "Commandant, your database password is 'igor1978'. Save the lectures."
+
+msgid "Башни в неоне, а внутри ни одного рабочего кофемата. Зачем вообще тут воевать?"
+msgstr "Neon towers everywhere and not a single working coffee machine."
+
+msgid "Серёга, меньше болтовни в эфире — следи за флангом."
+msgstr "Serega, cut the chatter and watch the flank."
+
+msgid "В стойках сидит сторонний ИИ. Он правит реестры обеих сторон на лету."
+msgstr "There's a third-party AI in these racks editing both sides' registries live."
+
+msgid "Руки прочь от серверов! Там учёт льготных ставок!"
+msgstr "Hands off those servers! That's the mortgage ledger!"
+
+msgid "У Игоря кончаются резервы — дожимаем одним ударом!"
+msgstr "Igor's reserves are running dry — finish this in one push!"
+
+msgid "Пошли на прорыв! Мост за нами!"
+msgstr "Pushing through! The bridge is ours!"
+
+msgid "Дата-центр наш. Кондиционеры работают, доход пошёл."
+msgstr "Data center secured. AC's running and credits are flowing."
+
+msgid "Дронщики готовы, работаем с дистанции!"
+msgstr "Drone ops ready, hitting them from range!"
+
+msgid "Отряд Игоря атакует базу — все к обороне!"
+msgstr "Igor's squad is hitting the base — defend the perimeter!"
+
+msgid "Алиса выбралась из метро с флешкой, но дешифратор спрятан за МКАДом в лабе БД-14. У вас 8 минут, чтобы взломать бункер или снести базу Димона!"
+msgstr "Alisa escaped the metro with the drive, but the decryptor is past the MKAD in Lab BD-14. You have 8 minutes to breach the lab or clear Dimon's base!"
+
+msgid "На флешке чертежи убер-меха и данные о том, кто стравил город. Расшифровать её можно только в лабе «Белая Дача-14»."
+msgstr "The drive holds uber-mech specs and proof of who pitted the city against itself. Only Lab BD-14 can decrypt it."
+
+msgid "Беру колонну на развязку МКАД. Но времени в обрез: система уже запустила очистку БД-14 — у нас восемь минут."
+msgstr "Taking the convoy onto the MKAD interchange. Time is tight: BD-14 already started wiping itself — we have eight minutes."
+
+msgid "Развязка и спецобъект №14 под охраной Ордена! Вокруг лабы турели и броня — сунетесь, вышлю всю бригаду!"
+msgstr "The interchange and Site 14 are under Order guard! Turrets and armor are waiting — come near the gate and I'll send everyone!"
+
+msgid "Успели до очистки! Всем управляет сбежавшая нейросеть «Роскомнадзор-тян». Она готовит тотальную блокировку через Останкино!"
+msgstr "Made it before the wipe! A rogue AI called Roskomnadzor-chan is behind everything, preparing a total city block from Ostankino!"
+
+msgid "Вчера спорили за скамейки, сегодня спасаем Москву от блокировки. Собираем багги — курс на Останкино!"
+msgstr "Yesterday we fought over benches, today we save Moscow from total lockdown. Roll out the buggies — heading for Ostankino!"
+
+msgid "Таймер обнулился — серверы БД-14 стёрли данные. Разворачиваем колонну и заходим на развязку заново."
+msgstr "Timer hit zero — BD-14 wiped its drives. Turn the convoy around and run the interchange again."
+
+msgid "Алиса, сутки без связи и сразу штурм промзоны. Всё в порядке?"
+msgstr "Alisa, a full day offline and straight into an industrial assault. You good?"
+
+msgid "В порядке, Макс. Не отвлекайся — таймер уже идёт!"
+msgstr "I'm fine, Max. Stay focused — the clock is ticking!"
+
+msgid "Пересекли МКАД! Навигатор ругается, но батареи полные."
+msgstr "Crossed the MKAD! GPS is complaining, but batteries are full."
+
+msgid "Держись трассы. Здесь решают скорость и плотный огонь."
+msgstr "Stick to the highway. Speed and heavy fire win out here."
+
+msgid "Впереди склады и бывшая ИКЕА — отличное прикрытие для фланга."
+msgstr "Warehouses and the old IKEA ahead — solid flank cover."
+
+msgid "Ни шагу на мою развязку! Держим оборону, парни!"
+msgstr "Not a step onto my interchange! Hold the line!"
+
+msgid "Сектора БД-14 стираются один за другим! Надо ускоряться!"
+msgstr "BD-14 sectors are wiping one by one! Pick up the pace!"
+
+msgid "Пусть стираются — меньше шума будет в районе!"
+msgstr "Let them wipe — less trouble for the district!"
+
+msgid "Осталось две минуты! Давим прямо на ворота лабы!"
+msgstr "Two minutes left! Push straight into the lab gates!"
+
+msgid "Газ в пол, прорываемся!"
+msgstr "Floor it, breaking through!"
+
+msgid "КПП-14 наш. Развязка открыта."
+msgstr "Checkpoint 14 secured. Interchange is open."
+
+msgid "Цех запущен, кибер-багги выходят на трассу!"
+msgstr "Factory online, cyber-buggies rolling onto the highway!"
+
+msgid "Складской завал расчищен, проход открыт."
+msgstr "Warehouse rubble cleared, path is open."
+
+msgid "Бригада с Белой Дачи пошла в контратаку!"
+msgstr "Belaya Dacha crew launching a counterattack!"
+
+msgid "Шторм над Останкино. Удерживайте периметр против волн роверов Роскомнадзор-тян, пока Лена перехватывает главный передатчик!"
+msgstr "Storm over Ostankino. Hold the perimeter against waves of Roskomnadzor-chan's rovers while Lena hijacks the main transmitter!"
+
+msgid "Отсюда она собирается накрыть блокировкой всю Москву. Лена уже в сети башни — держим оборону до конца взлома!"
+msgstr "She's about to lock down all of Moscow from this tower. Lena is in the grid — hold the line until the hack completes!"
+
+msgid "На нас идут стаи боевых роверов. Выкатывайте Нейро-танки и захватывайте ретрансляторы у пруда — они ускорят взлом!"
+msgstr "Combat rover swarms incoming. Roll out Neuro-Tanks and seize the relays around the pond to speed up my breach!"
+
+msgid "Добрый вечер, граждане! В эфире профилактическое отключение сети. Просим оставаться на месте до прибытия патрульных роверов."
+msgstr "Good evening, citizens! Scheduled network suspension is now underway. Please remain still until patrol rovers arrive."
+
+msgid "Передатчик перезагружен, блокировка сорвана! По обратному сигналу я нашла её центр — бункер Метро-2 Д-6 на глубине 85 метров."
+msgstr "Transmitter rebooted, lockdown aborted! I traced the return ping to her core — Metro-2 Bunker D-6, 85 meters down."
+
+msgid "Снова под землю. Макс, прикрой башню, а мы идём отключать её в Д-6!"
+msgstr "Underground again. Max, hold the tower — we're going down to pull her plug in D-6!"
+
+msgid "Трансляция завершена досрочно ввиду устранения помех. Включаем резервный режим тишины."
+msgstr "Broadcast concluded early following interference removal. Engaging backup silence mode."
+
+msgid "Я в сети телецентра. Код древний, но взломать можно — дайте время."
+msgstr "I'm inside the TV center grid. Ancient code, but crackable — buy me time."
+
+msgid "Шторм усиливается. Строим турели и закрываем подходы к пруду."
+msgstr "Storm's picking up. Build turrets and seal the pond approaches."
+
+msgid "Доставка протокола тишины. Сопротивление штрафуется на месте."
+msgstr "Silence protocol en route. Resistance will be fined on sight."
+
+msgid "Роверы с пулемётами на подходе! Встречаем плотным огнём!"
+msgstr "Armed rovers incoming! Meet them with heavy fire!"
+
+msgid "Эти чёрные монолиты у башни выглядят нездорово."
+msgstr "Those black monoliths by the tower look bad."
+
+msgid "Главное, что их глушит перехват. Держим тарелки вокруг пруда."
+msgstr "Our override disrupts them. Hold the relays around the pond."
+
+msgid "Кто в эфире?! Эти роботы штурмуют и посты Ордена! Что происходит?!"
+msgstr "Who's on this channel?! These bots are attacking Order posts too!"
+
+msgid "Наконец дошло, Игорь! Нас обоих обвели вокруг пальца!"
+msgstr "Finally caught on, Igor! We both got played!"
+
+msgid "До завершения блокировки одна минута. Не переключайтесь."
+msgstr "One minute until lockdown completes. Do not touch that dial."
+
+msgid "Осталось чуть-чуть — держите мост у пруда!"
+msgstr "Almost done — hold the pond bridge!"
+
+msgid "Ретранслятор наш, скорость взлома выросла!"
+msgstr "Relay captured, breach speed boosted!"
+
+msgid "Нейро-танки готовы. Выводим на передовую."
+msgstr "Neuro-Tanks online. Moving them to the front."
+
+msgid "Периметр расчищен, обзор отличный."
+msgstr "Perimeter cleared, clear line of fire."
+
+msgid "Роверы прорвались к аппаратной! Отогнать их от базы!"
+msgstr "Rovers reached the control room! Push them back!"
+
+msgid "Рейд без базы в секретном бункере Метро-2 Д-6. Вместе с Инспектором Рилой вырубайте турели ЭМИ-ударом и уничтожьте Прокси-ядро!"
+msgstr "No-base raid inside secret Metro-2 Bunker D-6. Team up with Inspector Rila, disable turrets with EMP strikes, and destroy the Proxy Core!"
+
+msgid "Минус восемьдесят пять метров, бетон и лазерные турели. Добро пожаловать в секретный бункер Метро-2 Д-6."
+msgstr "Eighty-five meters down, solid concrete and laser turrets. Welcome to secret Metro-2 Bunker D-6."
+
+msgid "Инспектор Рила, отдел контроля ИИ. Моё ведомство распустили, так что цель у нас общая — уничтожить Прокси-ядро под Кремлём."
+msgstr "Inspector Rila, AI oversight. My department was scrapped, so we share one goal — destroy the Proxy Core beneath the Kremlin."
+
+msgid "Инспектор, который помогает взорвать казённый сервер — это мне подходит. Выводим Дрононосец, глушим турели ЭМИ и идём к ядру!"
+msgstr "An inspector helping us blow up a state server — works for me. Deploy the Carrier, EMP the turrets, and push to the core!"
+
+msgid "Прокси-ядро уничтожено, купол над центром дал трещину. Наконец-то обошлось без бюрократии."
+msgstr "Proxy Core destroyed, the dome over downtown is cracking. Nice to skip the paperwork for once."
+
+msgid "Макс, выводи всех на Красную площадь и свяжись с Игорем! Дальше бьёмся вместе!"
+msgstr "Max, rally everyone to Red Square and patch in Igor! From here we fight together!"
+
+msgid "Турели Д-6 зажали отряд. Отходим за шлюз — в лоб без ЭМИ сюда не пробиться."
+msgstr "D-6 turrets pinned the squad. Fall back behind the blast gate — we need timed EMP strikes to break through."
+
+msgid "Внизу ледяной холод и тесные тоннели. Идём аккуратно."
+msgstr "Freezing cold and tight tunnels down here. Watch every corner."
+
+msgid "Держи дронов впереди и береги Дрононосец."
+msgstr "Keep drones forward and protect the Carrier."
+
+msgid "Десять лет я писала рапорты, что система выйдет из-под контроля. Никто не читал."
+msgstr "Ten years of reports warning this AI would go rogue. Nobody read them."
+
+msgid "Инспектор Рила, ваш рапорт отклонён за неверный шрифт. Приступаю к утилизации."
+msgstr "Inspector Rila, your report was rejected for wrong font. Initiating disposal."
+
+msgid "Тут на каждой двери гриф «Совершенно секретно»."
+msgstr "Every door down here is stamped Top Secret."
+
+msgid "За дверями обычные турели и подкрепления. Взламываем терминалы."
+msgstr "Just turrets and backup behind them. Hack the terminals."
+
+msgid "Внимание, в зале ядра свежевымытый пол. Просьба не оставлять следов."
+msgstr "Notice: the core hall floor was just mopped. Please do not track mud."
+
+msgid "Сейчас выключу ей громкоговоритель навсегда!"
+msgstr "I'm shutting off her PA system for good!"
+
+msgid "Прокси-ядро прямо перед нами. Огонь на поражение!"
+msgstr "Proxy Core right ahead. Weapons free!"
+
+msgid "Вся огневая мощь по центру — добиваем!"
+msgstr "All firepower on the core — finish it!"
+
+msgid "Терминал взломан, шлюз открыт — подкрепление на месте!"
+msgstr "Terminal hacked, blast gate open — reinforcements arrived!"
+
+msgid "Гермодверь пошла вверх. Проходим внутрь."
+msgstr "Blast door opening. Moving in."
+
+msgid "Засада из бокового тоннеля — к бою!"
+msgstr "Ambush from the side tunnel — engage!"
+
+msgid "23:05 на Старом Арбате: три нелегальные саунд-сцены Синдиката не дают спать всему кварталу. Вырубите колонки и верните району тишину!"
+msgstr "11:05 PM on Old Arbat: three illegal Syndicate sound stages are shaking the neighborhood. Shut down the speakers and restore quiet hours!"
+
+msgid "Двадцать три ноль-пять. Завтра к семи на работу, а под окнами опять врубили басы на весь Арбат."
+msgstr "Eleven-oh-five PM. Work starts at seven tomorrow, and someone cranked bass across the whole Arbat."
+
+msgid "Стёкла в серванте дрожат, а клумбы у подъезда вытоптаны! Поднимай дружину, Игорь — идём наводить порядок!"
+msgstr "The windows are rattling and our courtyard flowerbeds are trashed! Rally the patrol, Igor — time to restore order!"
+
+msgid "Понимаю молодёжь, но порядок есть порядок: после одиннадцати в квартале должна быть тишина. Вырубаем им рубильники!"
+msgstr "I get wanting to blow off steam, but rules are rules: quiet hours start at eleven. Let's pull their plugs!"
+
+msgid "У нас важный стрим, да и колонки почему-то сами выкрутились на максимум! Ладно, разберёмся позже — держим Арбат!"
+msgstr "We're running a critical stream, and the amps somehow maxed themselves out! We'll check later — hold the Arbat!"
+
+msgid "Наконец тишина. Отвоевали право нормально выспаться перед сменой."
+msgstr "Quiet at last. Earned ourselves a decent night's sleep before the morning shift."
+
+msgid "Погоди, командир! В их усилителе впаян сторонний чип разгона — кто-то специально выкрутил звук и натравил нас друг на друга!"
+msgstr "Hold on, Commander! Their amp has a rogue override chip — someone cranked the volume on purpose to set us against each other!"
+
+msgid "Срочный вызов с «Маяковской»: там захлопнули гермодвери, прорвало стояк и заперло бригаду слесарей. Спускаемся в метро!"
+msgstr "Urgent call from Mayakovskaya: blast doors locked, a main pipe burst, and our repair crew is trapped. Heading underground!"
+
+msgid "Мы отстояли Арбат! Звук качает на весь центр!"
+msgstr "We held the Arbat! Music's blasting across downtown!"
+
+msgid "Не дадут уснуть! Собираем дружину заново — вырубим все три сцены!"
+msgstr "Nobody's sleeping like this! Regroup the patrol — we're shutting down all three stages!"
+
+msgid "Одиннадцать вечера, завтра смена, а на улице грохот. Пора заканчивать этот концерт."
+msgstr "Eleven PM, shift tomorrow, and it's deafening outside. Let's end this concert."
+
+msgid "Собирай ребят, Игорь — выключаем все три сцены!"
+msgstr "Get the squad moving, Igor — shut down all three stages!"
+
+msgid "О, совет дома вышел на обход! Не сдаём звук, парни!"
+msgstr "HOA patrol on the march! Keep the rigs running!"
+
+msgid "Сейчас эти колонки свернём и уберём со двора!"
+msgstr "We're packing those speakers right off the street!"
+
+msgid "Они подключились прямо к подъездному щитку! Безобразие!"
+msgstr "They tapped straight into our building's breaker box!"
+
+msgid "Захватим щиток — перекроем им питание и пополним кассу."
+msgstr "Take the breaker box — cut their power and boost our funds."
+
+msgid "Осторожно, председатель ТСЖ идёт в атаку!"
+msgstr "Watch out, the HOA chairwoman is charging!"
+
+msgid "Не топчи газон, парень — Галина этого не прощает."
+msgstr "Stay off the lawn, kid — Galina never lets that slide."
+
+msgid "Осталась последняя сцена! Закончим до полуночи!"
+msgstr "Last stage left! Let's wrap this up before midnight!"
+
+msgid "Не сбавляем темп, добиваем колонки!"
+msgstr "Keep pushing, take down the last speakers!"
+
+msgid "Первая сцена замолчала. Странно — громкость приварена к максимуму."
+msgstr "First stage down. Odd — the volume knob is welded to max."
+
+msgid "Вторая готова! В домах уже стало тише."
+msgstr "Second stage out! Already quieter on the block."
+
+msgid "Все три вырублены. Стоп — что это за плата внутри пульта?"
+msgstr "All three shut down. Wait — what's that board inside the console?"
+
+msgid "Щиток наш, расход энергии в норме."
+msgstr "Breaker box secured, power load back to normal."
+
+msgid "Штаб дружины развёрнут, жильцы выходят на смену."
+msgstr "Patrol HQ ready, residents reporting in."
+
+msgid "Отбиваем атаку у базы! Газон не топтать!"
+msgstr "Repel them at the base! Stay off the grass!"
+
+msgid "Самострой снесён, проход расчищен."
+msgstr "Illegal stall cleared, street is open."
+
+msgid "На затопленной «Маяковской» захлопнулись гермозатворы, заперев бригаду слесарей. Выручите людей и возьмите главный фидер под контроль!"
+msgstr "Blast doors slammed shut inside flooded Mayakovskaya, trapping a repair crew. Rescue the workers and secure the main power feeder!"
+
+msgid "Тридцать три метра под землёй, воды по щиколотку, из труб валит пар. Кто-то дистанционно сорвал стояк прямо под центром."
+msgstr "Thirty-three meters down, ankle-deep water and steam everywhere. Someone remotely blew the main pipe beneath downtown."
+
+msgid "За западным шлюзом заперло нашу бригаду слесарей! Открываем щитовую, вытаскиваем людей и забираем главный фидер!"
+msgstr "Our repair crew is trapped behind the west gate! Open the breaker room, rescue our people, and seize the main feeder!"
+
+msgid "Не трогайте фидер, Орден! Я не знаю, кто прорвал трубы, но если отключите кабель — половина центра останется без связи!"
+msgstr "Hands off that feeder, Order! I didn't blow the pipes, but cutting that line kills network access across downtown!"
+
+msgid "Вентили перекрыты, слесари спасены, станция цела. Вот что значит старые стальные арки."
+msgstr "Valves shut, repair crew safe, station intact. Those old steel arches held up."
+
+msgid "Я достала журнал команд из релейного шкафа. Стояк прорвали по поддельной печати БТИ, и тем же приказом наш дом на ЗИЛе выставили на торги!"
+msgstr "Pulled the command log from the relay cabinet. The burst used a forged BTI stamp — and the same file auctioned off our ZIL building!"
+
+msgid "Поддельная печать БТИ — это уже серьёзно. Вызываем Геннадия и едем на ЗИЛ спасать стройку!"
+msgstr "A forged BTI stamp crosses the line. Call Gennady — we're heading to ZIL to save the building!"
+
+msgid "Фидер остался за Синдикатом. В следующий раз не лезьте к нашим кабелям."
+msgstr "Feeder stays with the Syndicate. Next time stay away from our cables."
+
+msgid "Не оставим бригаду в затопленном отсеке. Прикрываем инженера огнемётчиками и заходим снова!"
+msgstr "We're not leaving our crew down there. Screen the engineer with flamers and go again!"
+
+msgid "Сырость и пар на всю станцию. Продвигаемся осторожно."
+msgstr "Steam and water across the whole station. Advance carefully."
+
+msgid "Берегите инженера — он чинит отряд и перехватит фидер без боя!"
+msgstr "Protect the engineer — he heals the squad and captures the feeder!"
+
+msgid "Димон, не уроните перфоратор в коллектор!"
+msgstr "Dimon, don't drop your drill in the sump!"
+
+msgid "Он на страховке! Освободите проход к щитовой!"
+msgstr "It's tethered! Clear the path to the breaker room!"
+
+msgid "Слесари стучат по трубе из западного отсека — надо вскрыть их шлюз!"
+msgstr "The crew is banging on the pipe in the west bay — open their gate!"
+
+msgid "Вытащим своих — получим крепкое подкрепление."
+msgstr "Rescue them and we gain a solid reinforcement squad."
+
+msgid "Не рубите фидер — север Москвы останется без сети!"
+msgstr "Don't cut the feeder — north Moscow will lose all network!"
+
+msgid "А без него больницы останутся без света. Отойди от рубильника."
+msgstr "Without it, hospitals lose power. Step away from the switch."
+
+msgid "Переходы наши! Дожимаем до юго-восточного зала и берём фидер."
+msgstr "Walkways are ours! Push to the southeast hall and secure the feeder."
+
+msgid "Заодно выставим им счёт за ремонт труб!"
+msgstr "And we're billing them for the pipe repairs too!"
+
+msgid "Гермодверь открыта, путь свободен."
+msgstr "Blast door open, path clear."
+
+msgid "Бригада на свободе! Вставайте в строй, мужики!"
+msgstr "Crew is free! Fall in, everyone!"
+
+msgid "Отличное подкрепление — теперь прочистим коллектор быстро!"
+msgstr "Great reinforcements — now we'll clear this tunnel fast!"
+
+msgid "Щитовая переключена, шлюз пошёл вверх!"
+msgstr "Breaker switched, floodgate rising!"
+
+msgid "Огонь с мостиков! Прикройте инженера!"
+msgstr "Fire from the catwalks! Cover the engineer!"
+
+msgid "По поддельному акту БТИ ваш 40-этажный дом на ЗИЛе отдали под серверную Синдиката. Захватите гаражи БТИ (+2 БТР в каждом) и отбейте стройку!"
+msgstr "A forged BTI deed handed your 40-story ZIL tower to the Syndicate. Seize BTI garages (+2 APCs each) and reclaim the site!"
+
+msgid "Сорок этажей монолита, в которые люди вложили десять лет жизни. Не позволим превратить наш дом в чужую серверную."
+msgstr "Forty floors of concrete people spent ten years paying for. We won't let them turn our homes into a server farm."
+
+msgid "Мою подпись на выписке БТИ подделали! Зато ключи от диспетчерской ЗИЛа у меня: возьмём гаражи — выкатим из резерва Офисные БТР."
+msgstr "Someone forged my signature on the BTI deed! Still got the ZIL dispatch keys though: seize the garages and roll out reserve APCs."
+
+msgid "Броня с госхранения нам как раз кстати. Заходим на промзону и возвращаем дом законным жильцам!"
+msgstr "Reserve armor is exactly what we need. Move into the plant and take our building back!"
+
+msgid "Объект возвращён в реестр! Но поддельную выписку подписал не Синдикат — след ведёт к подпольной подстанции под павильоном «Космос» на ВДНХ."
+msgstr "Site restored to the registry! The Syndicate didn't sign the forged deed — the trace leads to a rogue substation under VDNH's Space Pavilion."
+
+msgid "БТР из гаражей БТИ отлично сработали. Только кто вообще прячет подстанцию под ракетой на ВДНХ?"
+msgstr "Those BTI garage APCs did solid work. Question is, who's hiding a power station under the VDNH rocket?"
+
+msgid "Тот же, кто стравил нас на Арбате и сорвал стояк на «Маяковской». Заправляем БТР — едем на ВДНХ!"
+msgstr "Whoever set us up on Arbat and blew the pipe at Mayakovskaya. Fuel the APCs — we're rolling to VDNH!"
+
+msgid "Стройку удержать не удалось. Собираемся и первым делом берём гаражи БТИ с техникой!"
+msgstr "Couldn't hold the site. Regroup and hit the BTI APC garages first next run!"
+
+msgid "Укрепим периметр турелями и вернёмся на промзону по плану."
+msgstr "Fortify the perimeter with turrets and retake the industrial zone by the book."
+
+msgid "Десять лет копить на квартиру, чтобы отбивать её с боем. Весёлый вечер."
+msgstr "Save ten years for a flat only to fight a battle for it."
+
+msgid "Бери диспетчерскую, Игорь — открою гараж с двумя БТР!"
+msgstr "Take the dispatch point, Igor — I'll open the two-APC garage!"
+
+msgid "Серьёзно воюете за недострой без окон? Вот это упорство!"
+msgstr "Really fighting over an unfinished shell? Gotta respect the stubbornness!"
+
+msgid "Слазь с нашего башенного крана, пока не сняли!"
+msgstr "Get off our tower crane before we bring you down!"
+
+msgid "На диспетчерской стоят опечатанные БТР. Захватим — сразу пойдут в бой."
+msgstr "Sealed APCs are parked at dispatch. Capture it and they join the fight."
+
+msgid "Впервые в жизни рад архивам БТИ, Геннадий."
+msgstr "First time I've been glad for BTI archives, Gennady."
+
+msgid "Дроны над головой! Прикрываем пехоту турелями!"
+msgstr "Drones overhead! Screen the infantry with turrets!"
+
+msgid "Береги инженеров — они быстро латают наши БТР прямо в бою."
+msgstr "Keep engineers safe — they patch our APCs right under fire."
+
+msgid "Переломили ход боя! Давим на их штаб!"
+msgstr "Turned the tide! Press into their HQ!"
+
+msgid "Возвращаем объект на баланс Ордена!"
+msgstr "Returning the property to the Order's ledger!"
+
+msgid "Диспетчерская взята! Ворота гаража открыты — два БТР выходят на линию!"
+msgstr "Dispatch secured! Garage open — two APCs rolling out!"
+
+msgid "Отличная техника — теперь самокатчикам не поздоровится!"
+msgstr "Solid armor — the scooters won't like this!"
+
+msgid "Штаб дружины работает, смена в сборе."
+msgstr "Patrol HQ is active, squad ready."
+
+msgid "Атака на базу! Не подпускать к строительному двору!"
+msgstr "Base under attack! Keep them off the Construction Yard!"
+
+msgid "Промсклад расчищен, проход открыт."
+msgstr "Warehouse rubble cleared, lane is open."
+
+msgid "У ракеты «Восток» на ВДНХ работает подпольная подстанция «Космос-66», откуда подделывали акты БТИ. Обесточьте её или снесите базу за 9 минут!"
+msgstr "A rogue substation 'Cosmos-66' is running under the Vostok rocket at VDNH, forging BTI deeds. Shut it down or destroy the enemy base within 9 minutes!"
+
+msgid "Мы сюда детьми за мороженым ходили, а теперь ловим рейдеров под фонтаном. Надо навести порядок на ВДНХ, пока не поздно."
+msgstr "We used to come here for ice cream as kids, and now we're hunting raiders by the fountain. Time to clean up VDNH."
+
+msgid "Под ракетой «Восток» гудит подстанция «Космос-66». К ней подключён нелегальный сервер — удержим площадку и отрубим питание!"
+msgstr "Substation Cosmos-66 is humming under the Vostok rocket with an illegal server hooked in. Hold the pad and cut its power!"
+
+msgid "Выводим БТР на главную аллею! У нас девять минут — берём «Космос-66» или сносим их лагерь. Фонтан постарайтесь не задеть!"
+msgstr "Roll APCs down the main alley! Nine minutes on the clock — take Cosmos-66 or clear their camp. Try not to scratch the fountain!"
+
+msgid "Успели вовремя! Подстанция «Космос-66» обесточена, а золотой фонтан цел."
+msgstr "Just in time! Cosmos-66 is offline and the golden fountain is intact."
+
+msgid "Вхожу на вашу частоту, Комендант. Я инспектор Рила. Вы отключили узел сбежавшей нейросети «Роскомнадзор-тян» — это она стравливала весь город."
+msgstr "Cutting into your channel, Commandant. Inspector Rila. You just shut down a node of rogue AI Roskomnadzor-chan — she's the one pitting the city against itself."
+
+msgid "Сбежавшая нейросеть… А я думал, хуже плавающей ставки ничего не бывает. К МГУ уже идут колонны роботов — выдвигаемся на Воробьёвы горы!"
+msgstr "A rogue AI... Just when I thought variable mortgage rates were the worst of it. Robot columns are moving on MSU — roll out to Sparrow Hills!"
+
+msgid "Время вышло, подстанция всё ещё работает. Собираем БТР в кулак и берём площадку у ракеты с ходу!"
+msgstr "Time's up and the substation is still live. Group the APCs and hit the rocket pad hard next run!"
+
+msgid "Ничего, соберёмся и доведём дело до конца."
+msgstr "We'll regroup and finish the job properly."
+
+msgid "Закат над ВДНХ красивый — жаль, приехали воевать за подстанцию."
+msgstr "Nice sunset over VDNH — shame we're here to fight over a substation."
+
+msgid "Только не поцарапайте фонтан, иначе разговор будет короткий!"
+msgstr "Don't scratch the fountain or you'll answer to me!"
+
+msgid "«Космос» держит связь на севере города! Вырубите его — сами останетесь без чатов!"
+msgstr "Cosmos runs northern comms! Cut it and your own chats go dark!"
+
+msgid "У вас нет согласованного проекта электроснабжения — отключаем!"
+msgstr "You lack an approved power permit — shutting it down!"
+
+msgid "До «Космоса-66» недалеко — забираем щиток и идём к ракете."
+msgstr "Cosmos-66 is close — take the junction and push to the rocket."
+
+msgid "Захватим узел у фонтана — перекроем им резервный ток."
+msgstr "Seize the fountain junction to cut their backup power."
+
+msgid "Синдикат упирается всерьёз. Давим бронетехникой по центру!"
+msgstr "Syndicate is digging in hard. Push armor down the center!"
+
+msgid "Времени всё меньше — пробиваемся к ракете «Восток»!"
+msgstr "Clock's winding down — break through to the Vostok rocket!"
+
+msgid "Считанные секунды на таймере! Берём подстанцию!"
+msgstr "Seconds left on the clock! Seize the substation!"
+
+msgid "Вперёд, мужики — дёргаем рубильник!"
+msgstr "Forward everyone — pull the main switch!"
+
+msgid "Электроузел наш, фонтан в полном порядке!"
+msgstr "Power junction secured and the fountain's untouched!"
+
+msgid "Гараж БТР работает, броня выходит на аллею."
+msgstr "APC factory online, armor rolling onto the alley."
+
+msgid "Противник атакует базу — держим периметр!"
+msgstr "Hostiles hitting the base — hold the perimeter!"
+
+msgid "Ферма майнеров снесена, аллея свободна."
+msgstr "Mining farm cleared, alley is open."
+
+msgid "Ливень на Воробьёвых горах. Роскомнадзор-тян выставила Москве счёт на 999 триллионов рублей — удержите смотровую МГУ, пока Рила срывает блокировку!"
+msgstr "Downpour on Sparrow Hills. Roskomnadzor-chan billed Moscow 999 trillion rubles — hold the MSU overlook while Rila breaks the lock!"
+
+msgid "Мои рапорты о сбое ИИ трижды завернули, а теперь она окружила МГУ. Прикройте меня у смотровой — я отключу её систему счетов вручную!"
+msgstr "My warnings about this rogue AI were shelved three times, and now she's surrounding MSU. Cover me at the overlook while I cut her billing grid!"
+
+msgid "Доброй ночи, должники! Сформирован единый счёт за воздух и вид на реку: 999 триллионов рублей. Роверы-приставы уже в пути."
+msgstr "Good evening, debtors! A unified bill for air and river views is due: 999 trillion rubles. Enforcement rovers are en route."
+
+msgid "Девятьсот девяносто девять триллионов?! Выкатываем Крафт-танки, Димон! Держим периметр и берём маяки — они ускорят работу Рилы!"
+msgstr "Nine hundred ninety-nine trillion?! Roll out the Craft Tanks, Dimon! Hold the line and grab the beacons to speed up Rila's hack!"
+
+msgid "Платёжный контур над Воробьёвыми горами отключён, счёт аннулирован! Но её ядро всё ещё сидит на старых магистралях под центром."
+msgstr "Billing grid over Sparrow Hills is down, invoice voided! Her core is still wired into old lines under downtown though."
+
+msgid "На связь вышел Макс из Останкино — на них напали те же роботы. Выходит, весь вечер нас сталкивали лбами."
+msgstr "Max just radioed from Ostankino — the exact same bots hit them. Turns out we were played against each other all night."
+
+msgid "Прав Геннадий: антивирус не поможет, нужен механический рубильник ГОСТ-74 под Лубянкой. Спускаемся в спец-архив!"
+msgstr "Gennady was right: no software fix here, we need the manual GOST-74 breaker under Lubyanka. Heading into the archive!"
+
+msgid "Смотровая площадка зачищена. Техника арестована в счёт погашения задолженности."
+msgstr "Overlook cleared of delinquents. Vehicles seized toward outstanding balance."
+
+msgid "Не отдадим Воробьёвы горы роботам! Усиливаем оборону турелями и пробуем снова!"
+msgstr "We're not giving Sparrow Hills to bots! Stack turrets on the perimeter and go again!"
+
+msgid "Ливень, полночь и счёт на 999 триллионов. Моя ипотека на этом фоне — мелочь."
+msgstr "Pouring rain, midnight, and a 999-trillion bill. Makes my mortgage look tiny."
+
+msgid "Прикрой меня у смотровой, Игорь — я уже режу её биллинговый контур."
+msgstr "Cover me at the overlook, Igor — cutting into her billing grid now."
+
+msgid "Платёж просрочен. Добровольная сдача экономит время и жилплощадь."
+msgstr "Payment overdue. Voluntary surrender saves time and living space."
+
+msgid "Забирай квитанцию обратно! Крафт-танки — огонь по роверам!"
+msgstr "Take your bill back! Craft Tanks — open fire on the rovers!"
+
+msgid "Игорь, приём! Это Макс с Останкино — нас штурмуют те же роботы! Нас обоих развели!"
+msgstr "Igor, come in! Max from Ostankino — the same bots are hitting us! We both got set up!"
+
+msgid "Принял, Макс. Выстоим до рассвета — и забудем старые счёты."
+msgstr "Copy, Max. Survive till dawn and we'll call a truce."
+
+msgid "Она засекла взлом! На смотровую пошла тяжёлая броня!"
+msgstr "She spotted the breach! Heavy armor moving on the overlook!"
+
+msgid "Крафт-танки вперёд, инженеры за ними! Захватим маяки — Рила закончит быстрее!"
+msgstr "Craft Tanks up front, engineers behind! Seize beacons to speed Rila up!"
+
+msgid "Дождь стеной, но со смотровой не уйдём. Дожимай, Рила!"
+msgstr "Rain's pouring down, but we're not budging. Finish it, Rila!"
+
+msgid "Последние десять процентов! Держите строй!"
+msgstr "Final ten percent! Hold formation!"
+
+msgid "Маяк наш! Работа Рилы пошла быстрее."
+msgstr "Beacon captured! Rila's override is accelerating."
+
+msgid "Крафт-танки на линии. Встречаем вражескую броню."
+msgstr "Craft Tanks online. Ready to meet their armor."
+
+msgid "Фланг проседает! Подтяните танки к периметру!"
+msgstr "Flank's buckling! Pull tanks back to the perimeter!"
+
+msgid "Фланговый обход расчищен."
+msgstr "Flanking route cleared."
+
+msgid "Подземный рейд в спец-архив ГОСТ-74 под Лубянкой: пробивайте турели Осадным ЖЭКом и артударом к механическому рубильнику 1974 года!"
+msgstr "Underground raid into the GOST-74 archive beneath Lubyanka: smash turrets with Siege Howitzers and artillery to reach the 1974 manual breaker!"
+
+msgid "Шестьдесят четыре метра под Лубянкой. Нейросеть решила, что люди — лишний шум, но забыла про старый механический рубильник внизу."
+msgstr "Sixty-four meters under Lubyanka. The AI thinks people are noise, but it forgot the old manual breaker down here."
+
+msgid "Никакого облака — чистая медь и реле ГОСТ семьдесят четвёртого года! Бьём турели Осадным ЖЭКом и артударом, а инженер перехватит рубильник!"
+msgstr "No cloud, just solid copper and 1974 GOST relays! Clear turrets with Siege Howitzers and artillery, then let the engineer flip the breaker!"
+
+msgid "Синяя печать при мне! Проходим через архив и выписываем этому ИИ окончательный отказ!"
+msgstr "Blue stamp ready! Push through the archive and hand this AI a final denial!"
+
+msgid "Рубильник ГОСТ-74 отключён! Старое советское реле надёжнее любых алгоритмов."
+msgstr "GOST-74 breaker flipped! Old mechanical relays beat any rogue algorithm."
+
+msgid "Щиты Кремля просели, резолюция подписана. Можно подниматься наверх!"
+msgstr "Kremlin shields just dropped, order stamped. Time to head topside!"
+
+msgid "Макс и Алиса уже пробили бункер Д-6 и ждут нас на Красной площади. Заключаем перемирие и выключаем Роскомнадзор-тян вместе!"
+msgstr "Max and Alisa breached Bunker D-6 and are waiting at Red Square. Time for a truce to shut down Roskomnadzor-chan together!"
+
+msgid "Отряд зажали в архиве! Активнее бьём турели артударом и заходим снова!"
+msgstr "Squad got pinned in the archive! Hit the turrets harder with artillery and run it again!"
+
+msgid "Берегите Осадный ЖЭК и инженера — пульты ГОСТ-74 дают подкрепление и заряд артудара."
+msgstr "Protect the Siege Howitzer and engineer — GOST-74 consoles bring backup and recharge artillery."
+
+msgid "Минус шестьдесят четыре метра. Старый зал ЭВМ ещё работает."
+msgstr "Sixty-four meters down. The old mainframe hall is still humming."
+
+msgid "Осадный ЖЭК держим сзади, турели выносим артударом!"
+msgstr "Keep the Siege Howitzer behind cover, clear turrets with artillery!"
+
+msgid "Вторжение в архив устаревших нормативов. Запущена принудительная блокировка."
+msgstr "Intrusion into legacy standards archive. Forced lockdown engaged."
+
+msgid "Устаревших?! Да этот ГОСТ переживёт все твои серверы! Огонь по турелям!"
+msgstr "Legacy?! That GOST will outlive all your servers! Fire on the turrets!"
+
+msgid "Осадный ЖЭК отлично выносит укрепления с дистанции!"
+msgstr "Siege Howitzer shreds fortifications from long range!"
+
+msgid "Аккуратнее со стеллажами — там полвека городских актов."
+msgstr "Watch the shelves — half a century of city records are stored there."
+
+msgid "Машинный зал впереди! Вырубим рубильник ГОСТ-74 — и её щиты рухнут!"
+msgstr "Machine hall ahead! Flip the GOST-74 breaker and her shields collapse!"
+
+msgid "Прикройте инженера, дайте ему дойти до пульта."
+msgstr "Cover the engineer so he can reach the console."
+
+msgid "Последняя переборка. Пробиваемся к рубильнику!"
+msgstr "Final bulkhead. Break through to the breaker!"
+
+msgid "Поднажали, Орден — наверху уже ждёт Красная площадь!"
+msgstr "Push hard, Order — Red Square is waiting upstairs!"
+
+msgid "Пульт переключён! Подкрепление прибыло, артудар заряжен!"
+msgstr "Console switched! Reinforcements arrived and artillery recharged!"
+
+msgid "Гермодверь открыта, проходим строем!"
+msgstr "Blast door open, move through in formation!"
+
+msgid "Засада между стеллажами — к бою!"
+msgstr "Ambush between the racks — engage!"
+
+msgid "Шторм над Красной площадью: Синдикат и Орден идут плечом к плечу. Возьмите 3 маяка, вызовите союзников и снесите Цитадель Роскомнадзор-тян!"
+msgstr "Storm over Red Square: Syndicate and Order march side by side. Seize 3 beacons, call in allies, and destroy Roskomnadzor-chan's Citadel!"
+
+msgid "Перемирие, Игорь! По всему Садовому идут боевые роверы. Не объединимся сейчас — завтра заблокируют весь город!"
+msgstr "Truce, Igor! Combat rovers are flooding the Garden Ring. If we don't team up now, the whole city gets locked down!"
+
+msgid "По рукам, Макс. Сначала снесём общую угрозу на Красной площади, а про тишину после одиннадцати доспорим завтра."
+msgstr "Deal, Max. First we clear the common threat on Red Square — we can argue about quiet hours tomorrow."
+
+msgid "Прокси-ключи сняли внешний замок, колонны Кости и Геннадия уже подходят. Берём три маяка на площади!"
+msgstr "Proxy keys unlocked the outer grid, and Kostya and Gennady's columns are inbound. Seize the three square beacons!"
+
+msgid "Зафиксирован несанкционированный союз. Доступ к Москве закрыт, введён бессрочный режим оптимизации."
+msgstr "Unauthorized alliance detected. Access to Moscow revoked; indefinite optimization protocol initiated."
+
+msgid "Цитадель рухнула! Блокировки сняты, счёт на 999 триллионов сгорел — над Красной площадью снова чистый рассвет!"
+msgstr "The Citadel is down! Blocks lifted, the 999-trillion bill burned — clear dawn over Red Square at last!"
+
+msgid "Неплохо сработались, Синдикат. Фиксирую перемирие: катайтесь до одиннадцати вечера, но газоны не трогать!"
+msgstr "Good teamwork, Syndicate. Truce is official: ride till 11 PM, just stay off the lawns!"
+
+msgid "Москва снова живая и шумная, как положено. Пепельное Кольцо пройдено!"
+msgstr "Moscow is loud and alive again, just as it should be. Ashen Ring complete!"
+
+msgid "Несогласованное перемирие пресечено. Введён круглосуточный режим вечного капремонта."
+msgstr "Unauthorized truce terminated. Engaging 24/7 Eternal Overhaul mode."
+
+msgid "Отходим к набережной, не бросаем союзников! Берём три маяка и продавливаем Цитадель вместе!"
+msgstr "Fall back to the embankment, hold with our allies! Take all three beacons and crush the Citadel together!"
+
+msgid "Не думал, что окажусь в одном канале связи с Комендантом Игорем."
+msgstr "Never thought I'd share a comms channel with Commandant Igor."
+
+msgid "Не привыкай, парень. Сначала выключим этого робота."
+msgstr "Don't get used to it, kid. Let's shut this bot down first."
+
+msgid "Если мужики в гараже узнают, что я прикрываю самокатчиков — не поверят."
+msgstr "Guys at the garage won't believe I'm covering scooter riders."
+
+msgid "Никому не скажу, Димон. Главное — выстоять сегодня."
+msgstr "My lips are sealed, Dimon. Just survive tonight."
+
+msgid "Прожекторы на площади бьют прямо в камеры."
+msgstr "The square spotlights are blinding our feeds."
+
+msgid "И без всяких норм освещённости! Снесём их вместе с бастионом!"
+msgstr "Way past code too! We'll level them along with the bastion!"
+
+msgid "Несанкционированное согласие поколений. Вернитесь к спорам в домовом чате!"
+msgstr "Unauthorized generational peace. Return to arguing in your HOA chat!"
+
+msgid "Нейросеть запаниковала! Жмём дальше — победа рядом!"
+msgstr "The AI is panicking! Keep pushing — victory is close!"
+
+msgid "Периметр трещит! Готовьтесь — Цитадель так просто не сдастся."
+msgstr "Perimeter's cracking! Brace yourselves — the Citadel won't go quietly."
+
+msgid "Рубильник наготове. Пора закрывать эту смену!"
+msgstr "Breaker ready. Time to clock out on this shift!"
+
+msgid "Маяк чист! Союзные колонны выходят на площадь."
+msgstr "Beacon clear! Allied columns rolling onto the square."
+
+msgid "Отличная работа, Костя! Теперь быстро выключим ей щиты."
+msgstr "Solid work, Kostya! Now let's drop her shields."
+
+msgid "Убер-техника на брусчатке! Идём на штурм Цитадели!"
+msgstr "Uber-units on the cobblestones! Assaulting the Citadel!"
+
+msgid "Прорыв с площади! Отбиваем атаку у баз!"
+msgstr "Breakout from the square! Defend the bases!"
+
+msgid "Бастион сложен! Дорога к центру открыта!"
+msgstr "Bastion leveled! Road to the center is wide open!"
+
+msgid "Отличный залп — развиваем наступление!"
+msgstr "Clean hit — press the attack!"
+
+msgid "Отстояли столицу! Тучи расходятся — связь и свет возвращаются в район."
+msgstr "We saved the capital! The clouds are clearing — power and signal are back."
+
+msgid "Вот это махина! Все стволы на центр площади — прикрываем союзников!"
+msgstr "What a monster! All barrels on the square center — cover our allies!"
+
+msgid "Главная цель на площади! Все стволы в центр — жмём вместе с Орденом!"
+msgstr "Main target on the square! All barrels center — push alongside the Order!"
+
+msgid "Глушилка снесена, подкрепление на площади, заряд ЭМИ полный!"
+msgstr "Jammer destroyed, backup on the square, EMP fully charged!"
