@@ -12,6 +12,7 @@ const DEFAULT_API_URL := "https://amvfeed.com/games/pepelnoe-koltso/leaderboard.
 const StatsStore := preload("res://scripts/stats_store.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const DailyOps := preload("res://scripts/daily_ops.gd")
 
 var _get_req: HTTPRequest
 var _post_req: HTTPRequest
@@ -85,7 +86,7 @@ func fetch_boards(player_id: String = "") -> void:
 func submit_score(payload: Dictionary) -> void:
 	var cfg := StatsStore.load_settings()
 	var board := str(payload.get("board", ""))
-	if not (board in ["survival", "campaign", "skirmish"]):
+	if not (board in ["daily", "survival", "campaign", "skirmish"]):
 		return
 	var pid := str(payload.get("player_id", cfg.get("player_id", "")))
 	var pname := str(payload.get("name", cfg.get("player_name", "")))
@@ -178,6 +179,21 @@ func sync_local_best() -> int:
 		})
 		queued += 1
 	if submit_campaign_progress():
+		queued += 1
+	var today_key := DailyOps.today_utc_key()
+	var daily_best := StatsStore.get_daily_best(today_key)
+	if daily_best >= 15:
+		var dspec := DailyOps.spec_for_date(today_key)
+		submit_score({
+			"board": "daily",
+			"faction": int(dspec.get("player_faction", 0)),
+			"difficulty": int(dspec.get("difficulty", 1)),
+			"waves": 0,
+			"time_s": clampi(daily_best, 15, 14400),
+			"stars": 0,
+			"completed": 0,
+			"kills": 0
+		})
 		queued += 1
 	return queued
 

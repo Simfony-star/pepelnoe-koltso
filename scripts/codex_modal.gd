@@ -1,0 +1,660 @@
+extends Control
+
+# 3D Moscow Codex ("3D-Архив Москвы"):
+# Interactive 3D turntable inspector for all 21 units, 9 buildings/harvesters, and 11 CO dossiers.
+
+signal closed()
+
+const CombatSim := preload("res://scripts/combat_sim.gd")
+const BaseEconomy := preload("res://scripts/base_economy.gd")
+const UnitModels := preload("res://scripts/unit_models.gd")
+const BaseModels := preload("res://scripts/base_models.gd")
+const CampaignData := preload("res://scripts/campaign_data.gd")
+const CampaignStore := preload("res://scripts/campaign_store.gd")
+
+const PAPER := Color("#f6eed9")
+const MUTED := Color("#c6d1cb")
+const MINT := Color("#5cb8ff")
+const COPPER := Color("#ecad7e")
+const GOLD := Color("#ffd166")
+const RKN_PINK := Color("#ff3578")
+const GREEN := Color("#58e0b0")
+
+const SIDES := ["Синдикат Самоката", "Орден Ипотеки", "Роскомнадзор-тян"]
+const SIDE_COLORS := [Color("#5cb8ff"), Color("#ecad7e"), Color("#ff3578")]
+
+const UNIT_ORDER := [
+	["scout", "drone", "streamer", "buggy", "neuro", "carrier", "eva_mech", "alisa_hero"],
+	["survivor", "barista", "engineer", "apc", "craft", "howitzer", "mammoth_zhek"],
+	["rkn_rover", "rkn_censor", "rkn_enforcer", "rkn_firewall", "rkn_obelisk", "rkn_boss"]
+]
+
+const UNIT_LORE := {
+	"scout": {"desc": "Стремительный разведчик на электросамокате. Легко обходит фланги и снимает одиночную пехоту, но не любит тяжёлую броню.", "quote": "«На тротуаре не жмись! Батарея 11%, успею!»"},
+	"drone": {"desc": "Оператор ударного квадрокоптера. Бьёт с большой дистанции импульсными зарядами, идеален для поддержки второй линии.", "quote": "«Улыбочку, вы в рилсе! Доставка прямо в каску!»"},
+	"streamer": {"desc": "Мобильный боец-пропагандист со скорострельной винтовкой. Хорош против пехоты и быстрых рейдов по точкам метро.", "quote": "«Кринж! Отменяем! Чат, жмём F!»"},
+	"buggy": {"desc": "Тюнингованный каршеринг с пулемётной турелью. Быстрый перехватчик вражеских харвестеров и разведгрупп.", "quote": "«Каршеринг не мой, го! Неон на максимум!»"},
+	"neuro": {"desc": "Средний танк с лучевой нейропушкой. Надёжный костяк ударной колонны Синдиката против техники и укреплений.", "quote": "«Ошибка 404: твоя база! Токены не жалеем!»"},
+	"carrier": {"desc": "Тяжёлый мобильный ПВЗ, запускающий рой ударных дронов на сверхдальнюю дистанцию.", "quote": "«Выпускайте рой курьеров! Доставка за 15 мин!»"},
+	"eva_mech": {"desc": "Супер-юнит Синдиката: гигантский боевой титан-курьер с рельсовым лучом по площади и саморемонтом.", "quote": "«Синхронизация 400%, заказ принят! Перешагну любую пробку!»"},
+	"alisa_hero": {"desc": "Герой-спецагент кампании. Взламывает гермотерминалы метро и поражает врагов ЭМИ-лучом в ближнем и среднем бою.", "quote": "«Роутер на 5 ГГц — сигнал есть! Ща взломаем их шлюзы!»"},
+	"survivor": {"desc": "Закалённый боец квартала с перцовым импульсником. Крепкая базовая пехота Ордена для удержания перекрёстков.", "quote": "«Тишина после 23:00! Понаехали на самокатах!»"},
+	"barista": {"desc": "Штурмовик с перегретым паровым огнемётом. Выжигает пехоту и лёгкие отряды струёй лавандового рафа 900 °C.", "quote": "«Лавандовый раф 900 °C! С вас 650 рублей!»"},
+	"engineer": {"desc": "Специалист ЖКХ с синей изолентой. Чинит союзную технику и ускоряет восстановление обрушенных мостов в 5 раз.", "quote": "«Без ТЗ не чиню! Ща синей изолентой!»"},
+	"apc": {"desc": "Бронированный офисный микроавтобус с автопушкой. Универсальная машина поддержки против лёгкой техники.", "quote": "«Опенспейс на гусеницах! Согласовано в 3 инстанциях!»"},
+	"craft": {"desc": "Тяжёлый гусеничный танк на крафтовом топливе. Выдерживает плотный огонь и проламывает вражеские линии обороны.", "quote": "«Хмель и броня! Двойной стаут в борт!»"},
+	"howitzer": {"desc": "Дальнобойная самоходная гаубица 152 мм. Сносит базы, турели и скопления техники мощным сплеш-уроном.", "quote": "«Платёжка за ЖКХ пришла! Лови квитанцию 152 мм!»"},
+	"mammoth_zhek": {"desc": "Супер-юнит Ордена: двухствольный дредноут капремонта с колоссальной бронёй и сокрушительными залпами.", "quote": "«ЖЭК-дредноут выехал на заявку! Два калибра 152 мм — без сдачи!»"},
+	"rkn_rover": {"desc": "Быстрый патрульный робот-коллектор. Сканирует частоты и преследует нарушителей протокола.", "quote": "«Сканирую частоту! Выписан цифровой штраф!»"},
+	"rkn_censor": {"desc": "Дальнобойный дрон-цензор с фокусированным лучом. Вырезает приоритетные цели за пределами их радиуса огня.", "quote": "«Контент удалён лучом! Глушу сигнал!»"},
+	"rkn_enforcer": {"desc": "Тяжёлый бот-блокировщик со щитом протокола. Держит удар на передовой и прикрывает лучевые расчёты.", "quote": "«Доступ запрещён! Статья 451 в действии!»"},
+	"rkn_firewall": {"desc": "Скоростной броневик сетевой защиты с пробивным лазером. Одинаково опасен для пехоты и средних танков.", "quote": "«Брандмауэр на марше! Порт 443 закрыт!»"},
+	"rkn_obelisk": {"desc": "Тяжёлый штурмовой танк с излучателем «Банхаммер». Сжигает бронетехнику импульсом по площади.", "quote": "«ПЕРМАЧ В ГОЛОВУ! Полная деавторизация!»"},
+	"rkn_boss": {"desc": "Финальный босс кампании у Кремля. Двухфазный колосс с круговым ЭМИ-выбросом и сокрушительным лучом.", "quote": "«ПРОТОКОЛ 451: ВСЕХ ЗАБЛОКИРОВАТЬ!»"}
+}
+
+const BUILDING_LIST := [
+	{"id": "yard", "title": "Строительный двор", "desc": "Главный штаб базы. Обеспечивает расширение района и базовую выработку энергии. Потеря всех дворов ведёт к поражению."},
+	{"id": "generator", "title": "Генератор", "desc": "Вырабатывает +40 энергии. При нехватке энергии скорость производства юнитов и темп турелей падают."},
+	{"id": "refinery", "title": "Переработчик", "desc": "Принимает и перерабатывает руду лития от харвестеров. Первый переработчик поставляется вместе с бесплатным харвестером."},
+	{"id": "harvester", "title": "Харвестер лития", "desc": "Автономный сборщик ресурсов. Добывает литий, расчищает городские руины и привозит кредиты на переработчик."},
+	{"id": "barracks", "title": "Казармы", "desc": "Центр подготовки пехоты, дронщиков, бариста и инженеров. Быстро разворачивает мобильные отряды."},
+	{"id": "factory", "title": "Завод", "desc": "Сборочный цех бронетехники, артиллерии и супер-юнитов. Ключ к доминированию в поздней стадии боя."},
+	{"id": "turret", "title": "Турель", "desc": "Автоматическая огневая точка обороны. Надёжно прикрывает подступы к базе и рудные поля при достаточном питании."},
+	{"id": "jammer", "title": "Глушилка связи", "desc": "Специальный объект кампании, подавляющий городскую сеть 5G и навигацию союзников."},
+	{"id": "proxy_core", "title": "Прокси-ядро Д-6", "desc": "Сверхзащищённый подземный серверный узел под Москвой, координирующий протокол блокировки."}
+]
+
+const CO_ORDER := ["max", "alisa", "serega", "lena", "kostya", "igor", "galina", "dimon", "gennady", "mosadmin", "rila"]
+
+const CO_BIOS := {
+	"max": "Бывший фронтенд-тимлид из коворкинга на Патриках. Объединил разрозненных курьеров в Синдикат Самоката, когда в городе пропал Wi-Fi и закрыли последнюю кофейню. Планирует штурмы в таск-трекере по двухнедельным спринтам.",
+	"alisa": "Инженер-самоучка и гроза подпольных дата-центров. Способна перепаять роутер в темноте под обстрелом и вскрыть любой гермотерминал метро с помощью ключа на 32.",
+	"serega": "Легендарный ветеран доставки, который ни разу не опоздал на заказ даже во время 10-балльных пробок и артобстрела на Садовом. Отвечает за логистику харвестеров и снабжение.",
+	"lena": "Таинственный сетевой оператор ночных кварталов Москва-Сити. Выходит на связь только текстом в зашифрованных каналах и направляет рои дронов Синдиката.",
+	"kostya": "Механик-философ с развязки МКАД. Держит парк кибер-багги и нейро-танков на ходу под джазовые кассеты и запах солярки.",
+	"igor": "Стоический лидер Ордена Ипотеки. Выплачивал кредит за двушку двадцать лет и твёрдо намерен защищать каждый квадратный метр строго по СНиПу и ГОСТу.",
+	"galina": "Непререкаемая хозяйка подъезда и домового чата. Вооружена синей печатью ТСЖ и умеет организовать круговую оборону двора быстрее любого генерала.",
+	"dimon": "Главный инженер капремонта и виртуоз субботнего перфоратора. Лично разработал броню осадных ЖЭК-гаубиц и сверхтанка «Мамонт-ЖЭК».",
+	"gennady": "Архивариус секретных планов БТИ и подземных коммуникаций. Знает каждую несущую стену Москвы и отвечает за тяжёлые укрепления Ордена.",
+	"mosadmin": "Голос суверенного интранета и куратор «Протокола 451». Вежливо, но безапелляционно стремится перевести всю столицу в режим тотальной фильтрации и вечного капремонта.",
+	"rila": "Следователь по особо дерзким нейросетям и пиратским ретрансляторам. Командует кордонами брандмауэров и проверяет сертификацию каждого самоката."
+}
+
+var fonts := {}
+var active_tab := "units" # "units" | "buildings" | "commanders"
+var active_faction := 0 # 0 | 1 | 2
+var selected_unit := "scout"
+var selected_building := "yard"
+var selected_co := "max"
+
+var _body_box: Control
+var _viewport: SubViewport
+var _vp_container: SubViewportContainer
+var _stage_pivot: Node3D
+var _preview_root: Node3D
+var _cam: Camera3D
+var _rim_light: OmniLight3D
+var _dragging := false
+var _last_drag_x := 0.0
+var _yaw := 0.45
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	size = Vector2(1280, 720)
+	position = Vector2.ZERO
+	_init_fonts()
+	_rebuild()
+
+
+func _init_fonts() -> void:
+	if not fonts.is_empty():
+		return
+	for family in ["headline", "body", "mono"]:
+		var font := SystemFont.new()
+		match family:
+			"headline":
+				font.font_names = PackedStringArray(["Bahnschrift", "Arial", "DejaVu Sans"])
+				font.font_weight = 700
+			"body":
+				font.font_names = PackedStringArray(["Segoe UI", "Helvetica Neue", "DejaVu Sans"])
+			"mono":
+				font.font_names = PackedStringArray(["Consolas", "Menlo", "DejaVu Sans Mono"])
+		fonts[family] = font
+
+
+func open_modal(start_tab: String = "units") -> void:
+	active_tab = start_tab
+	visible = true
+	_rebuild()
+	_sync_viewport_active()
+
+
+func close_modal() -> void:
+	visible = false
+	_sync_viewport_active()
+	closed.emit()
+
+
+func refresh_locale() -> void:
+	if visible:
+		_rebuild()
+
+
+func _sync_viewport_active() -> void:
+	if is_instance_valid(_viewport):
+		var want_3d := visible and (active_tab == "units" or active_tab == "buildings")
+		_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if want_3d else SubViewport.UPDATE_DISABLED
+
+
+func _process(delta: float) -> void:
+	if not visible or not is_instance_valid(_stage_pivot):
+		return
+	if active_tab == "units" or active_tab == "buildings":
+		if not _dragging:
+			_yaw += delta * 0.65
+		_stage_pivot.rotation.y = _yaw
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		if (event as InputEventKey).keycode == KEY_ESCAPE:
+			close_modal()
+			get_viewport().set_input_as_handled()
+
+
+func _on_vp_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT:
+			_dragging = mb.pressed
+			_last_drag_x = mb.position.x
+	elif event is InputEventMouseMotion and _dragging:
+		var mm := event as InputEventMouseMotion
+		var dx := mm.position.x - _last_drag_x
+		_last_drag_x = mm.position.x
+		_yaw += dx * 0.014
+
+
+func _label(parent: Control, value: String, at: Vector2, width: float, height: float, pts: int, tint: Color, face: String) -> Label:
+	var node := Label.new()
+	node.add_theme_font_override("font", fonts[face])
+	node.add_theme_font_size_override("font_size", pts)
+	node.add_theme_color_override("font_color", tint)
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.position = at
+	node.size = Vector2(width, height)
+	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	node.text = value
+	parent.add_child(node)
+	return node
+
+
+func _btn(parent: Control, name_: String, at: Vector2, width: float, height: float, accent: Color, active: bool, action: Callable) -> Button:
+	var b := Button.new()
+	b.name = name_
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var st := StyleBoxFlat.new()
+		var base_bg := Color("#23343b") if active else Color("#162126")
+		st.bg_color = {"normal": base_bg, "hover": Color("#2d4048"), "pressed": Color("#3b5058"), "focus": Color.TRANSPARENT}[state]
+		st.border_width_left = 3
+		st.border_color = accent
+		if state == "focus":
+			st.set_border_width_all(2)
+			st.draw_center = false
+		st.set_content_margin_all(0)
+		b.add_theme_stylebox_override(state, st)
+	b.position = at
+	b.size = Vector2(width, height)
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+
+func _rebuild() -> void:
+	_viewport = null
+	_vp_container = null
+	_stage_pivot = null
+	_preview_root = null
+	_cam = null
+	_rim_light = null
+	_dragging = false
+	for c in get_children():
+		remove_child(c)
+		c.queue_free()
+
+	var dim := Button.new()
+	dim.name = "CodexBackdrop"
+	dim.position = Vector2.ZERO
+	dim.size = Vector2(1280, 720)
+	var dst := StyleBoxFlat.new()
+	dst.bg_color = Color(0.03, 0.05, 0.07, 0.82)
+	for s in ["normal", "hover", "pressed", "focus"]:
+		dim.add_theme_stylebox_override(s, dst)
+	dim.pressed.connect(close_modal)
+	add_child(dim)
+
+	var card := Panel.new()
+	card.name = "CodexCard"
+	card.position = Vector2(76, 36)
+	card.size = Vector2(1128, 648)
+	var cst := StyleBoxFlat.new()
+	cst.bg_color = Color("#0d161af7")
+	cst.set_corner_radius_all(4)
+	cst.set_border_width_all(1)
+	cst.border_width_left = 4
+	cst.border_color = COPPER
+	cst.shadow_color = Color(0.0, 0.0, 0.0, 0.55)
+	cst.shadow_size = 14
+	card.add_theme_stylebox_override("panel", cst)
+	add_child(card)
+
+	_label(card, "ПЕПЕЛЬНОЕ КОЛЬЦО   /   3D-АРХИВ МОСКВЫ", Vector2(26, 14), 560, 20, 12, COPPER, "mono")
+	_label(card, "АРХИВ ТЕХНИКИ И КОМАНДИРОВ", Vector2(26, 34), 600, 34, 28, PAPER, "headline")
+
+	var close_b := _btn(card, "CloseCodex", Vector2(986, 28), 116, 36, COPPER, false, close_modal)
+	_label(close_b, "Закрыть", Vector2(0, 0), 116, 34, 14, PAPER, "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	# Top tabs
+	var tabs := [
+		["units", "ЮНИТЫ (21)", MINT],
+		["buildings", "ПОСТРОЙКИ (9)", COPPER],
+		["commanders", "КОМАНДИРЫ (11)", GOLD]
+	]
+	for ti in tabs.size():
+		var tid := str(tabs[ti][0])
+		var on := active_tab == tid
+		var tacc: Color = tabs[ti][2] if on else Color("#4a5c58")
+		var tb := _btn(card, "CodexTab_%s" % tid, Vector2(26 + ti * 224, 80), 214, 38, tacc, on, func() -> void:
+			active_tab = tid
+			_rebuild())
+		_label(tb, str(tabs[ti][1]), Vector2(0, 0), 214, 36, 15, PAPER if on else MUTED, "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var rule := ColorRect.new()
+	rule.color = Color("#394b50")
+	rule.position = Vector2(26, 128)
+	rule.size = Vector2(1076, 1)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(rule)
+
+	_body_box = Control.new()
+	_body_box.name = "CodexBody"
+	_body_box.position = Vector2(26, 138)
+	_body_box.size = Vector2(1076, 492)
+	_body_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(_body_box)
+
+	if active_tab == "commanders":
+		_build_commanders_view()
+	else:
+		_build_3d_inspector_view()
+	_sync_viewport_active()
+
+
+func _build_3d_stage(parent: Control) -> void:
+	var frame := Panel.new()
+	frame.position = Vector2(342, 46)
+	frame.size = Vector2(436, 362)
+	var fst := StyleBoxFlat.new()
+	fst.bg_color = Color("#080e12")
+	fst.set_border_width_all(1)
+	fst.border_color = Color("#2e424a")
+	frame.add_theme_stylebox_override("panel", fst)
+	parent.add_child(frame)
+
+	_vp_container = SubViewportContainer.new()
+	_vp_container.name = "TurntableContainer"
+	_vp_container.position = Vector2(3, 3)
+	_vp_container.size = Vector2(430, 356)
+	_vp_container.stretch = true
+	_vp_container.mouse_filter = Control.MOUSE_FILTER_STOP
+	_vp_container.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	_vp_container.gui_input.connect(_on_vp_input)
+	frame.add_child(_vp_container)
+
+	_viewport = SubViewport.new()
+	_viewport.name = "TurntableViewport"
+	_viewport.size = Vector2i(430, 356)
+	_viewport.own_world_3d = true
+	_viewport.transparent_bg = false
+	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_vp_container.add_child(_viewport)
+
+	var env_node := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("#0b1318")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#9fb4c2")
+	env.ambient_light_energy = 0.85
+	env_node.environment = env
+	_viewport.add_child(env_node)
+
+	var key_light := DirectionalLight3D.new()
+	key_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
+	key_light.light_color = Color("#fff3e2")
+	key_light.light_energy = 1.4
+	_viewport.add_child(key_light)
+
+	var fill_light := DirectionalLight3D.new()
+	fill_light.rotation_degrees = Vector3(-22.0, -140.0, 0.0)
+	fill_light.light_color = Color("#7db8e8")
+	fill_light.light_energy = 0.65
+	_viewport.add_child(fill_light)
+
+	_rim_light = OmniLight3D.new()
+	_rim_light.position = Vector3(-2.4, 2.2, -2.0)
+	_rim_light.light_energy = 1.6
+	_rim_light.omni_range = 10.0
+	_rim_light.light_color = SIDE_COLORS[active_faction]
+	_viewport.add_child(_rim_light)
+
+	_stage_pivot = Node3D.new()
+	_stage_pivot.name = "StagePivot"
+	_viewport.add_child(_stage_pivot)
+
+	var disc := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 2.6
+	cyl.bottom_radius = 2.85
+	cyl.height = 0.16
+	cyl.radial_segments = 32
+	disc.mesh = cyl
+	var dmat := StandardMaterial3D.new()
+	dmat.albedo_color = Color("#18242b")
+	dmat.metallic = 0.45
+	dmat.roughness = 0.55
+	disc.material_override = dmat
+	disc.position = Vector3(0.0, -0.09, 0.0)
+	_stage_pivot.add_child(disc)
+
+	_preview_root = Node3D.new()
+	_preview_root.name = "PreviewRoot"
+	_stage_pivot.add_child(_preview_root)
+
+	_cam = Camera3D.new()
+	_cam.fov = 38.0
+	_cam.position = Vector3(0.0, 2.4, 4.8)
+	_viewport.add_child(_cam)
+	_cam.look_at(Vector3(0.0, 0.7, 0.0), Vector3.UP)
+
+	var drag_hint := _label(frame, "Тяните мышью для вращения 3D-модели", Vector2(10, 334), 416, 22, 11, MUTED, "mono")
+	drag_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func _spawn_preview_model() -> void:
+	if not is_instance_valid(_preview_root) or not is_instance_valid(_cam):
+		return
+	for ch in _preview_root.get_children():
+		_preview_root.remove_child(ch)
+		ch.queue_free()
+	if is_instance_valid(_rim_light):
+		_rim_light.light_color = SIDE_COLORS[active_faction]
+
+	var model: Node3D = null
+	var cam_dist := 4.4
+	var cam_h := 2.2
+	var look_y := 0.65
+
+	if active_tab == "units":
+		var ukind := selected_unit
+		var udata: Dictionary = CombatSim.DATA.get(ukind, {})
+		var ufac := int(udata.get("faction", active_faction))
+		if ukind == "rkn_boss":
+			model = UnitModels.make_rkn_boss()
+			cam_dist = 8.4
+			cam_h = 4.2
+			look_y = 2.0
+		else:
+			model = UnitModels.make(ukind, ufac)
+			if bool(udata.get("uber", false)):
+				cam_dist = 6.2
+				cam_h = 3.1
+				look_y = 1.2
+			elif ukind in UnitModels.VEHICLES:
+				cam_dist = 4.8
+				cam_h = 2.3
+				look_y = 0.75
+			else:
+				cam_dist = 3.1
+				cam_h = 1.65
+				look_y = 0.65
+	else:
+		var bkind := selected_building
+		if bkind == "harvester":
+			model = BaseModels.harvester(active_faction)
+			cam_dist = 4.8
+			cam_h = 2.3
+			look_y = 0.75
+		else:
+			var bdata: Dictionary = BaseEconomy.DATA.get(bkind, {})
+			var bsz: Vector2i = bdata.get("size", Vector2i(2, 2))
+			model = BaseModels.building(bkind, active_faction, bsz)
+			var span := float(maxi(bsz.x, bsz.y))
+			cam_dist = 5.4 + span * 2.2
+			cam_h = 3.2 + span * 1.15
+			look_y = 0.9 + span * 0.25
+
+	if model != null:
+		_preview_root.add_child(model)
+	_cam.position = Vector3(0.0, cam_h, cam_dist)
+	_cam.look_at(Vector3(0.0, look_y, 0.0), Vector3.UP)
+
+
+func _build_3d_inspector_view() -> void:
+	# Faction selector pills at top of body
+	for fi in 3:
+		var on := active_faction == fi
+		var fb := _btn(_body_box, "CodexFac_%d" % fi, Vector2(fi * 224, 0), 214, 34, SIDE_COLORS[fi] if on else Color("#4a5c58"), on, func() -> void:
+			active_faction = fi
+			if active_tab == "units":
+				selected_unit = str(UNIT_ORDER[fi][0])
+			_rebuild())
+		_label(fb, SIDES[fi], Vector2(0, 0), 214, 32, 13, PAPER if on else MUTED, "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	# Left item list (max 9 items cleanly fitting in 440px height)
+	var rkn_ok := CampaignStore.is_rkn_unlocked()
+	if active_tab == "units":
+		var ulist: Array = UNIT_ORDER[active_faction]
+		if not (selected_unit in ulist):
+			selected_unit = str(ulist[0])
+		if selected_unit == "rkn_boss" and not rkn_ok:
+			selected_unit = str(ulist[0])
+		for idx in ulist.size():
+			var uid := str(ulist[idx])
+			var is_boss_locked := (uid == "rkn_boss" and not rkn_ok)
+			var udata: Dictionary = CombatSim.DATA.get(uid, {})
+			var on := selected_unit == uid
+			var acc: Color = Color("#4a5864") if is_boss_locked else (SIDE_COLORS[active_faction] if on else Color("#3c4b52"))
+			var ib := _btn(_body_box, "CodexItem_%s" % uid, Vector2(0, 46 + idx * 52), 326, 46, acc, on, func() -> void:
+				if not is_boss_locked:
+					selected_unit = uid
+					_rebuild())
+			if is_boss_locked:
+				ib.disabled = true
+				_label(ib, "??? · Секретный объект", Vector2(14, 4), 296, 22, 15, MUTED.darkened(0.25), "headline")
+				_label(ib, "Откроется после финала кампании", Vector2(14, 24), 296, 18, 11, MUTED.darkened(0.35), "body")
+			else:
+				var utitle := _label(ib, str(udata.get("title", uid)), Vector2(14, 3), 246, 22, 15, PAPER if on else MUTED, "headline")
+				utitle.clip_text = true
+				var ucost := int(udata.get("cost", 0))
+				var sub_txt := tr("%d кр. · HP %d") % [ucost, int(udata.get("hp", 0))] if ucost > 0 else tr("Спецотряд · HP %d") % int(udata.get("hp", 0))
+				_label(ib, sub_txt, Vector2(14, 24), 296, 18, 11, MUTED, "mono")
+	else:
+		for idx in BUILDING_LIST.size():
+			var bd: Dictionary = BUILDING_LIST[idx]
+			var bid := str(bd.id)
+			var on := selected_building == bid
+			var acc: Color = SIDE_COLORS[active_faction] if on else Color("#3c4b52")
+			var ib := _btn(_body_box, "CodexBldg_%s" % bid, Vector2(0, 46 + idx * 48), 326, 42, acc, on, func() -> void:
+				selected_building = bid
+				_rebuild())
+			var bl := _label(ib, str(bd.title), Vector2(14, 0), 296, 40, 15, PAPER if on else MUTED, "headline")
+			bl.clip_text = true
+
+	# Center 3D turntable viewport
+	_build_3d_stage(_body_box)
+	_spawn_preview_model()
+
+	# Right Tactical Spec Panel + bottom lore box
+	var spec := Panel.new()
+	spec.position = Vector2(792, 46)
+	spec.size = Vector2(284, 362)
+	var sp_st := StyleBoxFlat.new()
+	sp_st.bg_color = Color("#121d22f0")
+	sp_st.border_width_left = 3
+	sp_st.border_color = SIDE_COLORS[active_faction]
+	spec.add_theme_stylebox_override("panel", sp_st)
+	_body_box.add_child(spec)
+
+	var lore_box := Panel.new()
+	lore_box.position = Vector2(342, 418)
+	lore_box.size = Vector2(734, 72)
+	var lst := StyleBoxFlat.new()
+	lst.bg_color = Color("#111b20ee")
+	lst.border_width_left = 3
+	lst.border_color = GOLD
+	lore_box.add_theme_stylebox_override("panel", lst)
+	_body_box.add_child(lore_box)
+
+	if active_tab == "units":
+		var udata: Dictionary = CombatSim.DATA.get(selected_unit, {})
+		var ulore: Dictionary = UNIT_LORE.get(selected_unit, {})
+		_label(spec, SIDES[active_faction].to_upper(), Vector2(16, 12), 252, 18, 11, SIDE_COLORS[active_faction], "mono")
+		var t_lbl := _label(spec, str(udata.get("title", selected_unit)), Vector2(16, 30), 252, 46, 20, PAPER, "headline")
+		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var fac_key := str(udata.get("facility", ""))
+		var fac_name := "Казармы" if fac_key == "barracks" else ("Завод" if fac_key == "factory" else "Особый юнит")
+		var cost_v := int(udata.get("cost", 0))
+		var cost_txt := tr("%d кр. · %.0f с") % [cost_v, float(udata.get("seconds", 0.0))] if cost_v > 0 else "Сюжетный / Босс"
+		_label(spec, tr("Тип: %s") % tr(fac_name), Vector2(16, 82), 252, 20, 12, MUTED, "mono")
+		_label(spec, tr("Цена: %s") % tr(cost_txt), Vector2(16, 102), 252, 20, 12, GOLD, "mono")
+
+		_add_stat_bar(spec, "ПРОЧНОСТЬ", str(int(udata.get("hp", 0))), clampf(float(udata.get("hp", 0)) / 1500.0, 0.06, 1.0), 138, GREEN)
+		_add_stat_bar(spec, "УРОН ЗАЛПА", str(int(udata.get("damage", 0))), clampf(float(udata.get("damage", 0)) / 120.0, 0.04, 1.0), 184, COPPER)
+		_add_stat_bar(spec, "ДАЛЬНОСТЬ", "%.1f" % float(udata.get("range", 0.0)), clampf(float(udata.get("range", 0.0)) / 16.0, 0.1, 1.0), 230, MINT)
+		_add_stat_bar(spec, "СКОРОСТЬ", "%.1f" % float(udata.get("speed", 0.0)), clampf(float(udata.get("speed", 0.0)) / 7.5, 0.1, 1.0), 276, GOLD)
+		var q_lbl := _label(spec, str(ulore.get("quote", "")), Vector2(16, 322), 252, 34, 12, COPPER, "body")
+		q_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+		var d_lbl := _label(lore_box, str(ulore.get("desc", "")), Vector2(16, 8), 702, 56, 14, PAPER, "body")
+		d_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		var b_entry: Dictionary = BUILDING_LIST[0]
+		for bd: Dictionary in BUILDING_LIST:
+			if str(bd.id) == selected_building:
+				b_entry = bd
+				break
+		_label(spec, SIDES[active_faction].to_upper(), Vector2(16, 12), 252, 18, 11, SIDE_COLORS[active_faction], "mono")
+		var bt_lbl := _label(spec, str(b_entry.title), Vector2(16, 32), 252, 40, 22, PAPER, "headline")
+		bt_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+		if selected_building == "harvester":
+			_add_stat_bar(spec, "ЦЕНА", tr("%d кр.") % BaseEconomy.HARVESTER_COST, 0.4, 96, GOLD)
+			_add_stat_bar(spec, "ПРОЧНОСТЬ", "420", 0.35, 148, GREEN)
+			_add_stat_bar(spec, "ВМЕСТИМОСТЬ", "%d" % int(BaseEconomy.HARVESTER_CAPACITY), 0.75, 200, MINT)
+			_add_stat_bar(spec, "СБОРКА", tr("%.0f с") % BaseEconomy.HARVESTER_SECONDS, 0.55, 252, COPPER)
+		else:
+			var bdata: Dictionary = BaseEconomy.DATA.get(selected_building, {})
+			var bcost := int(bdata.get("cost", 0))
+			var bhp := int(bdata.get("hp", 0))
+			var bpow := int(bdata.get("power", 0))
+			var bsz: Vector2i = bdata.get("size", Vector2i(2, 2))
+			_add_stat_bar(spec, "ЦЕНА", (tr("%d кр.") % bcost) if bcost > 0 else "Объект карты", clampf(float(bcost) / 500.0, 0.1, 1.0), 96, GOLD)
+			_add_stat_bar(spec, "ПРОЧНОСТЬ", str(bhp), clampf(float(bhp) / 1850.0, 0.12, 1.0), 148, GREEN)
+			var ptxt := ("+%d" % bpow) if bpow > 0 else str(bpow)
+			_add_stat_bar(spec, "ЭНЕРГИЯ", ptxt, clampf(absf(float(bpow)) / 40.0, 0.12, 1.0), 200, MINT if bpow >= 0 else COPPER)
+			_add_stat_bar(spec, "РАЗМЕР", "%d×%d" % [bsz.x, bsz.y], clampf(float(bsz.x) / 3.0, 0.33, 1.0), 252, PAPER)
+
+		var bd_lbl := _label(lore_box, str(b_entry.desc), Vector2(16, 8), 702, 56, 14, PAPER, "body")
+		bd_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _add_stat_bar(parent: Control, title: String, val_txt: String, ratio: float, y: float, col: Color) -> void:
+	_label(parent, title, Vector2(16, y), 144, 18, 11, MUTED, "mono")
+	var vl := _label(parent, val_txt, Vector2(160, y), 108, 18, 12, PAPER, "mono")
+	vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var track := ColorRect.new()
+	track.color = Color("#0a1216")
+	track.position = Vector2(16, y + 21)
+	track.size = Vector2(252, 8)
+	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(track)
+	var fill := ColorRect.new()
+	fill.color = col
+	fill.position = Vector2(16, y + 21)
+	fill.size = Vector2(252.0 * clampf(ratio, 0.04, 1.0), 8)
+	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(fill)
+
+
+func _build_commanders_view() -> void:
+	for idx in CO_ORDER.size():
+		var cid := str(CO_ORDER[idx])
+		var ch: Dictionary = CampaignData.CHARACTERS.get(cid, {})
+		var on := selected_co == cid
+		var col: Color = ch.get("color", COPPER)
+		var cb := _btn(_body_box, "CodexCO_%s" % cid, Vector2(0, idx * 44), 326, 39, col if on else Color("#3c4b52"), on, func() -> void:
+			selected_co = cid
+			_rebuild())
+		var cl := _label(cb, str(ch.get("name", cid)), Vector2(14, 0), 298, 37, 14, PAPER if on else MUTED, "headline")
+		cl.clip_text = true
+
+	var cur: Dictionary = CampaignData.CHARACTERS.get(selected_co, {})
+	var ccol: Color = cur.get("color", COPPER)
+	var cfac := clampi(int(cur.get("faction", 0)), 0, 2)
+
+	var dossier := Panel.new()
+	dossier.position = Vector2(346, 0)
+	dossier.size = Vector2(730, 480)
+	var dst := StyleBoxFlat.new()
+	dst.bg_color = Color("#121c21f2")
+	dst.border_width_left = 4
+	dst.border_color = ccol
+	dossier.add_theme_stylebox_override("panel", dst)
+	_body_box.add_child(dossier)
+
+	var p_frame := Panel.new()
+	p_frame.position = Vector2(26, 26)
+	p_frame.size = Vector2(236, 236)
+	var pf_st := StyleBoxFlat.new()
+	pf_st.bg_color = Color("#091014")
+	pf_st.set_border_width_all(2)
+	pf_st.border_color = ccol
+	p_frame.add_theme_stylebox_override("panel", pf_st)
+	dossier.add_child(p_frame)
+
+	var p_path := str(cur.get("portrait", ""))
+	if ResourceLoader.exists(p_path):
+		var ptex := load(p_path) as Texture2D
+		if ptex != null:
+			var tr_img := TextureRect.new()
+			tr_img.texture = ptex
+			tr_img.position = Vector2(4, 4)
+			tr_img.size = Vector2(228, 228)
+			tr_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			p_frame.add_child(tr_img)
+
+	_label(dossier, tr("ДОСЬЕ КОМАНДИРА   ·   %s") % tr(SIDES[cfac]).to_upper(), Vector2(284, 28), 420, 22, 12, ccol, "mono")
+	var nm := _label(dossier, str(cur.get("name", selected_co)), Vector2(284, 54), 420, 52, 30, PAPER, "headline")
+	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var rl := _label(dossier, str(cur.get("role", "")), Vector2(284, 114), 420, 56, 16, MUTED, "body")
+	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	var rule := ColorRect.new()
+	rule.color = Color("#34474e")
+	rule.position = Vector2(26, 286)
+	rule.size = Vector2(678, 1)
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dossier.add_child(rule)
+
+	_label(dossier, "ЛИЧНОЕ ДЕЛО", Vector2(26, 300), 300, 22, 12, GOLD, "mono")
+	var bio := _label(dossier, str(CO_BIOS.get(selected_co, "")), Vector2(26, 326), 678, 136, 16, PAPER, "body")
+	bio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	bio.vertical_alignment = VERTICAL_ALIGNMENT_TOP

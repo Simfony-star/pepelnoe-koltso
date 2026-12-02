@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Pepelnoe Koltso 1.3.0\n"
+"Project-Id-Version: Pepelnoe Koltso 1.4.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -5737,3 +5737,372 @@ msgstr "LOCKED"
 
 msgid "Курьер %d"
 msgstr "Courier %d"
+
+msgid "Стремительный разведчик на электросамокате. Легко обходит фланги и снимает одиночную пехоту, но не любит тяжёлую броню."
+msgstr "High-speed e-scooter scout. Excels at flanking and picking off stray infantry, but folds against heavy armor."
+
+msgid "«На тротуаре не жмись! Батарея 11%, успею!»"
+msgstr "\"Don't hog the sidewalk! Battery at 11%, I'll make it!\""
+
+msgid "Оператор ударного квадрокоптера. Бьёт с большой дистанции импульсными зарядами, идеален для поддержки второй линии."
+msgstr "Strike quadcopter operator. Delivers long-range pulse bursts, ideal for second-line fire support."
+
+msgid "«Улыбочку, вы в рилсе! Доставка прямо в каску!»"
+msgstr "\"Smile, you're in a reel! Direct-to-helmet delivery!\""
+
+msgid "Мобильный боец-пропагандист со скорострельной винтовкой. Хорош против пехоты и быстрых рейдов по точкам метро."
+msgstr "Mobile livestreaming trooper with a rapid-fire rifle. Strong against infantry and fast metro-point raids."
+
+msgid "«Кринж! Отменяем! Чат, жмём F!»"
+msgstr "\"Cringe! Canceled! Chat, press F!\""
+
+msgid "Тюнингованный каршеринг с пулемётной турелью. Быстрый перехватчик вражеских харвестеров и разведгрупп."
+msgstr "Up-armored car-sharing buggy with a mounted MG turret. Fast raider built to hunt enemy harvesters and scouts."
+
+msgid "«Каршеринг не мой, го! Неон на максимум!»"
+msgstr "\"Not my rental, floor it! Neon to max!\""
+
+msgid "Средний танк с лучевой нейропушкой. Надёжный костяк ударной колонны Синдиката против техники и укреплений."
+msgstr "Medium beam tank powered by a neural cannon. The reliable backbone of Syndicate armor columns."
+
+msgid "«Ошибка 404: твоя база! Токены не жалеем!»"
+msgstr "\"Error 404: your base not found! Spare no tokens!\""
+
+msgid "Тяжёлый мобильный ПВЗ, запускающий рой ударных дронов на сверхдальнюю дистанцию."
+msgstr "Heavy mobile pickup-point carrier launching swarms of strike drones from standoff range."
+
+msgid "«Выпускайте рой курьеров! Доставка за 15 мин!»"
+msgstr "\"Release the courier swarm! 15-minute delivery guaranteed!\""
+
+msgid "Супер-юнит Синдиката: гигантский боевой титан-курьер с рельсовым лучом по площади и саморемонтом."
+msgstr "Syndicate uber-unit: towering courier titan armed with an AoE rail-beam and self-repair."
+
+msgid "«Синхронизация 400%, заказ принят! Перешагну любую пробку!»"
+msgstr "\"Sync at 400%, order accepted! Stepping over any traffic jam!\""
+
+msgid "Герой-спецагент кампании. Взламывает гермотерминалы метро и поражает врагов ЭМИ-лучом в ближнем и среднем бою."
+msgstr "Campaign spec-ops hero. Hacks blast-door metro terminals and zaps hostiles with a rapid EMP beam."
+
+msgid "«Роутер на 5 ГГц — сигнал есть! Ща взломаем их шлюзы!»"
+msgstr "\"5 GHz router online — signal locked! Cracking their blast gates!\""
+
+msgid "Закалённый боец квартала с перцовым импульсником. Крепкая базовая пехота Ордена для удержания перекрёстков."
+msgstr "Hardened neighborhood veteran with a pepper-pulse blaster. Sturdy Order line infantry for holding intersections."
+
+msgid "«Тишина после 23:00! Понаехали на самокатах!»"
+msgstr "\"Quiet hours after 11 PM! Get those scooters off my lawn!\""
+
+msgid "Штурмовик с перегретым паровым огнемётом. Выжигает пехоту и лёгкие отряды струёй лавандового рафа 900 °C."
+msgstr "Assault trooper wielding a superheated espresso flamer. Scorches infantry with 900 °C lavender raf."
+
+msgid "«Лавандовый раф 900 °C! С вас 650 рублей!»"
+msgstr "\"900 °C lavender raf! That'll be 650 rubles!\""
+
+msgid "Специалист ЖКХ с синей изолентой. Чинит союзную технику и ускоряет восстановление обрушенных мостов в 5 раз."
+msgstr "Utility senior engineer with blue electrical tape. Repairs allied vehicles and rebuilds collapsed bridges 5x faster."
+
+msgid "«Без ТЗ не чиню! Ща синей изолентой!»"
+msgstr "\"No spec, no fix! Pass the blue tape!\""
+
+msgid "Бронированный офисный микроавтобус с автопушкой. Универсальная машина поддержки против лёгкой техники."
+msgstr "Armored corporate shuttle with an autocannon. Versatile fire-support transport against light vehicles."
+
+msgid "«Опенспейс на гусеницах! Согласовано в 3 инстанциях!»"
+msgstr "\"Tracked open-space office! Approved across 3 departments!\""
+
+msgid "Тяжёлый гусеничный танк на крафтовом топливе. Выдерживает плотный огонь и проламывает вражеские линии обороны."
+msgstr "Heavy tracked battle tank running on craft IPA. Soaks punishing fire and breaches fortified lines."
+
+msgid "«Хмель и броня! Двойной стаут в борт!»"
+msgstr "\"Hops and armor! Double stout straight to the flank!\""
+
+msgid "Дальнобойная самоходная гаубица 152 мм. Сносит базы, турели и скопления техники мощным сплеш-уроном."
+msgstr "Long-range 152 mm self-propelled siege howitzer. Levels bases, turrets, and clustered armor with heavy splash."
+
+msgid "«Платёжка за ЖКХ пришла! Лови квитанцию 152 мм!»"
+msgstr "\"Utility bill's due! Catch this 152 mm invoice!\""
+
+msgid "Супер-юнит Ордена: двухствольный дредноут капремонта с колоссальной бронёй и сокрушительными залпами."
+msgstr "Order uber-unit: twin-barrel overhaul dreadnought boasting massive armor and earth-shaking salvos."
+
+msgid "«ЖЭК-дредноут выехал на заявку! Два калибра 152 мм — без сдачи!»"
+msgstr "\"ZHEK dreadnought responding to ticket! Twin 152 mm — keep the change!\""
+
+msgid "Быстрый патрульный робот-коллектор. Сканирует частоты и преследует нарушителей протокола."
+msgstr "Fast patrol rover. Scans unauthorized frequencies and chases down protocol violators."
+
+msgid "«Сканирую частоту! Выписан цифровой штраф!»"
+msgstr "\"Scanning frequency! Digital fine issued!\""
+
+msgid "Дальнобойный дрон-цензор с фокусированным лучом. Вырезает приоритетные цели за пределами их радиуса огня."
+msgstr "Long-range censor drone with a focused deletion beam. Snipes priority targets from outside return-fire range."
+
+msgid "«Контент удалён лучом! Глушу сигнал!»"
+msgstr "\"Content deleted by beam! Jamming signal!\""
+
+msgid "Тяжёлый бот-блокировщик со щитом протокола. Держит удар на передовой и прикрывает лучевые расчёты."
+msgstr "Heavy riot-shield blocker bot. Absorbs frontline punishment while screening beam support."
+
+msgid "«Доступ запрещён! Статья 451 в действии!»"
+msgstr "\"Access denied! Article 451 in effect!\""
+
+msgid "Скоростной броневик сетевой защиты с пробивным лазером. Одинаково опасен для пехоты и средних танков."
+msgstr "Fast network-defense armored car with a piercing laser. Equally deadly to infantry and medium armor."
+
+msgid "«Брандмауэр на марше! Порт 443 закрыт!»"
+msgstr "\"Firewall rolling out! Port 443 closed!\""
+
+msgid "Тяжёлый штурмовой танк с излучателем «Банхаммер». Сжигает бронетехнику импульсом по площади."
+msgstr "Heavy assault tank sporting the Banhammer emitter. Vaporizes armor formations with AoE beam blasts."
+
+msgid "«ПЕРМАЧ В ГОЛОВУ! Полная деавторизация!»"
+msgstr "\"PERMABAN TO THE FACE! Total de-authorization!\""
+
+msgid "Финальный босс кампании у Кремля. Двухфазный колосс с круговым ЭМИ-выбросом и сокрушительным лучом."
+msgstr "Campaign finale boss at Red Square. Two-phase colossus with radial EMP shockwaves and a devastating beam."
+
+msgid "«ПРОТОКОЛ 451: ВСЕХ ЗАБЛОКИРОВАТЬ!»"
+msgstr "\"PROTOCOL 451: BLOCK EVERYONE!\""
+
+msgid "Главный штаб базы. Обеспечивает расширение района и базовую выработку энергии. Потеря всех дворов ведёт к поражению."
+msgstr "Main base HQ. Enables district expansion and baseline power. Losing every Construction Yard means defeat."
+
+msgid "Вырабатывает +40 энергии. При нехватке энергии скорость производства юнитов и темп турелей падают."
+msgstr "Generates +40 power. Low power slows unit production and degrades turret fire rate."
+
+msgid "Принимает и перерабатывает руду лития от харвестеров. Первый переработчик поставляется вместе с бесплатным харвестером."
+msgstr "Processes lithium ore brought in by harvesters. Includes a free harvester on construction."
+
+msgid "Харвестер лития"
+msgstr "Lithium Harvester"
+
+msgid "Автономный сборщик ресурсов. Добывает литий, расчищает городские руины и привозит кредиты на переработчик."
+msgstr "Autonomous resource truck. Mines lithium ore, clears city ruins, and hauls credits back to the refinery."
+
+msgid "Центр подготовки пехоты, дронщиков, бариста и инженеров. Быстро разворачивает мобильные отряды."
+msgstr "Infantry training hub for scouts, drone ops, baristas, and engineers. Rapidly fields mobile squads."
+
+msgid "Сборочный цех бронетехники, артиллерии и супер-юнитов. Ключ к доминированию в поздней стадии боя."
+msgstr "Heavy assembly hall for armor, artillery, and uber-units. Key to dominating the late game."
+
+msgid "Автоматическая огневая точка обороны. Надёжно прикрывает подступы к базе и рудные поля при достаточном питании."
+msgstr "Automated defensive turret. Guards base approaches and ore fields when properly powered."
+
+msgid "Специальный объект кампании, подавляющий городскую сеть 5G и навигацию союзников."
+msgstr "Campaign sabotage target suppressing Moscow's 5G grid and allied navigation."
+
+msgid "Сверхзащищённый подземный серверный узел под Москвой, координирующий протокол блокировки."
+msgstr "Fortified subterranean server core beneath Moscow coordinating the total blockade protocol."
+
+msgid "Бывший фронтенд-тимлид из коворкинга на Патриках. Объединил разрозненных курьеров в Синдикат Самоката, когда в городе пропал Wi-Fi и закрыли последнюю кофейню. Планирует штурмы в таск-трекере по двухнедельным спринтам."
+msgstr "Former frontend tech lead from a Patriki coworking hub. United scattered couriers into the Scooter Syndicate when Wi-Fi died and the last cafe closed. Schedules assaults in two-week sprints."
+
+msgid "Инженер-самоучка и гроза подпольных дата-центров. Способна перепаять роутер в темноте под обстрелом и вскрыть любой гермотерминал метро с помощью ключа на 32."
+msgstr "Self-taught hardware prodigy and bane of underground data centers. Can re-solder a router under artillery fire and crack any metro blast terminal with a 32 mm wrench."
+
+msgid "Легендарный ветеран доставки, который ни разу не опоздал на заказ даже во время 10-балльных пробок и артобстрела на Садовом. Отвечает за логистику харвестеров и снабжение."
+msgstr "Legendary delivery veteran who never missed an ETA even during gridlock and artillery barrages on the Garden Ring. Commands harvester logistics and supply convoys."
+
+msgid "Таинственный сетевой оператор ночных кварталов Москва-Сити. Выходит на связь только текстом в зашифрованных каналах и направляет рои дронов Синдиката."
+msgstr "Enigmatic nocturnal net-operator of Moscow-City. Communicates exclusively via encrypted text channels while steering Syndicate drone swarms."
+
+msgid "Механик-философ с развязки МКАД. Держит парк кибер-багги и нейро-танков на ходу под джазовые кассеты и запах солярки."
+msgstr "Philosopher-mechanic of the MKAD highway interchange. Keeps cyber-buggies and neuro-tanks rolling on jazz tapes and diesel fumes."
+
+msgid "Стоический лидер Ордена Ипотеки. Выплачивал кредит за двушку двадцать лет и твёрдо намерен защищать каждый квадратный метр строго по СНиПу и ГОСТу."
+msgstr "Stoic commander of the Order of the Mortgage. Paid off a two-room flat over twenty years and defends every square meter strictly to GOST code."
+
+msgid "Непререкаемая хозяйка подъезда и домового чата. Вооружена синей печатью ТСЖ и умеет организовать круговую оборону двора быстрее любого генерала."
+msgstr "Undisputed sovereign of the stairwell and building group chat. Armed with the blue HOA stamp and capable of fortifying a courtyard faster than any general."
+
+msgid "Главный инженер капремонта и виртуоз субботнего перфоратора. Лично разработал броню осадных ЖЭК-гаубиц и сверхтанка «Мамонт-ЖЭК»."
+msgstr "Chief overhaul engineer and virtuoso of the Saturday morning hammer drill. Personally designed the armor on siege ZHEK howitzers and the Mammoth-ZHEK."
+
+msgid "Архивариус секретных планов БТИ и подземных коммуникаций. Знает каждую несущую стену Москвы и отвечает за тяжёлые укрепления Ордена."
+msgstr "Archivist of classified BTI blueprints and underground conduits. Knows every load-bearing wall in Moscow and oversees the Order's heavy fortifications."
+
+msgid "Голос суверенного интранета и куратор «Протокола 451». Вежливо, но безапелляционно стремится перевести всю столицу в режим тотальной фильтрации и вечного капремонта."
+msgstr "Voice of the sovereign intranet and overseer of Protocol 451. Politely yet relentlessly seeks to place all of Moscow under total filtering and eternal overhaul."
+
+msgid "Следователь по особо дерзким нейросетям и пиратским ретрансляторам. Командует кордонами брандмауэров и проверяет сертификацию каждого самоката."
+msgstr "Investigator of rogue neural nets and pirate relays. Leads firewall cordons and checks regulatory compliance on every scooter."
+
+msgid "ПЕПЕЛЬНОЕ КОЛЬЦО   /   3D-АРХИВ МОСКВЫ"
+msgstr "ASHEN RING   /   3D MOSCOW CODEX"
+
+msgid "АРХИВ ТЕХНИКИ И КОМАНДИРОВ"
+msgstr "UNIT, BASE & COMMANDER CODEX"
+
+msgid "ЮНИТЫ (21)"
+msgstr "UNITS (21)"
+
+msgid "ПОСТРОЙКИ (9)"
+msgstr "BUILDINGS (9)"
+
+msgid "КОМАНДИРЫ (11)"
+msgstr "COMMANDERS (11)"
+
+msgid "Тяните мышью для вращения 3D-модели"
+msgstr "Drag with mouse to rotate 3D model"
+
+msgid "??? · Секретный объект"
+msgstr "??? · Classified Asset"
+
+msgid "Откроется после финала кампании"
+msgstr "Unlocks after clearing the campaign finale"
+
+msgid "%d кр. · HP %d"
+msgstr "%d cr. · HP %d"
+
+msgid "Спецотряд · HP %d"
+msgstr "Special · HP %d"
+
+msgid "Особый юнит"
+msgstr "Special Unit"
+
+msgid "%d кр. · %.0f с"
+msgstr "%d cr. · %.0f s"
+
+msgid "Сюжетный / Босс"
+msgstr "Story / Boss"
+
+msgid "Тип: %s"
+msgstr "Class: %s"
+
+msgid "Цена: %s"
+msgstr "Cost: %s"
+
+msgid "ПРОЧНОСТЬ"
+msgstr "ARMOR / HP"
+
+msgid "УРОН ЗАЛПА"
+msgstr "DAMAGE"
+
+msgid "ДАЛЬНОСТЬ"
+msgstr "RANGE"
+
+msgid "СКОРОСТЬ"
+msgstr "SPEED"
+
+msgid "ЦЕНА"
+msgstr "COST"
+
+msgid "%d кр."
+msgstr "%d cr."
+
+msgid "ВМЕСТИМОСТЬ"
+msgstr "CAPACITY"
+
+msgid "СБОРКА"
+msgstr "BUILD TIME"
+
+msgid "%.0f с"
+msgstr "%.0f s"
+
+msgid "Объект карты"
+msgstr "Map Object"
+
+msgid "РАЗМЕР"
+msgstr "FOOTPRINT"
+
+msgid "ДОСЬЕ КОМАНДИРА   ·   %s"
+msgstr "CO DOSSIER   ·   %s"
+
+msgid "ЛИЧНОЕ ДЕЛО"
+msgstr "PERSONNEL FILE"
+
+msgid "Операция «Горячий стояк»"
+msgstr "Operation \"Hot Riser\""
+
+msgid "Операция «Плитка-2049»"
+msgstr "Operation \"Paving Tile 2049\""
+
+msgid "Операция «Лавандовый шторм»"
+msgstr "Operation \"Lavender Storm\""
+
+msgid "Операция «Синяя печать»"
+msgstr "Operation \"Blue HOA Stamp\""
+
+msgid "Операция «Ночной курьер»"
+msgstr "Operation \"Night Courier\""
+
+msgid "Операция «Тариф Пиковый»"
+msgstr "Operation \"Surge Pricing\""
+
+msgid "Операция «Промзона 404»"
+msgstr "Operation \"Industrial Zone 404\""
+
+msgid "Операция «Кольцевой рубеж»"
+msgstr "Operation \"Ring Frontier\""
+
+msgid "Литиевая лихорадка"
+msgstr "Lithium Rush"
+
+msgid "2400 кр. на старте и удвоенный запас лития на карте"
+msgstr "2400 starting credits and double lithium ore across the map"
+
+msgid "Турбо-доставка"
+msgstr "Turbo Dispatch"
+
+msgid "Двигатели +15% и Орудия +20% активны со старта у всех сторон"
+msgstr "Engines +15% and Weapons +20% unlocked at start for both sides"
+
+msgid "Ударный авангард"
+msgstr "Vanguard Swarm"
+
+msgid "Усиленный стартовый отряд и быстрая перезарядка супероружия"
+msgstr "Expanded starting strike force and rapid superweapon readiness"
+
+msgid "Броня по ГОСТу"
+msgstr "GOST Heavy Armor"
+
+msgid "Броня +20% со старта и укреплённый периметр противника"
+msgstr "Armor +20% from the start and fortified enemy perimeter turrets"
+
+msgid "Ключевая ставка 99%"
+msgstr "99% Key Rate"
+
+msgid "Дефицитный старт 650 кр. и ускоренный сброс ящиков снабжения"
+msgstr "Tight 650 cr. start with accelerated supply crate drops"
+
+msgid "Тяжёлый аргумент"
+msgstr "Heavy Argument"
+
+msgid "Элитный тяжёлый танк в стартовом отряде и 1750 кр."
+msgstr "Elite heavy battle tank in your starting squad plus 1750 cr."
+
+msgid "СВОДКА ДНЯ · %s"
+msgstr "DAILY OPS · %s"
+
+msgid "Архив"
+msgstr "Codex"
+
+msgid "РЕЖИМ · ЕЖЕДНЕВНАЯ ОПЕРАЦИЯ"
+msgstr "MODE · DAILY OPERATION"
+
+msgid "Сводка дня"
+msgstr "Daily Ops"
+
+msgid "СВОДКА ДНЯ · %s (UTC)"
+msgstr "DAILY OPS · %s (UTC)"
+
+msgid "Район: %s  ·  %s"
+msgstr "District: %s  ·  %s"
+
+msgid "Мутатор: %s"
+msgstr "Mutator: %s"
+
+msgid "Ваш рекорд сегодня: %d:%02d"
+msgstr "Your best today: %d:%02d"
+
+msgid "Сегодня ещё не пройдена — займите #1 в мире!"
+msgstr "Not cleared today yet — claim #1 worldwide!"
+
+msgid "В бой · Сводка дня"
+msgstr "Deploy · Daily Ops"
+
+msgid "Рейтинг дня"
+msgstr "Daily Board"
+
+msgid "Сводка %s · Ваш рекорд: %s"
+msgstr "Daily %s · Best: %s"

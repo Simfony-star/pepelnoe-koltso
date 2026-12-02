@@ -7,6 +7,7 @@ signal closed()
 const StatsStore := preload("res://scripts/stats_store.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const DailyOps := preload("res://scripts/daily_ops.gd")
 
 const PAPER := Color("#f6eed9")
 const MUTED := Color("#c6d1cb")
@@ -345,6 +346,7 @@ func _rebuild_body() -> void:
 
 func _build_leaderboard_view() -> void:
 	var sub_defs := [
+		["daily", "Сводка дня"],
 		["survival", "Выживание · волны"],
 		["campaign", "Кампания · звёзды"],
 		["skirmish", "Схватка · скорость"]
@@ -352,16 +354,21 @@ func _build_leaderboard_view() -> void:
 	for i in sub_defs.size():
 		var bid := str(sub_defs[i][0])
 		var on := active_board == bid
-		var sb := _btn(_body_box, "SubBoard_%s" % bid, Vector2(i * 212, 0), 202, 34, COPPER if on else Color("#4a5c58"), on, func() -> void:
+		var sb := _btn(_body_box, "SubBoard_%s" % bid, Vector2(i * 164, 0), 156, 34, (GOLD if bid == "daily" else COPPER) if on else Color("#4a5c58"), on, func() -> void:
 			active_board = bid
 			_rebuild_body())
-		_label(sb, str(sub_defs[i][1]), Vector2(0, 0), 202, 32, 14, PAPER if on else MUTED, "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_label(sb, str(sub_defs[i][1]), Vector2(0, 0), 156, 32, 13, PAPER if on else MUTED, "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# Local personal summary right of sub-tabs
 	var st := StatsStore.load_stats()
 	var prog := CampaignStore.load_progress()
 	var my_summary := ""
-	if active_board == "survival":
+	if active_board == "daily":
+		var dkey := str(board_data.get("daily_date", DailyOps.today_utc_key()))
+		var dbest := StatsStore.get_daily_best(DailyOps.today_utc_key())
+		var dbtxt := "—" if dbest <= 0 else ("%d:%02d" % [dbest / 60, dbest % 60])
+		my_summary = tr("Сводка %s · Ваш рекорд: %s") % [dkey, dbtxt]
+	elif active_board == "survival":
 		my_summary = tr("Ваш лучший результат: волна %d") % int(st.get("best_survival_wave", 0))
 	elif active_board == "campaign":
 		my_summary = tr("Ваш прогресс: %d / 39 звёзд · %d / 13 миссий") % [Achievements.total_campaign_stars(prog), CampaignStore.completed_count(prog)]
@@ -373,7 +380,7 @@ func _build_leaderboard_view() -> void:
 	var my_rank := int(ranks_dict.get(active_board, 0))
 	if my_rank > 0:
 		my_summary += "   ·   " + (tr("Место в мире: #%d") % my_rank)
-	var sum_lbl := _label(_body_box, my_summary, Vector2(648, 2), 428, 30, 13, GOLD if my_rank > 0 else MUTED, "mono")
+	var sum_lbl := _label(_body_box, my_summary, Vector2(660, 2), 416, 30, 12, GOLD if my_rank > 0 else MUTED, "mono")
 	sum_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sum_lbl.clip_text = true
 
@@ -458,7 +465,7 @@ func _build_leaderboard_view() -> void:
 		else:
 			main_val = tstr
 			det_val = "%s  ·  %d" % [tr(DIFFS[diff]), kills]
-		_label(_body_box, main_val, Vector2(636, ry), 210, 30, 15, GREEN if active_board == "skirmish" else GOLD, "headline")
+		_label(_body_box, main_val, Vector2(636, ry), 210, 30, 15, GREEN if (active_board == "skirmish" or active_board == "daily") else GOLD, "headline")
 		_label(_body_box, det_val, Vector2(856, ry), 210, 30, 13, MUTED, "mono")
 
 

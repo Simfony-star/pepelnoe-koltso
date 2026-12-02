@@ -13,7 +13,7 @@
   <a href="https://simfony-star.itch.io/pepelnoe-koltso"><img src="https://img.shields.io/badge/itch.io-WebGL%20%7C%20Win%20%7C%20Linux%20%7C%20macOS-ecad7e?style=for-the-badge" alt="itch.io Storefront" /></a>
   <a href="https://amvfeed.com/games/pepelnoe-koltso/trailer.mp4"><img src="https://img.shields.io/badge/Watch-Trailer%20MP4-ffd166?style=for-the-badge" alt="Watch Trailer" /></a>
   <img src="https://img.shields.io/badge/Godot-4.7.2--stable-478cbf?style=for-the-badge" alt="Godot 4.7.2" />
-  <img src="https://img.shields.io/badge/Release-v1.3.0-58e0b0?style=for-the-badge" alt="v1.3.0" />
+  <img src="https://img.shields.io/badge/Release-v1.4.0-58e0b0?style=for-the-badge" alt="v1.4.0" />
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 **«Пепельное кольцо»** — классическая 3D-RTS в духе *Command & Conquer / Red Alert*, действие которой разворачивается в разрушенной Москве. В городе не осталось ни Wi-Fi, ни скидок на кофе — две враждующие стороны делят последний литий в руинах столицы, пока за всем этим наблюдает третья сила.
 
-### Ключевые особенности (`v1.3.0`)
+### Ключевые особенности (`v1.4.0`)
 - **3 игровые фракции** со своими базами, техами, репликами, музыкой и супер-юнитами:
   - **Синдикат Самоката** — мобильные курьеры, квадрокоптеры, стримеры, каршеринг-багги, нейро-артиллерия и титан **«ЕВА-015»**.
   - **Орден Ипотеки** — стойкие защитники ГОСТа, бариста с 900 °C лавандовым рафом, инженеры ЖКХ, крафтовые броневики, 152-мм квитанции и **«Мамонт-ЖЭК»**.
@@ -34,8 +34,10 @@
 - **Сюжетная кампания на 13 миссий** с 11 харизматичными командирами, озвученными/стилизованными брифингами в духе *Advance Wars*, оценкой до 39 звёзд, стелс-спецоперацией в метро («Комсомольская») и двухфазным босс-финалом на Красной площади.
 - **10 узнаваемых районов Москвы**: Центр · Зарядье, Патриаршие пруды, Старый Арбат, Москва-Сити (Ночь), Промзона ЗИЛ, Развязка МКАД, ВДНХ · Космос, Останкино (Ночь), МГУ · Воробьёвы горы и Красная площадь (Шторм).
 - **Кросс-плей PvP 1×1 онлайн** — быстрый поиск или приватные комнаты по 4-значному коду между браузерами (`amvfeed.com`, `itch.io`) и ПК-версиями (Windows, Linux, macOS).
-- **Глобальный онлайн-лидерборд и 12 достижений** — единая таблица рекордов (Выживание, Кампания, Схватка) на `amvfeed.com` + внутриигровые ачивки с живыми уведомлениями.
-- **Полная локализация `RU / EN`** — автоматическое определение языка браузера/ОС при первом запуске и мгновенное переключение на лету в меню и паузе.
+- **Глобальный онлайн-лидерборд и 12 достижений** — единая таблица рекордов (Сводка дня, Выживание, Кампания, Схватка) на `amvfeed.com` + внутриигровые ачивки с живыми уведомлениями.
+- **Ежедневный режим «Сводка дня» (Daily Ops)** — общий для всех игроков ежедневный сценарий по UTC-дате с 6 тактическими мутаторами и отдельным мировым рейтингом дня.
+- **«3D-Архив Москвы» (3D Codex)** — интерактивный вращающийся 3D-стенд всех 21 юнитов и 9 построек с характеристиками, а также досье всех 11 командиров кампании.
+- **Полная локализация `RU / EN` и PWA** — автоматическое определение языка браузера/ОС с первого кадра загрузки и мгновенное переключение на лету в меню и паузе.
 
 ---
 
@@ -43,7 +45,7 @@
 
 **Ashen Ring (`Пепельное кольцо`)** is a satirical 3D real-time strategy game inspired by classic *Command & Conquer / Red Alert*, set across the ruins of Moscow. With Wi-Fi dead and coffee discounts gone, rival generations wage war over the city's last lithium deposits.
 
-### Highlights (`v1.3.0`)
+### Highlights (`v1.4.0`)
 - **3 Playable Factions** with unique bases, tech trees, barks, adaptive soundtracks, and uber-units:
   - **Scooter Syndicate** — e-scooter couriers, drones, streamers, car-sharing buggies, AI artillery, and the **EVA-015** titan mech.
   - **Order of the Mortgage** — GOST traditionalists, 900 °C lavender-raf baristas, utility engineers, craft-beer armor, 152 mm utility bills, and the **Mammoth-ZHEK** dreadnought.
@@ -51,8 +53,10 @@
 - **13-Mission Story Campaign** featuring 11 CO characters, *Advance Wars*-style tactical briefings, 39 collectible stars, a solo metro spec-op stealth mission, and a two-phase Kremlin boss finale.
 - **10 Hand-Crafted Moscow Districts** — Zaryadye Center, Patriarch's Ponds, Old Arbat, Moscow-City (Night), ZIL Factory, MKAD Interchange, VDNH Space Pavilion, Ostankino (Night), MSU Sparrow Hills, and Red Square (Storm).
 - **Cross-Play 1v1 Online PvP** — quick match or 4-character room codes across WebGL (`amvfeed.com` & `itch.io`) and native Windows / Linux / macOS builds.
-- **Global Online Leaderboard & 12 Achievements** — unified cross-platform rankings (Survival Waves, Campaign Mastery, Skirmish Speedruns) hosted on `amvfeed.com`, plus 12 trackable achievements with live unlock notifications.
-- **Full `RU / EN` Localization** — automatic browser/OS language detection on first launch with instant switching in menus and pause screen.
+- **Global Online Leaderboard & 12 Achievements** — unified cross-platform rankings (Daily Ops, Survival Waves, Campaign Mastery, Skirmish Speedruns) hosted on `amvfeed.com`, plus 12 trackable achievements with live unlock notifications.
+- **Daily Ops Challenge («Сводка дня»)** — shared UTC-seeded daily Moscow scenario with 6 tactical mutators and its own global daily leaderboard.
+- **3D Moscow Codex («3D-Архив»)** — interactive 3D turntable viewer for all 21 units and 9 base structures with stat sheets, plus personnel dossiers for all 11 campaign COs.
+- **Full `RU / EN` Localization & PWA** — automatic browser/OS language detection from the initial WebGL preloader with instant switching in menus and pause screen.
 
 ---
 
@@ -77,7 +81,7 @@
 
 - **Engine**: [Godot 4.7.2-stable](https://godotengine.org/) (`GL Compatibility` renderer)
 - **WebGL & Desktop Export Presets**: configured in [export_presets.cfg](export_presets.cfg) (`Web`, `Windows Desktop`, `Linux`, `macOS` Universal)
-- **Localization**: [assets/i18n/en.po](assets/i18n/en.po) (`locale/fallback="ru"`, 1 840+ translated strings)
+- **Localization**: [assets/i18n/en.po](assets/i18n/en.po) (`locale/fallback="ru"`, 1 970 translated strings)
 - **Automated Headless Verification Suite**:
 
 ```bash

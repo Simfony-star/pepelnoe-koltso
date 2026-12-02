@@ -6,6 +6,7 @@ const Menu := preload("res://scripts/match_menu.gd")
 const StatsStore := preload("res://scripts/stats_store.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const LeaderboardClient := preload("res://scripts/leaderboard_client.gd")
+const DailyOps := preload("res://scripts/daily_ops.gd")
 const PvpClient := preload("res://scripts/pvp_client.gd")
 const CampaignData := preload("res://scripts/campaign_data.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
@@ -69,6 +70,8 @@ var loading := false
 var faction := 0
 var difficulty := 1
 var survival_mode := false
+var daily_active := false
+var daily_spec: Dictionary = {}
 var pvp_client: Node
 var leaderboard_client: Node
 var pvp_active := false
@@ -80,7 +83,10 @@ func _ready() -> void:
 	menu.campaign_requested.connect(_open_campaign_map)
 	menu.start_requested.connect(func(side: int, level: int, survival: bool) -> void:
 		campaign_mission_id = ""
+		daily_active = false
+		daily_spec = {}
 		start_match(side, level, survival))
+	menu.daily_requested.connect(start_daily_match)
 	menu.restart_requested.connect(_restart)
 	menu.menu_requested.connect(open_menu)
 	menu.campaign_next_requested.connect(func(next_id: String) -> void:
@@ -312,6 +318,8 @@ func start_campaign_mission(mid: String) -> void:
 	var m := CampaignData.get_mission(mid)
 	if m.is_empty() or not bool(m.get("playable", false)):
 		return
+	daily_active = false
+	daily_spec = {}
 	campaign_mission_id = mid
 	var chosen_f7: int = campaign_map.f7_faction if is_instance_valid(campaign_map) else int(CampaignStore.load_progress().get("last_faction", 0))
 	var side := clampi(chosen_f7, 0, 1) if int(m.faction) == 2 else int(m.faction)
@@ -440,9 +448,19 @@ func _pvp_name() -> String:
 		return saved_name
 	return TranslationServer.translate("Игрок %d") % (randi() % 900 + 100)
 
+func start_daily_match() -> void:
+	if loading:
+		return
+	campaign_mission_id = ""
+	daily_spec = DailyOps.spec_for_date(DailyOps.today_utc_key())
+	daily_active = true
+	start_match(int(daily_spec.get("player_faction", 0)), int(daily_spec.get("difficulty", 1)), false)
+
 func start_pvp_match(info: Dictionary) -> void:
 	if loading or not in_menu:
 		return
+	daily_active = false
+	daily_spec = {}
 	pvp_info = info
 	pvp_active = true
 	var team: int = int(info.get("team", 0))
@@ -470,6 +488,8 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 		var cm := CampaignData.get_mission(campaign_mission_id)
 		if not cm.is_empty():
 			mission_lbl = "%s · %s" % [str(cm.get("code", "")), str(cm.get("title", ""))]
+	elif not pvp_active and daily_active and not daily_spec.is_empty():
+		mission_lbl = "%s · %s" % [str(daily_spec.get("date_key", "")), str(daily_spec.get("codename", ""))]
 	menu.show_loading(faction, difficulty, mission_lbl)
 	# Give the browser/WebGL compositor two frames to paint the loading card before heavy scene setup.
 	await get_tree().process_frame
@@ -481,8 +501,10 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.faction = faction
 	game.difficulty = difficulty
 	game.survival_mode = survival_mode
+	game.daily_mode = daily_active and not pvp_active and campaign_mission_id.is_empty()
+	game.daily_spec = daily_spec.duplicate(true) if game.daily_mode else {}
 	game.campaign_mission_id = "" if pvp_active else campaign_mission_id
-	if game.campaign_mission_id.is_empty() and not pvp_active:
+	if game.campaign_mission_id.is_empty() and not pvp_active and not game.daily_mode:
 		game.map_id = menu.selected_map_id
 	game.initial_music_muted = music_muted
 	game.initial_music_volume = music_volume
@@ -576,6 +598,8 @@ func _restart() -> void:
 
 func _leave_match_to_frontend() -> void:
 	pvp_active = false
+	daily_active = false
+	daily_spec = {}
 	campaign_mission_id = ""
 	_pending_campaign_result.clear()
 	pvp_client.leave_room()
@@ -647,6 +671,8 @@ func _on_match_ended(won: bool) -> void:
 	var waves_m := int(game.commander.waves_sent)
 	var kills_m := int(game.combat.match_stats.get("kills_%d" % game.local_team, 0))
 	StatsStore.record_match(won, faction, elapsed_m, survival_mode, waves_m)
+	if daily_active and won and not daily_spec.is_empty():
+		StatsStore.record_daily_win(str(daily_spec.get("date_key", DailyOps.today_utc_key())), elapsed_m)
 	var newly_achs := Achievements.evaluate_all(waves_m if survival_mode else 0)
 	if is_instance_valid(leaderboard_client):
 		if survival_mode and waves_m >= 1:
@@ -656,6 +682,17 @@ func _on_match_ended(won: bool) -> void:
 				"difficulty": difficulty,
 				"waves": waves_m,
 				"time_s": maxi(5, roundi(elapsed_m)),
+				"stars": 0,
+				"completed": 0,
+				"kills": kills_m
+			})
+		elif daily_active and not pvp_active and won and elapsed_m >= 15.0:
+			leaderboard_client.submit_score({
+				"board": "daily",
+				"faction": faction,
+				"difficulty": difficulty,
+				"waves": 0,
+				"time_s": roundi(elapsed_m),
 				"stars": 0,
 				"completed": 0,
 				"kills": kills_m

@@ -111,6 +111,8 @@ const MINE_QUIPS := ["БАХ! ЯМА ПО ГОСТУ!", "КАСКО НЕ ПОК�
 @export_enum("Синдикат Самоката", "Орден Ипотеки", "Роскомнадзор-тян") var faction: int = 0
 @export var difficulty: int = 1
 @export var survival_mode: bool = false
+@export var daily_mode: bool = false
+var daily_spec: Dictionary = {}
 @export var campaign_mission_id: String = ""
 @export var map_id: String = "center"
 var initial_music_muted := false
@@ -290,6 +292,11 @@ func _ready() -> void:
 		var cm0 := CampaignData.get_mission(campaign_mission_id)
 		if not cm0.is_empty():
 			map_id = str(cm0.get("map_id", "center"))
+	elif daily_mode and not daily_spec.is_empty():
+		map_id = str(daily_spec.get("map_id", map_id))
+		faction = clampi(int(daily_spec.get("player_faction", faction)), 0, 2)
+		enemy_faction = clampi(int(daily_spec.get("enemy_faction", 1 - faction)), 0, 2)
+		difficulty = clampi(int(daily_spec.get("difficulty", difficulty)), 0, 2)
 	grid.setup(map_id)
 	var ranges := DistrictArt.populate($Scenery, grid)
 	day_night = DayNight.new()
@@ -354,10 +361,18 @@ func _ready() -> void:
 			combat.custom_enemy_start_units = (tech.get("enemy_starting_units", []) as Array).duplicate()
 	if campaign_mission_id == "f7" and not pvp_mode:
 		enemy_faction = BaseEconomy.RKN_FACTION
+	if daily_mode and not daily_spec.is_empty() and not pvp_mode:
+		var mut_pre := str(daily_spec.get("mutator_id", ""))
+		if mut_pre == "drone_swarm":
+			combat.custom_start_units = ["scout", "drone", "drone", "streamer", "buggy", "buggy"] if faction == 0 else ["survivor", "barista", "barista", "engineer", "apc", "apc"]
+		elif mut_pre == "titan_escort":
+			combat.custom_start_units = ["scout", "drone", "streamer", "buggy", "neuro"] if faction == 0 else ["survivor", "barista", "engineer", "apc", "craft"]
 	economy.setup(grid, faction, enemy_faction, local_team)
 	combat.pvp_mode = pvp_mode
 	combat.local_team = local_team
 	combat.setup(grid,economy)
+	if daily_mode and not daily_spec.is_empty() and not pvp_mode:
+		_apply_daily_mutator(str(daily_spec.get("mutator_id", "")))
 	var m_cfg: Dictionary = {} if campaign_mission_id.is_empty() else CampaignData.get_mission(campaign_mission_id)
 	var m_bal: Dictionary = {} if m_cfg.is_empty() else (m_cfg.get("balance", {}) as Dictionary)
 	if not m_bal.is_empty() and not pvp_mode:
@@ -3100,7 +3115,10 @@ func _refresh_objectives() -> void:
 	if not _campaign_title.is_empty():
 		objectives_label.text = _campaign_title
 	else:
-		objectives_label.text = (TranslationServer.translate("ВЫЖИВАНИЕ · ВОЛНА #%d") % commander.waves_sent) if survival_mode else "ЗАДАЧИ РАЙОНА"
+		if daily_mode and not daily_spec.is_empty():
+			objectives_label.text = TranslationServer.translate("СВОДКА ДНЯ · %s") % TranslationServer.translate(str(daily_spec.get("mutator_title", "")))
+		else:
+			objectives_label.text = (TranslationServer.translate("ВЫЖИВАНИЕ · ВОЛНА #%d") % commander.waves_sent) if survival_mode else "ЗАДАЧИ РАЙОНА"
 		if survival_mode and commander.waves_sent > _last_ach_wave:
 			_last_ach_wave = commander.waves_sent
 			_check_live_achievements()
@@ -3194,6 +3212,44 @@ func _on_mine_detonated(pos: Vector3, _team: int) -> void:
 	if is_instance_valid(rig): rig.shake(0.75, pos)
 	var idx := absi(int(round(pos.x + pos.z))) % MINE_QUIPS.size()
 	tactics.add_popup(pos, MINE_QUIPS[idx], Color("#ff9852"))
+
+func _apply_daily_mutator(mut_id: String) -> void:
+	match mut_id:
+		"lithium_boom":
+			economy.balances[0] = 2400
+			economy.balances[1] = 2400
+			for cell: Variant in economy.ore_left.keys():
+				economy.ore_left[cell] = int(economy.ore_left[cell]) * 2
+		"blitz_motors":
+			for tm in 2:
+				economy.upgrades[tm]["speed"] = true
+				economy.upgrades[tm]["weapon"] = true
+		"drone_swarm":
+			combat.ability_cd[local_team] = 3.0
+		"iron_gost":
+			for tm in 2:
+				economy.upgrades[tm]["armor"] = true
+				combat._on_upgrade_done(tm, "armor")
+			var placed := 0
+			for tc: Vector2i in commander.turret_sites(grid):
+				if placed >= 2:
+					break
+				var trect := Rect2i(tc, BaseEconomy.DATA.turret.size)
+				var tid: int = int(economy._next_id)
+				if grid.is_walkable(tc) and grid.reserve_footprint(trect, tid):
+					economy._make_building("turret", trect, 1.0, true, 1)
+					if economy.buildings.has(tid):
+						economy.buildings[tid]["autonomous_power"] = true
+					placed += 1
+		"crisis":
+			economy.balances[0] = 650
+			economy.balances[1] = 650
+			economy._crate_timer = 22.0
+		"titan_escort":
+			economy.balances[0] = 1750
+			economy.balances[1] = 1750
+	economy._notify(TranslationServer.translate("СВОДКА ДНЯ · %s") % TranslationServer.translate(str(daily_spec.get("mutator_title", ""))))
+
 
 func _check_live_achievements() -> void:
 	var w := int(commander.waves_sent) if (survival_mode and is_instance_valid(commander)) else 0

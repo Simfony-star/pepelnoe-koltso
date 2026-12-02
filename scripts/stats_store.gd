@@ -12,7 +12,8 @@ static func load_stats() -> Dictionary:
 	var base := {
 		"wins_0": 0, "wins_1": 0, "wins_2": 0, "losses": 0,
 		"best_time_s": 0, "best_survival_wave": 0,
-		"ruins_cleared": 0, "crates_picked": 0
+		"ruins_cleared": 0, "crates_picked": 0,
+		"daily_date": "", "daily_best_s": 0, "daily_wins": 0
 	}
 	if not FileAccess.file_exists(PATH):
 		return base
@@ -24,8 +25,29 @@ static func load_stats() -> Dictionary:
 	if parsed is Dictionary:
 		for k in base:
 			if parsed.has(k):
-				base[k] = int(parsed[k])
+				if k == "daily_date":
+					base[k] = str(parsed[k])
+				else:
+					base[k] = int(parsed[k])
 	return base
+
+
+static func record_daily_win(date_key: String, elapsed_s: float) -> Dictionary:
+	var d := load_stats()
+	var sec := maxi(1, roundi(elapsed_s))
+	d["daily_wins"] = int(d.get("daily_wins", 0)) + 1
+	if str(d.get("daily_date", "")) != date_key or int(d.get("daily_best_s", 0)) <= 0 or sec < int(d.get("daily_best_s", 0)):
+		d["daily_date"] = date_key
+		d["daily_best_s"] = sec
+	save_stats(d)
+	return d
+
+
+static func get_daily_best(date_key: String) -> int:
+	var d := load_stats()
+	if str(d.get("daily_date", "")) == date_key:
+		return int(d.get("daily_best_s", 0))
+	return 0
 
 
 static func save_stats(data: Dictionary) -> void:

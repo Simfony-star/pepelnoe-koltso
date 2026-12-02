@@ -1973,15 +1973,17 @@ func _run_all() -> void:
 	await process_frame
 	rec_modal.board_data = {
 		"ok": true,
+		"daily_date": "2026-12-02",
+		"daily": [{"player_id": "deadbeef12345678", "name": "Tester", "faction": 0, "difficulty": 2, "waves": 0, "time_s": 190, "stars": 0, "completed": 0, "kills": 36}],
 		"survival": [{"player_id": "deadbeef12345678", "name": "Tester", "faction": 0, "difficulty": 1, "waves": 10, "time_s": 400, "stars": 0, "completed": 0, "kills": 55}],
 		"campaign": [{"player_id": "deadbeef12345678", "name": "Tester", "faction": 1, "difficulty": 1, "waves": 0, "time_s": 2400, "stars": 39, "completed": 13, "kills": 0}],
 		"skirmish": [{"player_id": "deadbeef12345678", "name": "Tester", "faction": 2, "difficulty": 2, "waves": 0, "time_s": 215, "stars": 0, "completed": 0, "kills": 48}],
-		"ranks": {"survival": 1, "campaign": 1, "skirmish": 1}
+		"ranks": {"daily": 1, "survival": 1, "campaign": 1, "skirmish": 1}
 	}
 	for loc_mode: String in ["en", "ru"]:
 		TranslationServer.set_locale(loc_mode)
 		rec_modal.active_section = "leaderboard"
-		for bname: String in ["survival", "campaign", "skirmish"]:
+		for bname: String in ["daily", "survival", "campaign", "skirmish"]:
 			rec_modal.active_board = bname
 			rec_modal._rebuild()
 			await process_frame
@@ -1990,6 +1992,34 @@ func _run_all() -> void:
 		await process_frame
 	rec_modal.queue_free()
 	lb_inst.queue_free()
+	await process_frame
+
+	# 10c. Daily Ops determinism, Daily District simulation, and 3D Codex modal (RU + EN)
+	var DailyOpsCls := preload("res://scripts/daily_ops.gd")
+	var d_spec_a: Dictionary = DailyOpsCls.spec_for_date("2026-12-02")
+	var d_spec_b: Dictionary = DailyOpsCls.spec_for_date("2026-12-02")
+	assert(d_spec_a == d_spec_b and not str(d_spec_a.get("map_id", "")).is_empty(), "DailyOps spec must be deterministic")
+	var d_daily := DistrictScene.instantiate()
+	d_daily.daily_mode = true
+	d_daily.daily_spec = d_spec_a.duplicate(true)
+	d_daily.initial_music_muted = true
+	get_root().add_child(d_daily)
+	await process_frame
+	for _di in 4:
+		d_daily.advance_match(0.25)
+	d_daily.queue_free()
+	await process_frame
+
+	var codex_inst := preload("res://scripts/codex_modal.gd").new()
+	get_root().add_child(codex_inst)
+	await process_frame
+	for loc_c: String in ["en", "ru"]:
+		TranslationServer.set_locale(loc_c)
+		for ctab: String in ["units", "buildings", "commanders"]:
+			codex_inst.open_modal(ctab)
+			await process_frame
+	codex_inst.close_modal()
+	codex_inst.queue_free()
 	await process_frame
 	TranslationServer.set_locale("ru")
 

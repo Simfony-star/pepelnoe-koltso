@@ -2,6 +2,7 @@ extends Control
 
 signal campaign_requested()
 signal start_requested(faction: int, difficulty: int, survival: bool)
+signal daily_requested()
 signal restart_requested()
 signal menu_requested()
 signal campaign_next_requested(mission_id: String)
@@ -18,6 +19,8 @@ const StatsStore := preload("res://scripts/stats_store.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const RecordsModal := preload("res://scripts/records_modal.gd")
+const CodexModal := preload("res://scripts/codex_modal.gd")
+const DailyOps := preload("res://scripts/daily_ops.gd")
 
 const INK := Color("#0e1518")
 const PAPER := Color("#f6eed9")
@@ -73,6 +76,10 @@ var records_button: Button
 var records_label: Label
 var records_icon: Control
 var records_modal: Control
+var codex_button: Button
+var codex_label: Label
+var codex_icon: Control
+var codex_modal: Control
 var leaderboard_client: Node
 var current_locale := "ru"
 var _last_result_args: Dictionary = {}
@@ -93,6 +100,7 @@ var loading_bar: Control
 var selected_side := 0
 var selected_difficulty := 1
 var selected_survival := false
+var selected_daily := false
 var selected_pvp := false
 var selected_map_idx := 0
 var selected_map_id: String:
@@ -210,6 +218,16 @@ func prepare() -> void:
 	loading_pct_label = null
 	loading_bar = null
 	records_modal = null
+	codex_modal = null
+	codex_button = choice("CodexToggle",Vector2(556,656),110,38,COPPER,func(): open_codex("units"))
+	codex_icon = Control.new()
+	codex_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	codex_icon.position = Vector2(10, 7)
+	codex_icon.size = Vector2(22, 24)
+	codex_icon.draw.connect(_draw_codex_icon)
+	codex_button.add_child(codex_icon)
+	codex_label = label(codex_button,"Архив",Vector2(32,0),74,36,13,PAPER,"headline")
+	codex_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	records_button = choice("RecordsToggle",Vector2(674,656),152,38,Color("#ffd166"),func(): open_records("leaderboard"))
 	records_icon = Control.new()
 	records_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -239,6 +257,29 @@ func prepare() -> void:
 	fit_content()
 	queue_redraw()
 
+func _draw_codex_icon() -> void:
+	if not is_instance_valid(codex_icon): return
+	var col := COPPER
+	# Crisp isometric wireframe cube icon representing 3D Codex
+	var top := PackedVector2Array([Vector2(11, 4), Vector2(19, 8), Vector2(11, 12), Vector2(3, 8)])
+	var left := PackedVector2Array([Vector2(3, 8), Vector2(11, 12), Vector2(11, 20), Vector2(3, 16)])
+	var right := PackedVector2Array([Vector2(19, 8), Vector2(11, 12), Vector2(11, 20), Vector2(19, 16)])
+	codex_icon.draw_colored_polygon(top, Color(col.r, col.g, col.b, 0.85))
+	codex_icon.draw_colored_polygon(left, Color(col.r * 0.65, col.g * 0.65, col.b * 0.65, 0.85))
+	codex_icon.draw_colored_polygon(right, Color(col.r * 0.45, col.g * 0.45, col.b * 0.45, 0.85))
+
+func open_codex(start_tab: String = "units") -> void:
+	if content == null or loading_screen:
+		return
+	if is_instance_valid(records_modal):
+		records_modal.visible = false
+	if not is_instance_valid(codex_modal):
+		codex_modal = CodexModal.new()
+		codex_modal.name = "CodexModal"
+		content.add_child(codex_modal)
+	content.move_child(codex_modal, content.get_child_count() - 1)
+	codex_modal.open_modal(start_tab)
+
 func _draw_trophy_icon() -> void:
 	if not is_instance_valid(records_icon): return
 	var col := Color("#ffd166")
@@ -254,9 +295,11 @@ func set_leaderboard_client(client: Node) -> void:
 	if is_instance_valid(records_modal):
 		records_modal.setup(leaderboard_client, records_modal.active_section)
 
-func open_records(start_section: String = "leaderboard") -> void:
+func open_records(start_section: String = "leaderboard", start_board: String = "") -> void:
 	if content == null or loading_screen:
 		return
+	if is_instance_valid(codex_modal):
+		codex_modal.close_modal()
 	if not is_instance_valid(records_modal):
 		records_modal = RecordsModal.new()
 		records_modal.name = "RecordsModal"
@@ -265,6 +308,8 @@ func open_records(start_section: String = "leaderboard") -> void:
 				records_label.text = tr("Рекорды · %d/%d") % [Achievements.unlocked_count(), Achievements.DEFS.size()])
 		content.add_child(records_modal)
 	content.move_child(records_modal, content.get_child_count() - 1)
+	if not start_board.is_empty():
+		records_modal.active_board = start_board
 	records_modal.setup(leaderboard_client, start_section)
 	records_modal.visible = true
 
@@ -305,9 +350,12 @@ func set_locale_state(loc: String) -> void:
 		return
 	var reopen_section := ""
 	var reopen_board := "survival"
+	var reopen_codex := ""
 	if is_instance_valid(records_modal) and records_modal.visible:
 		reopen_section = str(records_modal.active_section)
 		reopen_board = str(records_modal.active_board)
+	elif is_instance_valid(codex_modal) and codex_modal.visible:
+		reopen_codex = str(codex_modal.active_tab)
 	if end_screen:
 		if not _last_campaign_summary.is_empty():
 			show_campaign_result(_last_campaign_summary)
@@ -317,10 +365,9 @@ func set_locale_state(loc: String) -> void:
 	else:
 		show_start()
 	if not reopen_section.is_empty():
-		open_records(reopen_section)
-		if is_instance_valid(records_modal):
-			records_modal.active_board = reopen_board
-			records_modal.refresh_locale()
+		open_records(reopen_section, reopen_board)
+	elif not reopen_codex.is_empty():
+		open_codex(reopen_codex)
 
 func fit_content() -> void:
 	if content == null: return
@@ -377,16 +424,19 @@ func show_start() -> void:
 	label(content,"ПЕПЕЛЬНОЕ",Vector2(66,126),520,90,77,PAPER,"headline")
 	label(content,"КОЛЬЦО",Vector2(66,196),470,92,81,PAPER,"headline")
 	label(content,"В руинах Москвы не осталось ни Wi-Fi, ни скидок на кофе.\nДелите последний литий и выясните, чьё поколение право.",Vector2(70,295),490,56,17,MUTED,"body")
-	label(content,"РЕЖИМ И СЛОЖНОСТЬ ПРОТИВНИКА" if not selected_pvp else "РЕЖИМ · ОНЛАЙН 1×1",Vector2(70,356),490,20,13,MINT,"mono")
-	var mode_names := ["Кампания", "Схватка", "Выживание", "PvP 1×1"]
-	for m in 4:
-		var m_on: bool = (m == 1 and not selected_survival and not selected_pvp) or (m == 2 and selected_survival) or (m == 3 and selected_pvp)
-		var m_acc: Color = Color("#ffd166") if m == 0 else (COPPER if m_on else Color("#4a5c58"))
-		var mbtn := choice("Mode_%d" % m, Vector2(70 + m * 116, 380), 111, 32, m_acc, _select_mode.bind(m))
-		var mlbl := label(mbtn, mode_names[m], Vector2(0, 0), 111, 30, 13, PAPER if (m == 0 or m_on) else MUTED, "headline")
+	var mode_kicker := "РЕЖИМ · ОНЛАЙН 1×1" if selected_pvp else ("РЕЖИМ · ЕЖЕДНЕВНАЯ ОПЕРАЦИЯ" if selected_daily else "РЕЖИМ И СЛОЖНОСТЬ ПРОТИВНИКА")
+	label(content,mode_kicker,Vector2(70,356),490,20,13,Color("#ffd166") if selected_daily else MINT,"mono")
+	var mode_names := ["Кампания", "Схватка", "Выживание", "Сводка дня", "PvP 1×1"]
+	for m in 5:
+		var m_on: bool = (m == 1 and not selected_survival and not selected_daily and not selected_pvp) or (m == 2 and selected_survival) or (m == 3 and selected_daily) or (m == 4 and selected_pvp)
+		var m_acc: Color = Color("#ffd166") if (m == 0 or (m == 3 and m_on)) else (COPPER if m_on else Color("#4a5c58"))
+		var mbtn := choice("Mode_%d" % m, Vector2(70 + m * 93, 380), 88, 32, m_acc, _select_mode.bind(m))
+		var mlbl := label(mbtn, mode_names[m], Vector2(0, 0), 88, 30, 12, PAPER if (m == 0 or m_on) else MUTED, "headline")
 		mlbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if selected_pvp:
 		_build_pvp_panel()
+	elif selected_daily:
+		_build_daily_panel()
 	else:
 		for d in 3:
 			var accent: Color = MINT if d == selected_difficulty else Color("#4a5c58")
@@ -458,7 +508,7 @@ func show_start() -> void:
 	var show_rkn_stats: bool = CampaignStore.is_rkn_unlocked() or int(st.get("wins_2", 0)) > 0
 	var wins_txt := "%d / %d / %d" % [int(st.wins_0), int(st.wins_1), int(st.get("wins_2", 0))] if show_rkn_stats else "%d / %d" % [int(st.wins_0), int(st.wins_1)]
 	var rec_lbl := label(content,tr("РЕКОРДЫ: Победы %s  ·  Лучшее время %s  ·  Выживание: волна %d") % [wins_txt, best_t, int(st.best_survival_wave)],
-		Vector2(70, 662), 592, 22, 13, MUTED, "mono")
+		Vector2(70, 662), 476, 22, 12, MUTED, "mono")
 	rec_lbl.clip_text = true
 
 func _select_mode(m: int) -> void:
@@ -468,12 +518,51 @@ func _select_mode(m: int) -> void:
 			pvp_state = "idle"
 		campaign_requested.emit()
 		return
-	if selected_pvp and m != 3 and pvp_state != "idle":
+	if selected_pvp and m != 4 and pvp_state != "idle":
 		pvp_cancel_requested.emit()
 		pvp_state = "idle"
 	selected_survival = m == 2
-	selected_pvp = m == 3
+	selected_daily = m == 3
+	selected_pvp = m == 4
 	show_start()
+
+func _build_daily_panel() -> void:
+	var today_k := DailyOps.today_utc_key()
+	var spec := DailyOps.spec_for_date(today_k)
+	var pfac := clampi(int(spec.get("player_faction", 0)), 0, 2)
+	var efac := clampi(int(spec.get("enemy_faction", 1)), 0, 2)
+	var diff_i := clampi(int(spec.get("difficulty", 1)), 0, 2)
+	var gold := Color("#ffd166")
+
+	var card := Panel.new()
+	card.name = "DailyOpsCard"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.position = Vector2(70, 422)
+	card.size = Vector2(460, 164)
+	var cst := StyleBoxFlat.new()
+	cst.bg_color = Color("#121c20f0")
+	cst.border_width_left = 4
+	cst.border_color = gold
+	card.add_theme_stylebox_override("panel", cst)
+	content.add_child(card)
+
+	label(card, tr("СВОДКА ДНЯ · %s (UTC)") % today_k, Vector2(18, 10), 424, 18, 12, gold, "mono")
+	label(card, str(spec.get("codename", "")), Vector2(18, 28), 424, 28, 21, PAPER, "headline")
+	label(card, tr("Район: %s  ·  %s") % [tr(str(spec.get("map_title", ""))), tr(DIFFICULTIES[diff_i])], Vector2(18, 58), 424, 20, 13, MINT, "mono")
+	label(card, "%s  vs  %s" % [tr(SIDES[pfac]), tr(SIDES[efac])], Vector2(18, 78), 424, 20, 13, PAPER, "body")
+	label(card, tr("Мутатор: %s") % tr(str(spec.get("mutator_title", ""))), Vector2(18, 102), 424, 20, 13, COPPER, "headline")
+	var md := label(card, str(spec.get("mutator_desc", "")), Vector2(18, 121), 424, 20, 12, MUTED, "body")
+	md.clip_text = true
+	var dbest := StatsStore.get_daily_best(today_k)
+	var btxt := tr("Ваш рекорд сегодня: %d:%02d") % [dbest / 60, dbest % 60] if dbest > 0 else "Сегодня ещё не пройдена — займите #1 в мире!"
+	label(card, btxt, Vector2(18, 141), 424, 18, 11, Color("#58e0b0") if dbest > 0 else MUTED, "mono")
+
+	var go_btn := choice("DailyStartBtn", Vector2(70, 594), 298, 50, gold, func(): daily_requested.emit())
+	label(go_btn, "В бой · Сводка дня", Vector2(16, 2), 240, 44, 20, PAPER, "headline")
+	label(go_btn, "›", Vector2(266, 2), 24, 44, 30, gold, "headline")
+
+	var lb_btn := choice("DailyLeaderboardBtn", Vector2(376, 594), 154, 50, MINT, func(): open_records("leaderboard", "daily"))
+	label(lb_btn, "Рейтинг дня", Vector2(0, 2), 154, 44, 15, PAPER, "headline").horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 func _build_pvp_panel() -> void:
 	if pvp_state == "idle":
@@ -596,6 +685,8 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 	loading_accent = MINT if selected_side == 0 else (COPPER if selected_side == 1 else RKN_PINK)
 	loading_progress = 0.16
 	prepare()
+	if is_instance_valid(codex_button):
+		codex_button.hide()
 	if is_instance_valid(records_button):
 		records_button.hide()
 	if is_instance_valid(music_button):
