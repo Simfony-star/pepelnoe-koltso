@@ -12,8 +12,7 @@ const MAPS := [
 	["mkad_highway", "Развязка МКАД"],
 	["vdnh_park", "ВДНХ · Космос"],
 	["ostankino", "Останкино (Ночь)"],
-	["msu_hills", "МГУ · Воробьёвы горы"],
-	["kremlin_finale", "Красная площадь (Шторм)"]
+	["msu_hills", "МГУ · Воробьёвы горы"]
 ]
 
 const CODENAMES := [
@@ -86,7 +85,7 @@ static func spec_for_date(date_key: String) -> Dictionary:
 
 	var map_entry: Array = MAPS[h0 % MAPS.size()]
 	var player_fac := (h0 / 7) % 2
-	var enemy_fac := 2 if ((h1 % 3) == 0) else (1 - player_fac)
+	var enemy_fac := 1 - player_fac
 	var diff := 1 + ((h1 / 5) % 2) # 1 (Нормис) or 2 (Душнила)
 	var mut: Dictionary = MUTATORS[h2 % MUTATORS.size()]
 	var cname: String = str(CODENAMES[(h0 + h2) % CODENAMES.size()])

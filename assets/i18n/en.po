@@ -6985,3 +6985,9 @@ msgstr "Jammer destroyed, backup on the square, EMP fully charged!"
 
 msgid "ЗАКРЫТО · ПРОЙДИТЕ %s"
 msgstr "LOCKED · COMPLETE %s"
+
+msgid "??? · Секретное достижение"
+msgstr "??? · Secret Achievement"
+
+msgid "Пройдите финал сюжетной кампании"
+msgstr "Complete the story campaign finale"

@@ -1307,6 +1307,8 @@ func _run_all() -> void:
 		var amb_p := "res://assets/audio/amb_%s.ogg" % amb_key
 		assert(ResourceLoader.exists(amb_p), "Missing ambient loop asset: " + amb_p)
 		assert(d_sk.sound.streams.has(amb_key) and d_sk.sound.streams[amb_key] is AudioStreamOggVorbis and (d_sk.sound.streams[amb_key] as AudioStreamOggVorbis).loop, "SoundBank must load looping Ogg ambient bed: " + amb_key)
+	for rk_v: String in ["rkn_sel_1", "rkn_sel_2", "rkn_move_1", "rkn_move_2", "rkn_atk_1", "rkn_atk_2", "rkn_ready", "rkn_poke_1", "rkn_poke_2"]:
+		assert(d_sk.sound.voice_streams.has(rk_v), "SoundBank must load dedicated RKN voice stream: " + rk_v)
 	d_sk.sound.play_weapon("rifle", Vector3.ZERO)
 	d_sk.sound.play_weapon("shell", Vector3.ZERO)
 	d_sk.sound.play_burst(true, Vector3.ZERO)
@@ -1462,13 +1464,15 @@ func _run_all() -> void:
 	assert(str(badge_heal.label) == "ЛЕЧЕНИЕ" and str(badge_rank.label) == "РАНГ +1" and str(badge_cash.label) == "+160", "Crate badge labels must match crate effects")
 	d_sk.economy.crates.clear()
 	d_sk.base._process(0.05)
-	# Russian radio voices (24 Edge Neural + character EQ Vorbis .ogg files + SoundBank integration)
-	assert(d_sk.sound.voice_streams.size() == 24, "SoundBank must load all 24 Russian neural character voice lines (got %d)" % d_sk.sound.voice_streams.size())
+	# Russian radio voices (33 Edge Neural + character EQ Vorbis .ogg files + SoundBank integration)
+	assert(d_sk.sound.voice_streams.size() == 33, "SoundBank must load all 33 Russian neural character voice lines (got %d)" % d_sk.sound.voice_streams.size())
 	assert(is_instance_valid(d_sk.sound.voice_player), "SoundBank voice_player must be valid")
 	d_sk.sound.muted = false
 	d_sk.sound.play_unit_voice("select", 0)
 	d_sk.sound.play_unit_voice("poke", 0)
 	d_sk.sound.play_unit_voice("poke", 1)
+	d_sk.sound.play_unit_voice("select", 2)
+	d_sk.sound.play_unit_voice("poke", 2)
 	d_sk.sound.play_alert_voice("crate")
 	d_sk.sound.set_muted(true)
 	assert(d_sk.day_night.decal_mats.size() >= 2, "DayNight must track both wall and ground decal materials")
@@ -2015,6 +2019,9 @@ func _run_all() -> void:
 	var d_spec_a: Dictionary = DailyOpsCls.spec_for_date("2026-12-02")
 	var d_spec_b: Dictionary = DailyOpsCls.spec_for_date("2026-12-02")
 	assert(d_spec_a == d_spec_b and not str(d_spec_a.get("map_id", "")).is_empty(), "DailyOps spec must be deterministic")
+	for day_i in range(1, 31):
+		var ds: Dictionary = DailyOpsCls.spec_for_date("2026-12-%02d" % day_i)
+		assert(int(ds.get("enemy_faction", -1)) in [0, 1] and str(ds.get("map_id", "")) != "kremlin_finale", "DailyOps must not spoil RKN faction or Kremlin finale")
 	var d_daily := DistrictScene.instantiate()
 	d_daily.daily_mode = true
 	d_daily.daily_spec = d_spec_a.duplicate(true)

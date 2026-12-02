@@ -13,7 +13,7 @@
   <a href="https://simfony-star.itch.io/pepelnoe-koltso"><img src="https://img.shields.io/badge/itch.io-WebGL%20%7C%20Win%20%7C%20Linux%20%7C%20macOS-ecad7e?style=for-the-badge" alt="itch.io Storefront" /></a>
   <a href="https://amvfeed.com/games/pepelnoe-koltso/trailer.mp4"><img src="https://img.shields.io/badge/Watch-Trailer%20MP4-ffd166?style=for-the-badge" alt="Watch Trailer" /></a>
   <img src="https://img.shields.io/badge/Godot-4.7.2--stable-478cbf?style=for-the-badge" alt="Godot 4.7.2" />
-  <img src="https://img.shields.io/badge/Release-v1.4.0-58e0b0?style=for-the-badge" alt="v1.4.0" />
+  <img src="https://img.shields.io/badge/Release-v1.4.8-58e0b0?style=for-the-badge" alt="v1.4.8" />
 </p>
 
 <p align="center">
@@ -26,11 +26,11 @@
 
 **«Пепельное кольцо»** — классическая 3D-RTS в духе *Command & Conquer / Red Alert*, действие которой разворачивается в разрушенной Москве. В городе не осталось ни Wi-Fi, ни скидок на кофе — две враждующие стороны делят последний литий в руинах столицы, пока за всем этим наблюдает третья сила.
 
-### Ключевые особенности (`v1.4.0`)
+### Ключевые особенности (`v1.4.8`)
 - **3 игровые фракции** со своими базами, техами, репликами, музыкой и супер-юнитами:
   - **Синдикат Самоката** — мобильные курьеры, квадрокоптеры, стримеры, каршеринг-багги, нейро-артиллерия и титан **«ЕВА-015»**.
   - **Орден Ипотеки** — стойкие защитники ГОСТа, бариста с 900 °C лавандовым рафом, инженеры ЖКХ, крафтовые броневики, 152-мм квитанции и **«Мамонт-ЖЭК»**.
-  - **Роскомнадзор-тян** *(открывается после прохождения сюжетной кампании)* — патрульные роверы, лучевые цензоры, брандмауэры, обелиски-банхаммеры и протокол **«Блокировка 451»**.
+  - **Секретная 3-я фракция** *(открывается после прохождения сюжетной кампании)* — патрульные роверы, лучевые цензоры, брандмауэры, обелиски и свой уникальный набор озвучки и способностей.
 - **Сюжетная кампания на 13 миссий** с 11 харизматичными командирами, озвученными/стилизованными брифингами в духе *Advance Wars*, оценкой до 39 звёзд, стелс-спецоперацией в метро («Комсомольская») и двухфазным босс-финалом на Красной площади.
 - **10 узнаваемых районов Москвы**: Центр · Зарядье, Патриаршие пруды, Старый Арбат, Москва-Сити (Ночь), Промзона ЗИЛ, Развязка МКАД, ВДНХ · Космос, Останкино (Ночь), МГУ · Воробьёвы горы и Красная площадь (Шторм).
 - **Кросс-плей PvP 1×1 онлайн** — быстрый поиск или приватные комнаты по 4-значному коду между браузерами (`amvfeed.com`, `itch.io`) и ПК-версиями (Windows, Linux, macOS).
@@ -45,11 +45,11 @@
 
 **Ashen Ring (`Пепельное кольцо`)** is a satirical 3D real-time strategy game inspired by classic *Command & Conquer / Red Alert*, set across the ruins of Moscow. With Wi-Fi dead and coffee discounts gone, rival generations wage war over the city's last lithium deposits.
 
-### Highlights (`v1.4.0`)
+### Highlights (`v1.4.8`)
 - **3 Playable Factions** with unique bases, tech trees, barks, adaptive soundtracks, and uber-units:
   - **Scooter Syndicate** — e-scooter couriers, drones, streamers, car-sharing buggies, AI artillery, and the **EVA-015** titan mech.
   - **Order of the Mortgage** — GOST traditionalists, 900 °C lavender-raf baristas, utility engineers, craft-beer armor, 152 mm utility bills, and the **Mammoth-ZHEK** dreadnought.
-  - **Roskomnadzor-chan** *(unlockable after beating the campaign)* — patrol rovers, censor beams, firewall tanks, banhammer obelisks, and **Protocol 451**.
+  - **Secret 3rd Faction** *(unlockable after beating the campaign)* — patrol rovers, censor beams, firewall tanks, heavy obelisks, and dedicated voice lines and superweapons.
 - **13-Mission Story Campaign** featuring 11 CO characters, *Advance Wars*-style tactical briefings, 39 collectible stars, a solo metro spec-op stealth mission, and a two-phase Kremlin boss finale.
 - **10 Hand-Crafted Moscow Districts** — Zaryadye Center, Patriarch's Ponds, Old Arbat, Moscow-City (Night), ZIL Factory, MKAD Interchange, VDNH Space Pavilion, Ostankino (Night), MSU Sparrow Hills, and Red Square (Storm).
 - **Cross-Play 1v1 Online PvP** — quick match or 4-character room codes across WebGL (`amvfeed.com` & `itch.io`) and native Windows / Linux / macOS builds.

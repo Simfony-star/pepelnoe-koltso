@@ -150,6 +150,16 @@ VOICE_STYLES = {
         "loudnorm=I=-16:TP=-1.5,"
         "apad=pad_dur=0.06"
     ),
+    "rkn": (
+        "silenceremove=start_periods=1:start_threshold=-45dB,"
+        "rubberband=pitch=1.06:tempo=1.04:formant=shifted:pitchq=quality,"
+        "highpass=f=180,lowpass=f=6200,"
+        "equalizer=f=1400:t=q:w=1.8:g=3.2,"
+        "equalizer=f=3400:t=q:w=1.4:g=2.6,"
+        "acompressor=threshold=-18dB:ratio=3.0:attack=6:release=65,"
+        "loudnorm=I=-17:TP=-1.5,"
+        "apad=pad_dur=0.06"
+    ),
 }
 
 

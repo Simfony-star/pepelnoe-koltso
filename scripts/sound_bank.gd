@@ -295,6 +295,13 @@ func play_unit_voice(category: String, faction: int = 0) -> void:
 			"attack": pool = ["syn_atk_1", "syn_atk_2"]
 			"ready": pool = ["syn_ready"]
 			"poke": pool = ["syn_poke_1", "syn_poke_2"]
+	elif faction == 2:
+		match category:
+			"select": pool = ["rkn_sel_1", "rkn_sel_2"]
+			"move": pool = ["rkn_move_1", "rkn_move_2"]
+			"attack": pool = ["rkn_atk_1", "rkn_atk_2"]
+			"ready": pool = ["rkn_ready"]
+			"poke": pool = ["rkn_poke_1", "rkn_poke_2"]
 	else:
 		match category:
 			"select": pool = ["ord_sel_1", "ord_sel_2"]
@@ -341,6 +348,7 @@ func _build_streams() -> void:
 	for vk: String in [
 		"syn_sel_1", "syn_sel_2", "syn_sel_3", "syn_move_1", "syn_move_2", "syn_move_3", "syn_atk_1", "syn_atk_2", "syn_ready", "syn_poke_1", "syn_poke_2",
 		"ord_sel_1", "ord_sel_2", "ord_move_1", "ord_move_2", "ord_atk_1", "ord_atk_2", "ord_ready", "ord_poke_1", "ord_poke_2",
+		"rkn_sel_1", "rkn_sel_2", "rkn_move_1", "rkn_move_2", "rkn_atk_1", "rkn_atk_2", "rkn_ready", "rkn_poke_1", "rkn_poke_2",
 		"alert_attack", "alert_building", "alert_lowpower", "alert_crate"
 	]:
 		var vp := "res://assets/audio/voices/%s.ogg" % vk

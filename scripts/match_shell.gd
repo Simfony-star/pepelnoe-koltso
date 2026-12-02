@@ -54,6 +54,9 @@ var battle_music_tween: Tween
 var stinger_player: AudioStreamPlayer
 var _victory_stream: AudioStream
 var _defeat_stream: AudioStream
+var ui_sfx_player: AudioStreamPlayer
+var _ui_click_stream: AudioStream
+var _last_ui_click_ms := 0
 var _battle_playlist: Array[String] = []
 var _battle_track_idx := 0
 var _audio_unlocked := false
@@ -137,6 +140,42 @@ func _ready() -> void:
 	menu.set_music_muted(music_muted)
 	menu.set_locale_state(locale)
 	_setup_music()
+	_hook_frontend_buttons($FrontEnd)
+	get_tree().node_added.connect(_on_tree_node_added)
+
+
+func _hook_frontend_buttons(root: Node) -> void:
+	if not is_instance_valid(root):
+		return
+	if root is BaseButton:
+		_bind_ui_click(root as BaseButton)
+	for ch in root.get_children():
+		_hook_frontend_buttons(ch)
+
+
+func _on_tree_node_added(node: Node) -> void:
+	if node is BaseButton and is_instance_valid($FrontEnd) and $FrontEnd.is_ancestor_of(node):
+		_bind_ui_click(node as BaseButton)
+
+
+func _bind_ui_click(btn: BaseButton) -> void:
+	if btn.name in ["Backdrop", "CodexBackdrop"]:
+		return
+	if not btn.pressed.is_connected(_play_ui_click):
+		btn.pressed.connect(_play_ui_click)
+
+
+func _play_ui_click() -> void:
+	if not in_menu or loading or sfx_volume <= 0.01 or not is_instance_valid(ui_sfx_player) or _ui_click_stream == null:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _last_ui_click_ms < 45:
+		return
+	_last_ui_click_ms = now
+	ui_sfx_player.stream = _ui_click_stream
+	ui_sfx_player.volume_db = -9.5 + linear_to_db(sfx_volume)
+	ui_sfx_player.pitch_scale = randf_range(0.96, 1.04)
+	ui_sfx_player.play()
 
 static func is_fullscreen() -> bool:
 	var m := DisplayServer.window_get_mode()
@@ -207,6 +246,12 @@ func _setup_music() -> void:
 	stinger_player.name = "MatchStinger"
 	stinger_player.bus = &"Master"
 	add_child(stinger_player)
+	if ResourceLoader.exists("res://assets/audio/sfx_click.wav"):
+		_ui_click_stream = load("res://assets/audio/sfx_click.wav") as AudioStream
+	ui_sfx_player = AudioStreamPlayer.new()
+	ui_sfx_player.name = "FrontendUiSfx"
+	ui_sfx_player.bus = &"Master"
+	add_child(ui_sfx_player)
 	music_context = "menu"
 	_apply_music(false)
 
@@ -785,3 +830,10 @@ func _exit_tree() -> void:
 	stinger_player = null
 	_victory_stream = null
 	_defeat_stream = null
+	if get_tree() != null and get_tree().node_added.is_connected(_on_tree_node_added):
+		get_tree().node_added.disconnect(_on_tree_node_added)
+	if is_instance_valid(ui_sfx_player):
+		ui_sfx_player.stop()
+		ui_sfx_player.stream = null
+	ui_sfx_player = null
+	_ui_click_stream = null

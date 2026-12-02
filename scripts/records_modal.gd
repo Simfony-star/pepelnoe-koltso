@@ -410,6 +410,7 @@ func _build_leaderboard_view() -> void:
 		return
 
 	var my_pid := str(StatsStore.load_settings().get("player_id", ""))
+	var rkn_ok := CampaignStore.is_rkn_unlocked()
 	var shown := mini(rows.size(), 12)
 	for ri in shown:
 		var r: Dictionary = rows[ri]
@@ -447,7 +448,8 @@ func _build_leaderboard_view() -> void:
 		nl.clip_text = true
 
 		var fac := clampi(int(r.get("faction", 0)), 0, 2)
-		var fl := _label(_body_box, SIDES[fac], Vector2(380, ry), 240, 30, 13, SIDE_COLORS[fac], "body")
+		var fac_hidden := (fac == 2 and not rkn_ok)
+		var fl := _label(_body_box, "??? · ЗАСЕКРЕЧЕНО" if fac_hidden else SIDES[fac], Vector2(380, ry), 240, 30, 13, MUTED if fac_hidden else SIDE_COLORS[fac], "body")
 		fl.clip_text = true
 
 		var tsec := maxi(0, int(r.get("time_s", 0)))
@@ -471,10 +473,12 @@ func _build_leaderboard_view() -> void:
 
 func _build_achievements_grid() -> void:
 	var unlocked := Achievements.load_unlocked()
+	var rkn_ok := CampaignStore.is_rkn_unlocked()
 	for idx in Achievements.DEFS.size():
 		var d: Dictionary = Achievements.DEFS[idx]
 		var aid := str(d.id)
 		var done := unlocked.has(aid)
+		var secret_hide := (aid == "protocol_451" and not done and not rkn_ok)
 		var col := idx % 2
 		var row := idx / 2
 		var cx := float(col) * 546.0
@@ -503,9 +507,9 @@ func _build_achievements_grid() -> void:
 			_draw_achievement_badge(badge, icon_kind, done, accent))
 		tile.add_child(badge)
 
-		var tl := _label(tile, str(d.title), Vector2(64, 8), 356, 24, 16, PAPER if done else MUTED.darkened(0.15), "headline")
+		var tl := _label(tile, "??? · Секретное достижение" if secret_hide else str(d.title), Vector2(64, 8), 356, 24, 16, PAPER if done else MUTED.darkened(0.15), "headline")
 		tl.clip_text = true
-		var dl := _label(tile, str(d.desc), Vector2(64, 34), 454, 24, 12, MUTED if done else MUTED.darkened(0.32), "body")
+		var dl := _label(tile, "Пройдите финал сюжетной кампании" if secret_hide else str(d.desc), Vector2(64, 34), 454, 24, 12, MUTED if done else MUTED.darkened(0.32), "body")
 		dl.clip_text = true
 
 		var st_lbl := _label(tile, "ОТКРЫТО" if done else "ЗАКРЫТО", Vector2(424, 10), 94, 20, 11, GOLD if done else Color("#5e7076"), "mono")
