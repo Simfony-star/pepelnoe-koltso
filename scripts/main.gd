@@ -3361,7 +3361,8 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 		if _towers_owned_by_local() >= d6_terminals_total and not bool(objectives_done.get("d6_all_terminals", false)):
 			objectives_done["d6_all_terminals"] = true
 			economy.deliver(0, 150, pos)
-			panel.show_message("Доп. задание выполнено: все гермоузлы Маяковской захвачены (+150 кр.)!" if d6_no_qrf else "Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!")
+			var done_msg := "Доп. задание выполнено: все пульты ГОСТ-74 взломаны (+150 кр.)!" if campaign_mission_id == "m6" else ("Доп. задание выполнено: все гермоузлы Маяковской захвачены (+150 кр.)!" if d6_no_qrf else "Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!")
+			panel.show_message(done_msg)
 		_refresh_objectives()
 	if mine and campaign_mission_id == "m3" and not pvp_mode and not m3_garage_unlocked:
 		m3_garage_unlocked = true

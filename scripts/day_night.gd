@@ -246,17 +246,17 @@ func set_underground(enabled: bool, theme: String = "metro_komsomolskaya") -> vo
 	var is_d6 := theme == "metro_d6"
 	var is_gost := theme == "metro_gost74"
 	if is_instance_valid(sun):
-		sun.light_color = Color("#78e8d8") if is_d6 else (Color("#a8f09c") if is_gost else (Color("#c8def7") if is_mayak else Color("#ffe0b2")))
+		sun.light_color = Color("#78e8d8") if is_d6 else (Color("#e8dfa8") if is_gost else (Color("#c8def7") if is_mayak else Color("#ffe0b2")))
 		sun.light_energy = 0.34
 		sun.rotation = Vector3(-1.05, -0.55, 0.0)
 		sun.shadow_opacity = 0.30
 	if is_instance_valid(bounce):
-		bounce.light_color = Color("#4a7e7c") if is_d6 else (Color("#587d52") if is_gost else (Color("#7090b0") if is_mayak else Color("#988874")))
+		bounce.light_color = Color("#4a7e7c") if is_d6 else (Color("#647254") if is_gost else (Color("#7090b0") if is_mayak else Color("#988874")))
 		bounce.light_energy = 0.32
 	if env != null:
 		env.background_mode = Environment.BG_COLOR
 		env.background_color = Color("#080d12")
-		env.ambient_light_color = Color("#30565c") if is_d6 else (Color("#36543a") if is_gost else (Color("#405670") if is_mayak else Color("#485062")))
+		env.ambient_light_color = Color("#30565c") if is_d6 else (Color("#3e4836") if is_gost else (Color("#405670") if is_mayak else Color("#485062")))
 		env.ambient_light_energy = 0.56
 		env.tonemap_exposure = 1.15
 		env.glow_intensity = 0.66

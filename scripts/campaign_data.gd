@@ -1863,20 +1863,21 @@ const MISSIONS: Array[Dictionary] = [
 			"core_kind": "gost_breaker",
 			"core_cell": Vector2i(41, 41),
 			"turrets": [
-				Vector2i(18, 18), Vector2i(26, 18), Vector2i(22, 30),
-				Vector2i(38, 30), Vector2i(37, 38), Vector2i(44, 38)
+				Vector2i(30, 9), Vector2i(10, 30), Vector2i(24, 22),
+				Vector2i(32, 24), Vector2i(38, 39), Vector2i(44, 39)
 			],
 			"garrison": [
-				["scout", Vector2i(11, 9)], ["streamer", Vector2i(13, 10)],
-				["streamer", Vector2i(17, 17)], ["buggy", Vector2i(22, 18)], ["drone", Vector2i(27, 17)], ["neuro", Vector2i(30, 19)],
-				["streamer", Vector2i(16, 30)], ["buggy", Vector2i(20, 31)], ["drone", Vector2i(29, 31)], ["neuro", Vector2i(39, 28)],
-				["buggy", Vector2i(37, 39)], ["neuro", Vector2i(40, 39)], ["drone", Vector2i(44, 40)]
+				["scout", Vector2i(16, 6)], ["streamer", Vector2i(6, 18)],
+				["streamer", Vector2i(35, 8)], ["buggy", Vector2i(37, 10)], ["drone", Vector2i(41, 13)],
+				["streamer", Vector2i(8, 33)], ["buggy", Vector2i(12, 35)], ["drone", Vector2i(19, 35)],
+				["neuro", Vector2i(28, 22)], ["buggy", Vector2i(29, 26)],
+				["neuro", Vector2i(39, 28)], ["buggy", Vector2i(38, 42)], ["drone", Vector2i(44, 42)]
 			],
 			"crates": [
-				[Vector2i(20, 17), "heal"],
-				[Vector2i(26, 21), "rank"],
-				[Vector2i(28, 31), "heal"],
-				[Vector2i(35, 36), "heal"]
+				[Vector2i(36, 13), "heal"],
+				[Vector2i(5, 35), "rank"],
+				[Vector2i(20, 24), "heal"],
+				[Vector2i(39, 30), "heal"]
 			]
 		},
 		"map_id": "metro_gost74",

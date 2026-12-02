@@ -683,7 +683,7 @@ func _tick_pond_swan(ag: Dictionary, dt: float, _vis: bool) -> void:
 
 
 func _water_surface_y_for_map(mid: String) -> float:
-	if mid in ["metro_mayakovskaya", "metro_gost74"]:
+	if mid == "metro_mayakovskaya":
 		return -0.24
 	if mid == "patriki":
 		return -0.82
