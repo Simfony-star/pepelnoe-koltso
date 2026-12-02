@@ -1270,6 +1270,10 @@ func _run_all() -> void:
 		"hit_armor_1", "hit_armor_2", "grunt",
 		"ruin_collapse", "wood_shatter", "build", "slab", "emp",
 		"water_splash_1", "water_splash_2",
+		"click", "order", "attack_order", "repair", "alert", "ready", "cash",
+		"scream_1", "scream_2", "scream_3", "scream_4",
+		"promotion", "streak", "uber_deploy", "victory", "defeat",
+		"thunder", "metal_creak", "distant_battle",
 	]:
 		assert(ResourceLoader.exists("res://assets/audio/sfx_%s.wav" % wav_key), "Missing mastered WAV asset: sfx_" + wav_key)
 		assert(d_sk.sound.streams.has(wav_key) and d_sk.sound.streams[wav_key] is AudioStream, "SoundBank must load sfx_%s.wav" % wav_key)

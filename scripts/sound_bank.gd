@@ -343,7 +343,7 @@ func _build_streams() -> void:
 			var st := load(vp) as AudioStream
 			if st != null:
 				voice_streams[vk] = st
-	# Real CC0 acoustic combat, weapon, explosion, impact & water SFX (22050 Hz mono WAV)
+	# Real CC0 acoustic combat, impact, water, UI, vocal & event SFX (22050 Hz mono WAV)
 	for sfx_key: String in [
 		"rifle_1", "rifle_2", "rifle_3",
 		"shell_1", "shell_2",
@@ -353,6 +353,10 @@ func _build_streams() -> void:
 		"hit_armor_1", "hit_armor_2", "grunt",
 		"ruin_collapse", "wood_shatter", "build", "slab", "emp",
 		"water_splash_1", "water_splash_2",
+		"click", "order", "attack_order", "repair", "alert", "ready", "cash",
+		"scream_1", "scream_2", "scream_3", "scream_4",
+		"promotion", "streak", "uber_deploy", "victory", "defeat",
+		"thunder", "metal_creak", "distant_battle",
 	]:
 		var sfx_path := "res://assets/audio/sfx_%s.wav" % sfx_key
 		if ResourceLoader.exists(sfx_path):
@@ -372,47 +376,6 @@ func _build_streams() -> void:
 		var src_k := str(alias_pair[1])
 		if streams.has(src_k):
 			streams[dst_k] = streams[src_k]
-	streams["repair"] = _make_wav(0.22, func(t: float, d: float, _st: Array) -> float:
-		var u := t / d
-		var env := sin(u * PI)
-		return (sin(TAU * 580.0 * t) * 0.42 + sin(TAU * 870.0 * t) * 0.28 + _rng.randf_range(-0.12, 0.12)) * env * 0.65
-	)
-	streams["click"] = _make_wav(0.05, func(t: float, d: float, _st: Array) -> float:
-		var u := t / d
-		return (sin(TAU * 1050.0 * t) * 0.45 + sin(TAU * 525.0 * t) * 0.25) * exp(-u * 14.0)
-	)
-	streams["order"] = _make_wav(0.14, func(t: float, d: float, _st: Array) -> float:
-		var u := t / d
-		var freq := 560.0 if u < 0.45 else 820.0
-		var squelch := _rng.randf_range(-0.18, 0.18) * exp(-u * 18.0)
-		return clampf((sin(TAU * freq * t) * 0.42 + sin(TAU * freq * 1.5 * t) * 0.15) * exp(-u * 6.0) + squelch, -1.0, 1.0)
-	)
-	streams["attack_order"] = _make_wav(0.16, func(t: float, d: float, _st: Array) -> float:
-		var u := t / d
-		var freq := 480.0 if u < 0.45 else 360.0
-		var squelch := _rng.randf_range(-0.22, 0.22) * exp(-u * 16.0)
-		return clampf((sin(TAU * freq * t) * 0.52 + sin(TAU * freq * 1.5 * t) * 0.24) * exp(-u * 5.0) + squelch, -1.0, 1.0)
-	)
-	streams["alert"] = _make_wav(0.42, func(t: float, d: float, _st: Array) -> float:
-		var u := t / d
-		var pulse_env := sin(fmod(u * 2.0, 1.0) * PI)
-		return (sin(TAU * 680.0 * t) * 0.58 + sin(TAU * 1020.0 * t) * 0.24) * pulse_env * 0.48
-	)
-	streams["ready"] = _make_wav(0.34, func(t: float, d: float, _st: Array) -> float:
-		var u := t / d
-		var freq := 523.25 if u < 0.42 else 783.99
-		var local_u := (u / 0.42) if u < 0.42 else ((u - 0.42) / 0.58)
-		return (sin(TAU * freq * t) * 0.46 + sin(TAU * freq * 1.5 * t) * 0.14) * exp(-local_u * 4.2)
-	)
-	streams["cash"] = _make_wav(0.28, func(t: float, _d: float, _st: Array) -> float:
-		var note := 0 if t < 0.085 else 1
-		var lt := t if note == 0 else (t - 0.085)
-		var freq := 523.25 if note == 0 else 659.25
-		var att := sin(minf(1.0, lt / 0.008) * PI * 0.5)
-		var dec := exp(-lt * (18.0 if note == 0 else 11.5))
-		var body := sin(TAU * freq * lt) * 0.34 + sin(TAU * freq * 2.0 * lt) * 0.08
-		return clampf(body * att * dec, -1.0, 1.0)
-	)
 	# Soft, warm, click-free 6.4s Moscow city breeze bed with crossfaded seamless loop
 	streams["wind"] = _make_soft_wind(6.4)
 	# Soft, warm, click-free 7.2s rainfall bed with crossfaded seamless loop
@@ -462,16 +425,6 @@ func _build_streams() -> void:
 		var u := lt / 0.065
 		return sin(TAU * 4250.0 * lt) * sin(u * PI) * (0.65 + 0.35 * sin(TAU * 90.0 * lt)) * 0.20
 	)
-	# Rolling distant thunder during rain
-	streams["thunder"] = _make_wav(2.2, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, 0.018)
-		st[1] = lerpf(st[1], st[0], 0.03)
-		var rumble: float = float(st[1]) * 3.2 + sin(TAU * 38.0 * t) * 0.18
-		var env := sin(minf(1.0, u * 5.5) * PI * 0.5) * exp(-maxf(0.0, u - 0.15) * 2.4)
-		return clampf(rumble * env, -1.0, 1.0)
-	)
 	# Subtle distant Moscow metro / city rumble
 	streams["distant_city"] = _make_wav(1.4, func(t: float, d: float, st: Array) -> float:
 		var u := t / d
@@ -479,42 +432,6 @@ func _build_streams() -> void:
 		st[0] = lerpf(st[0], n, 0.025)
 		var body: float = float(st[0]) * 1.6 + sin(TAU * 62.0 * t) * 0.15 + sin(TAU * 93.0 * t) * 0.09
 		return clampf(body * sin(u * PI) * 0.42, -1.0, 1.0)
-	)
-	# Formant-filtered visceral combat screams (4 distinct voices)
-	streams["scream_1"] = _make_wav(0.52, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var pitch := lerpf(320.0, 138.0, pow(u, 0.65)) + sin(TAU * 22.0 * t) * 14.0
-		var ph := float(st[0]) + TAU * pitch / RATE
-		st[0] = ph
-		var glottal := sin(ph) * 0.55 + sin(ph * 2.0) * 0.35 + sin(ph * 3.0) * 0.22 + sin(ph * 5.0) * 0.12
-		var breath := _rng.randf_range(-1.0, 1.0)
-		var s1 := lerpf(float(st[1]), breath, 0.35)
-		st[1] = s1
-		var rasp := glottal * (0.8 + 0.2 * s1) + s1 * 0.28
-		var env := sin(minf(1.0, u * 9.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.14) * 3.4)
-		return clampf(rasp * env, -1.0, 1.0)
-	)
-	streams["scream_2"] = _make_wav(0.60, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var pitch := lerpf(210.0, 96.0, pow(u, 0.55)) + sin(TAU * 17.0 * t) * 9.0
-		var ph := float(st[0]) + TAU * pitch / RATE
-		st[0] = ph
-		var glottal := sin(ph) * 0.60 + sin(ph * 2.0) * 0.42 + sin(ph * 4.0) * 0.20 + sin(ph * 6.0) * 0.10
-		var s1 := lerpf(float(st[1]), _rng.randf_range(-1.0, 1.0), 0.28)
-		st[1] = s1
-		var env := sin(minf(1.0, u * 11.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.16) * 3.2)
-		return clampf((glottal * 0.88 + s1 * 0.34) * env, -1.0, 1.0)
-	)
-	streams["scream_3"] = _make_wav(0.44, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var pitch := lerpf(410.0, 185.0, pow(u, 0.5))
-		var ph := float(st[0]) + TAU * pitch / RATE
-		st[0] = ph
-		var glottal := sin(ph) * 0.52 + sin(ph * 2.01) * 0.38 + sin(ph * 3.02) * 0.25
-		var s1 := lerpf(float(st[1]), _rng.randf_range(-1.0, 1.0), 0.42)
-		st[1] = s1
-		var env := sin(minf(1.0, u * 14.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.10) * 4.1)
-		return clampf((glottal * 0.85 + s1 * 0.30) * env, -1.0, 1.0)
 	)
 	# Underground subway drone bed (seamless 4.8s loop)
 	var metro_bed := _make_wav(4.8, func(t: float, d: float, st: Array) -> float:
@@ -563,16 +480,6 @@ func _build_streams() -> void:
 	battle_rhythm.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	battle_rhythm.loop_end = int(4.8 * RATE)
 	streams["battle_rhythm"] = battle_rhythm
-	# Far-off firefight rumble & echoes
-	streams["distant_battle"] = _make_wav(1.4, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var n := _rng.randf_range(-1.0, 1.0)
-		var s0 := lerpf(float(st[0]), n, 0.045)
-		st[0] = s0
-		var thud := exp(-fmod(t, 0.45) * 9.0) * sin(TAU * 48.0 * t) * 0.45
-		var pops := (n * 0.35) if _rng.randf() < 0.015 else 0.0
-		return clampf((s0 * 1.4 + thud + pops) * sin(u * PI) * 0.55, -1.0, 1.0)
-	)
 	# Distant wailing city air-raid siren
 	streams["siren_far"] = _make_wav(2.0, func(t: float, d: float, st: Array) -> float:
 		var u := t / d
@@ -580,92 +487,6 @@ func _build_streams() -> void:
 		var ph := float(st[0]) + TAU * f / RATE
 		st[0] = ph
 		return clampf((sin(ph) * 0.52 + sin(ph * 2.0) * 0.15) * sin(u * PI) * 0.35, -1.0, 1.0)
-	)
-	# Subterranean metal stress groan
-	streams["metal_creak"] = _make_wav(1.1, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var f := 140.0 + 45.0 * sin(TAU * 3.0 * t)
-		var ph := float(st[0]) + TAU * f / RATE
-		st[0] = ph
-		var s1 := lerpf(float(st[1]), _rng.randf_range(-1.0, 1.0), 0.12)
-		st[1] = s1
-		return clampf((sin(ph) * 0.42 + s1 * 0.35) * sin(u * PI) * 0.40, -1.0, 1.0)
-	)
-	# Deep guttural baritone combat scream
-	streams["scream_4"] = _make_wav(0.58, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var pitch := lerpf(155.0, 72.0, pow(u, 0.6)) + sin(TAU * 13.0 * t) * 7.0
-		var ph := float(st[0]) + TAU * pitch / RATE
-		st[0] = ph
-		var glottal := sin(ph) * 0.58 + sin(ph * 2.0) * 0.36 + sin(ph * 3.0) * 0.24 + sin(ph * 5.0) * 0.10
-		var s1 := lerpf(float(st[1]), _rng.randf_range(-1.0, 1.0), 0.26)
-		st[1] = s1
-		var env := sin(minf(1.0, u * 10.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.15) * 3.1)
-		return clampf((glottal * (0.82 + 0.18 * s1) + s1 * 0.30) * env, -1.0, 1.0)
-	)
-	# Triumphant 3-note rank promotion fanfare
-	streams["promotion"] = _make_wav(0.55, func(t: float, d: float, _st: Array) -> float:
-		var step_i := 0 if t < 0.14 else (1 if t < 0.28 else 2)
-		var lt := t if step_i == 0 else (t - 0.14 if step_i == 1 else t - 0.28)
-		var dur := 0.14 if step_i < 2 else (d - 0.28)
-		var u := clampf(lt / maxf(0.01, dur), 0.0, 1.0)
-		var freq := 523.25 if step_i == 0 else (659.25 if step_i == 1 else 783.99)
-		var tone := sin(TAU * freq * lt) * 0.52 + sin(TAU * freq * 2.0 * lt) * 0.24 + sin(TAU * freq * 3.0 * lt) * 0.10
-		var env := sin(minf(1.0, u * 9.0) * PI * 0.5) * exp(-u * (3.6 if step_i < 2 else 2.2))
-		return clampf(tone * env, -1.0, 1.0)
-	)
-	# Punchy double-pulse kill-streak power sting
-	streams["streak"] = _make_wav(0.36, func(t: float, d: float, _st: Array) -> float:
-		var pulse_i := 0 if t < 0.14 else 1
-		var lt := t if pulse_i == 0 else (t - 0.14)
-		var dur := 0.14 if pulse_i == 0 else (d - 0.14)
-		var u := clampf(lt / maxf(0.01, dur), 0.0, 1.0)
-		var chord := sin(TAU * 220.0 * lt) * 0.44 + sin(TAU * 330.0 * lt) * 0.32 + sin(TAU * 440.0 * lt) * 0.24
-		return clampf(chord * sin(minf(1.0, u * 12.0) * PI * 0.5) * exp(-u * 4.5), -1.0, 1.0)
-	)
-	# Monumental seismic horn + hydraulic charge sweep for Uber-Units
-	streams["uber_deploy"] = _make_wav(1.15, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var horn := sin(TAU * 65.41 * t) * 0.56 + sin(TAU * 130.81 * t) * 0.34 + sin(TAU * 196.0 * t) * 0.16
-		var f_sweep := lerpf(160.0, 520.0, pow(u, 0.7))
-		var ph := float(st[0]) + TAU * f_sweep / RATE
-		st[0] = ph
-		var charge := sin(ph) * 0.26 * sin(u * PI)
-		var env := sin(minf(1.0, u * 6.0) * PI * 0.5) * exp(-maxf(0.0, u - 0.35) * 2.5)
-		return clampf((horn + charge) * env, -1.0, 1.0)
-	)
-	# Triumphant rising major brass fanfare for mission victory
-	streams["victory"] = _make_wav(1.55, func(t: float, _d: float, _st: Array) -> float:
-		var starts := [0.0, 0.14, 0.28, 0.44]
-		var freqs := [261.63, 329.63, 392.00, 523.25]
-		var decays := [4.2, 4.2, 4.0, 2.0]
-		var val := 0.0
-		for ni in 4:
-			var lt := t - float(starts[ni])
-			if lt < 0.0:
-				continue
-			var f := float(freqs[ni])
-			var att := sin(minf(1.0, lt / 0.018) * PI * 0.5)
-			var env := att * exp(-lt * float(decays[ni]))
-			var tone := sin(TAU * f * lt) * 0.46 + sin(TAU * f * 1.5 * lt) * 0.18 + sin(TAU * f * 2.0 * lt) * 0.14
-			val += tone * env * (0.58 if ni == 3 else 0.34)
-		return clampf(val, -1.0, 1.0)
-	)
-	# Somber descending minor cadence for mission defeat
-	streams["defeat"] = _make_wav(1.25, func(t: float, _d: float, _st: Array) -> float:
-		var starts := [0.0, 0.24, 0.48, 0.72]
-		var freqs := [146.83, 130.81, 116.54, 110.00]
-		var val := 0.0
-		for ni in 4:
-			var lt := t - float(starts[ni])
-			if lt < 0.0:
-				continue
-			var f := float(freqs[ni])
-			var att := sin(minf(1.0, lt / 0.025) * PI * 0.5)
-			var env := att * exp(-lt * (3.2 if ni < 3 else 2.4))
-			var tone := sin(TAU * f * lt) * 0.50 + sin(TAU * f * 2.0 * lt) * 0.16 + sin(TAU * f * 0.5 * lt) * 0.20
-			val += tone * env * 0.42
-		return clampf(val, -1.0, 1.0)
 	)
 	# SoundCraft DSP-mastered signature boss & EMP SFX
 	for sk: Array in [
