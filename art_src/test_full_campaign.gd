@@ -120,18 +120,17 @@ func _run_all() -> void:
 			else:
 				assert(seen_bgs.size() == frames.size(), "%s.%s must have zero repeated CGs (%d/%d)" % [mid, mode_k, seen_bgs.size(), frames.size()])
 
-	# 3. CampaignStore unlock graph + stars check (2 unlocked per side at start, then sequential)
+	# 3. CampaignStore unlock graph + stars check (1 unlocked per side at start: Z1 & M1, then strictly sequential)
 	var mock_prog := {"completed": {}, "stars": {}}
-	assert(CampaignStore.is_unlocked("z1", 0, 0, mock_prog) and CampaignStore.is_unlocked("z2", 0, 1, mock_prog), "First two Syndicate missions must be unlocked for new users")
-	assert(CampaignStore.is_unlocked("m1", 1, 0, mock_prog) and CampaignStore.is_unlocked("m2", 1, 1, mock_prog), "First two Order missions must be unlocked for new users")
-	for li in range(2, 6):
+	assert(CampaignStore.is_unlocked("z1", 0, 0, mock_prog) and CampaignStore.is_unlocked("m1", 1, 0, mock_prog), "First mission on each side (Z1, M1) must be unlocked for new users")
+	for li in range(1, 6):
 		assert(not CampaignStore.is_unlocked("z%d" % (li + 1), 0, li, mock_prog), "z%d must stay locked for new users" % (li + 1))
 		assert(not CampaignStore.is_unlocked("m%d" % (li + 1), 1, li, mock_prog), "m%d must stay locked for new users" % (li + 1))
 	assert(not CampaignStore.is_unlocked("f7", 2, 6, mock_prog), "f7 should lock when nothing beaten")
-	mock_prog.completed["z2"] = true
-	assert(CampaignStore.is_unlocked("z3", 0, 2, mock_prog) and not CampaignStore.is_unlocked("z4", 0, 3, mock_prog), "Completing z2 must unlock only z3")
-	mock_prog.completed["m2"] = true
-	assert(CampaignStore.is_unlocked("m3", 1, 2, mock_prog) and not CampaignStore.is_unlocked("m4", 1, 3, mock_prog), "Completing m2 must unlock only m3")
+	mock_prog.completed["z1"] = true
+	assert(CampaignStore.is_unlocked("z2", 0, 1, mock_prog) and not CampaignStore.is_unlocked("z3", 0, 2, mock_prog), "Completing z1 must unlock only z2")
+	mock_prog.completed["m1"] = true
+	assert(CampaignStore.is_unlocked("m2", 1, 1, mock_prog) and not CampaignStore.is_unlocked("m3", 1, 2, mock_prog), "Completing m1 must unlock only m2")
 	mock_prog.completed.clear()
 	assert(CampaignStore.get_stars("z1", mock_prog) == 0, "Unbeaten mission must have 0 stars")
 	mock_prog.completed["z1"] = true
@@ -224,12 +223,12 @@ func _run_all() -> void:
 	cmap.progress = {"completed": {}}
 	cmap.refresh()
 	assert(cmap.count_lbl.text.ends_with("/ 13"), "CampaignMap count must reflect 13 active missions (got %s)" % cmap.count_lbl.text)
-	for open_id: String in ["z1", "z2", "m1", "m2"]:
+	for open_id: String in ["z1", "m1"]:
 		cmap.selected_id = open_id
 		cmap._rebuild_dossier()
 		assert(cmap.dossier_panel.get_node_or_null("BriefAndPlay") != null, "Starter mission %s must show BriefAndPlay button" % open_id)
 		assert(cmap.dossier_panel.get_node_or_null("OrderClosedBar") == null and cmap.dossier_panel.get_node_or_null("LockedMissionBar") == null, "Starter mission %s must not show locked bar" % open_id)
-	for lock_id: String in ["z3", "m3"]:
+	for lock_id: String in ["z2", "z3", "m2", "m3"]:
 		cmap.selected_id = lock_id
 		cmap._rebuild_dossier()
 		assert(cmap.dossier_panel.get_node_or_null("LockedMissionBar") != null, "Locked mission %s must show LockedMissionBar" % lock_id)

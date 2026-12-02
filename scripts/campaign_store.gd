@@ -57,7 +57,7 @@ static func is_unlocked(mission_id: String, faction: int, index: int, progress: 
 	var d: Dictionary = progress if not progress.is_empty() else load_progress()
 	if mission_id == "f7" or faction == 2:
 		return is_completed("z6", d) or is_completed("m6", d) or is_completed("f7", d)
-	if index <= 1:
+	if index <= 0:
 		return true
 	var prefix := "z" if faction == 0 else "m"
 	var prev_id := "%s%d" % [prefix, index]
