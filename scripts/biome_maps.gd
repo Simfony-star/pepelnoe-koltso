@@ -52,8 +52,8 @@ const THEME_PALETTES := {
 		"accent": "#66f2a1", "park": "#436e46", "has_water": true, "water_z": 19, "water_h": 6
 	},
 	"msu_hills": {
-		"ground": "#738268", "patch": "#627356", "curb": "#b2aaa0", "road": "#48505c", "dash": "#e6ded0",
-		"accent": "#f5c258", "park": "#4c7d3b", "has_water": false
+		"ground": "#948e82", "patch": "#857f73", "curb": "#c8c0b2", "road": "#454c56", "dash": "#e2ddd2",
+		"accent": "#f5c258", "park": "#446530", "has_water": false
 	},
 	"kremlin_finale": {
 		"ground": "#847e78", "patch": "#706b66", "curb": "#b5aca0", "road": "#454c57", "dash": "#f06e58",
@@ -441,25 +441,26 @@ static func _build_ostankino(grid: Node) -> void:
 
 
 static func _build_msu_hills(grid: Node) -> void:
-	# Lush Sparrow Hills green plateau + continuous edge-to-edge campus avenues
-	grid.park_rect = Rect2i(12, 12, 24, 22)
+	# Lush Sparrow Hills green plateau + continuous edge-to-edge campus avenues + axial University Esplanade
+	grid.park_rect = Rect2i(14, 14, 18, 18)
 	_fill_rect(grid, Rect2i(0, 11, 48, 3), TILE_ROAD)
 	_fill_rect(grid, Rect2i(0, 32, 48, 3), TILE_ROAD)
 	_fill_rect(grid, Rect2i(11, 0, 3, 48), TILE_ROAD)
 	_fill_rect(grid, Rect2i(32, 0, 3, 48), TILE_ROAD)
-	_fill_rect(grid, Rect2i(16, 22, 16, 4), TILE_ROAD)
-	_fill_rect(grid, Rect2i(22, 14, 4, 18), TILE_ROAD)
+	_fill_rect(grid, Rect2i(20, 19, 7, 3), TILE_ROAD)  # MSU Entrance Forecourt (flush to facade z=19)
+	_fill_rect(grid, Rect2i(14, 22, 18, 4), TILE_ROAD) # Grand University Esplanade (West Ave <-> East Ave)
+	_fill_rect(grid, Rect2i(21, 26, 5, 6), TILE_ROAD)  # Axial Overlook Promenade (Esplanade <-> Kosygina St)
 
 	grid.landmark_plots = {
-		"msu_main": Rect2i(21, 16, 5, 4),
-		"msu_overlook": Rect2i(17, 27, 3, 2)
+		"msu_main": Rect2i(21, 15, 5, 4),
+		"msu_overlook": Rect2i(22, 28, 3, 2)
 	}
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(15, 9), Vector2i(27, 21), Vector2i(36, 30)])
-	grid.corridor_waypoints.assign([Vector2i(12, 24), Vector2i(24, 24), Vector2i(35, 24)])
-	grid.crate_spots.assign([Vector2i(19, 18), Vector2i(29, 18), Vector2i(21, 28), Vector2i(31, 28), Vector2i(8, 21), Vector2i(39, 21)])
+	grid.metro_cells.assign([Vector2i(15, 9), Vector2i(28, 20), Vector2i(36, 30)])
+	grid.corridor_waypoints.assign([Vector2i(12, 24), Vector2i(23, 24), Vector2i(33, 24)])
+	grid.crate_spots.assign([Vector2i(18, 17), Vector2i(29, 17), Vector2i(18, 28), Vector2i(29, 28), Vector2i(8, 21), Vector2i(39, 21)])
 	_place_ruin_blocks(grid, [
 		Rect2i(16, 5, 3, 3), Rect2i(24, 5, 3, 3), Rect2i(28, 4, 3, 3),
 		# NE Faculty Dormitory Quarter
@@ -470,8 +471,7 @@ static func _build_msu_hills(grid: Node) -> void:
 		# SW Ramenki Campus Quarter
 		Rect2i(2, 36, 4, 3), Rect2i(7, 36, 3, 3), Rect2i(2, 41, 4, 3), Rect2i(7, 41, 3, 3),
 		# South campus blocks
-		Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3), Rect2i(15, 42, 4, 3), Rect2i(25, 42, 4, 3),
-		Rect2i(16, 17, 2, 2), Rect2i(28, 27, 2, 2)
+		Rect2i(16, 36, 3, 3), Rect2i(24, 36, 3, 3), Rect2i(15, 42, 4, 3), Rect2i(25, 42, 4, 3)
 	])
 
 
@@ -526,7 +526,7 @@ static func _is_pedestrian_plaza(mid: String, x: int, z: int) -> bool:
 		"ostankino":
 			return Rect2i(23, 17, 2, 14).has_point(c)
 		"msu_hills":
-			return Rect2i(16, 22, 16, 4).has_point(c) or Rect2i(22, 14, 4, 18).has_point(c)
+			return Rect2i(20, 19, 7, 3).has_point(c) or Rect2i(14, 22, 18, 4).has_point(c) or Rect2i(21, 26, 5, 6).has_point(c)
 		"kremlin_finale":
 			return Rect2i(16, 24, 16, 8).has_point(c) or Rect2i(17, 5, 14, 4).has_point(c)
 	return false
@@ -545,6 +545,33 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		var pr: Rect2i = grid.park_rect
 		s.append('<rect x="%d" y="%d" width="%d" height="%d" rx="1.2" fill="%s"/>' % [pr.position.x, pr.position.y, pr.size.x, pr.size.y, pal.park])
 
+	if mid == "msu_hills":
+		# Outer Sparrow Hills park groves flanking West & East avenues + botanical dappled meadow inside central park
+		for flank_lawn: Rect2 in [Rect2(1.2, 15.2, 9.2, 15.6), Rect2(35.6, 15.2, 11.2, 15.6)]:
+			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="0.9" fill="#476b33" opacity="0.88"/>' % [flank_lawn.position.x, flank_lawn.position.y, flank_lawn.size.x, flank_lawn.size.y])
+		var msu_rng := RandomNumberGenerator.new()
+		msu_rng.seed = 195309
+		for k in 56:
+			var px := msu_rng.randf_range(14.7, 31.3)
+			var pz := msu_rng.randf_range(14.7, 31.3)
+			var pr_c := msu_rng.randf_range(0.65, 1.55)
+			var shade := "#527839" if k % 3 == 0 else ("#395727" if k % 3 == 1 else "#4a6d33")
+			s.append('<circle cx="%.2f" cy="%.2f" r="%.2f" fill="%s" fill-opacity="0.72"/>' % [px, pz, pr_c, shade])
+		# Graceful curved warm stone park paths through all 4 quadrant lawns
+		for park_walk: PackedVector2Array in [
+			PackedVector2Array([Vector2(14.4, 15.2), Vector2(16.6, 17.6), Vector2(19.6, 20.4)]),
+			PackedVector2Array([Vector2(31.6, 15.2), Vector2(29.4, 17.6), Vector2(26.6, 20.4)]),
+			PackedVector2Array([Vector2(14.4, 30.8), Vector2(17.4, 28.4), Vector2(21.0, 26.8)]),
+			PackedVector2Array([Vector2(31.6, 30.8), Vector2(28.6, 28.4), Vector2(25.8, 26.8)])
+		]:
+			var pts_str := "%.3f,%.3f %.3f,%.3f %.3f,%.3f" % [park_walk[0].x, park_walk[0].y, park_walk[1].x, park_walk[1].y, park_walk[2].x, park_walk[2].y]
+			s.append('<polyline points="%s" fill="none" stroke="#857c6e" stroke-width="0.62" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>' % pts_str)
+			s.append('<polyline points="%s" fill="none" stroke="#b5ab9a" stroke-width="0.38" stroke-linecap="round" stroke-linejoin="round"/>' % pts_str)
+		# Formal stone-bordered flowerbed parterres in South Sparrow Hills lawns
+		for fb: Rect2 in [Rect2(15.6, 27.0, 3.8, 2.8), Rect2(27.4, 27.0, 3.8, 2.8)]:
+			s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="0.45" fill="#9c9385" stroke="#cfc6b6" stroke-width="0.14"/>' % [fb.position.x, fb.position.y, fb.size.x, fb.size.y])
+			s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="0.25" fill="#3a5e29"/>' % [fb.position.x + 0.35, fb.position.y + 0.35, fb.size.x - 0.70, fb.size.y - 0.70])
+
 	# Moscow inner-courtyard pocket-gardens (or industrial concrete aprons on ZIL/MKAD) in outer NE/SW quarters
 	if mid in ["zil_factory", "mkad_highway"]:
 		for cy: Rect2 in [Rect2(35.5, 1.5, 11.0, 9.0), Rect2(1.5, 34.5, 9.5, 10.5)]:
@@ -559,6 +586,13 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		for yg: Rect2 in yard_gardens:
 			s.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" rx="0.6" fill="%s" stroke="#b5ada0" stroke-width="0.16" opacity="0.92"/>' % [yg.position.x, yg.position.y, yg.size.x, yg.size.y, pal.park])
 
+	# Light granite sidewalks flanking MSU car avenues for clean asphalt -> curb -> sidewalk -> lawn transitions
+	if mid == "msu_hills":
+		for z in grid.CELLS:
+			for x in grid.CELLS:
+				if grid.kind_at(Vector2i(x, z)) == TILE_ROAD and not _is_pedestrian_plaza(mid, x, z):
+					s.append('<rect x="%.2f" y="%.2f" width="1.56" height="1.56" fill="#a8a093"/>' % [float(x) - 0.28, float(z) - 0.28])
+
 	# Draw seamless roads onto SVG atlas (outer curb around perimeter, continuous asphalt inside)
 	for z in grid.CELLS:
 		for x in grid.CELLS:
@@ -568,21 +602,30 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		for x in grid.CELLS:
 			if grid.kind_at(Vector2i(x, z)) == TILE_ROAD:
 				s.append('<rect x="%.2f" y="%.2f" width="1.02" height="1.02" fill="%s"/>' % [float(x) - 0.01, float(z) - 0.01, pal.road])
-	# Crisp road-center dashed lane lines, symmetrical GOST crosswalk zebras & half-lane stop-lines (car avenues only!)
+	# Crisp road-center dashed lane lines, restrained GOST crosswalk zebras & half-lane stop-lines (car avenues only!)
+	var is_car_road := func(cx: int, cz: int) -> bool:
+		return grid.is_inside(Vector2i(cx, cz)) and int(grid.kind_at(Vector2i(cx, cz))) == TILE_ROAD and not _is_pedestrian_plaza(mid, cx, cz)
+	var has_car_arm := func(cx: int, cz: int, dx: int, dz: int) -> bool:
+		for step_k in 4:
+			if not is_car_road.call(cx + dx * step_k, cz + dz * step_k):
+				return false
+		return true
+	var placed_h_zebras: Dictionary = {}
+	var placed_v_zebras: Dictionary = {}
 	for z in range(2, grid.CELLS - 2):
 		for x in range(2, grid.CELLS - 2):
-			if grid.kind_at(Vector2i(x, z)) != TILE_ROAD or _is_pedestrian_plaza(mid, x, z):
+			if not is_car_road.call(x, z):
 				continue
 			# A. Horizontal straight avenue (triggered once per column at top curb edge z)
-			if grid.kind_at(Vector2i(x, z - 1)) != TILE_ROAD:
+			if not is_car_road.call(x, z - 1):
 				var rw := 0
-				while z + rw < grid.CELLS and rw < 5 and grid.kind_at(Vector2i(x, z + rw)) == TILE_ROAD and not _is_pedestrian_plaza(mid, x, z + rw):
+				while z + rw < grid.CELLS and rw < 5 and is_car_road.call(x, z + rw):
 					rw += 1
 				if rw >= 2 and rw <= 4 and z + rw < grid.CELLS:
 					var straight_h: bool = (
-						int(grid.kind_at(Vector2i(x - 1, z))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + 1, z))) == TILE_ROAD
-						and int(grid.kind_at(Vector2i(x - 1, z - 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(x - 1, z + rw))) != TILE_ROAD
-						and int(grid.kind_at(Vector2i(x + 1, z - 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(x + 1, z + rw))) != TILE_ROAD
+						is_car_road.call(x - 1, z) and is_car_road.call(x + 1, z)
+						and not is_car_road.call(x - 1, z - 1) and not is_car_road.call(x - 1, z + rw)
+						and not is_car_road.call(x + 1, z - 1) and not is_car_road.call(x + 1, z + rw)
 					)
 					if straight_h:
 						var y0 := float(z)
@@ -591,34 +634,35 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 						var west_zebra := false
 						var east_zebra := false
 						if mid != "mkad_highway":
-							if x + 2 < grid.CELLS and int(grid.kind_at(Vector2i(x + 2, z))) == TILE_ROAD:
-								var n_cross: bool = z >= 2 and int(grid.kind_at(Vector2i(x + 2, z - 1))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + 2, z - 2))) == TILE_ROAD
-								var s_cross: bool = z + rw + 1 < grid.CELLS and int(grid.kind_at(Vector2i(x + 2, z + rw))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + 2, z + rw + 1))) == TILE_ROAD
+							if is_car_road.call(x + 2, z):
+								var n_cross: bool = has_car_arm.call(x + 2, z - 1, 0, -1)
+								var s_cross: bool = has_car_arm.call(x + 2, z + rw, 0, 1)
 								west_zebra = n_cross or s_cross
-							if x - 2 >= 0 and int(grid.kind_at(Vector2i(x - 2, z))) == TILE_ROAD:
-								var n_cross_e: bool = z >= 2 and int(grid.kind_at(Vector2i(x - 2, z - 1))) == TILE_ROAD and int(grid.kind_at(Vector2i(x - 2, z - 2))) == TILE_ROAD
-								var s_cross_e: bool = z + rw + 1 < grid.CELLS and int(grid.kind_at(Vector2i(x - 2, z + rw))) == TILE_ROAD and int(grid.kind_at(Vector2i(x - 2, z + rw + 1))) == TILE_ROAD
+							if is_car_road.call(x - 2, z):
+								var n_cross_e: bool = has_car_arm.call(x - 2, z - 1, 0, -1)
+								var s_cross_e: bool = has_car_arm.call(x - 2, z + rw, 0, 1)
 								east_zebra = n_cross_e or s_cross_e
-						if west_zebra or east_zebra:
-							var span_y := float(rw) - 0.36
-							var nb := maxi(5, roundi(span_y / 0.34))
+						if (west_zebra or east_zebra) and x - int(placed_h_zebras.get(z, -99)) >= 5:
+							placed_h_zebras[z] = x
+							var span_y := float(rw) - 0.42
+							var nb := maxi(4, roundi(span_y / 0.38))
 							var step_y := span_y / float(nb)
-							var bar_h := step_y * 0.52
+							var bar_h := step_y * 0.50
 							for bi in nb:
-								var by := y0 + 0.18 + (float(bi) + 0.5) * step_y - bar_h * 0.5
-								s.append('<rect x="%.2f" y="%.2f" width="0.68" height="%.2f" fill="#f2f4f7" opacity="0.88"/>' % [float(x) + 0.16, by, bar_h])
+								var by := y0 + 0.21 + (float(bi) + 0.5) * step_y - bar_h * 0.5
+								s.append('<rect x="%.2f" y="%.2f" width="0.48" height="%.2f" fill="#dde1e6" opacity="0.70"/>' % [float(x) + 0.26, by, bar_h])
 							if west_zebra:
 								var st_y := yc + 0.08
-								var st_h := maxf(0.2, (y1 - 0.18) - st_y)
-								s.append('<rect x="%.2f" y="%.2f" width="0.10" height="%.2f" fill="#f2f4f7" opacity="0.90"/>' % [float(x) - 0.18, st_y, st_h])
+								var st_h := maxf(0.2, (y1 - 0.21) - st_y)
+								s.append('<rect x="%.2f" y="%.2f" width="0.09" height="%.2f" fill="#dde1e6" opacity="0.76"/>' % [float(x) - 0.14, st_y, st_h])
 							if east_zebra:
-								var st_y_e := y0 + 0.18
+								var st_y_e := y0 + 0.21
 								var st_h_e := maxf(0.2, (yc - 0.08) - st_y_e)
-								s.append('<rect x="%.2f" y="%.2f" width="0.10" height="%.2f" fill="#f2f4f7" opacity="0.90"/>' % [float(x) + 1.08, st_y_e, st_h_e])
-						else:
+								s.append('<rect x="%.2f" y="%.2f" width="0.09" height="%.2f" fill="#dde1e6" opacity="0.76"/>' % [float(x) + 1.05, st_y_e, st_h_e])
+						elif not (west_zebra or east_zebra):
 							var clear_junc: bool = (
-								int(grid.kind_at(Vector2i(maxi(0, x - 3), z - 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(mini(grid.CELLS - 1, x + 3), z - 1))) != TILE_ROAD
-								and int(grid.kind_at(Vector2i(maxi(0, x - 3), z + rw))) != TILE_ROAD and int(grid.kind_at(Vector2i(mini(grid.CELLS - 1, x + 3), z + rw))) != TILE_ROAD
+								not is_car_road.call(maxi(0, x - 3), z - 1) and not is_car_road.call(mini(grid.CELLS - 1, x + 3), z - 1)
+								and not is_car_road.call(maxi(0, x - 3), z + rw) and not is_car_road.call(mini(grid.CELLS - 1, x + 3), z + rw)
 							)
 							if clear_junc and x % 2 == 0:
 								s.append('<rect x="%.2f" y="%.2f" width="0.56" height="0.06" fill="#eaedf0"/>' % [float(x) + 0.22, yc - 0.03])
@@ -626,15 +670,15 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 								s.append('<rect x="%.2f" y="%.2f" width="0.65" height="0.06" fill="#f5c842" opacity="0.72"/>' % [float(x) + 0.18, y1 - 0.22])
 
 			# B. Vertical straight avenue (triggered once per row at left curb edge x)
-			if int(grid.kind_at(Vector2i(x - 1, z))) != TILE_ROAD:
+			if not is_car_road.call(x - 1, z):
 				var rw_v := 0
-				while x + rw_v < grid.CELLS and rw_v < 5 and int(grid.kind_at(Vector2i(x + rw_v, z))) == TILE_ROAD and not _is_pedestrian_plaza(mid, x + rw_v, z):
+				while x + rw_v < grid.CELLS and rw_v < 5 and is_car_road.call(x + rw_v, z):
 					rw_v += 1
 				if rw_v >= 2 and rw_v <= 4 and x + rw_v < grid.CELLS:
 					var straight_v: bool = (
-						int(grid.kind_at(Vector2i(x, z - 1))) == TILE_ROAD and int(grid.kind_at(Vector2i(x, z + 1))) == TILE_ROAD
-						and int(grid.kind_at(Vector2i(x - 1, z - 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v, z - 1))) != TILE_ROAD
-						and int(grid.kind_at(Vector2i(x - 1, z + 1))) != TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v, z + 1))) != TILE_ROAD
+						is_car_road.call(x, z - 1) and is_car_road.call(x, z + 1)
+						and not is_car_road.call(x - 1, z - 1) and not is_car_road.call(x + rw_v, z - 1)
+						and not is_car_road.call(x - 1, z + 1) and not is_car_road.call(x + rw_v, z + 1)
 					)
 					if straight_v:
 						var x0 := float(x)
@@ -643,34 +687,35 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 						var north_zebra := false
 						var south_zebra := false
 						if mid != "mkad_highway":
-							if z + 2 < grid.CELLS and int(grid.kind_at(Vector2i(x, z + 2))) == TILE_ROAD:
-								var w_cross: bool = x >= 2 and int(grid.kind_at(Vector2i(x - 1, z + 2))) == TILE_ROAD and int(grid.kind_at(Vector2i(x - 2, z + 2))) == TILE_ROAD
-								var e_cross: bool = x + rw_v + 1 < grid.CELLS and int(grid.kind_at(Vector2i(x + rw_v, z + 2))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v + 1, z + 2))) == TILE_ROAD
+							if is_car_road.call(x, z + 2):
+								var w_cross: bool = has_car_arm.call(x - 1, z + 2, -1, 0)
+								var e_cross: bool = has_car_arm.call(x + rw_v, z + 2, 1, 0)
 								north_zebra = w_cross or e_cross
-							if z - 2 >= 0 and int(grid.kind_at(Vector2i(x, z - 2))) == TILE_ROAD:
-								var w_cross_s: bool = x >= 2 and int(grid.kind_at(Vector2i(x - 1, z - 2))) == TILE_ROAD and int(grid.kind_at(Vector2i(x - 2, z - 2))) == TILE_ROAD
-								var e_cross_s: bool = x + rw_v + 1 < grid.CELLS and int(grid.kind_at(Vector2i(x + rw_v, z - 2))) == TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v + 1, z - 2))) == TILE_ROAD
+							if is_car_road.call(x, z - 2):
+								var w_cross_s: bool = has_car_arm.call(x - 1, z - 2, -1, 0)
+								var e_cross_s: bool = has_car_arm.call(x + rw_v, z - 2, 1, 0)
 								south_zebra = w_cross_s or e_cross_s
-						if north_zebra or south_zebra:
-							var span_x := float(rw_v) - 0.36
-							var nb_v := maxi(5, roundi(span_x / 0.34))
+						if (north_zebra or south_zebra) and z - int(placed_v_zebras.get(x, -99)) >= 5:
+							placed_v_zebras[x] = z
+							var span_x := float(rw_v) - 0.42
+							var nb_v := maxi(4, roundi(span_x / 0.38))
 							var step_x := span_x / float(nb_v)
-							var bar_w := step_x * 0.52
+							var bar_w := step_x * 0.50
 							for bi in nb_v:
-								var bx := x0 + 0.18 + (float(bi) + 0.5) * step_x - bar_w * 0.5
-								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.68" fill="#f2f4f7" opacity="0.88"/>' % [bx, float(z) + 0.16, bar_w])
+								var bx := x0 + 0.21 + (float(bi) + 0.5) * step_x - bar_w * 0.5
+								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.48" fill="#dde1e6" opacity="0.70"/>' % [bx, float(z) + 0.26, bar_w])
 							if north_zebra:
-								var st_x := x0 + 0.18
+								var st_x := x0 + 0.21
 								var st_w := maxf(0.2, (xc - 0.08) - st_x)
-								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.10" fill="#f2f4f7" opacity="0.90"/>' % [st_x, float(z) - 0.18, st_w])
+								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.09" fill="#dde1e6" opacity="0.76"/>' % [st_x, float(z) - 0.14, st_w])
 							if south_zebra:
 								var st_x_s := xc + 0.08
-								var st_w_s := maxf(0.2, (x1 - 0.18) - st_x_s)
-								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.10" fill="#f2f4f7" opacity="0.90"/>' % [st_x_s, float(z) + 1.08, st_w_s])
-						else:
+								var st_w_s := maxf(0.2, (x1 - 0.21) - st_x_s)
+								s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="0.09" fill="#dde1e6" opacity="0.76"/>' % [st_x_s, float(z) + 1.05, st_w_s])
+						elif not (north_zebra or south_zebra):
 							var clear_junc_v: bool = (
-								int(grid.kind_at(Vector2i(x - 1, maxi(0, z - 3)))) != TILE_ROAD and int(grid.kind_at(Vector2i(x - 1, mini(grid.CELLS - 1, z + 3)))) != TILE_ROAD
-								and int(grid.kind_at(Vector2i(x + rw_v, maxi(0, z - 3)))) != TILE_ROAD and int(grid.kind_at(Vector2i(x + rw_v, mini(grid.CELLS - 1, z + 3)))) != TILE_ROAD
+								not is_car_road.call(x - 1, maxi(0, z - 3)) and not is_car_road.call(x - 1, mini(grid.CELLS - 1, z + 3))
+								and not is_car_road.call(x + rw_v, maxi(0, z - 3)) and not is_car_road.call(x + rw_v, mini(grid.CELLS - 1, z + 3))
 							)
 							if clear_junc_v and z % 2 == 0:
 								s.append('<rect x="%.2f" y="%.2f" width="0.06" height="0.56" fill="#eaedf0"/>' % [xc - 0.03, float(z) + 0.22])
@@ -698,9 +743,24 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		s.append('<rect x="29.1" y="19.2" width="2.7" height="1.8" fill="#2f3e44" opacity="0.86"/>')
 		s.append('<rect x="29.1" y="19.2" width="2.7" height="1.8" fill="none" stroke="#52f2e0" stroke-width="0.11" stroke-dasharray="0.45 0.25" opacity="0.72"/>')
 	elif mid == "msu_hills":
-		# Formal Sparrow Hills granite campus esplanade in front of MSU Main Building
-		s.append('<rect x="16" y="22" width="16" height="4" fill="#8a8278"/>')
-		s.append('<rect x="16.25" y="22.25" width="15.5" height="3.5" fill="none" stroke="#d8cfc0" stroke-width="0.14" opacity="0.78"/>')
+		# Seamless Sparrow Hills granite University Square + MSU Forecourt + Axial Overlook Promenade
+		s.append('<rect x="13.95" y="21.90" width="18.10" height="4.20" rx="0.16" fill="#cfc6b6"/>')
+		s.append('<rect x="19.90" y="18.90" width="7.20" height="3.30" rx="0.16" fill="#cfc6b6"/>')
+		s.append('<rect x="20.90" y="25.90" width="5.20" height="6.20" rx="0.16" fill="#cfc6b6"/>')
+		s.append('<rect x="14.12" y="22.14" width="17.76" height="3.72" rx="0.10" fill="#9b9183"/>')
+		s.append('<rect x="20.14" y="19.14" width="6.72" height="3.10" rx="0.10" fill="#9b9183"/>')
+		s.append('<rect x="21.14" y="25.80" width="4.72" height="6.12" rx="0.10" fill="#9b9183"/>')
+		for sx in range(15, 32, 2):
+			s.append('<rect x="%.2f" y="22.18" width="0.06" height="3.64" fill="#82786a" opacity="0.55"/>' % float(sx))
+		s.append('<rect x="14.18" y="23.97" width="17.64" height="0.06" fill="#82786a" opacity="0.55"/>')
+		# Central circular University Square Medallion at (23.5, 24.0)
+		s.append('<circle cx="23.5" cy="24.0" r="1.68" fill="#cfc6b6"/>')
+		s.append('<circle cx="23.5" cy="24.0" r="1.44" fill="#7e766b"/>')
+		s.append('<circle cx="23.5" cy="24.0" r="0.96" fill="none" stroke="#c49a4c" stroke-width="0.10" opacity="0.88"/>')
+		s.append('<circle cx="23.5" cy="24.0" r="0.34" fill="#c49a4c" opacity="0.90"/>')
+		# Architectural granite steps descending south of msu_overlook toward Kosygina St
+		for st_y: float in [30.25, 30.65, 31.05, 31.45]:
+			s.append('<rect x="21.35" y="%.2f" width="4.30" height="0.12" fill="#cfc6b6" opacity="0.82"/>' % st_y)
 	elif mid == "kremlin_finale":
 		# Top-Center Kremlin Citadel & Boss Spawn Plaza
 		s.append('<circle cx="24" cy="5.2" r="5.6" fill="#4f1622" opacity="0.82"/>')
@@ -769,7 +829,12 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 			float(mc.x) - 0.13, float(mc.y) - 0.13
 		])
 
-	# AO under landmarks & ruins
+	# AO under landmarks & ruins (with paved university courtyard aprons on msu_hills)
+	if mid == "msu_hills":
+		for plot: Rect2i in grid.ruins:
+			s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="0.25" fill="#a49c8f" stroke="#c8c0b2" stroke-width="0.10"/>' % [
+				plot.position.x - 0.55, plot.position.y - 0.55, plot.size.x + 1.10, plot.size.y + 1.10
+			])
 	for plot: Rect2i in grid.landmark_plots.values():
 		s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#2d2926" fill-opacity="0.65"/>' % [
 			plot.position.x - 0.16, plot.position.y - 0.16, plot.size.x + 0.32, plot.size.y + 0.32
@@ -1161,13 +1226,13 @@ static func _place_capture_structure(art, mid: String, pos: Vector3, yaw: float)
 		art.part("city_lamp", Vector3(0.0, 1.88, 0.76), Vector3(0.66, 0.18, 0.06), Color("#52f2e0"))
 		art.part("lamp_pool", Vector3(0.0, 0.05, 0.0), Vector3(4.6, 1.0, 4.6), Color("#52f2e0"))
 	elif mid == "msu_hills":
-		# Sparrow Hills observation telemetry post («СМОТРОВАЯ МГУ»)
+		# Sparrow Hills observation telemetry post («СМОТРОВАЯ МГУ») with warm amber/gold beacons
 		art.box(Vector3(0.0, 0.12, 0.0), Vector3(2.30, 0.24, 1.80), Color("#8a8278"))
 		art.box(Vector3(0.0, 0.92, 0.0), Vector3(1.75, 1.38, 1.38), Color("#c9bea8"))
 		art.box(Vector3(0.0, 1.66, 0.0), Vector3(1.94, 0.14, 1.56), Color("#6d6860"))
 		art.part("round", Vector3(0.0, 2.38, 0.0), Vector3(0.14, 1.35, 0.14), Color("#36424d"))
-		art.part("city_lamp", Vector3(0.0, 3.08, 0.0), Vector3(0.36, 0.24, 0.36), Color("#5effa8"))
-		art.part("lamp_pool", Vector3(0.0, 0.05, 0.0), Vector3(4.6, 1.0, 4.6), Color("#5effa8"))
+		art.part("city_lamp", Vector3(0.0, 3.08, 0.0), Vector3(0.36, 0.24, 0.36), Color("#ffd470"))
+		art.part("lamp_pool", Vector3(0.0, 0.05, 0.0), Vector3(4.2, 1.0, 4.2), Color("#ffd470"))
 	else:
 		art.frame = Transform3D.IDENTITY
 		DistrictArt.place_metro_station_at(art, pos, yaw)
@@ -1290,6 +1355,61 @@ static func _draw_biome_ruin(art: DistrictArt.Pieces, mid: String, w: float, d: 
 					var scol := Color(0.95, 0.80, 0.48, 0.85) if ((fl + si + seed_v) % 2 == 0) else Color(0.32, 0.96, 0.86, 0.85)
 					art.part("city_lamp", Vector3(w * 0.506, wy, wz), Vector3(0.06, 0.72, 0.76), scol)
 					art.part("city_lamp", Vector3(-w * 0.506, wy, wz), Vector3(0.06, 0.72, 0.76), scol)
+		"msu_hills":
+			# Stately 3-story Stalinist Moscow State University faculty & dormitory wing matching MSU Main
+			var msu_walls := [Color("#cbb998"), Color("#d4c5a6"), Color("#c2b18f")]
+			var c_stone: Color = msu_walls[posmod(seed_v, msu_walls.size())]
+			var c_trim := Color("#e0d4bc")
+			var c_gran := Color("#6d473d")
+			var c_roof := Color("#2e3742")
+			var floors := 3
+			var wall_h := 4.2 + float(seed_v % 2) * 0.55
+			# Stepped red granite plinth
+			art.box(Vector3(0.0, 0.26, 0.0), Vector3(w * 1.04, 0.52, d * 1.04), c_gran)
+			# Main ashlar limestone masonry block
+			art.box(Vector3(0.0, 0.52 + wall_h * 0.5, 0.0), Vector3(w, wall_h, d), c_stone)
+			# Travertine corner piers & vertical pilasters on long facades
+			for sx_p: float in [-w * 0.47, w * 0.47]:
+				for sz_p: float in [-d * 0.47, d * 0.47]:
+					art.box(Vector3(sx_p, 0.52 + wall_h * 0.5, sz_p), Vector3(0.24, wall_h, 0.24), c_trim)
+			var piers := maxi(2, int(w / 1.85))
+			for pi in piers:
+				var px_p := -w * 0.34 + (w * 0.68 * float(pi) / maxf(1.0, float(piers - 1)))
+				art.box(Vector3(px_p, 0.52 + wall_h * 0.5, d * 0.505), Vector3(0.18, wall_h, 0.10), c_trim)
+				art.box(Vector3(px_p, 0.52 + wall_h * 0.5, -d * 0.505), Vector3(0.18, wall_h, 0.10), c_trim)
+			# Classical overhanging cornice + travertine roof parapet
+			art.box(Vector3(0.0, 0.52 + wall_h + 0.14, 0.0), Vector3(w * 1.06, 0.28, d * 1.06), c_trim)
+			art.box(Vector3(0.0, 0.52 + wall_h + 0.40, 0.0), Vector3(w * 0.94, 0.24, d * 0.94), c_stone)
+			# Standing-seam slate-zinc roof + raised central Stalinist attic
+			art.box(Vector3(0.0, 0.52 + wall_h + 0.62, 0.0), Vector3(w * 0.88, 0.22, d * 0.88), c_roof)
+			art.box(Vector3(0.0, 0.52 + wall_h + 0.98, 0.0), Vector3(w * 0.44, 0.56, d * 0.56), c_trim)
+			art.box(Vector3(0.0, 0.52 + wall_h + 1.32, 0.0), Vector3(w * 0.48, 0.14, d * 0.60), c_roof)
+			# Front classical portico canopy & stone entry steps on +Z
+			art.box(Vector3(0.0, 1.38, d * 0.58), Vector3(minf(1.85, w * 0.40), 0.16, 0.44), c_trim)
+			art.box(Vector3(0.0, 0.16, d * 0.58), Vector3(minf(1.95, w * 0.42), 0.28, 0.48), c_gran)
+			# 3 tiers of tall academic windows on all 4 facades (cool dark glass + warm lit lecture rooms)
+			for fl in floors:
+				var wy := 1.05 + float(fl) * (wall_h * 0.295)
+				var wcols := maxi(3, int(w / 1.35))
+				for ci in wcols:
+					var wx := -w * 0.37 + (w * 0.74 * float(ci) / maxf(1.0, float(wcols - 1)))
+					var lit := ((fl * 3 + ci + seed_v) % 5 == 0)
+					if lit:
+						art.part("city_lamp", Vector3(wx, wy, d * 0.506), Vector3(0.56, 0.72, 0.06), Color(1.0, 0.84, 0.50, 0.88))
+						art.part("city_lamp", Vector3(wx, wy, -d * 0.506), Vector3(0.56, 0.72, 0.06), Color(1.0, 0.84, 0.50, 0.88))
+					else:
+						art.part("glass", Vector3(wx, wy, d * 0.506), Vector3(0.56, 0.72, 0.05), Color("#1f3344"))
+						art.part("glass", Vector3(wx, wy, -d * 0.506), Vector3(0.56, 0.72, 0.05), Color("#1f3344"))
+				var scols := maxi(2, int(d / 1.40))
+				for si in scols:
+					var wz := -d * 0.34 + (d * 0.68 * float(si) / maxf(1.0, float(scols - 1)))
+					var lit_s := ((fl * 2 + si + seed_v) % 4 == 0)
+					if lit_s:
+						art.part("city_lamp", Vector3(w * 0.506, wy, wz), Vector3(0.06, 0.72, 0.56), Color(1.0, 0.84, 0.50, 0.88))
+						art.part("city_lamp", Vector3(-w * 0.506, wy, wz), Vector3(0.06, 0.72, 0.56), Color(1.0, 0.84, 0.50, 0.88))
+					else:
+						art.part("glass", Vector3(w * 0.506, wy, wz), Vector3(0.05, 0.72, 0.56), Color("#1f3344"))
+						art.part("glass", Vector3(-w * 0.506, wy, wz), Vector3(0.05, 0.72, 0.56), Color("#1f3344"))
 		_:
 			DistrictArt._street_house(art, w, d, seed_v, (seed_v % 2) == 0, blank_side)
 
@@ -1364,7 +1484,7 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(9.6, 1.0, 7.2), Color("#5effa8"))
 			"msu_main":
 				art.place_glb("msu_main", Transform3D(Basis.IDENTITY, c))
-				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(11.4, 1.0, 9.2), Color("#ffe48c"))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(10.5, 1.0, 8.5), Color("#ffd278"))
 			"msu_overlook":
 				art.place_glb("msu_overlook", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(7.2, 1.0, 5.2), Color("#ffd873"))
@@ -1574,7 +1694,7 @@ static func _biome_sign_specs(mid: String) -> Array:
 		],
 		"msu_hills": [
 			{"cell": Vector2i(20, 27), "yaw": 0.0, "txt": "КРАСИВЫЙ ВИД\nНА ВЕЧНУЮ ПРОБКУ", "bd": Color("#8fa9ff")},
-			{"cell": Vector2i(29, 20), "yaw": -0.25, "txt": "СЧЁТ ЗА КАПРЕМОНТ:\n999 ТРЛН РУБ.", "bd": Color("#a8f26b")}
+			{"cell": Vector2i(18, 20), "yaw": -0.25, "txt": "СЧЁТ ЗА КАПРЕМОНТ:\n999 ТРЛН РУБ.", "bd": Color("#a8f26b")}
 		],
 		"kremlin_finale": [
 			{"cell": Vector2i(15, 25), "yaw": 0.0, "txt": "ОБЩЕЕ ПЕРЕМИРИЕ\nДО КОНЦА РЕМОНТА", "bd": Color("#ffd166")},

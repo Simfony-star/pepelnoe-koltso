@@ -210,13 +210,13 @@ void fragment() {
 
 	// Wet puddle sky & nocturnal city-light Fresnel reflection
 	float p_fresnel = pow(1.0 - clamp(abs(dot(NORMAL, normalize(VIEW))), 0.0, 1.0), 2.6);
-	vec3 day_refl = vec3(0.46, 0.62, 0.84) * (1.0 - cloud_mask * 0.45);
+	vec3 day_refl = vec3(0.28, 0.33, 0.40) * (1.0 - cloud_mask * 0.42);
 	float city_pat = 0.5 + 0.5 * sin(world_xz.x * 0.42 + world_xz.y * 0.31 + w_nrm.x * 5.0);
 	vec3 night_refl = mix(vec3(0.95, 0.62, 0.24), vec3(0.28, 0.74, 0.98), smoothstep(0.35, 0.80, city_pat));
 	vec3 puddle_refl = mix(day_refl, night_refl, night_factor) * puddle_mirror * (0.16 + 0.52 * p_fresnel);
 
-	ALBEDO = base_col + puddle_refl * 0.45;
-	EMISSION = puddle_refl * (0.28 + 0.65 * night_factor);
+	ALBEDO = base_col + puddle_refl * 0.32;
+	EMISSION = puddle_refl * (0.08 + 0.48 * night_factor);
 	ROUGHNESS = clamp(mix(rough_dry, 0.11, wet_mask), 0.08, 0.96);
 	SPECULAR = mix(spec_dry * (1.0 - cloud_mask * 0.65), 0.92, wet_mask);
 	METALLIC = wet_mask * 0.16;

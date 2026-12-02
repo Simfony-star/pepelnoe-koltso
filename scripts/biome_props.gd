@@ -403,6 +403,19 @@ static func _populate_park_unique(art, grid: Node, step: float, half: float, is_
 		art.part("city_lamp", kp + Vector3(0.42, 2.75, -0.10), Vector3(0.26, 0.26, 0.26), Color("#4ef2e0"))
 		var pad_p: Vector3 = grid.cell_center(Vector2i(30, 20))
 		art.part("lamp_pool", pad_p + Vector3(0.0, 0.05, 0.0), Vector3(5.2, 1.0, 4.2), Color("#4ef2e0"))
+	elif mid == "msu_hills":
+		# Classic cast-iron Moscow twin-globe boulevard lanterns framing University Square & Overlook Promenade
+		for lc: Vector2i in [Vector2i(16, 21), Vector2i(19, 21), Vector2i(16, 26), Vector2i(19, 26), Vector2i(27, 26), Vector2i(30, 26)]:
+			if not is_safe.call(lc):
+				continue
+			var lp: Vector3 = grid.cell_center(lc)
+			art.part("round", lp + Vector3(0.0, 0.18, 0.0), Vector3(0.26, 0.36, 0.26), Color("#222830"))
+			art.part("round", lp + Vector3(0.0, 1.65, 0.0), Vector3(0.09, 2.80, 0.09), Color("#222830"))
+			art.box(lp + Vector3(0.0, 2.98, 0.0), Vector3(0.84, 0.07, 0.07), Color("#222830"))
+			for ox: float in [-0.36, 0.36]:
+				art.part("city_lamp", lp + Vector3(ox, 3.16, 0.0), Vector3(0.22, 0.22, 0.22), Color("#ffd882"))
+			art.part("lamp_pool", lp + Vector3(0.0, 0.05, 0.0), Vector3(3.6, 1.0, 3.6), Color("#ffd278"))
+			used[lc] = true
 
 
 static func _populate_kremlin_unique(art, _grid: Node, step: float, half: float) -> void:

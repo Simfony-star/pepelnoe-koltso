@@ -227,7 +227,7 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 		else:
 			var south := (plot.position.y > 26) if map_kind == "patriki" else ((center.z > 3.0) if map_kind == "center" else ((seed_v % 2) == 0))
 			var is_panel := (map_kind == "center" and center.x > 8.0 and center.z < 1.0)
-			var is_mkad_wh := (map_kind == "biome" and mid == "mkad_highway")
+			var is_clean_facade := (map_kind == "biome" and mid in ["mkad_highway", "msu_hills"])
 			var is_factory := (map_kind == "center" and center.z > 3.0 and center.x < 6.0 and posmod(seed_v, 5) != 0) or (map_kind == "biome" and mid == "zil_factory")
 			var is_cyber := (map_kind == "biome" and mid in ["moscow_city", "ostankino", "kremlin_finale"])
 			var design := posmod(int(hash(seed_v)), 6)
@@ -235,8 +235,8 @@ static func populate(parent: Node3D, grid: Node, map_kind: String = "center") ->
 			var eaves := 0.34 + floors * 0.94
 
 			var has_front_led: bool = ("led_facade_ruins" in grid) and (grid.led_facade_ruins as Dictionary).has(idx)
-			if is_mkad_wh:
-				# Modern corrugated MKAD logistics warehouses stay crisp without Patriki townhouse shop/street decals
+			if is_clean_facade:
+				# Modern corrugated MKAD warehouses & Stalinist MSU faculty wings stay crisp without Patriki shop decals
 				continue
 			elif is_cyber:
 				var cyber_h := 3.6

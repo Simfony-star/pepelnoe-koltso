@@ -186,6 +186,8 @@ func is_grass_pos(world_pos: Vector3) -> bool:
 			return false
 		if map_id == "vdnh_park" and Rect2(16.8, 20.8, 14.4, 5.4).has_point(p):
 			return false
+		if map_id == "msu_hills" and (Rect2(19.8, 18.8, 7.4, 3.4).has_point(p) or Rect2(13.8, 21.8, 18.4, 4.4).has_point(p) or Rect2(20.8, 25.8, 5.4, 6.4).has_point(p)):
+			return false
 		if map_id == "kremlin_finale" and Rect2(15.8, 23.8, 16.4, 8.4).has_point(p):
 			return false
 		return true
