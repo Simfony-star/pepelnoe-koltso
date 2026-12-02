@@ -8,6 +8,7 @@ signal campaign_next_requested(mission_id: String)
 signal campaign_map_requested()
 signal music_toggled()
 signal locale_toggled()
+signal fullscreen_toggled()
 signal pvp_quick_requested(faction: int)
 signal pvp_create_requested(faction: int)
 signal pvp_join_requested(code: String, faction: int)
@@ -64,6 +65,8 @@ var music_icon: Control
 var music_muted := false
 var lang_button: Button
 var lang_label: Label
+var fs_button: Button
+var fs_label: Label
 var current_locale := "ru"
 var _last_result_args: Dictionary = {}
 var _last_campaign_summary: Dictionary = {}
@@ -199,6 +202,9 @@ func prepare() -> void:
 	loading_status_label = null
 	loading_pct_label = null
 	loading_bar = null
+	fs_button = choice("FullscreenToggle",Vector2(836,656),126,38,MINT,func(): fullscreen_toggled.emit())
+	fs_label = label(fs_button,"В окне (F11)" if _is_fullscreen() else "Полный экран",Vector2(0,0),126,36,13,PAPER,"headline")
+	fs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lang_button = choice("LangToggle",Vector2(972,656),96,38,COPPER if current_locale == "en" else MINT,func(): locale_toggled.emit())
 	lang_label = label(lang_button,"Lang: EN" if current_locale == "en" else "Язык: RU",Vector2(0,0),96,36,14,PAPER,"headline")
 	lang_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -236,6 +242,14 @@ func set_music_muted(is_muted: bool) -> void:
 		music_label.add_theme_color_override("font_color", MUTED if music_muted else PAPER)
 	if is_instance_valid(music_icon):
 		music_icon.queue_redraw()
+
+func _is_fullscreen() -> bool:
+	var m := DisplayServer.window_get_mode()
+	return m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+func refresh_fullscreen_state() -> void:
+	if is_instance_valid(fs_label):
+		fs_label.text = "В окне (F11)" if _is_fullscreen() else "Полный экран"
 
 func set_locale_state(loc: String) -> void:
 	current_locale = "en" if loc == "en" else "ru"
@@ -529,6 +543,8 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 		music_button.hide()
 	if is_instance_valid(lang_button):
 		lang_button.hide()
+	if is_instance_valid(fs_button):
+		fs_button.hide()
 	var card := Panel.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.position = Vector2(70, 250)

@@ -95,6 +95,7 @@ func _ready() -> void:
 	menu.campaign_map_requested.connect(_open_campaign_map)
 	menu.music_toggled.connect(_toggle_music)
 	menu.locale_toggled.connect(_toggle_locale)
+	menu.fullscreen_toggled.connect(toggle_fullscreen)
 	_setup_campaign_ui()
 	pvp_client = PvpClient.new()
 	pvp_client.name = "PvpClient"
@@ -120,9 +121,31 @@ func _ready() -> void:
 	menu.set_locale_state(locale)
 	_setup_music()
 
+static func is_fullscreen() -> bool:
+	var m := DisplayServer.window_get_mode()
+	return m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
+
+
+func toggle_fullscreen() -> void:
+	if is_fullscreen():
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+	else:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	if is_instance_valid(menu):
+		menu.refresh_fullscreen_state()
+	if is_instance_valid(game) and is_instance_valid(game.pause_menu):
+		game.pause_menu.refresh_fullscreen_state()
+
+
 # Menu & campaign music are ordinary Godot players on every platform. The web build ships
 # both .mp3 tracks inside the .pck, so no page-level JavaScript is involved.
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kev := event as InputEventKey
+		if kev.keycode == KEY_F11 or (kev.alt_pressed and (kev.keycode == KEY_ENTER or kev.keycode == KEY_KP_ENTER)):
+			toggle_fullscreen()
+			get_viewport().set_input_as_handled()
+			return
 	if _audio_unlocked:
 		return
 	if event is InputEventMouseButton or event is InputEventKey or event is InputEventScreenTouch:
@@ -466,6 +489,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 		game_speed = spd
 		_save_settings())
 	game.locale_changed.connect(_apply_locale)
+	game.fullscreen_toggled.connect(toggle_fullscreen)
 	game.audio_mute_changed.connect(func(m: bool):
 		battle_muted = m
 		_apply_music(false))

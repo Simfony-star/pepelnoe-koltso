@@ -1914,7 +1914,12 @@ func _run_all() -> void:
 	shell.queue_free()
 	await process_frame
 	await process_frame
-	# 10. English localization (RU/EN) end-to-end verification
+	# 10. English localization (RU/EN), custom icon, and cross-play PvP URL verification
+	assert(str(ProjectSettings.get_setting("application/config/icon", "")) == "res://assets/icon.png", "App icon must be configured in project.godot")
+	assert(ResourceLoader.exists("res://assets/icon.png"), "Missing res://assets/icon.png")
+	var pvp_chk := preload("res://scripts/pvp_client.gd").new()
+	assert(pvp_chk._resolve_url() == "wss://amvfeed.com/games/pepelnoe-koltso/ws", "PvpClient must default to amvfeed.com WSS relay")
+	pvp_chk.free()
 	TranslationServer.set_locale("en")
 	assert(String(TranslationServer.translate("Синдикат Самоката")) == "Scooter Syndicate", "EN translation mismatch: %s" % String(TranslationServer.translate("Синдикат Самоката")))
 	assert(String(TranslationServer.translate("Кампания")) != "Кампания", "EN translation for Кампания missing")

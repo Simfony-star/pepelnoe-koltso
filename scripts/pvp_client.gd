@@ -32,7 +32,7 @@ func _ready() -> void:
 
 func _resolve_url() -> String:
 	if OS.has_feature("web"):
-		var v: Variant = JavaScriptBridge.eval("(location.protocol==='https:'?'wss://':'ws://')+location.host+'/games/pepelnoe-koltso/ws'")
+		var v: Variant = JavaScriptBridge.eval("(location.hostname==='amvfeed.com'||location.hostname==='www.amvfeed.com')?((location.protocol==='https:'?'wss://':'ws://')+location.host+'/games/pepelnoe-koltso/ws'):''")
 		if v is String and not (v as String).is_empty():
 			return v as String
 	return ws_url

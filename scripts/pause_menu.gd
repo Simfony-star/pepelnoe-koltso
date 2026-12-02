@@ -8,6 +8,7 @@ signal restart_requested()
 signal campaign_map_requested()
 signal menu_requested()
 signal locale_changed(loc: String)
+signal fullscreen_toggled()
 
 const PAPER := Color("#f6eed9")
 const MUTED := Color("#b8c7c2")
@@ -27,6 +28,7 @@ var restart_btn: Button
 var campaign_btn: Button
 var menu_btn: Button
 var lang_btn: Button
+var fs_btn: Button
 var current_locale := "ru"
 var hint_lbl: Label
 var _in_campaign := false
@@ -61,7 +63,9 @@ func _ready() -> void:
 	card_panel.add_theme_stylebox_override("panel", style)
 	center.add_child(card_panel)
 
-	_label(card_panel, "ПЕПЕЛЬНОЕ КОЛЬЦО  /  ПАУЗА", Vector2(24, 18), 284, 20, 12, COPPER, "mono")
+	_label(card_panel, "ПЕПЕЛЬНОЕ КОЛЬЦО", Vector2(24, 18), 192, 20, 12, COPPER, "mono")
+	fs_btn = _btn(card_panel, "Экран · F11", Vector2(222, 14), Vector2(88, 26), MINT, func(): fullscreen_toggled.emit(), "FsToggleBtn")
+	fs_btn.add_theme_font_size_override("font_size", 11)
 	lang_btn = _btn(card_panel, "Язык: RU", Vector2(316, 14), Vector2(92, 26), COPPER, func(): _toggle_locale(), "LangToggleBtn")
 	lang_btn.add_theme_font_size_override("font_size", 12)
 	lang_btn.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -169,6 +173,13 @@ func _toggle_locale() -> void:
 	var next_loc := "en" if current_locale == "ru" else "ru"
 	set_locale_state(next_loc)
 	locale_changed.emit(next_loc)
+
+
+func refresh_fullscreen_state() -> void:
+	if is_instance_valid(fs_btn):
+		var m := DisplayServer.window_get_mode()
+		var is_fs := (m == DisplayServer.WINDOW_MODE_FULLSCREEN or m == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		fs_btn.text = "В окне · F11" if is_fs else "Экран · F11"
 
 
 func set_campaign_mode(in_campaign: bool) -> void:

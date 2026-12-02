@@ -228,15 +228,98 @@ def build_og_cover(out_path: str) -> None:
     canvas.convert("RGB").save(out_path, format="JPEG", quality=92, optimize=True)
 
 
+def build_app_icons() -> None:
+    # Crisp high-contrast 256x256 icon + multi-size Windows .ico + 180x180 web favicon + 1280x720 AMVfeed card
+    im = Image.open(KEY_ART).convert("RGB")
+    w, h = im.size  # 1376x768
+    # Frame Spasskaya tower + burning glow in a square crop for the icon backdrop
+    sq = int(round(h * 0.88))
+    x0 = min(w - sq, 520)
+    y0 = max(0, int(round((h - sq) * 0.32)))
+    # Render at 2x (512x512) and downsample with LANCZOS for crisp antialiased arcs & corners
+    crop = im.crop((x0, y0, x0 + sq, y0 + sq)).resize((512, 512), Image.Resampling.LANCZOS)
+
+    arr = np.array(crop, dtype=np.float32)
+    yy, xx = np.mgrid[0:512, 0:512].astype(np.float32)
+    nx = (xx - 255.5) / 255.5
+    ny = (yy - 255.5) / 255.5
+    rad = np.hypot(nx, ny)
+    vig = np.clip((rad - 0.35) / 0.75, 0.0, 1.0) ** 1.25 * 0.72
+    slate = np.array(BG_SLATE, dtype=np.float32).reshape((1, 1, 3))
+    comp = np.clip(arr * (1.0 - vig[:, :, None]) + slate * vig[:, :, None], 0, 255).astype(np.uint8)
+
+    icon_hi = Image.fromarray(comp, mode="RGB").convert("RGBA")
+    mask = Image.new("L", (512, 512), 0)
+    md = ImageDraw.Draw(mask)
+    md.rounded_rectangle([(16, 16), (495, 495)], radius=92, fill=255)
+    icon_hi.putalpha(mask)
+
+    draw = ImageDraw.Draw(icon_hi)
+    draw.rounded_rectangle([(16, 16), (495, 495)], radius=92, outline=(243, 173, 122, 245), width=16)
+    draw.rounded_rectangle([(36, 36), (475, 475)], radius=76, outline=(152, 213, 189, 130), width=4)
+
+    # Signature glowing broken "Ashen Ring" arc (cyan left + copper right)
+    draw.arc([(76, 76), (436, 436)], start=125, end=255, fill=(56, 178, 255, 245), width=28)
+    draw.arc([(76, 76), (436, 436)], start=285, end=55, fill=(243, 173, 122, 250), width=28)
+    star_pts = []
+    cx, cy = 256.0, 92.0
+    for i in range(10):
+        ang = -np.pi * 0.5 + i * (np.pi / 5.0)
+        r = 32.0 if i % 2 == 0 else 14.0
+        star_pts.append((cx + np.cos(ang) * r, cy + np.sin(ang) * r))
+    draw.polygon(star_pts, fill=(255, 112, 82, 255), outline=(255, 232, 185, 255))
+
+    # Centered monogram "ПК" inside dark pill
+    draw.rounded_rectangle([(112, 356), (400, 464)], radius=20, fill=(11, 17, 21, 232), outline=(243, 173, 122, 220), width=4)
+    f_mono = _font(80, bold=True)
+    bb = draw.textbbox((0, 0), "ПК", font=f_mono)
+    tw, th = bb[2] - bb[0], bb[3] - bb[1]
+    tx = int(round(256 - tw / 2 - bb[0]))
+    ty = int(round(410 - th / 2 - bb[1]))
+    _text_shadow(draw, (tx, ty), "ПК", f_mono, PAPER)
+
+    icon = icon_hi.resize((256, 256), Image.Resampling.LANCZOS)
+
+    png_path = f"{REPO}/assets/icon.png"
+    ico_path = f"{REPO}/assets/icon.ico"
+    web_png = f"{REPO}/export/index.png"
+    icon.save(png_path, format="PNG", optimize=True)
+    icon.save(ico_path, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    icon.resize((180, 180), Image.Resampling.LANCZOS).save(web_png, format="PNG", optimize=True)
+    print(f"READY icon.png / icon.ico / export/index.png")
+
+    # 1280x720 clean cover card for amvfeed.com/games/
+    g_ratio = 1280.0 / 720.0
+    gh = int(round(w / g_ratio))
+    gy0 = max(0, int(round((h - gh) * 0.42)))
+    g_im = im.crop((0, gy0, w, min(h, gy0 + gh))).resize((1280, 720), Image.Resampling.LANCZOS)
+    g_arr = np.array(g_im, dtype=np.float32)
+    gyy = np.linspace(0.0, 1.0, 720, dtype=np.float32)[:, None]
+    gxx = np.linspace(0.0, 1.0, 1280, dtype=np.float32)[None, :]
+    g_blend = np.maximum(np.clip((0.50 - gxx) / 0.50, 0.0, 1.0) ** 1.3 * 0.78, np.clip((gyy - 0.62) / 0.38, 0.0, 1.0) ** 1.35 * 0.85)[:, :, None]
+    g_comp = np.clip(g_arr * (1.0 - g_blend) + slate * g_blend, 0, 255).astype(np.uint8)
+    g_canv = Image.fromarray(g_comp, mode="RGB").convert("RGBA")
+    gd = ImageDraw.Draw(g_canv)
+    _text_shadow(gd, (46, 468), "ПЕПЕЛЬНОЕ КОЛЬЦО", _font(74, bold=True), PAPER)
+    _draw_accent_rule(gd, 48, 558, 460, 4)
+    _text_shadow(gd, (48, 578), "13 МИССИЙ · 3 ФРАКЦИИ · RU / EN · PVP 1×1", _bahnschrift_bold(28), MINT)
+    _text_shadow(gd, (48, 622), "WEBGL  ·  WINDOWS  ·  LINUX  ·  MACOS", _bahnschrift_bold(22), COPPER)
+    g_canv.convert("RGB").save(f"{OUT_DIR}/amv_games_cover_1280x720.jpg", format="JPEG", quality=92, optimize=True)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--menu", default=MENU_SRC)
     ap.add_argument("--campaign", default=CAMPAIGN_SRC)
     ap.add_argument("--city", default=CITY_SRC)
     ap.add_argument("--patriki", default=PATRIKI_DEFAULT)
+    ap.add_argument("--icons-only", action="store_true")
     args = ap.parse_args()
 
     os.makedirs(OUT_DIR, exist_ok=True)
+    build_app_icons()
+    if args.icons_only:
+        return
     build_cover(f"{OUT_DIR}/itch_cover_630x500.jpg")
     build_banner(f"{OUT_DIR}/itch_banner_960x240.jpg")
     build_background(f"{OUT_DIR}/itch_bg_1600x900.jpg")

@@ -11,6 +11,7 @@ signal radio_duck_changed(duck: bool)
 signal boss_phase_started()
 signal campaign_map_requested()
 signal locale_changed(loc: String)
+signal fullscreen_toggled()
 
 const DistrictGrid = preload("res://scripts/district_grid.gd")
 const CameraRig = preload("res://scripts/rts_camera.gd")
@@ -667,6 +668,7 @@ func _ready() -> void:
 	pause_menu.locale_changed.connect(func(loc: String):
 		initial_locale = loc
 		locale_changed.emit(loc))
+	pause_menu.fullscreen_toggled.connect(func(): fullscreen_toggled.emit())
 	pause_menu.restart_requested.connect(func(): _set_paused(false); restart_requested.emit())
 	pause_menu.campaign_map_requested.connect(func(): _set_paused(false); campaign_map_requested.emit())
 	pause_menu.menu_requested.connect(func(): _set_paused(false); menu_requested.emit())

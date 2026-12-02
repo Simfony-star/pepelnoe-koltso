@@ -5497,3 +5497,21 @@ msgstr "LMB — select   RMB — order   A — attack   Q — ability   T — ti
 
 msgid "Загрузка..."
 msgstr "Loading..."
+
+msgid "Полный экран"
+msgstr "Fullscreen"
+
+msgid "В окне (F11)"
+msgstr "Windowed (F11)"
+
+msgid "Экран · F11"
+msgstr "Screen · F11"
+
+msgid "В окне · F11"
+msgstr "Window · F11"
+
+msgid "ПЕПЕЛЬНОЕ КОЛЬЦО"
+msgstr "ASHEN RING"
+
+msgid "Комната не найдена или уже занята"
+msgstr "Room not found or already full"
