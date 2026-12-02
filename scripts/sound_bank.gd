@@ -242,7 +242,7 @@ func play_weapon(weapon: String, world_pos: Vector3 = Vector3.ZERO) -> void:
 		"beam":
 			play("beam", -4.5 + att, 1.0, 0.09, "beam")
 		"flame":
-			play("flame", -7.0 + att, 1.0, 0.14, "flame")
+			play("flame", -5.0 + att, 1.0, 0.14, "flame")
 		"pulse":
 			play("pulse", -2.5 + att, 1.0, 0.075, "pulse")
 		"blade":
@@ -351,7 +351,7 @@ func _build_streams() -> void:
 		"burst_heavy_1", "burst_heavy_2",
 		"shock", "beam", "pulse", "flame", "blade",
 		"hit_armor_1", "hit_armor_2", "grunt",
-		"ruin_collapse", "wood_shatter", "build", "emp",
+		"ruin_collapse", "wood_shatter", "build", "slab", "emp",
 		"water_splash_1", "water_splash_2",
 	]:
 		var sfx_path := "res://assets/audio/sfx_%s.wav" % sfx_key

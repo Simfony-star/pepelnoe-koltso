@@ -1251,7 +1251,7 @@ func _run_all() -> void:
 		"burst_small_1", "burst_small_2", "burst_heavy_1", "burst_heavy_2",
 		"shock", "beam", "pulse", "flame", "blade",
 		"hit_armor_1", "hit_armor_2", "grunt",
-		"ruin_collapse", "wood_shatter", "build", "emp",
+		"ruin_collapse", "wood_shatter", "build", "slab", "emp",
 		"water_splash_1", "water_splash_2",
 	]:
 		assert(ResourceLoader.exists("res://assets/audio/sfx_%s.wav" % wav_key), "Missing mastered WAV asset: sfx_" + wav_key)

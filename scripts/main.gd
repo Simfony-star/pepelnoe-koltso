@@ -3880,7 +3880,7 @@ func _place(cell: Vector2i) -> void:
 	if not _cmd_place(kind,anchor):
 		_set_status(economy.notice, Color("#ff8765"), true)
 		return
-	if is_instance_valid(sound): sound.play("build", -5.0)
+	if is_instance_valid(sound): sound.play("slab" if kind == "slab" else "build", -6.5 if kind == "slab" else -5.0)
 	base.sync()
 	if kind in ["slab", "wall", "mine"]:
 		_set_status("%s размещена · можно продолжать установку или ПКМ для отмены" % BaseEconomy.DATA[kind].title, Color("#88f5c8"), true)

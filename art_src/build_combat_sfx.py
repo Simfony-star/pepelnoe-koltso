@@ -88,6 +88,13 @@ SOURCES = {
     "slash_1": LAVENDER_BASE + urllib.parse.quote("Micro Pack - Organic Wooshes/Slash.wav"),
     "swish_1": LAVENDER_BASE + urllib.parse.quote("Micro Pack - Organic Wooshes/Swish 1.wav"),
     "knife_unsheath": LAVENDER_BASE + urllib.parse.quote("Micro Pack - Kitchen Knives/Big Knife - Unsheath 1.wav"),
+    "spell_fire_05": LAVENDER_BASE + "80-CC0-RPG-SFX/spell_fire_05.ogg",
+    "spell_fire_07": LAVENDER_BASE + "80-CC0-RPG-SFX/spell_fire_07.ogg",
+    "item_stone_01": LAVENDER_BASE + "80-CC0-RPG-SFX/item_stone_01.ogg",
+    "item_stone_02": LAVENDER_BASE + "80-CC0-RPG-SFX/item_stone_02.ogg",
+    "bfh_hit_1": LAVENDER_BASE + "75-cc0-breaking-falling-hit-sfx/bfh1_hit_01.ogg",
+    "thunk_1": LAVENDER_BASE + urllib.parse.quote("Micro Pack - Organic Wooshes/Thunk 1.wav"),
+    "thunk_2": LAVENDER_BASE + urllib.parse.quote("Micro Pack - Organic Wooshes/Thunk 2.wav"),
     # OpenGameArt CC0
     "oga_cannon": OGA_BASE + "cannon_fire_0.ogg",
     "oga_chunky": OGA_BASE + "Chunky%20Explosion.mp3",
@@ -267,8 +274,8 @@ def main() -> None:
             ("beam", [raw["ak47_shot"], raw["em_noise_1"], raw["cell_rec_1"], raw["bfh_glass_brk"]], "[0:a]bandpass=f=1100:w=900,volume=0.75[a];[1:a]highpass=f=320,volume=1.05[b];[2:a]atrim=0:0.28,highpass=f=450,volume=0.85[c];[3:a]atrim=0:0.16,highpass=f=1400,volume=0.45[d];[a][b][c][d]amix=inputs=4:normalize=0:duration=longest[m]", 0.42, ["flanger", "saturator", "compressor"]),
             # 7. Rail / Drone kinetic-magnetic pulse shot (punchy damped magnum crack + metallic EM snap)
             ("pulse", [raw["deagle_shot"], raw["cell_rec_1"], raw["bfh_metal_1"]], "[0:a]bandpass=f=460:w=520,volume=0.85[a];[1:a]atrim=0:0.14,highpass=f=600,volume=0.70[b];[2:a]atrim=0:0.15,asetrate=48000*1.4,aresample=48000,volume=0.50[c];[a][b][c]amix=inputs=3:normalize=0:duration=longest[m]", 0.28, ["phaser", "compressor"]),
-            # 8. Pressurized napalm flamethrower roar
-            ("flame", [raw["smoke_hiss"], raw["swish_1"]], "[0:a]lowpass=f=3200,highpass=f=80,volume=0.90[a];[1:a]asetrate=48000*0.58,aresample=48000,volume=0.72[b];[a][b]amix=inputs=2:normalize=0:duration=longest[m]", 0.54, ["saturator", "compressor"]),
+            # 8. Warm natural flame ignition whoosh + fire roar (no harsh clipped static)
+            ("flame", [raw["spell_fire_07"], raw["spell_fire_05"]], "[0:a]highpass=f=65,lowpass=f=5200,volume=0.95[a];[1:a]highpass=f=80,lowpass=f=4200,adelay=30|30,volume=0.45[b];[a][b]amix=inputs=2:normalize=0:duration=longest[m]", 0.56, ["compressor"]),
             # 9. Electric baton slash + steel edge + spark
             ("blade", [raw["slash_1"], raw["knife_unsheath"], raw["cell_rec_1"]], "[0:a]volume=0.92[a];[1:a]adelay=15|15,volume=0.55[b];[2:a]atrim=0:0.16,highpass=f=800,volume=0.45[c];[a][b][c]amix=inputs=3:normalize=0:duration=longest[m]", 0.26, ["compressor"]),
             # 10. Armor metallic ricochet & crunch (2 variations)
@@ -280,8 +287,9 @@ def main() -> None:
             ("ruin_collapse", [raw["bfh_rock_brk"], raw["bfh_rock_f2"], raw["bfh_glass_brk"], raw["cannon_03"]], "[0:a]volume=0.85[a];[1:a]adelay=140|140,volume=0.75[b];[2:a]adelay=45|45,volume=0.45[c];[3:a]lowpass=f=280,volume=0.65[d];[a][b][c][d]amix=inputs=4:normalize=0:duration=longest[m]", 1.25, ["subharmonic", "room_reverb", "compressor"]),
             # 13. Timber / fence shatter
             ("wood_shatter", [raw["wooden_01"], raw["bfh_brk_2"]], "[0:a]volume=0.85[a];[1:a]volume=0.68[b];[a][b]amix=inputs=2:normalize=0:duration=longest[m]", 0.36, ["compressor"]),
-            # 14. Heavy structure placement slam
-            ("build", [raw["metal_slam_01"], raw["hammer_01"]], "[0:a]asetrate=48000*0.85,aresample=48000,volume=0.88[a];[1:a]adelay=18|18,volume=0.62[b];[a][b]amix=inputs=2:normalize=0:duration=longest[m]", 0.36, ["room_reverb", "compressor"]),
+            # 14. Heavy concrete foundation drop + crisp paving tile stone tap/thock
+            ("build", [raw["thunk_2"], raw["item_stone_01"], raw["bfh_hit_1"]], "[0:a]asetrate=48000*0.76,aresample=48000,lowpass=f=900,volume=0.95[a];[1:a]lowpass=f=2400,adelay=12|12,volume=0.62[b];[2:a]lowpass=f=650,volume=0.45[c];[a][b][c]amix=inputs=3:normalize=0:duration=longest[m]", 0.34, ["compressor"]),
+            ("slab", [raw["item_stone_02"], raw["thunk_1"]], "[0:a]highpass=f=120,lowpass=f=3800,volume=0.88[a];[1:a]lowpass=f=850,volume=0.58[b];[a][b]amix=inputs=2:normalize=0:duration=longest[m]", 0.24, ["compressor"]),
             # 15. EMP concussive detonation + raw EM static arc (zero 8-bit siren)
             ("emp", [raw["flashbang"], raw["em_noise_1"], raw["cell_rec_1"]], "[0:a]lowpass=f=900,volume=0.92[a];[1:a]highpass=f=240,volume=0.95[b];[2:a]atrim=0:0.65,highpass=f=380,volume=0.75[c];[a][b][c]amix=inputs=3:normalize=0:duration=longest[m]", 0.92, ["subharmonic", "flanger", "saturator", "maximizer"]),
             # 16. Water splashes (2 variations)
@@ -297,7 +305,7 @@ def main() -> None:
             st = master_stem(key, stem_wav, dur, plugins, out_wav, tmp_root)
             total_kb += st["kb"]
 
-        print(f"ALL_23_SFX_BUILT total_size={total_kb:.1f}KB ({total_kb / 1024.0:.2f}MB)")
+        print(f"ALL_24_SFX_BUILT total_size={total_kb:.1f}KB ({total_kb / 1024.0:.2f}MB)")
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)
 
