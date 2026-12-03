@@ -219,6 +219,8 @@ func prepare() -> void:
 	diff_buttons.clear()
 	restart_button = null
 	menu_button = null
+	gfx_button = null
+	gfx_label = null
 	loading_status_label = null
 	loading_pct_label = null
 	loading_bar = null
@@ -718,6 +720,8 @@ func show_loading(side: int, level: int, mission_label: String = "") -> void:
 		lang_button.hide()
 	if is_instance_valid(fs_button):
 		fs_button.hide()
+	if is_instance_valid(gfx_button):
+		gfx_button.hide()
 	var card := Panel.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.position = Vector2(70, 250)

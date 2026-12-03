@@ -1977,6 +1977,10 @@ func _run_all() -> void:
 	assert(shell.game.commander.elapsed < 1.0, "Restarted match must reset commander.elapsed near 0")
 	shell.open_menu()
 	assert(shell.music_context == "menu", "Returning to main menu must restore music_context=menu")
+	shell.menu.show_loading(0, 1, "Z1")
+	for lb_btn: Control in [shell.menu.codex_button, shell.menu.records_button, shell.menu.gfx_button, shell.menu.fs_button, shell.menu.lang_button, shell.menu.music_button]:
+		assert(is_instance_valid(lb_btn) and not lb_btn.visible, "Loading screen must hide all bottom-bar buttons")
+	shell.menu.show_start()
 	var pm_chk := preload("res://scripts/pause_menu.gd").new()
 	shell.add_child(pm_chk)
 	await process_frame
