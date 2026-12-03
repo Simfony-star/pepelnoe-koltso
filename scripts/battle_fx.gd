@@ -5,6 +5,7 @@ const RA3_SMOKE := preload("res://scripts/ra3_smoke.gdshader")
 const HEAT_SHOCK := preload("res://scripts/heat_shock.gdshader")
 const SCORCH_SHADER := preload("res://scripts/scorch_mark.gdshader")
 const TREAD_SHADER := preload("res://scripts/tread_mark.gdshader")
+const LIGHT_POOL_SHADER := preload("res://scripts/light_pool.gdshader")
 
 const LIMIT := 440
 const DEBRIS_LIMIT := 36
@@ -65,6 +66,7 @@ var debris_phys_mat:PhysicsMaterial
 var rng:=RandomNumberGenerator.new()
 var on_shake:=Callable()
 var _is_web:bool=OS.has_feature("web")
+var quality_level:int=1
 
 func _ready()->void:
 	rng.seed=3854792
@@ -139,6 +141,10 @@ func prewarm_shaders(center:Vector3)->void:
 	var fs := _spawn("smoke", "orb", center + Vector3(0.0, 0.7, -0.25), SMOKE, false, 0.05, 0.08)
 	if fs:
 		fs.node.material_override = _ra3_smoke(1, SMOKE, 1.0)
+	var lp_pw := _spawn("light_pool", "scorch", center + Vector3(0.4, 0.048, -0.4), FLAME, true, 0.05, 0.5)
+	if lp_pw:
+		lp_pw.glow = 0.8
+		lp_pw.node.material_override = _light_pool_mat(0, FLAME, 0.8)
 	if not _is_web:
 		for hs_mode in 2:
 			var hf := _spawn("refract_shock" if hs_mode == 0 else "heat_haze", "quad", center + Vector3(float(hs_mode) * 0.25, 0.6, -0.4), HOT, true, 0.05, 0.12)
@@ -422,6 +428,7 @@ func spawn_armor_hit(pos:Vector3, dir:Vector3, heavy:bool)->void:
 	if heavy:
 		_shockwave(pos, 2.2, HOT, FLAME, 0.24)
 		_starburst(pos, 1.35, HOT, FLAME, 0.16)
+		_flash_light(pos + Vector3.UP * 0.35, 1.25, 3.4, 0.14, FLAME)
 
 func spawn_foliage_blast(pos:Vector3, intensity:int = 1)->void:
 	if not _camera_near(pos, pos + Vector3.UP * 2.0): return
@@ -569,7 +576,27 @@ func _spawn(mode:String,form:String,p:Vector3,tint:Color,lit:bool,life:float,siz
 	live.append(f)
 	return f
 
+func _light_pool_mat(step:int, tint:Color, peak:float)->ShaderMaterial:
+	var s:=clampi(step, 0, 7)
+	var qp:=snappedf(clampf(peak, 0.2, 1.8), 0.2)
+	var key:="lp/%d/%s/%.1f"%[s, tint.to_html(false), qp]
+	if surfaces.has(key):return surfaces[key]
+	var m:=ShaderMaterial.new()
+	m.shader=LIGHT_POOL_SHADER
+	m.render_priority=6
+	m.set_shader_parameter("light_col", tint)
+	m.set_shader_parameter("intensity", qp * (1.0 - float(s) / 8.0))
+	surfaces[key]=m
+	return m
+
 func _flash_light(pos:Vector3, energy:float, radius:float, duration:float, tint:Color = Color("#ffa454"))->void:
+	if quality_level <= 0:
+		return
+	if energy >= 0.15 and _camera_near(pos, pos + Vector3.UP):
+		var lp:=_spawn("light_pool", "scorch", Vector3(pos.x, 0.048, pos.z), tint, true, clampf(duration * 1.15, 0.12, 0.65), clampf(radius * 1.30, 2.4, 14.5))
+		if lp:
+			lp.glow = clampf(energy * (0.44 if _is_web else 0.26), 0.25, 1.50)
+			lp.node.material_override = _light_pool_mat(0, tint, lp.glow)
 	if _is_web:
 		return
 	var slot:Dictionary={}
@@ -617,8 +644,10 @@ func _spawn_scorch(p:Vector3, diameter:float)->void:
 	scorches.append(mark)
 
 func _spawn_debris(origin:Vector3, count:int, heavy:bool)->void:
+	if quality_level <= 0:
+		return
 	if _is_web:
-		var web_cnt := mini(count, 6 if heavy else 3)
+		var web_cnt := mini(count, (6 if heavy else 3) if quality_level >= 2 else (4 if heavy else 2))
 		for i in web_cnt:
 			var c:Color = Color("#f5c618") if (heavy and i == 0) else ([COAL, CINDER, Color("#5c4b3f"), Color("#495553")][i % 4])
 			var ch := _spawn("chip", "chip", origin + Vector3(rng.randf_range(-0.6, 0.6), rng.randf_range(0.2, 0.7), rng.randf_range(-0.6, 0.6)), c, false, rng.randf_range(0.65, 1.15), rng.randf_range(0.20, 0.36) if heavy else rng.randf_range(0.14, 0.24))
@@ -626,7 +655,8 @@ func _spawn_debris(origin:Vector3, count:int, heavy:bool)->void:
 				var dir := Vector3(rng.randf_range(-1, 1), 0.0, rng.randf_range(-1, 1)).normalized()
 				ch.v = dir * rng.randf_range(2.5, 6.2 if heavy else 4.0) + Vector3.UP * rng.randf_range(3.2, 6.8 if heavy else 4.8)
 		return
-	for i in count:
+	var phys_cnt := count if quality_level >= 2 else maxi(1, count / 2)
+	for i in phys_cnt:
 		if debris.size()>=DEBRIS_LIMIT:
 			var oldest:DebrisPiece=debris.pop_front()
 			if is_instance_valid(oldest.body):
@@ -966,7 +996,7 @@ func _shockwave(pos:Vector3, diameter:float, core:Color, edge:Color, life:float)
 		f.node.material_override = _ra3_add(1, 0, core, edge, 2.2)
 
 func _refract_shock(pos:Vector3, diameter:float, life:float, strength:float=0.036, tint:Color=Color("#ffe6b3"))->void:
-	if _is_web:
+	if _is_web or quality_level <= 0:
 		return
 	var f:=_spawn("refract_shock", "quad", Vector3(pos.x, 0.35, pos.z), tint, true, life, diameter)
 	if f:
@@ -976,7 +1006,7 @@ func _refract_shock(pos:Vector3, diameter:float, life:float, strength:float=0.03
 		f.node.material_override = _heat_shock_mat(0, 0, strength, tint)
 
 func _heat_haze(pos:Vector3, size_:float, life:float, strength:float=0.014)->void:
-	if _is_web:
+	if _is_web or quality_level <= 0:
 		return
 	var f:=_spawn("heat_haze", "quad", pos, Color("#ffdfab"), true, life, size_)
 	if f:
@@ -1467,6 +1497,12 @@ func _process(dt:float)->void:
 			"flash":
 				size_*=(0.50+sin(t*PI)*0.85)*(1.0-t*0.85)
 				f.node.material_override=_surface(f.tint,true,clampi(ceili((1.0-t)*12.0),1,12))
+			"light_pool":
+				var lp_step:=clampi(int(pow(t, 0.78) * 7.99), 0, 7)
+				var lp_diam:=f.size * (0.80 + 0.26 * smoothstep(0.0, 0.35, t)) * (1.0 - 0.16 * t)
+				size_=Vector3(lp_diam, 1.0, lp_diam)
+				f.node.material_override=_light_pool_mat(lp_step, f.tint, f.glow)
+				f.node.rotation=Vector3.ZERO
 			"flare":
 				var fc:=Color(f.end.x, f.end.y, f.end.z)
 				var sc:=f.size * (0.45 + sin(minf(1.0, t * 2.2) * PI * 0.5) * 0.72) * (1.0 - t * 0.35)

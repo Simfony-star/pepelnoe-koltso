@@ -123,6 +123,7 @@ static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void
 					smat.roughness=0.10
 					smat.metallic=0.58
 					smat.metallic_specular=0.90
+					Base.apply_micro_pbr(smat, "glass")
 					if not _is_web:
 						smat.rim_enabled=true
 						smat.rim=0.28
@@ -131,14 +132,17 @@ static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void
 					smat.roughness=0.85
 					smat.metallic=0.04
 					smat.metallic_specular=0.26
+					Base.apply_micro_pbr(smat, "rubber")
 				elif smat.roughness>=0.64 and smat.metallic<=0.16:
 					smat.roughness=clampf(smat.roughness,0.62,0.88)
 					smat.metallic=minf(smat.metallic,0.10)
 					smat.metallic_specular=0.40
+					Base.apply_micro_pbr(smat, "matte")
 				else:
 					smat.roughness=clampf(smat.roughness*0.80,0.24,0.52)
 					smat.metallic=clampf(maxf(smat.metallic,0.28),0.24,0.80)
 					smat.metallic_specular=0.80
+					Base.apply_micro_pbr(smat, "metal")
 					if not _is_web:
 						smat.rim_enabled=true
 						smat.rim=0.34
@@ -543,6 +547,7 @@ static func make_rkn_boss()->Node3D:
 	var scene:PackedScene=glb_cache[key] as PackedScene
 	if scene!=null:
 		var inst:=scene.instantiate() as Node3D
+		_polish_glb(inst, 2, 2)
 		inst.name="BossMesh"
 		root.add_child(inst)
 	var halo_mat:=StandardMaterial3D.new()
@@ -587,20 +592,24 @@ static func make_rkn_boss()->Node3D:
 	monoliths.name="BossMonoliths"
 	monoliths.position=Vector3(0.0, 3.4, 0.0)
 	var slab_mat:=StandardMaterial3D.new()
-	slab_mat.albedo_color=Color("#121a2a")
-	slab_mat.metallic=0.75
-	slab_mat.roughness=0.18
+	slab_mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	slab_mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	slab_mat.albedo_color=Color(0.05, 0.11, 0.22, 0.56)
+	slab_mat.metallic=0.85
+	slab_mat.roughness=0.12
+	slab_mat.metallic_specular=0.92
+	Base.apply_micro_pbr(slab_mat, "glass")
 	slab_mat.emission_enabled=true
 	slab_mat.emission=Color("#1e78ff")
-	slab_mat.emission_energy_multiplier=0.85
+	slab_mat.emission_energy_multiplier=0.42
 	for mi in 4:
 		var ang:=float(mi) * PI * 0.5 + PI * 0.25
 		var slab_m:=BoxMesh.new()
-		slab_m.size=Vector3(0.48, 1.35, 0.14)
+		slab_m.size=Vector3(0.36, 1.26, 0.06)
 		var slab:=MeshInstance3D.new()
 		slab.mesh=slab_m
 		slab.material_override=slab_mat
-		slab.position=Vector3(cos(ang) * 2.25, 0.0, sin(ang) * 2.25)
+		slab.position=Vector3(cos(ang) * 2.45, 0.0, sin(ang) * 2.45)
 		slab.rotation=Vector3(0.0, -ang + PI * 0.5, 0.0)
 		slab.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		monoliths.add_child(slab)
@@ -610,7 +619,7 @@ static func make_rkn_boss()->Node3D:
 	aura.name="BossAuraLight"
 	aura.light_color=Color("#3a8cff")
 	aura.omni_range=16.0
-	aura.light_energy=2.2
+	aura.light_energy=1.35
 	aura.position=Vector3(0.0, 3.6, 0.4)
 	root.add_child(aura)
 	return root

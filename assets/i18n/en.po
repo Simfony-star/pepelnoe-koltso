@@ -6991,3 +6991,24 @@ msgstr "??? · Secret Achievement"
 
 msgid "Пройдите финал сюжетной кампании"
 msgstr "Complete the story campaign finale"
+
+msgid "КАЧЕСТВО ГРАФИКИ"
+msgstr "GRAPHICS QUALITY"
+
+msgid "Низкие"
+msgstr "Low"
+
+msgid "Средние"
+msgstr "Medium"
+
+msgid "Ультра"
+msgstr "Ultra"
+
+msgid "Граф: Низк."
+msgstr "GFX: Low"
+
+msgid "Граф: Средн."
+msgstr "GFX: Med"
+
+msgid "Граф: Ультра"
+msgstr "GFX: Ultra"

@@ -7,6 +7,7 @@ signal menu_requested()
 signal music_volume_changed(vol: float)
 signal sfx_volume_changed(vol: float)
 signal game_speed_changed(spd: float)
+signal graphics_quality_changed(q: int)
 signal audio_mute_changed(is_muted: bool)
 signal radio_duck_changed(duck: bool)
 signal boss_phase_started()
@@ -48,6 +49,9 @@ const AudioReactiveArena = preload("res://scripts/audio_reactive_arena.gd")
 var audio_arena: AudioReactiveArena
 var fxaa_mat: ShaderMaterial
 var god_rays_mat: ShaderMaterial
+var fxaa_rect: ColorRect
+var god_rays_rect: ColorRect
+var _last_shadow_cam_size := -1.0
 var f7_boss_phase := 0
 var f7_boss_id := -1
 var f7_overdrive := false
@@ -121,6 +125,8 @@ var initial_music_volume := 0.72
 var initial_sfx_volume := 1.0
 var initial_game_speed := 1.0
 var initial_locale := "ru"
+var initial_graphics_quality := 1
+var graphics_quality := 1
 var campaign_radio: Control
 var campaign_director: Node
 var _campaign_title := ""
@@ -671,6 +677,11 @@ func _ready() -> void:
 		game_speed = spd
 		game_speed_changed.emit(spd))
 	pause_menu.set_speed(game_speed)
+	pause_menu.set_graphics_quality(initial_graphics_quality)
+	pause_menu.graphics_quality_changed.connect(func(q: int):
+		initial_graphics_quality = clampi(q, 0, 2)
+		apply_graphics_quality(initial_graphics_quality)
+		graphics_quality_changed.emit(graphics_quality))
 	pause_menu.set_music_volume(initial_music_volume)
 	pause_menu.set_sfx_volume(initial_sfx_volume)
 	pause_menu.set_locale_state(initial_locale)
@@ -727,6 +738,7 @@ func _ready() -> void:
 	troops.effects.on_shake = rig.shake
 	troops.on_turret_fire = base.turret_fired
 	base.bind_fx(troops.effects)
+	apply_graphics_quality(initial_graphics_quality)
 	troops.sync(selected)
 	tactics.setup(rig.camera,combat,economy,base,fog)
 	tactics.spec_op_terminals_mode = mission_spec_op_mode
@@ -1474,6 +1486,7 @@ func _physics_process(delta: float) -> void:
 		sound.camera_focus = rig.focus
 	if god_rays_mat != null and is_instance_valid(rig):
 		god_rays_mat.set_shader_parameter("cam_offset", rig.focus)
+	_update_shadow_frustum(false)
 	if pvp_mode or (not match_paused and not hack_modal_open):
 		advance_match(delta * (1.0 if pvp_mode else game_speed))
 	if match_over:
@@ -2007,6 +2020,7 @@ func _setup_fxaa_layer() -> void:
 	fxaa_mat = ShaderMaterial.new()
 	fxaa_mat.shader = FxaaShader
 	rect.material = fxaa_mat
+	fxaa_rect = rect
 	fxaa_layer.add_child(rect)
 	var rays_rect := ColorRect.new()
 	rays_rect.name = "GodRaysRect"
@@ -2015,8 +2029,50 @@ func _setup_fxaa_layer() -> void:
 	god_rays_mat = ShaderMaterial.new()
 	god_rays_mat.shader = GodRaysShader
 	rays_rect.material = god_rays_mat
+	god_rays_rect = rays_rect
 	fxaa_layer.add_child(rays_rect)
 	add_child(fxaa_layer)
+
+
+func _update_shadow_frustum(force: bool = false) -> void:
+	if not is_instance_valid($Sun) or not is_instance_valid(rig) or not is_instance_valid(rig.camera):
+		return
+	var csz: float = rig.camera.size
+	if not force and absf(csz - _last_shadow_cam_size) < 0.25:
+		return
+	_last_shadow_cam_size = csz
+	var q_mult: float = 0.88 if graphics_quality <= 0 else (1.0 if graphics_quality == 1 else 1.04)
+	$Sun.directional_shadow_max_distance = clampf((75.0 + csz * 0.56) * q_mult, 78.0, 120.0)
+
+
+func apply_graphics_quality(q: int) -> void:
+	graphics_quality = clampi(q, 0, 2)
+	var vp := get_viewport()
+	if vp != null:
+		vp.msaa_3d = Viewport.MSAA_DISABLED if graphics_quality <= 1 else (Viewport.MSAA_2X if OS.has_feature("web") else Viewport.MSAA_4X)
+	if is_instance_valid(fxaa_rect):
+		fxaa_rect.visible = (graphics_quality >= 1)
+	if fxaa_mat != null:
+		fxaa_mat.set_shader_parameter("sharpen_strength", 0.30 if graphics_quality >= 2 else 0.24)
+	var is_ug: bool = is_instance_valid(grid) and grid.is_underground
+	if is_instance_valid(god_rays_rect):
+		god_rays_rect.visible = (graphics_quality >= 1) and not touch_mode and not is_ug
+	if is_instance_valid($Environment) and $Environment.environment != null:
+		$Environment.environment.glow_enabled = (graphics_quality >= 2) or (graphics_quality == 1 and not OS.has_feature("web"))
+	if is_instance_valid($Sun):
+		if graphics_quality >= 2 and not OS.has_feature("web") and not is_ug:
+			$Sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			$Sun.directional_shadow_split_1 = 0.38
+			$Sun.directional_shadow_blend_splits = true
+		else:
+			$Sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_update_shadow_frustum(true)
+	if is_instance_valid(weather_rain):
+		weather_rain.set_quality(graphics_quality)
+	if is_instance_valid(troops) and is_instance_valid(troops.effects):
+		troops.effects.quality_level = graphics_quality
+	if is_instance_valid(pause_menu):
+		pause_menu.set_graphics_quality(graphics_quality)
 
 
 func _show_match_end_banner(won: bool) -> void:
@@ -2201,11 +2257,12 @@ func _enable_touch_mode() -> void:
 	var obj_p := $SurveyUI.get_node_or_null("ObjectivesPanel") as Control
 	if is_instance_valid(obj_p):
 		obj_p.scale = Vector2(0.86, 0.86)
-	# Mobile WebGL2 60fps boost: disable heavy post-FX god rays & tighten shadow range
+	# Mobile WebGL2 60fps boost: disable heavy post-FX god rays & refresh adaptive shadow range
 	if god_rays_mat != null:
 		god_rays_mat.set_shader_parameter("ray_intensity", 0.0)
-	if is_instance_valid($Sun):
-		$Sun.directional_shadow_max_distance = 52.0
+	if is_instance_valid(god_rays_rect):
+		god_rays_rect.visible = false
+	_update_shadow_frustum(true)
 	_refresh_touch_bar()
 
 func _toggle_master_mute() -> void:

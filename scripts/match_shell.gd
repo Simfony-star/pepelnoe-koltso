@@ -65,6 +65,7 @@ var music_volume := 0.72
 var sfx_volume := 1.0
 var game_speed := 1.0
 var locale := "ru"
+var graphics_quality := 1
 var battle_muted := false
 var music_context := "menu"
 var _default_campaign_stream: AudioStream
@@ -111,6 +112,7 @@ func _ready() -> void:
 	menu.music_toggled.connect(_toggle_music)
 	menu.locale_toggled.connect(_toggle_locale)
 	menu.fullscreen_toggled.connect(toggle_fullscreen)
+	menu.graphics_toggled.connect(_cycle_graphics_quality)
 	_setup_campaign_ui()
 	pvp_client = PvpClient.new()
 	pvp_client.name = "PvpClient"
@@ -136,9 +138,11 @@ func _ready() -> void:
 	sfx_volume = clampf(float(saved_cfg.get("sfx_volume", 1.0)), 0.0, 1.0)
 	game_speed = float(saved_cfg.get("game_speed", 1.0))
 	locale = "en" if str(saved_cfg.get("locale", "ru")) == "en" else "ru"
+	graphics_quality = clampi(int(saved_cfg.get("graphics_quality", StatsStore.detect_default_graphics_quality())), 0, 2)
 	TranslationServer.set_locale(locale)
 	menu.set_music_muted(music_muted)
 	menu.set_locale_state(locale)
+	menu.set_graphics_quality(graphics_quality)
 	_setup_music()
 	_hook_frontend_buttons($FrontEnd)
 	get_tree().node_added.connect(_on_tree_node_added)
@@ -281,13 +285,23 @@ func _apply_locale(next_loc: String) -> void:
 		game.refresh_locale_ui()
 
 
+func _cycle_graphics_quality() -> void:
+	graphics_quality = (graphics_quality + 1) % 3
+	if is_instance_valid(menu):
+		menu.set_graphics_quality(graphics_quality)
+		if is_instance_valid(menu.codex_modal):
+			menu.codex_modal.apply_graphics_quality(graphics_quality)
+	_save_settings()
+
+
 func _save_settings() -> void:
 	StatsStore.update_settings({
 		"music_muted": music_muted,
 		"music_volume": music_volume,
 		"sfx_volume": sfx_volume,
 		"game_speed": game_speed,
-		"locale": locale
+		"locale": locale,
+		"graphics_quality": graphics_quality
 	})
 
 func _setup_campaign_ui() -> void:
@@ -574,6 +588,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.initial_sfx_volume = sfx_volume
 	game.initial_game_speed = game_speed
 	game.initial_locale = locale
+	game.initial_graphics_quality = graphics_quality
 	game.music_volume_changed.connect(func(v: float):
 		music_volume = clampf(v, 0.0, 1.0)
 		_apply_music(false)
@@ -583,6 +598,13 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 		_save_settings())
 	game.game_speed_changed.connect(func(spd: float):
 		game_speed = spd
+		_save_settings())
+	game.graphics_quality_changed.connect(func(q: int):
+		graphics_quality = clampi(q, 0, 2)
+		if is_instance_valid(menu):
+			menu.set_graphics_quality(graphics_quality)
+			if is_instance_valid(menu.codex_modal):
+				menu.codex_modal.apply_graphics_quality(graphics_quality)
 		_save_settings())
 	game.locale_changed.connect(_apply_locale)
 	game.fullscreen_toggled.connect(toggle_fullscreen)

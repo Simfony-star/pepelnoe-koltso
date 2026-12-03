@@ -19,8 +19,17 @@ var rain_amount := 0.0
 var wetness := 0.0
 var underground := false
 var forced_rain := -1.0
+var quality_scale := 1.0
+var active_drops := DROP_COUNT
 var _last_wind_rain := -1.0
 var _rng := RandomNumberGenerator.new()
+
+
+func set_quality(q: int) -> void:
+	quality_scale = 0.35 if q <= 0 else (0.75 if q == 1 else 1.0)
+	active_drops = clampi(roundi(float(DROP_COUNT) * quality_scale), 1, DROP_COUNT)
+	if is_instance_valid(rain_mesh) and rain_mesh.multimesh != null:
+		rain_mesh.multimesh.visible_instance_count = active_drops
 
 
 func apply_biome_weather(map_id: String) -> void:
@@ -62,6 +71,7 @@ func setup(camera_rig: Node, scenery: Node3D) -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = box
 	mm.instance_count = DROP_COUNT
+	mm.visible_instance_count = active_drops
 	drops.clear()
 	for i in DROP_COUNT:
 		drops.append(Vector4(
@@ -113,7 +123,7 @@ func _process(delta: float) -> void:
 	var focus: Vector2 = rig.focus
 	var tilt := Basis.from_euler(Vector3(0.0, 0.0, 0.14))
 	var mm := rain_mesh.multimesh
-	for i in DROP_COUNT:
+	for i in active_drops:
 		var d := drops[i]
 		d.y -= d.w * delta
 		d.x -= 2.4 * delta

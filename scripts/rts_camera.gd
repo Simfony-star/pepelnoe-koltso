@@ -250,5 +250,8 @@ func ground_at(pixel: Vector2) -> Vector3:
 
 func apply_pose() -> void:
 	global_position = Vector3(focus.x, 0.0, focus.y)
+	if is_instance_valid(camera):
+		camera.near = clampf(48.0 - camera.size * 0.52, 8.0, 24.0)
+		camera.far = clampf(92.0 + camera.size * 0.68, 108.0, 175.0)
 	var target := global_position + _shake_offset
 	camera.look_at_from_position(target + VIEW_OFFSET, target, Vector3.UP)

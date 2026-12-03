@@ -114,6 +114,15 @@ static func detect_default_locale() -> String:
 	return locale_from_tag(os_lang)
 
 
+static func detect_default_graphics_quality() -> int:
+	if OS.has_feature("web"):
+		var v: Variant = JavaScriptBridge.eval("(function(){try{return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')?'0':'1';}catch(e){return '1';}})()")
+		if v is String and str(v) == "0":
+			return 0
+		return 1
+	return 2
+
+
 static func _generate_player_id() -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -162,6 +171,7 @@ static func _sanitize_settings(raw: Dictionary) -> Dictionary:
 		"sfx_volume": 1.0,
 		"game_speed": 1.0,
 		"locale": loc,
+		"graphics_quality": detect_default_graphics_quality(),
 		"player_id": pid,
 		"player_name": pname
 	}
@@ -173,6 +183,8 @@ static func _sanitize_settings(raw: Dictionary) -> Dictionary:
 		base["sfx_volume"] = clampf(float(raw["sfx_volume"]), 0.0, 1.0)
 	if raw.has("game_speed"):
 		base["game_speed"] = _normalize_speed(raw["game_speed"])
+	if raw.has("graphics_quality"):
+		base["graphics_quality"] = clampi(int(raw["graphics_quality"]), 0, 2)
 	return base
 
 

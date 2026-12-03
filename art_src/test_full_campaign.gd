@@ -1328,6 +1328,62 @@ func _run_all() -> void:
 	for pn: String in ["Pelvis", "Torso", "LegL", "ShinL", "LegR", "ShinR", "ArmL", "ArmR", "Head"]:
 		assert(eva_inst.find_child(pn, true, false) != null, "eva_mech.glb missing bone node: " + pn)
 	eva_inst.free()
+	# v1.5.0 Graphics Overhaul verification: micro-PBR, adaptive shadows, presets, WebGL light pools
+	var UnitModelsCls := preload("res://scripts/unit_models.gd")
+	var BaseModelsCls := preload("res://scripts/base_models.gd")
+	var pbr_unit := UnitModelsCls.make("craft", 1)
+	var pbr_bldg := BaseModelsCls.building("yard", 0, Vector2i(3, 3))
+	var pbr_rkn := UnitModelsCls.make("rkn_obelisk", 2)
+	var pbr_boss := UnitModelsCls.make_rkn_boss()
+	for pbr_root: Node3D in [pbr_unit, pbr_bldg, pbr_rkn, pbr_boss]:
+		var found_nrm := false
+		var q_pbr: Array[Node] = [pbr_root]
+		while not q_pbr.is_empty():
+			var cur_p: Node = q_pbr.pop_back()
+			for ch_p in cur_p.get_children():
+				q_pbr.append(ch_p)
+			if cur_p is MeshInstance3D and (cur_p as MeshInstance3D).mesh != null:
+				var m_p: Mesh = (cur_p as MeshInstance3D).mesh
+				for si_p in m_p.get_surface_count():
+					var sm_p := m_p.surface_get_material(si_p) as StandardMaterial3D
+					if sm_p != null and sm_p.normal_enabled and sm_p.normal_texture != null:
+						found_nrm = true
+						break
+		assert(found_nrm, "Polished GLB must expose micro-PBR normal map: " + pbr_root.name)
+	var mono_node := pbr_boss.get_node_or_null("BossMonoliths")
+	assert(mono_node != null and mono_node.get_child_count() == 4, "rkn_boss must keep 4 BossMonoliths")
+	var mono_mat := (mono_node.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D
+	assert(mono_mat != null and mono_mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA, "BossMonoliths must use translucent holographic cyber-glass")
+	pbr_unit.free()
+	pbr_bldg.free()
+	pbr_rkn.free()
+	pbr_boss.free()
+	var prev_cam_sz: float = d_sk.rig.camera.size
+	d_sk.rig.camera.size = 18.0
+	d_sk.rig.apply_pose()
+	d_sk._update_shadow_frustum(true)
+	assert(d_sk.rig.camera.near >= 20.0, "Zoomed-in ortho camera must tighten near plane (got %.2f)" % d_sk.rig.camera.near)
+	var near_sh_dist: float = (d_sk.get_node("Sun") as DirectionalLight3D).directional_shadow_max_distance
+	assert(near_sh_dist >= 78.0 and near_sh_dist <= 92.0, "Zoomed-in shadow max distance must tighten safely (got %.2f)" % near_sh_dist)
+	d_sk.rig.camera.size = 68.0
+	d_sk.rig.apply_pose()
+	d_sk._update_shadow_frustum(true)
+	var far_sh_dist: float = (d_sk.get_node("Sun") as DirectionalLight3D).directional_shadow_max_distance
+	assert(far_sh_dist >= 108.0, "Zoomed-out shadow max distance must widen (got %.2f)" % far_sh_dist)
+	d_sk.rig.camera.size = prev_cam_sz
+	d_sk.rig.apply_pose()
+	d_sk.apply_graphics_quality(0)
+	assert(not d_sk.fxaa_rect.visible and not d_sk.god_rays_rect.visible and d_sk.weather_rain.active_drops < 80, "Low graphics quality must disable screen post-FX and trim rain drops")
+	d_sk.apply_graphics_quality(2)
+	assert(d_sk.fxaa_rect.visible and d_sk.weather_rain.active_drops == 150, "Ultra graphics quality must enable FXAA and full rain drops")
+	d_sk.apply_graphics_quality(1)
+	d_sk.troops.effects._flash_light(Vector3(d_sk.rig.focus.x, 0.5, d_sk.rig.focus.y), 2.2, 6.0, 0.25)
+	var found_lp := false
+	for fl_it in d_sk.troops.effects.live:
+		if str(fl_it.mode) == "light_pool" and fl_it.node.material_override is ShaderMaterial:
+			found_lp = true
+			break
+	assert(found_lp, "BattleFX _flash_light must spawn additive ground light_pool Fleck")
 	var mam_inst := (load("res://assets/models/mammoth_zhek.glb") as PackedScene).instantiate()
 	for pn: String in ["Hull", "SpiralDrill", "Turret", "BarrelL", "BarrelR"]:
 		assert(mam_inst.find_child(pn, true, false) != null, "mammoth_zhek.glb missing node: " + pn)
@@ -1926,6 +1982,8 @@ func _run_all() -> void:
 	await process_frame
 	var pm_ctrls: Array = [pm_chk.resume_btn, pm_chk.restart_btn, pm_chk.campaign_btn, pm_chk.menu_btn, pm_chk.music_slider, pm_chk.sfx_slider]
 	pm_ctrls.append_array(pm_chk.speed_buttons)
+	assert(pm_chk.gfx_buttons.size() == 3, "PauseMenu must expose 3 graphics quality buttons")
+	pm_ctrls.append_array(pm_chk.gfx_buttons)
 	for pm_ctrl: Control in pm_ctrls:
 		assert(pm_ctrl != null and pm_ctrl.focus_mode == Control.FOCUS_NONE, "PauseMenu control must use FOCUS_NONE")
 	assert(pm_chk.hint_lbl != null and pm_chk.hint_lbl.size.x >= 380.0 and pm_chk.hint_lbl.size.y >= 40.0, "PauseMenu hint_lbl must have comfortable multi-line width/height")
@@ -2060,6 +2118,8 @@ func _run_all() -> void:
 	codex_inst.selected_unit = "rkn_boss"
 	codex_inst._spawn_preview_model()
 	await process_frame
+	assert(is_instance_valid(codex_inst._world_env) and codex_inst._world_env.environment != null and codex_inst._world_env.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "Codex 3D viewport must use Filmic tonemapping")
+	assert(codex_inst._disc_mat is ShaderMaterial, "Codex turntable pedestal must use holographic ShaderMaterial")
 	var boss_top_px: Vector2 = codex_inst._cam.unproject_position(Vector3(0.0, 6.79, -0.65))
 	var boss_feet_px: Vector2 = codex_inst._cam.unproject_position(Vector3(0.0, 0.0, 0.0))
 	assert(boss_top_px.y >= 12.0 and boss_feet_px.y <= 328.0, "Codex rkn_boss must fit cleanly inside 430x356 viewport (top_y=%.1f, feet_y=%.1f)" % [boss_top_px.y, boss_feet_px.y])

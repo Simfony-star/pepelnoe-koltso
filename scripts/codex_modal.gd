@@ -11,6 +11,7 @@ const UnitModels := preload("res://scripts/unit_models.gd")
 const BaseModels := preload("res://scripts/base_models.gd")
 const CampaignData := preload("res://scripts/campaign_data.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
+const StatsStore := preload("res://scripts/stats_store.gd")
 
 const PAPER := Color("#f6eed9")
 const MUTED := Color("#c6d1cb")
@@ -90,12 +91,16 @@ var selected_co := "max"
 
 var _body_box: Control
 var _viewport: SubViewport
+var _world_env: WorldEnvironment
 var _vp_container: SubViewportContainer
 var _stage_pivot: Node3D
 var _stage_disc: MeshInstance3D
 var _preview_root: Node3D
 var _cam: Camera3D
+var _key_light: DirectionalLight3D
 var _rim_light: OmniLight3D
+var _disc_mat: ShaderMaterial
+static var _disc_shader: Shader
 var _dragging := false
 var _last_drag_x := 0.0
 var _yaw := 0.45
@@ -129,7 +134,16 @@ func open_modal(start_tab: String = "units") -> void:
 	active_tab = start_tab
 	visible = true
 	_rebuild()
+	apply_graphics_quality(int(StatsStore.load_settings().get("graphics_quality", 1)))
 	_sync_viewport_active()
+
+
+func apply_graphics_quality(gq: int) -> void:
+	var q := clampi(gq, 0, 2)
+	if is_instance_valid(_viewport):
+		_viewport.msaa_3d = Viewport.MSAA_DISABLED if q <= 0 else (Viewport.MSAA_2X if (q == 1 or OS.has_feature("web")) else Viewport.MSAA_4X)
+	if is_instance_valid(_key_light):
+		_key_light.shadow_enabled = (q >= 1)
 
 
 func close_modal() -> void:
@@ -341,18 +355,42 @@ func _build_3d_stage(parent: Control) -> void:
 	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#0b1318")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#9fb4c2")
-	env.ambient_light_energy = 0.85
+	env.background_color = Color("#081015")
+	if ResourceLoader.exists("res://assets/textures/moscow_sky_day.hdr"):
+		var pano := PanoramaSkyMaterial.new()
+		pano.panorama = load("res://assets/textures/moscow_sky_day.hdr") as Texture2D
+		pano.energy_multiplier = 0.72
+		var sky := Sky.new()
+		sky.radiance_size = Sky.RADIANCE_SIZE_128
+		sky.sky_material = pano
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+		env.ambient_light_sky_contribution = 0.55
+		env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	else:
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#8faec4")
+	env.ambient_light_energy = 0.68
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.02
+	env.tonemap_white = 6.0
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.05
+	env.adjustment_saturation = 1.08
+	env_node.name = "CodexEnv"
 	env_node.environment = env
+	_world_env = env_node
 	_viewport.add_child(env_node)
 
-	var key_light := DirectionalLight3D.new()
-	key_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
-	key_light.light_color = Color("#fff3e2")
-	key_light.light_energy = 1.4
-	_viewport.add_child(key_light)
+	_key_light = DirectionalLight3D.new()
+	_key_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
+	_key_light.light_color = Color("#fff3e2")
+	_key_light.light_energy = 1.28
+	_key_light.shadow_enabled = true
+	_key_light.shadow_opacity = 0.60
+	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	_key_light.directional_shadow_max_distance = 24.0
+	_viewport.add_child(_key_light)
 
 	var fill_light := DirectionalLight3D.new()
 	fill_light.rotation_degrees = Vector3(-22.0, -140.0, 0.0)
@@ -376,13 +414,44 @@ func _build_3d_stage(parent: Control) -> void:
 	cyl.top_radius = 2.6
 	cyl.bottom_radius = 2.85
 	cyl.height = 0.16
-	cyl.radial_segments = 32
+	cyl.radial_segments = 48
 	disc.mesh = cyl
-	var dmat := StandardMaterial3D.new()
-	dmat.albedo_color = Color("#18242b")
-	dmat.metallic = 0.45
-	dmat.roughness = 0.55
-	disc.material_override = dmat
+	if _disc_shader == null:
+		_disc_shader = Shader.new()
+		_disc_shader.code = """shader_type spatial;
+uniform vec3 accent_col = vec3(0.36, 0.72, 1.0);
+varying vec3 v_local_pos;
+varying vec3 v_local_nrm;
+void vertex() {
+	v_local_pos = VERTEX;
+	v_local_nrm = NORMAL;
+}
+void fragment() {
+	float r = length(v_local_pos.xz) / 2.62;
+	float is_top = smoothstep(0.55, 0.85, v_local_nrm.y);
+	vec3 base = mix(vec3(0.045, 0.072, 0.095), vec3(0.088, 0.128, 0.165), smoothstep(0.0, 0.95, r));
+	float ring1 = smoothstep(0.018, 0.004, abs(r - 0.36));
+	float ring2 = smoothstep(0.018, 0.004, abs(r - 0.68));
+	float ring_rim = smoothstep(0.032, 0.008, abs(r - 0.955));
+	float ang = atan(v_local_pos.z, v_local_pos.x);
+	float ticks = smoothstep(0.93, 0.992, cos(ang * 24.0)) * smoothstep(0.71, 0.74, r) * (1.0 - smoothstep(0.86, 0.89, r));
+	float cross_ax = smoothstep(0.994, 0.999, abs(cos(ang * 2.0))) * smoothstep(0.14, 0.22, r) * (1.0 - smoothstep(0.90, 0.94, r));
+	float sweep_ang = mod(ang - TIME * 0.65, 6.2831853);
+	float sweep = exp(-sweep_ang * 2.4) * smoothstep(0.10, 0.30, r) * (1.0 - smoothstep(0.92, 0.98, r));
+	float side_glow = (1.0 - is_top) * smoothstep(0.025, 0.075, v_local_pos.y + 0.08) * 0.48;
+	float holo = is_top * (ring1 * 0.38 + ring2 * 0.55 + ring_rim * 0.95 + ticks * 0.45 + cross_ax * 0.16 + sweep * 0.34) + side_glow;
+	ALBEDO = mix(base, accent_col, clamp(holo * 0.55, 0.0, 0.85));
+	EMISSION = accent_col * holo * 1.15;
+	METALLIC = mix(0.58, 0.18, clamp(holo, 0.0, 1.0));
+	ROUGHNESS = mix(0.32, 0.16, clamp(holo, 0.0, 1.0));
+	SPECULAR = 0.75;
+}
+"""
+	_disc_mat = ShaderMaterial.new()
+	_disc_mat.shader = _disc_shader
+	var init_ac: Color = SIDE_COLORS[active_faction]
+	_disc_mat.set_shader_parameter("accent_col", Vector3(init_ac.r, init_ac.g, init_ac.b))
+	disc.material_override = _disc_mat
 	disc.position = Vector3(0.0, -0.09, 0.0)
 	_stage_pivot.add_child(disc)
 	_stage_disc = disc
@@ -396,6 +465,7 @@ func _build_3d_stage(parent: Control) -> void:
 	_cam.position = Vector3(0.0, 2.4, 4.8)
 	_viewport.add_child(_cam)
 	_cam.look_at(Vector3(0.0, 0.7, 0.0), Vector3.UP)
+	apply_graphics_quality(int(StatsStore.load_settings().get("graphics_quality", 1)))
 
 	var drag_hint := _label(frame, "Тяните мышью для вращения 3D-модели", Vector2(10, 334), 416, 22, 11, MUTED, "mono")
 	drag_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -409,6 +479,9 @@ func _spawn_preview_model() -> void:
 		ch.queue_free()
 	if is_instance_valid(_rim_light):
 		_rim_light.light_color = SIDE_COLORS[active_faction]
+	if _disc_mat != null:
+		var ac: Color = SIDE_COLORS[active_faction]
+		_disc_mat.set_shader_parameter("accent_col", Vector3(ac.r, ac.g, ac.b))
 	if is_instance_valid(_stage_disc):
 		_stage_disc.scale = Vector3(1.22, 1.0, 1.22) if (active_tab == "units" and selected_unit == "rkn_boss") else Vector3.ONE
 

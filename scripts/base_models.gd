@@ -17,6 +17,43 @@ static var _smoke_proc: Dictionary = {}
 static var _chimney_heat_mesh: PlaneMesh
 static var _slab_mesh: BoxMesh
 static var _is_web: bool = OS.has_feature("web")
+static var _micro_cache: Dictionary = {}
+
+
+static func micro_tex(key: String) -> Texture2D:
+	if _micro_cache.has(key):
+		return _micro_cache[key] as Texture2D
+	var p := "res://assets/textures/%s.png" % key
+	var tex: Texture2D = load(p) as Texture2D if ResourceLoader.exists(p) else null
+	_micro_cache[key] = tex
+	return tex
+
+
+static func apply_micro_pbr(smat: StandardMaterial3D, surface_kind: String) -> void:
+	if smat == null or smat.albedo_texture != null or smat.emission_enabled:
+		return
+	var nrm_key := "pk_metal_normal"
+	var nrm_scale := 0.42
+	var uv_sc := 3.0
+	match surface_kind:
+		"glass":
+			nrm_key = "pk_glass_normal"
+			nrm_scale = 0.22
+			uv_sc = 2.5
+		"rubber":
+			nrm_key = "pk_paint_normal"
+			nrm_scale = 0.36
+			uv_sc = 4.0
+		"matte":
+			nrm_key = "pk_paint_normal"
+			nrm_scale = 0.34
+			uv_sc = 3.2
+	var ntex := micro_tex(nrm_key)
+	if ntex != null:
+		smat.normal_enabled = true
+		smat.normal_texture = ntex
+		smat.normal_scale = nrm_scale
+	smat.uv1_scale = Vector3(uv_sc, uv_sc, uv_sc)
 
 
 static func _remap_color(c: Color, is_linear: bool, src_faction: int, color_slot: int) -> Color:
@@ -126,18 +163,22 @@ static func _polish_glb(node: Node3D, src_faction: int = 1, color_slot: int = -1
 					smat.roughness = 0.10
 					smat.metallic = 0.58
 					smat.metallic_specular = 0.90
+					apply_micro_pbr(smat, "glass")
 				elif lum < 0.13 and smat.albedo_color.s < 0.22:
 					smat.roughness = 0.85
 					smat.metallic = 0.04
 					smat.metallic_specular = 0.26
+					apply_micro_pbr(smat, "rubber")
 				elif smat.roughness >= 0.64 and smat.metallic <= 0.16:
 					smat.roughness = clampf(smat.roughness, 0.62, 0.88)
 					smat.metallic = minf(smat.metallic, 0.10)
 					smat.metallic_specular = 0.40
+					apply_micro_pbr(smat, "matte")
 				else:
 					smat.roughness = clampf(smat.roughness * 0.80, 0.24, 0.52)
 					smat.metallic = clampf(maxf(smat.metallic, 0.28), 0.24, 0.80)
 					smat.metallic_specular = 0.80
+					apply_micro_pbr(smat, "metal")
 					if not _is_web:
 						smat.rim_enabled = true
 						smat.rim = 0.30
