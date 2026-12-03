@@ -1074,7 +1074,12 @@ func _run_all() -> void:
 	assert(stray_f7 == 0, "F7 core collapse must clear remaining isolated enemy turrets/generators")
 	assert(d_f7.f7_boss_phase == 1 and not d_f7.match_ending, "Destroying F7 enemy core structures must trigger Phase-2 Boss instead of ending")
 	assert(d_f7.combat.units.has(d_f7.f7_boss_id) and str(d_f7.combat.units[d_f7.f7_boss_id].kind) == "rkn_boss", "Phase 2 must spawn rkn_boss")
-	assert(is_equal_approx(float(d_f7.combat.units[d_f7.f7_boss_id].max_hp), 8500.0), "Rebalanced F7 boss must have 8500 HP")
+	assert(is_equal_approx(float(d_f7.combat.units[d_f7.f7_boss_id].max_hp), 4800.0), "Rebalanced F7 boss on diff=2 must have 4800 HP (got %.1f)" % float(d_f7.combat.units[d_f7.f7_boss_id].max_hp))
+	# Verify boss does NOT receive passive uber combat HP regeneration
+	d_f7.combat.units[d_f7.f7_boss_id].hp = 4700.0
+	d_f7.combat.advance(1.0)
+	assert(float(d_f7.combat.units[d_f7.f7_boss_id].hp) <= 4700.01, "F7 boss must not passively regenerate HP in combat")
+	d_f7.combat.units[d_f7.f7_boss_id].hp = 4800.0
 	assert(bool(d_f7.objectives_rows["boss"].get("primary", false)) and bool(d_f7.objectives_done.get("primary_goal", false)), "F7 Phase 2 must mark Phase-1 primary_goal done and boss row primary=true")
 	assert(is_instance_valid(d_f7.boss_hud_panel) and d_f7.boss_hud_panel.visible, "Phase 2 must display Boss HUD bar")
 	d_f7.troops.sync([])
@@ -1110,20 +1115,44 @@ func _run_all() -> void:
 	var f7_env_node := d_f7.get_node("Environment") as WorldEnvironment
 	assert(f7_env_node != null and f7_env_node.environment.sky.sky_material is PanoramaSkyMaterial, "District WorldEnvironment must use PanoramaSkyMaterial HDRI")
 	assert(d_f7.day_night._using_storm_hdri, "F7 Kremlin storm must activate moscow_sky_storm.hdr")
-	# Verify Phase 2.5 Overdrive at <= 50% HP + Allied Hero Drop + Golden Dawn on defeat
-	var pre_od_u := _team_unit_count(d_f7.combat, 0)
+	# Verify Phase 2.5 Overdrive at <= 50% HP + Allied Hero Drop + REAL combat boss kill + Golden Dawn
+	d_f7.troops.sync([])
+	assert(d_f7.troops.views.has(d_f7.f7_boss_id), "F7 boss view must be spawned before real combat test")
 	d_f7.combat.ability_cd[0] = 50.0
-	d_f7.combat.units[d_f7.f7_boss_id].hp = 4100.0
-	d_f7.audio_arena._process(0.1)
-	d_f7.advance_match(0.1)
-	assert(d_f7.f7_overdrive and d_f7.audio_arena.overdrive, "F7 boss <=50% HP must trigger Overdrive mode")
-	assert(_team_unit_count(d_f7.combat, 0) >= pre_od_u + 2 and float(d_f7.combat.ability_cd[0]) <= 0.01, "F7 Overdrive must drop EVA-015 + Mammoth-ZHEK and recharge EMP")
-	d_f7.troops.sync([])
-	assert(d_f7.troops.views.has(d_f7.f7_boss_id), "F7 boss view must be spawned before death collapse test")
-	d_f7.combat.units.erase(d_f7.f7_boss_id)
-	d_f7.troops.sync([])
+	var f7_strike_ids: Array[int] = []
+	var f7_strike_spec := [
+		["craft", Vector2i(21, 16)], ["craft", Vector2i(23, 16)], ["craft", Vector2i(25, 16)], ["craft", Vector2i(27, 16)],
+		["howitzer", Vector2i(22, 18)], ["howitzer", Vector2i(26, 18)]
+	]
+	for sp_item: Array in f7_strike_spec:
+		var sc_f7: Vector2i = d_f7.combat._nearest_free_cell(Vector2i(sp_item[1]))
+		var su_f7: Dictionary = d_f7.combat._spawn(str(sp_item[0]), 0, sc_f7)
+		if not su_f7.is_empty():
+			f7_strike_ids.append(int(su_f7.id))
+	assert(f7_strike_ids.size() == 6, "Must spawn 6-unit late-game strike squad for F7 boss combat test")
+	d_f7.combat.command_target(f7_strike_ids, "unit", d_f7.f7_boss_id, 0)
+	var od_verified := false
+	var pre_od_u := _team_unit_count(d_f7.combat, 0)
+	var q_used := false
+	var boss_kill_steps := 0
+	for _sim_i in 450:
+		boss_kill_steps += 1
+		if not od_verified and not d_f7.f7_overdrive:
+			pre_od_u = _team_unit_count(d_f7.combat, 0)
+		d_f7.audio_arena._process(0.1)
+		d_f7.advance_match(0.1)
+		if not od_verified and d_f7.f7_overdrive:
+			od_verified = true
+			assert(d_f7.audio_arena.overdrive, "F7 boss <=50% HP must trigger AudioReactiveArena overdrive")
+			assert(_team_unit_count(d_f7.combat, 0) >= pre_od_u + 1 and float(d_f7.combat.ability_cd[0]) <= 0.01, "F7 Overdrive must drop EVA-015 + Mammoth-ZHEK and recharge ability")
+		if od_verified and not q_used and d_f7.combat.units.has(d_f7.f7_boss_id) and float(d_f7.combat.ability_cd[0]) <= 0.01:
+			q_used = true
+			d_f7.combat.use_ability(Vector3(d_f7.combat.units[d_f7.f7_boss_id].pos), 0)
+		if not d_f7.combat.units.has(d_f7.f7_boss_id):
+			break
+	assert(od_verified, "Real combat fire must trigger F7 boss Overdrive naturally at <=50% HP")
+	assert(not d_f7.combat.units.has(d_f7.f7_boss_id), "Realistic army must kill rebalanced rkn_boss within 45s (survived after %d steps)" % boss_kill_steps)
 	assert(d_f7.troops.dying_bosses.size() == 1, "Defeated F7 boss must enter multi-stage dying_bosses collapse animation")
-	d_f7._check_outcome()
 	assert(d_f7.f7_boss_phase == 2 and d_f7.match_ending and d_f7.match_end_won, "Defeating rkn_boss must win F7 finale")
 	assert(d_f7.weather_rain.forced_rain == 0.0 and d_f7.day_night.hour >= 6.0 and d_f7.day_night.hour <= 6.5, "Defeating F7 boss must clear rain and trigger golden dawn")
 	assert(not d_f7.day_night._using_storm_hdri and d_f7.day_night.pano_sky.panorama == d_f7.day_night._sky_day_tex, "Golden dawn must switch PanoramaSkyMaterial back to moscow_sky_day.hdr")
@@ -1134,6 +1163,27 @@ func _run_all() -> void:
 	assert(_ended_count == 1 and _last_won, "F7 must emit win after 3s outro delay once boss is defeated")
 	d_f7.sound.silence()
 	d_f7.queue_free()
+	await process_frame
+
+	# Verify F7 on Chill difficulty (diff=0) with Syndicate EMP (Q) stun, windup cancel & overload damage
+	var d_f7_syn := _spawn_district(0, 0, "f7")
+	await process_frame
+	for bid_syn in d_f7_syn.economy.buildings.keys().duplicate():
+		var bs: Dictionary = d_f7_syn.economy.buildings[bid_syn]
+		if int(bs.team) == 1:
+			d_f7_syn.economy.remove_building(bid_syn)
+	d_f7_syn._check_outcome()
+	assert(d_f7_syn.f7_boss_phase == 1 and d_f7_syn.combat.units.has(d_f7_syn.f7_boss_id), "Syndicate F7 must enter Phase 2 boss fight")
+	var syn_boss: Dictionary = d_f7_syn.combat.units[d_f7_syn.f7_boss_id]
+	assert(is_equal_approx(float(syn_boss.max_hp), 3200.0), "F7 boss on Chill (diff=0) must have 3200 HP (got %.1f)" % float(syn_boss.max_hp))
+	syn_boss["boss_pulse_windup"] = 1.2
+	d_f7_syn.combat.ability_cd[0] = 0.0
+	assert(d_f7_syn.combat.use_ability(Vector3(syn_boss.pos), 0), "Syndicate EMP (Q) must fire cleanly")
+	assert(float(syn_boss.get("emp_timer", 0.0)) >= 3.9, "Syndicate EMP (Q) must stun rkn_boss for 4.0s")
+	assert(is_equal_approx(float(syn_boss.get("boss_pulse_windup", -1.0)), 0.0), "Syndicate EMP (Q) must interrupt rkn_boss Ban-Hammer windup")
+	assert(float(syn_boss.hp) <= 3200.0 - 350.0, "Syndicate EMP (Q) must deal >=360 overload damage to rkn_boss (hp=%.1f)" % float(syn_boss.hp))
+	d_f7_syn.sound.silence()
+	d_f7_syn.queue_free()
 	await process_frame
 
 	# Verify F7 playable from Order of the Mortgage faction (faction=1) with Syndicate beacons & Artillery recharge

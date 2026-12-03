@@ -2238,7 +2238,7 @@ func _build_boss_hud() -> void:
 	boss_hp_label.size = Vector2(436, 18)
 	boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	boss_hp_label.text = "3800 / 3800"
+	boss_hp_label.text = "4200 / 4200"
 	boss_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_hp_label.add_theme_font_size_override("font_size", 11)
 	boss_hp_label.add_theme_color_override("font_color", Color("#ffffff"))
@@ -2560,6 +2560,9 @@ func _start_f7_boss_phase() -> void:
 	if boss_u.is_empty():
 		_trigger_match_end(true)
 		return
+	var boss_hp := 3200.0 if difficulty <= 0 else (4800.0 if difficulty >= 2 else 4200.0)
+	boss_u.hp = boss_hp
+	boss_u.max_hp = boss_hp
 	f7_boss_phase = 1
 	f7_boss_id = int(boss_u.id)
 	boss_u.order = "assault"
@@ -2590,14 +2593,13 @@ func _start_f7_boss_phase() -> void:
 		var ally_line := "Вот это махина! Все стволы на центр площади — прикрываем союзников!" if faction == 0 else "Главная цель на площади! Все стволы в центр — жмём вместе с Орденом!"
 		campaign_radio.enqueue(ally_spk, ally_line, 5.8, "alarm")
 	# Redirect all autonomous allied combat units immediately onto the boss
-	var boss_cell := grid.world_to_cell(boss_pos)
 	var rally_allies: Array[int] = []
 	for uid in combat.units:
 		var au: Dictionary = combat.units[uid]
 		if int(au.team) == local_team and bool(au.get("ally", false)) and str(au.kind) != "engineer" and not selected.has(int(uid)):
 			rally_allies.append(int(uid))
 	if not rally_allies.is_empty():
-		combat.command_attack_move(rally_allies, boss_cell, false, local_team)
+		combat.command_target(rally_allies, "unit", f7_boss_id, local_team)
 	if is_instance_valid(audio_arena):
 		audio_arena.set_boss_phase(true)
 	boss_phase_started.emit()
@@ -2621,18 +2623,23 @@ func _trigger_f7_overdrive(bu: Dictionary) -> void:
 		sound.play("rkn_siren", 0.5, 1.12, 0.4)
 		sound.play("orbital_emp", -1.0, 0.96, 0.2)
 	# Allied Final Reserve Drop: Syndicate EVA-015 + Order Mammoth-ZHEK + instant EMP!
-	var drop_anchor := Vector2i(13, 24)
-	for b: Dictionary in economy.buildings.values():
-		if int(b.team) == local_team and str(b.kind) == "yard":
-			drop_anchor = Vector2i(b.rect.end) + Vector2i(1, 1)
-			break
+	var drop_anchor := Vector2i(23, 33) if str(grid.map_id) == "kremlin_finale" else Vector2i(13, 24)
+	if str(grid.map_id) != "kremlin_finale":
+		for b: Dictionary in economy.buildings.values():
+			if int(b.team) == local_team and str(b.kind) == "yard":
+				drop_anchor = Vector2i(b.rect.end) + Vector2i(1, 1)
+				break
+	var reserve_ids: Array[int] = []
 	for uk: String in ["eva_mech", "mammoth_zhek"]:
 		var sc: Vector2i = combat._nearest_free_cell(drop_anchor)
 		if grid.is_walkable(sc):
 			var au: Dictionary = combat._spawn(uk, local_team, sc)
 			if not au.is_empty():
+				reserve_ids.append(int(au.id))
 				troops.effects.spawn_emp_sparks(Vector3(au.pos) + Vector3.UP * 1.2)
 		drop_anchor += Vector2i(2, 0)
+	if not reserve_ids.is_empty():
+		combat.command_attack_move(reserve_ids, combat._nearest_free_cell(grid.world_to_cell(bpos)), false, local_team)
 	if local_team >= 0 and local_team < combat.ability_cd.size():
 		combat.ability_cd[local_team] = 0.0
 	troops.sync(selected)
@@ -2807,7 +2814,8 @@ func _step_f7_ally_wing(delta: float) -> void:
 				break
 	# 2. Attack F7 boss directly in Phase 2
 	if goal_cell.x < 0 and f7_boss_phase == 1 and combat.units.has(f7_boss_id):
-		goal_cell = grid.world_to_cell(Vector3(combat.units[f7_boss_id].pos))
+		combat.command_target(active_combat_allies, "unit", f7_boss_id, local_team)
+		return
 	# 3. Help capture nearest uncaptured Kremlin beacon
 	if goal_cell.x < 0:
 		var best_d := 1e9

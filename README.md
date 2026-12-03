@@ -13,7 +13,7 @@
   <a href="https://simfony-star.itch.io/pepelnoe-koltso"><img src="https://img.shields.io/badge/itch.io-WebGL%20%7C%20Win%20%7C%20Linux%20%7C%20macOS-ecad7e?style=for-the-badge" alt="itch.io Storefront" /></a>
   <a href="https://amvfeed.com/games/pepelnoe-koltso/trailer.mp4"><img src="https://img.shields.io/badge/Watch-Trailer%20MP4-ffd166?style=for-the-badge" alt="Watch Trailer" /></a>
   <img src="https://img.shields.io/badge/Godot-4.7.2--stable-478cbf?style=for-the-badge" alt="Godot 4.7.2" />
-  <img src="https://img.shields.io/badge/Release-v1.5.1-58e0b0?style=for-the-badge" alt="v1.5.1" />
+  <img src="https://img.shields.io/badge/Release-v1.5.2-58e0b0?style=for-the-badge" alt="v1.5.2" />
 </p>
 
 <p align="center">

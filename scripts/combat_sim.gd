@@ -38,7 +38,7 @@ const DATA := {
 	"rkn_enforcer":{"title":"Бот-Блокировщик","faction":2,"facility":"barracks","cost":95,"seconds":6.0,"hp":150,"range":5.2,"damage":12,"speed":4.4,"cooldown":0.68,"weapon":"rifle"},
 	"rkn_firewall":{"title":"Броневик «Файрвол»","faction":2,"facility":"factory","cost":185,"seconds":9.0,"hp":265,"range":8.2,"damage":25,"speed":5.0,"cooldown":1.05,"weapon":"beam"},
 	"rkn_obelisk":{"title":"Танк «Банхаммер»","faction":2,"facility":"factory","cost":330,"seconds":15.0,"hp":470,"range":11.2,"damage":56,"speed":3.0,"cooldown":1.90,"weapon":"beam","splash":2.2},
-	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":8500,"range":17.5,"damage":165,"speed":2.65,"cooldown":1.45,"weapon":"beam","splash":4.5,"uber":true,"boss":true}
+	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":4200,"range":11.5,"damage":76,"speed":2.65,"cooldown":1.65,"weapon":"beam","splash":3.0,"uber":true,"boss":true}
 }
 const CAPTURE_SECONDS := 4.0
 const REPAIR_PER_SECOND := 28.0
@@ -146,7 +146,7 @@ func _on_upgrade_done(team: int, key: String) -> void:
 	if key != "armor":
 		return
 	for u: Dictionary in units.values():
-		if int(u.team) == team:
+		if int(u.team) == team and not bool(DATA[u.kind].get("boss", false)):
 			var bonus := float(DATA[u.kind].hp) * 0.20
 			u.max_hp = float(u.max_hp) + bonus
 			u.hp = float(u.hp) + bonus
@@ -158,7 +158,8 @@ func _spawn(kind: String, team: int, cell: Vector2i) -> Dictionary:
 	var id: int = economy.allocate_unit_id()
 	var d: Dictionary = DATA[kind]
 	var p: Vector3 = grid.cell_center(cell)
-	var scaled_hp: float = float(d.hp) * float(economy.armor_mult(team))
+	var is_boss_u: bool = bool(d.get("boss", false))
+	var scaled_hp: float = float(d.hp) if is_boss_u else float(d.hp) * float(economy.armor_mult(team))
 	var u := {"id":id,"kind":kind,"team":team,"faction":d.faction,"hp":scaled_hp,"max_hp":scaled_hp,
 		"pos":p,"yaw":1.7 if team==0 else -1.6,"home":p,"order":"guard","job":"idle","progress":0.0,
 		"target_type":"","target_id":-1,"dest":cell,"walk_goal":INVALID,"path":PackedVector3Array(),
@@ -166,8 +167,8 @@ func _spawn(kind: String, team: int, cell: Vector2i) -> Dictionary:
 		"waypoint":INVALID,"priority":"balanced","retreating":false,"rally_wait":0.0,
 		"kills":0,"rank":0,"emp_timer":0.0,"aggro_timer":0.0,"waypoints_q":[]}
 	if kind == "rkn_boss":
-		u["boss_pulse_cd"] = 10.0
-		u["boss_summon_cd"] = 20.0
+		u["boss_pulse_cd"] = 11.0
+		u["boss_summon_cd"] = 22.0
 		u["boss_ai_cd"] = 2.0
 	units[id] = u
 	return u
@@ -258,14 +259,23 @@ func use_ability(world_pos: Vector3, team: int = 0) -> bool:
 	var side: int = economy.faction_for(team)
 	ability_cd[team] = ability_cooldown_max(team)
 	if side == 0:
-		# Zoomers: EMP Drone Pulse — disables enemy turrets (8.5s) and stuns vehicles (6.5s)
+		# Zoomers: EMP Drone Pulse — disables enemy turrets (8.5s), stuns vehicles (6.5s), and overloads bosses (4.0s + 360 dmg)
 		var radius := 11.5
 		for b: Dictionary in economy.buildings.values():
 			if b.team != team and b.kind == "turret" and _motion.separation(world_pos, b) <= radius:
 				b["emp_timer"] = 8.5
-		for u: Dictionary in units.values():
-			if u.team != team and DATA[u.kind].facility == "factory" and Vector3(u.pos).distance_to(world_pos) <= radius:
-				u["emp_timer"] = 6.5
+		for uid in units.keys().duplicate():
+			if not units.has(uid):
+				continue
+			var u: Dictionary = units[uid]
+			if int(u.team) != team and Vector3(u.pos).distance_to(world_pos) <= radius:
+				if bool(DATA[u.kind].get("boss", false)):
+					u["boss_pulse_windup"] = 0.0
+					u["boss_pulse_cd"] = maxf(float(u.get("boss_pulse_cd", 0.0)), 6.0)
+					u["emp_timer"] = maxf(float(u.get("emp_timer", 0.0)), 4.0)
+					_damage("unit", u, 360.0, -1)
+				elif DATA[u.kind].facility == "factory":
+					u["emp_timer"] = 6.5
 		ability_triggered.emit("emp", world_pos, team)
 	elif side == 2:
 		# RKN: Protocol 451 — locks down enemy turrets (7.5s), stuns vehicles (5.5s), and zaps nearby enemies!
@@ -498,7 +508,7 @@ func _step(dt: float) -> void:
 		u.scan -= dt
 		u["aggro_timer"] = maxf(0.0, float(u.get("aggro_timer", 0.0)) - dt)
 		u["kite_cd"] = maxf(0.0, float(u.get("kite_cd", 0.0)) - dt)
-		if bool(DATA[u.kind].get("uber", false)) and float(u.hp) > 0.0 and float(u.hp) < float(u.max_hp):
+		if bool(DATA[u.kind].get("uber", false)) and not bool(DATA[u.kind].get("boss", false)) and float(u.hp) > 0.0 and float(u.hp) < float(u.max_hp):
 			u.hp = minf(float(u.max_hp), float(u.hp) + 10.0 * dt)
 		elif bool(DATA[u.kind].get("hero", false)) and float(u.hp) > 0.0 and float(u.hp) < float(u.max_hp):
 			if Time.get_ticks_msec() - int(u.get("hit_flash_ms", 0)) >= 4500:
@@ -564,7 +574,8 @@ func _detonate_artillery(pos: Vector3, team: int) -> void:
 		if u.is_empty() or int(u.team) == team: continue
 		var d: float = Vector3(u.pos).distance_to(pos)
 		if d <= radius:
-			_damage("unit", u, 65.0 * lerpf(1.0, 0.45, d / radius))
+			var base_art_dmg := 165.0 if bool(DATA[u.kind].get("boss", false)) else 65.0
+			_damage("unit", u, base_art_dmg * lerpf(1.0, 0.45, d / radius))
 	for id in economy.buildings.keys():
 		var b: Dictionary = economy.buildings.get(id, {})
 		if b.is_empty() or int(b.team) == team: continue
@@ -842,8 +853,9 @@ func _scan(at: Vector3,team: int,reach: float, shooter_rect := Rect2i(), sticky_
 			if dist>reach: continue
 			var bias := 0.0
 			if type == "unit":
-				bias = -1.8 if t.kind == "engineer" else 0.0
-				var t_is_armor := str(DATA[t.kind].facility) == "factory"
+				var is_boss_t := bool(DATA[t.kind].get("boss", false))
+				bias = -2.5 if is_boss_t else (-1.8 if t.kind == "engineer" else 0.0)
+				var t_is_armor := str(DATA[t.kind].facility) == "factory" or is_boss_t
 				if anti_armor and t_is_armor:
 					bias -= 2.0
 				elif anti_inf and not t_is_armor:
@@ -1100,7 +1112,8 @@ func _act(u: Dictionary,t: Dictionary,dt: float) -> void:
 			_stand(u)
 	elif u.reload<=0:
 		var rnk: int = int(u.get("rank", 0))
-		var dmg := float(d.damage) * (1.0 + 0.12 * float(rnk)) * float(economy.weapon_mult(int(u.team)))
+		var w_mult: float = 1.0 if bool(d.get("boss", false)) else float(economy.weapon_mult(int(u.team)))
+		var dmg := float(d.damage) * (1.0 + 0.12 * float(rnk)) * w_mult
 		var cd := float(d.cooldown) * maxf(0.78, 1.0 - 0.06 * float(rnk))
 		fired.emit(muzzle,hit,d.weapon,economy.color_for(int(u.team)))
 		u.reload = cd
@@ -1143,49 +1156,49 @@ func _advance_boss(u: Dictionary, dt: float) -> void:
 		pulse_windup -= dt
 		if pulse_windup <= 0.0:
 			u["boss_pulse_windup"] = 0.0
-			var pulse_r: float = float(u.get("boss_pulse_r", 14.5 if is_overdrive else 12.5))
-			var pulse_dmg := 135.0 if is_overdrive else 95.0
-			u["boss_pulse_cd"] = 6.5 if is_overdrive else 10.0
+			var pulse_r: float = float(u.get("boss_pulse_r", 10.5 if is_overdrive else 9.0))
+			var pulse_dmg := 65.0 if is_overdrive else 48.0
+			u["boss_pulse_cd"] = 11.0 if is_overdrive else 14.0
 			for oid in units.keys():
 				var ou: Dictionary = units.get(oid, {})
 				if ou.is_empty() or int(ou.team) == int(u.team):
 					continue
 				if Vector3(ou.pos).distance_to(Vector3(u.pos)) <= pulse_r:
-					ou["emp_timer"] = maxf(float(ou.get("emp_timer", 0.0)), 2.8 if is_overdrive else 2.2)
+					ou["emp_timer"] = maxf(float(ou.get("emp_timer", 0.0)), 1.4 if is_overdrive else 1.1)
 					_damage("unit", ou, pulse_dmg, int(u.id))
 			boss_pulse.emit(Vector3(u.pos), pulse_r)
 			exploded.emit(Vector3(u.pos), true)
 		else:
 			u["boss_pulse_windup"] = pulse_windup
 	else:
-		var pulse_cd: float = float(u.get("boss_pulse_cd", 7.0)) - dt
+		var pulse_cd: float = float(u.get("boss_pulse_cd", 11.0)) - dt
 		if pulse_cd <= 0.0:
-			var pulse_r := 14.5 if is_overdrive else 12.5
+			var pulse_r := 10.5 if is_overdrive else 9.0
 			var near_foe := false
 			for oe: Dictionary in units.values():
-				if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= 16.5:
+				if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= 12.0:
 					near_foe = true
 					break
 			if near_foe:
-				u["boss_pulse_windup"] = 0.85
+				u["boss_pulse_windup"] = 1.45
 				u["boss_pulse_r"] = pulse_r
 				u["boss_pulse_cd"] = 0.0
-				boss_pulse_warn.emit(Vector3(u.pos), pulse_r, 0.85)
+				boss_pulse_warn.emit(Vector3(u.pos), pulse_r, 1.45)
 			else:
 				u["boss_pulse_cd"] = 1.5
 		else:
 			u["boss_pulse_cd"] = pulse_cd
 
-	var sum_cd: float = float(u.get("boss_summon_cd", 12.0)) - dt
+	var sum_cd: float = float(u.get("boss_summon_cd", 22.0)) - dt
 	if sum_cd <= 0.0:
-		u["boss_summon_cd"] = 11.5 if is_overdrive else 16.5
+		u["boss_summon_cd"] = 19.0 if is_overdrive else 25.0
 		var team_cnt := 0
 		for tu: Dictionary in units.values():
 			if int(tu.team) == int(u.team):
 				team_cnt += 1
-		if team_cnt < (12 if is_overdrive else 10):
+		if team_cnt < (6 if is_overdrive else 5):
 			var bcell: Vector2i = grid.world_to_cell(Vector3(u.pos))
-			var summon_list: Array = ["rkn_firewall", "rkn_obelisk", "rkn_censor"] if is_overdrive else ["rkn_rover", "rkn_censor", "rkn_firewall"]
+			var summon_list: Array = ["rkn_rover", "rkn_enforcer", "rkn_censor"] if is_overdrive else ["rkn_rover", "rkn_censor"]
 			var offs := [Vector2i(-2, 2), Vector2i(2, 2), Vector2i(0, 3)]
 			for sk_i in summon_list.size():
 				var sk: String = str(summon_list[sk_i])
@@ -1382,7 +1395,7 @@ func _damage(type: String,t: Dictionary,amount: float,attacker_id: int = -1) -> 
 		atk.kills = int(atk.get("kills", 0)) + 1
 		var k: int = int(atk.kills)
 		var next_rank := 3 if k >= 9 else (2 if k >= 5 else (1 if k >= 2 else 0))
-		if next_rank > int(atk.get("rank", 0)):
+		if not bool(DATA[atk.kind].get("boss", false)) and next_rank > int(atk.get("rank", 0)):
 			atk.rank = next_rank
 			var bonus_hp := float(DATA[atk.kind].hp) * 0.12
 			atk.max_hp = float(atk.max_hp) + bonus_hp
