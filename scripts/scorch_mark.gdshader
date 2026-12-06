@@ -54,28 +54,28 @@ void fragment() {
 	float grit = vnoise(q * 18.0 + vec2(seed * 1.7)) * 0.65 + vnoise(q * 42.0 - vec2(seed)) * 0.35;
 
 	// Layer 1: Charred inner blast pit
-	float pit = 1.0 - smoothstep(0.14, 0.42, r_w);
+	float pit = 1.0 - smoothstep(0.16, 0.46, r_w);
 	// Layer 2: Pulverized scorched earth / crushed stone rim
-	float rim = exp(-pow((r_w - 0.41) / 0.13, 2.0)) * (0.55 + 0.45 * grit);
+	float rim = exp(-pow((r_w - 0.43) / 0.13, 2.0)) * (0.55 + 0.45 * grit);
 	// Layer 3: Radial fracture cracks
 	vec2 dir = (r > 0.0005) ? (q / r) : vec2(1.0, 0.0);
 	float c_ang = vnoise(dir * 4.6 + vec2(seed * 0.7, r * 1.5)) * 0.55 + vnoise(dir * 10.5 - vec2(seed, -r * 2.6)) * 0.45;
 	float crack = smoothstep(0.85, 0.97, 1.0 - abs(c_ang * 2.0 - 1.0)) * smoothstep(0.08, 0.22, r) * (1.0 - smoothstep(0.56, 0.80, r));
 	// Layer 4: Feathered radial soot streaks
-	float ray_mask = smoothstep(0.28, 0.88, n_rays * 0.65 + n_fine * 0.35);
-	float soot = (1.0 - smoothstep(0.22, 0.88, r_w)) * (0.52 + 0.48 * ray_mask);
-	float edge_kill = 1.0 - smoothstep(0.76, 0.97, r);
+	float ray_mask = smoothstep(0.26, 0.88, n_rays * 0.65 + n_fine * 0.35);
+	float soot = (1.0 - smoothstep(0.24, 0.92, r_w)) * (0.56 + 0.44 * ray_mask);
+	float edge_kill = 1.0 - smoothstep(0.78, 0.98, r);
 
-	vec3 pit_col = vec3(0.025, 0.022, 0.020) + vec3(0.022, 0.018, 0.015) * grit;
-	vec3 rim_col = vec3(0.28, 0.24, 0.20) * (0.72 + 0.52 * grit);
-	vec3 soot_col = vec3(0.055, 0.048, 0.042) * (0.85 + 0.30 * grit);
+	vec3 pit_col = vec3(0.018, 0.016, 0.015) + vec3(0.018, 0.015, 0.012) * grit;
+	vec3 rim_col = vec3(0.25, 0.21, 0.18) * (0.72 + 0.52 * grit);
+	vec3 soot_col = vec3(0.042, 0.036, 0.032) * (0.85 + 0.30 * grit);
 
 	vec3 col = mix(soot_col, rim_col, clamp(rim * 1.15, 0.0, 1.0));
 	col = mix(col, pit_col, pit);
 	col *= (1.0 - crack * 0.72);
 
-	float alpha = max(soot * 0.82, max(pit * 0.94, max(rim * 0.78, crack * 0.72))) * edge_kill;
-	alpha = clamp(alpha, 0.0, 0.93);
+	float alpha = max(soot * 0.86, max(pit * 0.96, max(rim * 0.80, crack * 0.74))) * edge_kill;
+	alpha = clamp(alpha, 0.0, 0.95);
 	if (alpha < 0.008) {
 		discard;
 	}
@@ -94,7 +94,15 @@ void fragment() {
 
 	ALBEDO = col;
 	float ember_pulse = 0.68 + 0.32 * sin(TIME * 3.4 + seed);
-	EMISSION = vec3(1.15, 0.30, 0.04) * pit * clamp(crack * 1.4 + (1.0 - r_w * 2.2) * 0.35, 0.0, 1.0) * 0.42 * ember_pulse;
+	vec2 ec = floor(q * 11.0);
+	vec2 ef = fract(q * 11.0) - 0.5;
+	float eh = hash12(ec + vec2(seed));
+	float coal_dot = (eh > 0.72) ? smoothstep(0.32, 0.05, length(ef)) : 0.0;
+	float coal_flick = 0.55 + 0.45 * sin(TIME * (4.0 + eh * 4.0) + eh * 25.0);
+	float ember_zone = clamp(pit + rim * 0.45, 0.0, 1.0);
+	vec3 crack_glow = vec3(1.35, 0.36, 0.05) * pit * clamp(crack * 1.45 + (1.0 - r_w * 2.1) * 0.38, 0.0, 1.0) * 0.48 * ember_pulse;
+	vec3 coal_glow = vec3(1.6, 0.72, 0.14) * coal_dot * ember_zone * coal_flick * 0.95;
+	EMISSION = crack_glow + coal_glow;
 	ROUGHNESS = mix(0.96, 0.84, rim);
 	SPECULAR = 0.14;
 	ALPHA = alpha;

@@ -2182,6 +2182,30 @@ func _run_all() -> void:
 	await process_frame
 	TranslationServer.set_locale("ru")
 
+	# Verify OpenD2K-inspired BattleFX combat VFX overhaul (pools, ember_bed, canopy smoke, dust wakes, shell trails)
+	var vfx_cls := preload("res://scripts/battle_fx.gd")
+	assert(vfx_cls.LIMIT >= 540 and vfx_cls.SCORCH_LIMIT >= 64, "BattleFX limits must support sustained smoke/ember/crater battlefields")
+	var vfx_node: Node3D = vfx_cls.new()
+	get_root().add_child(vfx_node)
+	vfx_node.quality_level = 2
+	vfx_node.prewarm_shaders(Vector3.ZERO)
+	for wk: String in ["shell", "pulse", "rifle", "beam"]:
+		vfx_node.fire(Vector3(0.0, 1.0, 0.0), Vector3(12.0, 0.8, 4.0), wk, 0)
+	vfx_node.dust(Vector3(2.0, 0.0, 2.0), Vector3.BACK, true)
+	vfx_node.burst(Vector3(4.0, 0.0, 4.0), false)
+	vfx_node.burst(Vector3(8.0, 0.0, 4.0), true)
+	assert(vfx_node.scorches.size() >= 2, "Light and heavy bursts must spawn scorch craters")
+	var seen_modes := {}
+	for _vi in 60:
+		for lf in vfx_node.live:
+			seen_modes[str(lf.mode)] = true
+		vfx_node._process(0.05)
+	for req_m: String in ["ember_bed", "smoke", "column", "dust", "shell"]:
+		assert(seen_modes.has(req_m), "BattleFX overhaul must spawn and simulate '%s' flecks cleanly" % req_m)
+	vfx_node.clear()
+	vfx_node.queue_free()
+	await process_frame
+
 	preload("res://scripts/street_decals.gd").clear_cache()
 	preload("res://scripts/ambient_life.gd").clear_cache()
 

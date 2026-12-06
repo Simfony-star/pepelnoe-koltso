@@ -35,21 +35,26 @@ float vnoise(vec3 p) {
 	return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
 }
 
+float fbm(vec3 p) {
+	return vnoise(p) * 0.65 + vnoise(p * 2.15 + vec3(3.7, -1.9, 2.4)) * 0.35;
+}
+
 void vertex() {
 	v_local = VERTEX;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float puff = sin(VERTEX.x * 6.5 + TIME * 3.0) * cos(VERTEX.z * 6.5 - TIME * 2.5);
-	VERTEX += NORMAL * puff * 0.04;
+	float puff = sin(VERTEX.x * 6.5 + TIME * 3.0) * cos(VERTEX.z * 6.5 - TIME * 2.5)
+		+ 0.45 * cos(VERTEX.y * 7.2 + TIME * 2.1);
+	VERTEX += NORMAL * puff * 0.075;
 }
 
 void fragment() {
 	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
-	float n = vnoise(v_local * 3.6 + vec3(0.0, -TIME * 1.4, 0.0) + v_world * 0.22);
+	float n = fbm(v_local * 3.8 + vec3(0.0, -TIME * 1.4, 0.0) + v_world * 0.24);
 	float top_lit = 0.72 + 0.36 * clamp(v_local.y * 1.6 + 0.5, 0.0, 1.0);
 	float under = clamp(-v_local.y * 1.8 + 0.45, 0.0, 1.0) * glow_strength * (1.0 - smoothstep(0.0, 0.65, progress));
-	vec3 col = smoke_col * (top_lit * (0.84 + 0.28 * n)) + under_glow * under * (0.65 + 0.55 * n);
-	float soft_rim = pow(ndv, 1.45);
-	float alpha = soft_rim * (0.68 + 0.32 * n) * (1.0 - smoothstep(0.15, 1.0, progress)) * 0.78;
+	vec3 col = smoke_col * (top_lit * (0.82 + 0.34 * n)) + under_glow * under * (0.75 + 0.65 * n);
+	float soft_rim = pow(ndv, 1.25);
+	float alpha = soft_rim * (0.72 + 0.32 * n) * (1.0 - smoothstep(0.28, 1.0, progress)) * 0.84;
 	if (alpha < 0.015) {
 		discard;
 	}

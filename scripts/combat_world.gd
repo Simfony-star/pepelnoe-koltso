@@ -869,8 +869,9 @@ func sync(selected:Array)->void:
 				view.heave_v=float(view.heave_v)+sin(view.phase*1.7)*0.16
 			if observed and (is_veh or unit.kind=="scout") and float(view.dust_cd)<=0.0:
 				var back:Vector3=(old_pos-Vector3(unit.pos)).normalized()
-				effects.dust(Vector3(unit.pos)+back*0.55,back,is_veh)
-				view.dust_cd=0.11 if is_veh else 0.16
+				var side_v:Vector3=Vector3(-back.z,0.0,back.x)*(0.42 if (int(unit.id+int(view.phase*4.0))%2==0) else -0.42)
+				effects.dust(Vector3(unit.pos)+back*0.62+(side_v if is_veh else Vector3.ZERO),back,is_veh)
+				view.dust_cd=(0.14 if effects.quality_level<=0 else 0.075) if is_veh else 0.14
 
 func order_marker(pos:Vector3,attack:bool)->void:
 	effects.marker(pos,attack)

@@ -7,15 +7,18 @@ const SCORCH_SHADER := preload("res://scripts/scorch_mark.gdshader")
 const TREAD_SHADER := preload("res://scripts/tread_mark.gdshader")
 const LIGHT_POOL_SHADER := preload("res://scripts/light_pool.gdshader")
 
-const LIMIT := 440
+const LIMIT := 560
 const DEBRIS_LIMIT := 36
-const SCORCH_LIMIT := 36
+const SCORCH_LIMIT := 64
 const BLOOD_LIMIT := 12
 const TREAD_LIMIT := 44
+const WIND_DRIFT := Vector3(0.44, 0.0, 0.18)
 const HOT := Color("#fff6c4")
 const FLAME := Color("#ff7d26")
 const EMBER := Color("#d93214")
 const SMOKE := Color("#5b615d")
+const SOOT := Color("#1f2224")
+const GUN_SMOKE := Color("#ccc8be")
 const CINDER := Color("#8a735e")
 const COAL := Color("#2a302f")
 const DUST := Color("#9d947c")
@@ -77,7 +80,7 @@ func _ready()->void:
 		_mesh(form)
 	_init_ban_shockwave_mats()
 	# Pre-allocate Fleck MeshInstance3D pool so combat never stalls calling MeshInstance3D.new()/add_child().
-	for _i in 180:
+	for _i in 220:
 		var f:=Fleck.new()
 		f.node=MeshInstance3D.new()
 		f.node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -141,6 +144,9 @@ func prewarm_shaders(center:Vector3)->void:
 	var fs := _spawn("smoke", "orb", center + Vector3(0.0, 0.7, -0.25), SMOKE, false, 0.05, 0.08)
 	if fs:
 		fs.node.material_override = _ra3_smoke(1, SMOKE, 1.0)
+	var eb_pw := _spawn("ember_bed", "orb", center + Vector3(0.25, 0.1, -0.25), EMBER, true, 0.05, 0.08)
+	if eb_pw:
+		eb_pw.v = Vector3(0.0, 0.4, 0.0)
 	var lp_pw := _spawn("light_pool", "scorch", center + Vector3(0.4, 0.048, -0.4), FLAME, true, 0.05, 0.5)
 	if lp_pw:
 		lp_pw.glow = 0.8
@@ -928,13 +934,30 @@ func _sparks(p:Vector3,amount:int,strong:bool)->void:
 		var size_:=rng.randf_range(0.055,0.12) if strong else rng.randf_range(0.038,0.078)
 		_ball("spark",p,v,HOT if i%2==0 else FLAME,size_,rng.randf_range(0.20,0.55))
 
+func _spawn_embers(p:Vector3, count:int, radius:float, heavy:bool = false)->void:
+	var n := mini(count, 2) if quality_level <= 0 else (count + 2 if quality_level >= 2 else count)
+	for i in n:
+		var ang := rng.randf() * TAU
+		var r := rng.randf_range(0.18, radius)
+		var origin := Vector3(p.x + cos(ang) * r * 0.35, rng.randf_range(0.25, 0.65), p.z + sin(ang) * r * 0.35)
+		var col:Color = FLAME if i % 3 == 0 else (EMBER if i % 3 == 1 else Color("#ff4c14"))
+		var max_life := 5.5 if heavy else 5.0
+		var eb := _spawn("ember_bed", "orb", origin, col, true, rng.randf_range(2.8, max_life), rng.randf_range(0.065, 0.125))
+		if eb:
+			var hop := Vector3(cos(ang), 0.0, sin(ang)) * rng.randf_range(1.0, maxf(1.2, radius))
+			eb.v = hop + Vector3.UP * rng.randf_range(1.4, 3.2)
+
 func dust(p:Vector3, back_dir:Vector3, heavy:bool)->void:
 	if not _camera_near(p,p+Vector3.UP):return
-	var v:=back_dir*rng.randf_range(0.35,0.85)+Vector3(rng.randf_range(-0.3,0.3),rng.randf_range(0.25,0.65),rng.randf_range(-0.3,0.3))
-	_ball("dust",p+Vector3(rng.randf_range(-0.25,0.25),0.12,rng.randf_range(-0.25,0.25)),v,
-		DUST if rng.randf()<0.7 else Color("#6b7b56"),
-		rng.randf_range(0.26,0.48) if heavy else rng.randf_range(0.16,0.30),
-		rng.randf_range(0.45,0.78))
+	var low_q := quality_level <= 0
+	var v:=back_dir*rng.randf_range(0.45,0.95)+WIND_DRIFT*0.4+Vector3(rng.randf_range(-0.3,0.3),rng.randf_range(0.20,0.48),rng.randf_range(-0.3,0.3))
+	var col:Color = DUST if rng.randf()<0.7 else Color("#6b7b56")
+	var sz:float = rng.randf_range(0.30,0.52) if (heavy and low_q) else (rng.randf_range(0.42,0.76) if heavy else rng.randf_range(0.18,0.34))
+	var lf:float = rng.randf_range(0.65,0.95) if (heavy and low_q) else (rng.randf_range(1.15,1.75) if heavy else rng.randf_range(0.48,0.82))
+	var f:=_spawn("dust","orb",p+Vector3(rng.randf_range(-0.25,0.25),0.14,rng.randf_range(-0.25,0.25)),col,false,lf,sz)
+	if f:
+		f.v=v
+		f.node.material_override=_ra3_smoke(0,col,0.0)
 
 func damage_smoke(p:Vector3, critical:bool)->void:
 	if not _camera_near(p,p+Vector3.UP*2.0):return
@@ -1113,41 +1136,51 @@ func fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 			var travel_t:=clampf(dist/(23.0 if heavy else 46.0),0.085,0.40)
 			var tracer_col:=Color("#ff5288") if faction==2 else (Color("#80e2ff") if faction==0 else Color("#ffd36b"))
 			var f:=_spawn(mode,"orb" if heavy or pulse else "line",start,signal_color if pulse else (HOT if heavy else tracer_col),true,
-				travel_t,0.30 if heavy else (0.20 if pulse else 0.115))
+				travel_t,0.34 if heavy else (0.22 if pulse else 0.125))
 			if f:
 				f.end=target
 				f.impact=true
 				f.phase=0.0
 			if heavy:
-				var st_tr:=_spawn("shell_tracer","line",start,FLAME,true,travel_t,0.15)
+				var st_tr:=_spawn("shell_tracer","line",start,Color("#fff6cc"),true,travel_t,0.17)
 				if st_tr:
 					st_tr.end=target
 					st_tr.prev_p=start
-				_starburst(start, 2.0, HOT, FLAME, 0.16)
+				_line(start, start + dir * minf(0.95, dist * 0.45), HOT, 0.24, 0.09)
+				_line(start, start + dir * minf(0.65, dist * 0.35), FLAME, 0.34, 0.11)
+				_starburst(start, 2.2, HOT, FLAME, 0.16)
 				# Signature RA3 tank cannon muzzle pressure ring on the ground!
 				_shockwave(Vector3(origin.x, 0.14, origin.z), 2.8, Color("#ffe3a8"), Color("#c79b65"), 0.28)
 				_refract_shock(origin, 3.4, 0.30, 0.024, Color("#ffe6b3"))
-				var ms:=_spawn("smoke","orb",start,SMOKE,false,0.62,0.55)
+				var ms:=_spawn("smoke","orb",start,GUN_SMOKE,false,0.95,0.68)
 				if ms:
-					ms.v=-dir*0.65+Vector3.UP*0.38
+					ms.v=dir*1.1+Vector3.UP*0.55
 					ms.glow=1.0
-					ms.node.material_override = _ra3_smoke(0, SMOKE, 1.0)
-				_flash_light(start,1.5,5.2,0.14)
+					ms.node.material_override = _ra3_smoke(0, GUN_SMOKE, 1.0)
+				_flash_light(start,1.9,6.2,0.16,Color("#ffb048"))
 				var side_dir:=Vector3(arc.x,0.0,arc.z)*(1.0 if rng.randf()<0.5 else -1.0)
 				var cas:=_spawn("casing","box",origin+Vector3.UP*0.95+side_dir*0.4,Color("#e8c35a"),true,0.75,0.11)
 				if cas:
 					cas.v=side_dir*rng.randf_range(2.2,3.6)+Vector3.UP*rng.randf_range(3.4,5.0)-dir*0.8
 			else:
 				if pulse:
-					var ptr:=_spawn("tracer","line",start,signal_color,true,travel_t,0.095)
+					var ptr:=_spawn("tracer","line",start,signal_color,true,travel_t,0.105)
 					if ptr:
 						ptr.end=target
 				else:
-					var core_tr:=_spawn("tracer","line",start,HOT,true,travel_t*0.92,0.055)
+					var core_tr:=_spawn("tracer","line",start,HOT,true,travel_t*0.92,0.075)
 					if core_tr:
 						core_tr.end=target
-				_starburst(start, 0.78, HOT, signal_color if pulse else tracer_col, 0.085)
+				_line(start, start + dir * minf(0.48, dist * 0.30), HOT, 0.12, 0.065)
+				_starburst(start, 0.88, HOT, signal_color if pulse else tracer_col, 0.095)
 				_ball("flash",start,Vector3.ZERO,signal_color if pulse else HOT,0.34,0.115)
+				if quality_level >= 1:
+					var gsm:=_spawn("smoke","orb",start,GUN_SMOKE,false,0.55,0.34)
+					if gsm:
+						gsm.v=dir*0.75+Vector3.UP*0.35
+						gsm.node.material_override=_ra3_smoke(0,GUN_SMOKE,0.0)
+				if pulse or rng.randf() < 0.45:
+					_flash_light(start,0.85,3.4,0.09,FLAME)
 
 func burst(p:Vector3,heavy:bool)->void:
 	if not _camera_near(p,p+Vector3.UP):return
@@ -1157,35 +1190,41 @@ func burst(p:Vector3,heavy:bool)->void:
 	if on_shake.is_valid():
 		on_shake.call(0.48,p)
 	var center:=p+Vector3.UP*0.36
-	_flash_light(center+Vector3.UP*0.4,2.2,6.8,0.26)
-	_spawn_scorch(p,rng.randf_range(1.7,2.4))
+	_flash_light(center+Vector3.UP*0.4,2.7,8.2,0.38,Color("#ff9438"))
+	_spawn_scorch(p,rng.randf_range(2.0,2.8))
+	_spawn_embers(p,5,1.9,false)
 	_spawn_debris(center,3,false)
-	_starburst(center + Vector3.UP * 0.12, 3.0, HOT, FLAME, 0.24)
-	_shockwave(p, 3.6, HOT, FLAME, 0.36)
+	_starburst(center + Vector3.UP * 0.12, 3.2, HOT, FLAME, 0.24)
+	_shockwave(p, 3.8, HOT, FLAME, 0.36)
 	_refract_shock(p, 4.8, 0.38, 0.028, Color("#ffe6b3"))
 	_heat_haze(p + Vector3.UP * 0.45, 2.0, 2.4, 0.012)
-	var molten:=_spawn("molten", "quad", Vector3(p.x, 0.055, p.z), EMBER, true, 2.4, 1.9)
+	var molten:=_spawn("molten", "quad", Vector3(p.x, 0.055, p.z), EMBER, true, 2.8, 2.15)
 	if molten:
 		molten.node.material_override = _ra3_add(4, 0, HOT, EMBER, 1.95)
-	for i in 4:
+	for i in 5:
 		var drift:=Vector3(rng.randf_range(-1,1),rng.randf_range(0.35,1.55),rng.randf_range(-1,1))
-		var fb:=_spawn("fireball","dome",center+drift*0.20,FLAME if i%2 else HOT,true,rng.randf_range(0.30,0.54),rng.randf_range(0.58,1.05))
+		var fb:=_spawn("fireball","dome",center+drift*0.20,FLAME if i%2 else HOT,true,rng.randf_range(0.34,0.58),rng.randf_range(0.68,1.20))
 		if fb:
 			fb.v=drift
-			fb.node.material_override = _ra3_add(0, 0, HOT, EMBER, 2.2)
-		var sm:=_spawn("smoke","orb",center+drift*0.18,COAL if i%2 else SMOKE,false,rng.randf_range(0.85,1.45),rng.randf_range(0.68,1.15))
+			fb.node.material_override = _ra3_add(0, 0, HOT, EMBER, 2.25)
+	var sm_cnt := 3 if quality_level <= 0 else 5
+	for i in sm_cnt:
+		var sdrift:=Vector3(rng.randf_range(-0.9,0.9),rng.randf_range(0.35,1.25),rng.randf_range(-0.9,0.9))
+		var scol:Color = SOOT if i % 2 == 0 else COAL
+		var sm:=_spawn("smoke","orb",center+sdrift*0.25,scol,false,rng.randf_range(2.4,3.6),rng.randf_range(0.85,1.35))
 		if sm:
-			sm.v=drift*0.55+Vector3.UP*1.15
+			sm.v=sdrift*0.42+Vector3.UP*0.85
 			sm.glow=1.0
-			sm.node.material_override = _ra3_smoke(0, COAL if i%2 else SMOKE, 1.0)
-	_sparks(center,12,true)
+			sm.node.material_override = _ra3_smoke(0, scol, 1.0)
+	_sparks(center,14,true)
 
 func _heavy_burst(p:Vector3)->void:
 	if on_shake.is_valid():
 		on_shake.call(1.12,p)
 	var center:=p+Vector3.UP*0.86
-	_flash_light(center+Vector3.UP*0.55,3.8,13.0,0.55)
-	_spawn_scorch(p,rng.randf_range(3.8,5.0))
+	_flash_light(center+Vector3.UP*0.6,4.4,15.0,0.72,Color("#ff8828"))
+	_spawn_scorch(p,rng.randf_range(4.2,5.6))
+	_spawn_embers(p,9,3.2,true)
 	_spawn_debris(center,8,true)
 	shockwave_impulse(p, 12.5, 11.5)
 	# Signature RA3 double shockwave + refractive lens + blazing starburst + molten crater + rising heat haze!
@@ -1193,34 +1232,38 @@ func _heavy_burst(p:Vector3)->void:
 	_shockwave(p + Vector3.UP * 0.08, 6.2, Color("#ffffff"), Color("#ff5924"), 0.40)
 	_refract_shock(p, 12.0, 0.62, 0.044, Color("#ffe6b3"))
 	_heat_haze(p + Vector3.UP * 0.75, 3.8, 4.4, 0.015)
-	_starburst(center + Vector3.UP * 0.3, 6.4, HOT, FLAME, 0.34)
-	var molten:=_spawn("molten", "quad", Vector3(p.x, 0.06, p.z), EMBER, true, 4.6, 4.1)
+	_starburst(center + Vector3.UP * 0.3, 6.6, HOT, FLAME, 0.34)
+	var molten:=_spawn("molten", "quad", Vector3(p.x, 0.06, p.z), EMBER, true, 5.2, 4.5)
 	if molten:
 		molten.node.material_override = _ra3_add(4, 0, HOT, EMBER, 2.25)
-	# Schedule 2 staggered RA3 secondary ammo cook-off pops!
-	for k in 2:
+	# Schedule 3 staggered secondary ammo cook-off pops!
+	for k in 3:
 		var ang:=rng.randf()*TAU
 		pending_pops.append({
-			"pos": p + Vector3(cos(ang) * rng.randf_range(0.8, 1.9), 0.4, sin(ang) * rng.randf_range(0.8, 1.9)),
+			"pos": p + Vector3(cos(ang) * rng.randf_range(0.8, 2.1), 0.4, sin(ang) * rng.randf_range(0.8, 2.1)),
 			"delay": 0.14 + float(k) * 0.16
 		})
 	var offset:=rng.randf()*TAU
-	for i in 7:
-		var ray:=Vector3(cos(offset+TAU*i/7.0),0,sin(offset+TAU*i/7.0))
+	var col_cnt := 5 if quality_level <= 0 else 8
+	for i in col_cnt:
+		var ray:=Vector3(cos(offset+TAU*i/float(col_cnt)),0,sin(offset+TAU*i/float(col_cnt)))
 		var origin:=center+ray*rng.randf_range(0.70,1.45)
-		var tg:=_spawn("tongue","dome",origin,EMBER if i%3==0 else FLAME,true,rng.randf_range(0.56,0.92),rng.randf_range(1.35,2.05))
-		if tg:
-			tg.v=ray*rng.randf_range(0.55,1.55)+Vector3.UP*rng.randf_range(1.2,2.5)
-			tg.node.material_override = _ra3_add(0, 0, HOT, EMBER, 2.3)
-		var col_s:=_spawn("column","orb",origin-Vector3.UP*0.15,COAL if i%2 else SMOKE,false,rng.randf_range(1.35,2.25),rng.randf_range(1.35,2.10))
+		if i < 7:
+			var tg:=_spawn("tongue","dome",origin,EMBER if i%3==0 else FLAME,true,rng.randf_range(0.56,0.92),rng.randf_range(1.45,2.15))
+			if tg:
+				tg.v=ray*rng.randf_range(0.55,1.55)+Vector3.UP*rng.randf_range(1.2,2.5)
+				tg.node.material_override = _ra3_add(0, 0, HOT, EMBER, 2.3)
+		var c_col:Color = SOOT if i%2==0 else COAL
+		var col_s:=_spawn("column","orb",origin-Vector3.UP*0.15,c_col,false,rng.randf_range(3.4,5.2),rng.randf_range(1.55,2.35))
 		if col_s:
-			col_s.v=ray*rng.randf_range(0.45,0.95)+Vector3.UP*rng.randf_range(1.55,2.75)
+			col_s.v=ray*rng.randf_range(0.35,0.85)+Vector3.UP*rng.randf_range(1.15,2.05)
 			col_s.glow=1.0
-			col_s.node.material_override = _ra3_smoke(0, COAL if i%2 else SMOKE, 1.0)
-		var dst:=_spawn("dust","orb",p+ray*1.25+Vector3.UP*0.20,DUST,false,rng.randf_range(0.75,1.18),rng.randf_range(0.78,1.25))
-		if dst:
-			dst.v=ray*rng.randf_range(1.9,3.2)+Vector3.UP*0.28
-			dst.node.material_override = _ra3_smoke(0, DUST, 0.0)
+			col_s.node.material_override = _ra3_smoke(0, c_col, 1.0)
+		if i < 6:
+			var dst:=_spawn("dust","orb",p+ray*1.25+Vector3.UP*0.20,DUST,false,rng.randf_range(0.95,1.45),rng.randf_range(0.85,1.35))
+			if dst:
+				dst.v=ray*rng.randf_range(1.9,3.2)+Vector3.UP*0.28
+				dst.node.material_override = _ra3_smoke(0, DUST, 0.0)
 		for j in 2:
 			_ball("spark",origin,ray*rng.randf_range(3.8,7.4)+Vector3.UP*rng.randf_range(2.6,6.4),
 				HOT if j==0 else FLAME,rng.randf_range(0.085,0.15),rng.randf_range(0.48,0.92))
@@ -1274,6 +1317,7 @@ func spawn_wreck(pos:Vector3,yaw:float,heavy:bool=true)->void:
 	root.add_child(ember)
 	add_child(root)
 	wrecks.append({"node":root,"age":0.0,"life":20.0,"smoke_cd":0.1,"ember_node":ember,"ember_step":4})
+	_spawn_embers(pos, 5 if heavy else 3, 1.5, heavy)
 	# Physical pop-top cook-off: blow the tank's turret off as a real RigidBody3D on desktop!
 	if not _is_web and heavy and _camera_near(pos, pos+Vector3.UP*2.0):
 		if debris.size()>=DEBRIS_LIMIT:
@@ -1353,6 +1397,12 @@ func _process(dt:float)->void:
 			if fb:
 				fb.v=Vector3(rng.randf_range(-0.6,0.6),1.6,rng.randf_range(-0.6,0.6))
 				fb.node.material_override=_ra3_add(0,0,HOT,EMBER,1.9)
+			var psm:=_spawn("smoke","orb",pp+Vector3.UP*0.45,SOOT,false,rng.randf_range(2.2,3.4),rng.randf_range(0.95,1.45))
+			if psm:
+				psm.v=Vector3(rng.randf_range(-0.4,0.4),1.1,rng.randf_range(-0.4,0.4))
+				psm.glow=1.0
+				psm.node.material_override=_ra3_smoke(0,SOOT,1.0)
+			_spawn_embers(pp,2,1.2,false)
 			_sparks(pp+Vector3.UP*0.3, 8, true)
 	for i in range(wrecks.size()-1,-1,-1):
 		var w:Dictionary=wrecks[i]
@@ -1436,18 +1486,21 @@ func _process(dt:float)->void:
 			if hit:
 				_sparks(end,7 if heavy else 3,heavy)
 				if heavy:
-					_starburst(end + Vector3.UP * 0.15, 2.2, HOT, FLAME, 0.20)
-					_shockwave(end, 2.8, HOT, FLAME, 0.30)
+					_flash_light(end + Vector3.UP * 0.3, 1.85, 6.0, 0.22, FLAME)
+					_starburst(end + Vector3.UP * 0.15, 2.3, HOT, FLAME, 0.20)
+					_shockwave(end, 2.9, HOT, FLAME, 0.30)
 					_refract_shock(end, 3.4, 0.30, 0.024, Color("#ffe6b3"))
-					var fb:=_spawn("fireball","dome",end+Vector3.UP*0.18,FLAME,true,0.34,0.88)
+					var fb:=_spawn("fireball","dome",end+Vector3.UP*0.18,FLAME,true,0.36,0.92)
 					if fb:
 						fb.v=Vector3(0,1.1,0)
 						fb.node.material_override=_ra3_add(0,0,HOT,EMBER,2.2)
-					var sm:=_spawn("smoke","orb",end+Vector3.UP*0.15,SMOKE,false,0.72,0.58)
-					if sm:
-						sm.v=Vector3(0,0.95,0)
-						sm.glow=1.0
-						sm.node.material_override=_ra3_smoke(0,SMOKE,1.0)
+					for si in 2:
+						var sm:=_spawn("smoke","orb",end+Vector3(rng.randf_range(-0.35,0.35),0.18,rng.randf_range(-0.35,0.35)),SOOT,false,rng.randf_range(1.8,2.6),rng.randf_range(0.72,1.05))
+						if sm:
+							sm.v=Vector3(rng.randf_range(-0.3,0.3),0.85+float(si)*0.25,rng.randf_range(-0.3,0.3))
+							sm.glow=1.0
+							sm.node.material_override=_ra3_smoke(0,SOOT,1.0)
+					_spawn_embers(end, 3, 1.4, false)
 					if on_shake.is_valid():
 						on_shake.call(0.18,end)
 				else:
@@ -1455,6 +1508,7 @@ func _process(dt:float)->void:
 					if ld:
 						ld.v=Vector3(rng.randf_range(-0.35,0.35),0.65,rng.randf_range(-0.35,0.35))
 						ld.node.material_override=_ra3_smoke(0,DUST,0.0)
+					_ball("flash",end+Vector3.UP*0.12,Vector3.ZERO,HOT,0.26,0.085)
 					_ball("spark",end+Vector3.UP*0.12,Vector3(rng.randf_range(-2.2,2.2),rng.randf_range(2.2,4.4),rng.randf_range(-2.2,2.2)),HOT,0.075,0.28)
 			continue
 		var t:=clampf(f.age/maxf(0.001,f.life), 0.0, 1.0)
@@ -1486,13 +1540,24 @@ func _process(dt:float)->void:
 					var dist_arc:=clampf(f.p.distance_to(f.end)*0.12, 0.35, 3.2)
 					where.y+=sin(t*PI)*dist_arc
 					f.phase += dt
-					if f.phase >= 0.028:
+					var trail_cd := 0.036 if quality_level <= 0 else 0.022
+					if f.phase >= trail_cd:
 						f.phase = 0.0
-						var tr:=_spawn("smoke","orb",where,SMOKE,false,0.48,0.32)
+						var tr:=_spawn("smoke","orb",where,GUN_SMOKE,false,0.78,0.24)
 						if tr:
-							tr.v=Vector3(rng.randf_range(-0.2,0.2),0.38,rng.randf_range(-0.2,0.2))
-							tr.glow=1.0
-							tr.node.material_override=_ra3_smoke(1,SMOKE,1.0)
+							tr.v=Vector3(rng.randf_range(-0.18,0.18),0.24,rng.randf_range(-0.18,0.18))
+							tr.glow=0.0
+							tr.node.material_override=_ra3_smoke(0,GUN_SMOKE,0.0)
+				elif f.impact and quality_level >= 1:
+					f.phase += dt
+					if f.phase >= 0.036:
+						f.phase = 0.0
+						var pcol := Color("#dfe4ea")
+						var ptr_s:=_spawn("smoke","orb",where,pcol,false,0.48,0.16)
+						if ptr_s:
+							ptr_s.v=Vector3(rng.randf_range(-0.12,0.12),0.18,rng.randf_range(-0.12,0.12))
+							ptr_s.glow=0.0
+							ptr_s.node.material_override=_ra3_smoke(0,pcol,0.0)
 				size_*=1.0+sin(t*PI)*0.35
 			"flash":
 				size_*=(0.50+sin(t*PI)*0.85)*(1.0-t*0.85)
@@ -1558,16 +1623,35 @@ func _process(dt:float)->void:
 				size_*=Vector3(amplitude,amplitude*(1.08+t*0.75),amplitude)
 				f.node.material_override=_ra3_add(0, qstep, HOT, EMBER, 1.95)
 			"column","dust":
-				var expansion:float=(0.48+smoothstep(0.0,0.92,t)*1.52)
-				size_*=Vector3(expansion*1.12,expansion*(0.45 if f.mode=="dust" else 1.24),expansion)
+				var is_dust := f.mode == "dust"
+				where += WIND_DRIFT * ((0.35 if is_dust else 1.0) * f.age)
+				var expansion:float=(0.48+smoothstep(0.0,0.92,t)*(1.95 if is_dust else 1.75))
+				size_*=Vector3(expansion*1.15,expansion*(0.42 if is_dust else 1.28),expansion)
 				f.node.material_override=_ra3_smoke(qstep, f.tint, f.glow)
 			"plume":
 				where=f.p.lerp(f.end,t)+Vector3.UP*0.14*sin(PI*t)
 				size_*=(0.55+sin(PI*t)*0.85)
 				f.node.material_override=_ra3_add(0, qstep, HOT, EMBER, 1.85)
 			"smoke":
-				size_*=0.48+t*1.62
+				where += WIND_DRIFT * f.age
+				size_*=0.48+t*1.85
 				f.node.material_override=_ra3_smoke(qstep, f.tint, f.glow)
+			"ember_bed":
+				if f.p.y > 0.06 or f.v.length_squared() > 0.04:
+					f.v.y -= 14.0 * dt
+					f.p += f.v * dt
+					if f.p.y <= 0.06:
+						f.p.y = 0.06
+						if absf(f.v.y) > 0.8:
+							f.v = Vector3(f.v.x * 0.45, absf(f.v.y) * 0.25, f.v.z * 0.45)
+						else:
+							f.v = Vector3.ZERO
+				where = f.p
+				var flick := 0.72 + 0.28 * sin(f.age * 11.0 + f.phase)
+				var cool := 1.0 - smoothstep(0.70, 1.0, t)
+				var op := clampi(roundi(flick * cool * 12.0), 3, 12)
+				size_ *= (0.75 + 0.35 * flick) * clampf(cool * 1.4, 0.25, 1.0)
+				f.node.material_override = _surface(f.tint, cool > 0.25, op)
 			"spark":
 				# Real gravity + ground bounce for RA3 ember sparks!
 				f.v.y -= 13.5 * dt
@@ -1578,7 +1662,7 @@ func _process(dt:float)->void:
 					f.v.x *= 0.76
 					f.v.z *= 0.76
 				where = f.p
-				_bar(f.node, where, where + f.v * 0.068, f.size * (1.0 - 0.65 * t))
+				_bar(f.node, where, where + f.v * 0.088, f.size * (1.0 - 0.65 * t))
 				continue
 			"blood":
 				f.v.y -= 15.0 * dt

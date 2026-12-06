@@ -55,7 +55,7 @@ void vertex() {
 	v_nrm = normalize(NORMAL);
 	if (fx_mode == 0) {
 		float w = sin(VERTEX.x * 9.0 + TIME * 11.0) * cos(VERTEX.y * 9.0 - TIME * 9.5) * sin(VERTEX.z * 9.0 + TIME * 8.0);
-		VERTEX += NORMAL * w * (0.045 + progress * 0.055);
+		VERTEX += NORMAL * w * (0.075 + progress * 0.11);
 	}
 }
 
@@ -65,13 +65,15 @@ void fragment() {
 	vec3 rgb = vec3(0.0);
 
 	if (fx_mode == 0) {
-		// Turbulent boiling RA3 fireball
+		// Turbulent boiling multi-lobe fireball with 3-stop blackbody ramp
 		float n = fbm(v_local * 4.8 + vec3(0.0, -TIME * 4.2, 0.0) + v_world * 0.35);
 		float thresh = progress * 0.85;
-		float mask = smoothstep(thresh - 0.16, thresh + 0.24, n + ndv * 0.42);
-		float hot = smoothstep(0.32, 0.88, ndv * 0.72 + n * 0.55 - progress * 0.45);
-		float soft_edge = pow(ndv, 0.65);
-		vec3 col = mix(edge_col, core_col, hot);
+		float mask = smoothstep(thresh - 0.18, thresh + 0.26, n + ndv * 0.44);
+		float early_core = smoothstep(0.0, 0.45, 1.0 - progress);
+		float heat = clamp(ndv * 0.68 + n * 0.58 - progress * 0.50 + early_core * 0.18, 0.0, 1.0);
+		float soft_edge = pow(ndv, 0.62);
+		vec3 deep_ember = edge_col * vec3(0.75, 0.28, 0.15);
+		vec3 col = heat < 0.45 ? mix(deep_ember, edge_col, heat / 0.45) : mix(edge_col, core_col, (heat - 0.45) / 0.55);
 		rgb = col * mask * soft_edge * fade * intensity;
 	} else if (fx_mode == 1) {
 		// Razor-sharp RA3 expanding shockwave disc/ring (on PlaneMesh UV 0..1)
@@ -99,19 +101,18 @@ void fragment() {
 		float pulse = (rim * 1.25 + arc * 1.45 + scan * 0.18 * (0.35 + rim)) * pow(1.0 - progress, 1.15);
 		rgb = mix(edge_col, core_col, clamp(arc + rim * 0.65, 0.0, 1.0)) * pulse * intensity;
 	} else if (fx_mode == 3) {
-		// Blazing starburst flash flare (PlaneMesh UV 0..1)
+		// Organic noisy fireball / muzzle bloom (PlaneMesh UV 0..1)
 		vec2 q = UV * 2.0 - 1.0;
 		float r = length(q);
 		if (r > 1.0) {
 			discard;
 		}
-		float core = exp(-r * r * 11.0);
-		float ray_h = exp(-abs(q.y) * 18.0) * exp(-abs(q.x) * 2.8);
-		float ray_v = exp(-abs(q.x) * 18.0) * exp(-abs(q.y) * 2.8);
-		vec2 qr = vec2(q.x + q.y, q.x - q.y) * 0.7071;
-		float ray_d = (exp(-abs(qr.y) * 22.0) * exp(-abs(qr.x) * 4.0) + exp(-abs(qr.x) * 22.0) * exp(-abs(qr.y) * 4.0)) * 0.55;
-		float flare = (core * 1.65 + (ray_h + ray_v) * 0.95 + ray_d) * pow(1.0 - progress, 1.4);
-		rgb = mix(edge_col, core_col, clamp(core * 1.25, 0.0, 1.0)) * flare * intensity;
+		float core = exp(-r * r * 9.5) * 1.85;
+		float petal_n = fbm(vec3(q * 3.8, TIME * 2.2));
+		float corona = smoothstep(0.95, 0.15, r) * (0.45 + 0.85 * petal_n) * exp(-r * 2.3);
+		float glint = exp(-abs(q.y) * 10.0) * exp(-abs(q.x) * 2.4) * 0.42;
+		float flare = (core + corona + glint) * pow(1.0 - progress, 1.35);
+		rgb = mix(edge_col, core_col, clamp(core * 0.75, 0.0, 1.0)) * flare * intensity;
 	} else {
 		// Molten cooling crater glow (PlaneMesh UV 0..1)
 		vec2 q = UV * 2.0 - 1.0;
