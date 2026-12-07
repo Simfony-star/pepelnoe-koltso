@@ -1962,6 +1962,10 @@ func _run_all() -> void:
 		"res://assets/music/syndicate_main_2.mp3",
 		"res://assets/music/syndicate_combat_1.mp3",
 		"res://assets/music/syndicate_combat_2.mp3",
+		"res://assets/music/rkn_main_1.mp3",
+		"res://assets/music/rkn_main_2.mp3",
+		"res://assets/music/rkn_combat_1.mp3",
+		"res://assets/music/rkn_combat_2.mp3",
 		"res://assets/music/f7_boss_theme.mp3",
 	]:
 		assert(ResourceLoader.exists(track_path), "Missing battle track: " + track_path)
@@ -1985,6 +1989,13 @@ func _run_all() -> void:
 	assert(shell._build_battle_playlist(1, "", false).size() == 6, "Order skirmish must rotate all 6 Order tracks")
 	shell._battle_playlist = shell._build_battle_playlist(1, "m1", false)
 	assert(shell._load_battle_track(0), "Order battle track 0 must load cleanly")
+	var rkn_skirmish: Array[String] = shell._build_battle_playlist(2, "", false)
+	assert(rkn_skirmish.size() == 4 and rkn_skirmish[0].ends_with("rkn_main_1.mp3"), "RKN skirmish must start with rkn_main_1.mp3 and rotate 4 RKN tracks")
+	assert(not rkn_skirmish.has(shell.F7_BOSS_TRACK), "RKN skirmish must not play F7 boss song")
+	var rkn_surv: Array[String] = shell._build_battle_playlist(2, "", true)
+	assert(rkn_surv.size() == 4 and rkn_surv[0].ends_with("rkn_combat_1.mp3") and not rkn_surv.has(shell.F7_BOSS_TRACK), "RKN survival must start with rkn_combat_1.mp3 without F7 boss song")
+	shell._battle_playlist = rkn_skirmish
+	assert(shell._load_battle_track(0), "RKN battle track 0 must load cleanly")
 	shell._toggle_music()
 	shell._battle_playlist = shell._build_battle_playlist(0, "z1", false)
 	assert(shell._load_battle_track(0), "Battle track 0 must load cleanly")

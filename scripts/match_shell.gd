@@ -39,6 +39,14 @@ const ORDER_COMBAT: Array[String] = [
 	"res://assets/music/order_combat_1.mp3",
 	"res://assets/music/order_combat_2.mp3",
 ]
+const RKN_MAIN: Array[String] = [
+	"res://assets/music/rkn_main_1.mp3",
+	"res://assets/music/rkn_main_2.mp3",
+]
+const RKN_COMBAT: Array[String] = [
+	"res://assets/music/rkn_combat_1.mp3",
+	"res://assets/music/rkn_combat_2.mp3",
+]
 const F7_BOSS_TRACK := "res://assets/music/f7_boss_theme.mp3"
 
 @onready var battlefield: Node = $Battlefield
@@ -431,9 +439,9 @@ func _build_battle_playlist(side: int, mid: String, survival: bool) -> Array[Str
 			return [ORDER_COMBAT[0], ORDER_COMBAT[1], ORDER_MAIN[0], ORDER_MAIN[1]]
 		return [ORDER_MAIN[0], ORDER_MAIN[1], ORDER_COMBAT[0], ORDER_STEALTH[0], ORDER_COMBAT[1], ORDER_STEALTH[1]]
 	if side == 2:
-		if ResourceLoader.exists(F7_BOSS_TRACK):
-			return [F7_BOSS_TRACK, SYNDICATE_COMBAT[0], ORDER_COMBAT[0], SYNDICATE_COMBAT[1]]
-		return [SYNDICATE_COMBAT[0], ORDER_COMBAT[0], SYNDICATE_COMBAT[1], ORDER_COMBAT[1]]
+		if survival or mid == "f7":
+			return [RKN_COMBAT[0], RKN_COMBAT[1], RKN_MAIN[0], RKN_MAIN[1]]
+		return [RKN_MAIN[0], RKN_MAIN[1], RKN_COMBAT[0], RKN_COMBAT[1]]
 	if side != 0:
 		return []
 	if mid in ["z1", "z2", "z6"]:
