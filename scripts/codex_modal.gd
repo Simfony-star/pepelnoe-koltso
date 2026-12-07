@@ -173,7 +173,7 @@ func refresh_locale() -> void:
 func _sync_viewport_active() -> void:
 	if is_instance_valid(_viewport):
 		var want_3d := visible and (active_tab == "units" or active_tab == "buildings")
-		_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if want_3d else SubViewport.UPDATE_DISABLED
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if want_3d else SubViewport.UPDATE_DISABLED
 
 
 func _process(delta: float) -> void:
@@ -362,7 +362,7 @@ func _build_3d_stage(parent: Control) -> void:
 	_viewport.size = Vector2i(430, 356)
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = false
-	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	_vp_container.add_child(_viewport)
 
 	var env_node := WorldEnvironment.new()
@@ -478,6 +478,7 @@ void fragment() {
 	_cam.position = Vector3(0.0, 2.4, 4.8)
 	_viewport.add_child(_cam)
 	_cam.look_at(Vector3(0.0, 0.7, 0.0), Vector3.UP)
+	_cam.make_current()
 	apply_graphics_quality(int(StatsStore.load_settings().get("graphics_quality", 1)))
 
 	var drag_hint := _label(frame, "Тяните мышью для вращения 3D-модели", Vector2(10, 334), 416, 22, 11, MUTED, "mono")
@@ -515,9 +516,9 @@ func _spawn_preview_model() -> void:
 		else:
 			model = UnitModels.make(ukind, ufac)
 			if bool(udata.get("uber", false)):
-				cam_dist = 6.6
-				cam_h = 2.8
-				look_y = 1.35
+				cam_dist = 6.9
+				cam_h = 2.95
+				look_y = 1.48
 			elif ukind in UnitModels.VEHICLES:
 				cam_dist = 4.8
 				cam_h = 2.3
