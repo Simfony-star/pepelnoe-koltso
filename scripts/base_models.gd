@@ -455,8 +455,8 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 				head.add_child(head_glb)
 				var barrel:=_group(head,"Barrel",Vector3(0,0.25,0.13))
 				if rkn:
-					_beam(barrel,Vector3(-0.16,0,0),Vector3(-0.16,0.04,0.82),0.14,0.14,Color("#181c28"),"pin")
-					_beam(barrel,Vector3(0.16,0,0),Vector3(0.16,0.04,0.82),0.14,0.14,Color("#181c28"),"pin")
+					_beam(barrel,Vector3(-0.16,0,0),Vector3(-0.16,0.04,0.82),0.14,0.14,Color("#343c52"),"pin")
+					_beam(barrel,Vector3(0.16,0,0),Vector3(0.16,0.04,0.82),0.14,0.14,Color("#343c52"),"pin")
 					_part(barrel,"box",Vector3(0.0,0.04,0.44),Vector3(0.10,0.09,0.72),Color("#ff1a58"),Vector3.ZERO,true)
 				elif order:
 					for x:float in [-0.28,0.28]:
@@ -475,8 +475,8 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 		"wall":
 			canonical=Vector2i.ONE
 			if rkn:
-				_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, Color("#151822"))
-				_box(root, 0.0, 0.54, 0.0, 1.78, 0.56, 0.48, Color("#242838"))
+				_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, Color("#343c52"))
+				_box(root, 0.0, 0.54, 0.0, 1.78, 0.56, 0.48, Color("#4e5973"))
 				_part(root, "box", Vector3(0.0, 0.86, 0.0), Vector3(1.80, 0.14, 0.22), Color("#ff1a58"), Vector3.ZERO, true)
 			else:
 				_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, CEMENT)

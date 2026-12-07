@@ -536,7 +536,7 @@ static func _is_pedestrian_plaza(mid: String, x: int, z: int) -> bool:
 static func _build_atlas(grid: Node) -> ImageTexture:
 	var mid := str(grid.map_id)
 	var pal: Dictionary = THEME_PALETTES.get(mid, THEME_PALETTES["arbat"])
-	var res := 1024 if OS.has_feature("web") else 2048
+	var res := 2048 if OS.has_feature("web") else 4096
 	var s := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 48 48">' % [res, res]])
 	s.append('<rect x="0" y="0" width="48" height="48" fill="%s"/>' % pal.ground)
 	s.append('<rect x="0" y="0" width="18" height="14" fill="%s"/>' % pal.patch)
@@ -943,6 +943,8 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 
 	art.part("ground", Vector3(0.0, -2.28 if mid == "moscow_city" else -1.86, 0.0), Vector3(1200.0, 0.44, 1200.0), Color(pal.patch))
 	if not atlas_cache.has(mid):
+		if atlas_cache.size() >= 2:
+			atlas_cache.clear()
 		atlas_cache[mid] = _build_atlas(grid)
 
 	var paving := ShaderMaterial.new()

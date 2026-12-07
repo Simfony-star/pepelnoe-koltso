@@ -286,12 +286,8 @@ def _save_and_load_png(arr_srgb: np.ndarray, name: str, tmp_dir: str, is_normal:
     """Save [H,W,4] as 8-bit RGB PNG (never JPEG) and pack into Blender data for GLB export."""
     h, w, _ = arr_srgb.shape
     flipped = arr_srgb[::-1].copy()
-    if is_normal:
-        lin = np.clip(flipped, 0.0, 1.0)
-    else:
-        lin = np.empty_like(flipped)
-        lin[:, :, :3] = np.power(np.clip(flipped[:, :, :3], 0.0, 1.0), 2.2)
-        lin[:, :, 3] = np.clip(flipped[:, :, 3], 0.0, 1.0)
+    # Blender writes img.pixels raw into 8-bit PNG without re-applying sRGB transfer.
+    lin = np.clip(flipped, 0.0, 1.0)
 
     tmp_path = os.path.join(tmp_dir, f"{name}.png")
     scene = bpy.context.scene

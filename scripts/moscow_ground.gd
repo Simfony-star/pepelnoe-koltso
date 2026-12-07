@@ -90,7 +90,7 @@ static func _street_intersections(streets: Array[Dictionary]) -> Array[Dictionar
 	return hits
 
 static func _build_map(grid: Node) -> ImageTexture:
-	var resolution := 1024 if OS.has_feature("web") else 2048
+	var resolution := 2048 if OS.has_feature("web") else 4096
 	var svg := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 48 48">'%[resolution,resolution]])
 	var plan: Plan = grid.plan
 	svg.append(_rect(0,0,48,48,"#a9a093"))
@@ -243,12 +243,12 @@ static func _build_map(grid: Node) -> ImageTexture:
 		var line: PackedVector2Array = street.line
 		if width >= 1.50:
 			for side in [-1.0,1.0]:
-				svg.append(_stroke(_offset_line(line,side*width*0.39),0.036,"#c9ccd1",'stroke-linecap="butt"'))
+				svg.append(_stroke(_offset_line(line,side*width*0.39),0.048,"#c9ccd1",'stroke-linecap="butt"'))
 		if width >= 1.65:
 			for side in [-1.0,1.0]:
-				svg.append(_stroke(_offset_line(line,side*0.052),0.044,"#e8e9ec",'stroke-linecap="butt"'))
+				svg.append(_stroke(_offset_line(line,side*0.062),0.056,"#e8e9ec",'stroke-linecap="butt"'))
 		elif width >= 1.15:
-			svg.append(_stroke(line,0.054,"#e8e9ec",'stroke-dasharray="0.58,0.44" stroke-linecap="butt"'))
+			svg.append(_stroke(line,0.064,"#e8e9ec",'stroke-dasharray="0.58,0.44" stroke-linecap="butt"'))
 	# Clean asphalt pads clear overlapping centerline stripes at street junctions.
 	var junctions := _street_intersections(plan.streets)
 	for hit in junctions:

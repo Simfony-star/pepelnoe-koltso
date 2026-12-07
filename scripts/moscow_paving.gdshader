@@ -48,7 +48,7 @@ void vertex() {
 void fragment() {
 	vec2 cell = (world_xz + vec2(48.0)) * 0.5;
 	vec2 uv0 = cell / 48.0;
-	vec3 ink_raw = texture(atlas, uv0).rgb;
+	vec3 ink_raw = texture(atlas, uv0, -0.65).rgb;
 	if (ink_raw.b > ink_raw.g * 1.6 && ink_raw.r > ink_raw.g * 1.6 && ink_raw.b > 0.32) {
 		discard;
 	}
@@ -65,7 +65,7 @@ void fragment() {
 	// Domain-warped organic splatmap transitions strictly for lawns and soil paths (keeping sidewalks & roads crisp).
 	vec2 organic_warp = (vec2(vnoise(world_xz * 1.15), vnoise(world_xz * 1.15 + vec2(17.3, 9.1))) - 0.5) * 0.0075
 		+ (vec2(vnoise(world_xz * 3.1), vnoise(world_xz * 3.1 + vec2(5.7, 13.4))) - 0.5) * 0.0032;
-	vec3 ink_warp = texture(atlas, clamp(uv0 + organic_warp, vec2(0.001), vec2(0.999))).rgb;
+	vec3 ink_warp = texture(atlas, clamp(uv0 + organic_warp, vec2(0.001), vec2(0.999)), -0.65).rgb;
 	float luma_w = dot(ink_warp, vec3(0.2126, 0.7152, 0.0722));
 	float warp_road = smoothstep(0.002, 0.009, ink_warp.b - ink_warp.r) * (1.0 - smoothstep(0.18, 0.26, luma_w));
 	float warp_paint = smoothstep(0.45, 0.62, luma_w) * (1.0 - smoothstep(0.05, 0.10, abs(ink_warp.r - ink_warp.b)));
@@ -81,7 +81,7 @@ void fragment() {
 
 	float luma = dot(ink, vec3(0.2126, 0.7152, 0.0722));
 	float is_asphalt = smoothstep(0.002, 0.009, ink.b - ink.r) * (1.0 - smoothstep(0.18, 0.26, luma));
-	float is_paint = smoothstep(0.45, 0.62, luma) * (1.0 - smoothstep(0.05, 0.10, abs(ink.r - ink.b)));
+	float is_paint = smoothstep(0.42, 0.56, luma) * (1.0 - smoothstep(0.05, 0.10, abs(ink.r - ink.b)));
 	float is_curb = smoothstep(0.42, 0.50, luma) * (1.0 - is_paint) * smoothstep(0.05, 0.11, ink.r - ink.b);
 	float is_grass = smoothstep(0.008, 0.026, ink.g - ink.r) * smoothstep(0.02, 0.055, ink.g - ink.b);
 	float is_soil = smoothstep(0.21, 0.13, luma) * smoothstep(0.025, 0.065, ink.r - ink.b) * (1.0 - is_square) * (1.0 - is_asphalt) * (1.0 - is_grass);
@@ -118,8 +118,8 @@ void fragment() {
 
 	// High-frequency crushed mineral aggregate and sparse tar-sealed cracks for asphalt
 	float px_size = max(fwidth(world_xz.x), fwidth(world_xz.y));
-	float grain_fade = 1.0 - smoothstep(0.04, 0.18, px_size);
-	float micro_fade = 1.0 - smoothstep(0.018, 0.09, px_size);
+	float grain_fade = 1.0 - smoothstep(0.08, 0.28, px_size);
+	float micro_fade = 1.0 - smoothstep(0.035, 0.14, px_size);
 	float agg_med = vnoise(world_xz * 7.5);
 	float agg_fine = hash12(floor(world_xz * 22.0));
 	float agg_spark = hash12(floor(world_xz * 42.0));
@@ -138,7 +138,7 @@ void fragment() {
 	float pave_nx = seam_weight * bevel_x * 0.22 * legible + (grit - 0.5) * 0.10 + agg_dx * 0.16 * grain_fade;
 	float pave_nz = seam_weight * bevel_z * 0.22 * legible + (rough - 0.5) * 0.10 + agg_dz * 0.16 * grain_fade;
 	vec2 p_uv = world_xz / (module * vec2(8.0, 12.0));
-	vec2 a_uv = world_xz * 0.28;
+	vec2 a_uv = world_xz * 0.44;
 	vec3 cobble_map_n = texture(cobble_nrm, p_uv).xyz * 2.0 - 1.0;
 	vec3 cobble_orm_v = texture(cobble_orm, p_uv).rgb;
 	vec3 asphalt_map_n = texture(asphalt_nrm, a_uv).xyz * 2.0 - 1.0;
@@ -149,8 +149,8 @@ void fragment() {
 	float grass_nz = (vnoise((world_xz + vec2(0.0, 0.03)) * 18.0) - vnoise((world_xz - vec2(0.0, 0.03)) * 18.0)) * 0.28 * grain_fade;
 	float dirt_nx = (vnoise((world_xz + vec2(0.04, 0.0)) * 12.0) - vnoise((world_xz - vec2(0.04, 0.0)) * 12.0)) * 0.34 * grain_fade;
 	float dirt_nz = (vnoise((world_xz + vec2(0.0, 0.04)) * 12.0) - vnoise((world_xz - vec2(0.0, 0.04)) * 12.0)) * 0.34 * grain_fade;
-	float road_nx = agg_dx * 0.32 * grain_fade + (agg_fine - 0.5) * 0.06 * grain_fade + asphalt_map_n.x * 0.18 * grain_fade;
-	float road_nz = agg_dz * 0.32 * grain_fade - (agg_fine - 0.5) * 0.06 * grain_fade + asphalt_map_n.y * 0.18 * grain_fade;
+	float road_nx = agg_dx * 0.36 * grain_fade + (agg_fine - 0.5) * 0.08 * grain_fade + asphalt_map_n.x * 0.30 * grain_fade;
+	float road_nz = agg_dz * 0.36 * grain_fade - (agg_fine - 0.5) * 0.08 * grain_fade + asphalt_map_n.y * 0.30 * grain_fade;
 	float surf_road = clamp(is_asphalt + is_paint, 0.0, 1.0);
 	float ground_nx = mix(mix(pave_nx, dirt_nx, is_soil), grass_nx, is_grass);
 	float ground_nz = mix(mix(pave_nz, dirt_nz, is_soil), grass_nz, is_grass);
@@ -169,11 +169,11 @@ void fragment() {
 	// Rich RA3 warm-graphite bitumen + crisp traffic paint + masonry + soil paths + fresh meadow
 	vec3 neutral_bitumen = vec3(luma * 1.04, luma * 1.01, luma * 0.96);
 	vec3 asphalt_col = mix(ink, neutral_bitumen, 0.85);
-	asphalt_col *= (0.94 + 0.08 * broad + stone) * mix(1.0, asphalt_orm_v.r, 0.28 * grain_fade);
+	asphalt_col *= (0.94 + 0.08 * broad + stone * 1.25) * mix(1.0, asphalt_orm_v.r, 0.40 * grain_fade);
 	asphalt_col += vec3(0.014) * smoothstep(0.82, 0.96, agg_fine) * grain_fade;
 	asphalt_col *= (1.0 - crack * 0.52);
 
-	vec3 paint_col = ink * (0.94 + 0.06 * broad - 0.08 * (1.0 - agg_med) * grain_fade);
+	vec3 paint_col = ink * (0.96 + 0.06 * broad - 0.07 * (1.0 - agg_med) * grain_fade);
 
 	float paver_seed = hash12(floor(tile));
 	vec3 paver_tint = mix(vec3(0.95, 0.94, 0.92), vec3(1.05, 1.03, 0.99), paver_seed);

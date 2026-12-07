@@ -47,8 +47,8 @@ void light() {
 	float lit = ndl * ATTENUATION;
 	float band_mid = smoothstep(-0.04, 0.08, lit);
 	float band_hi = smoothstep(0.32, 0.44, lit);
-	vec3 shade = mix(vec3(0.06, 0.08, 0.14), vec3(0.25, 0.26, 0.29), band_mid);
-	shade = mix(shade, vec3(0.42, 0.40, 0.37), band_hi);
+	vec3 shade = mix(vec3(0.10, 0.12, 0.19), vec3(0.30, 0.31, 0.35), band_mid);
+	shade = mix(shade, vec3(0.48, 0.46, 0.43), band_hi);
 	shade *= mix(1.0, 0.88, metallic_val * (1.0 - band_hi));
 	if (LIGHT_IS_DIRECTIONAL) {
 		DIFFUSE_LIGHT += LIGHT_COLOR * shade;
