@@ -2198,22 +2198,27 @@ func _run_all() -> void:
 	if codex_inst.cel_mode != 0:
 		var cel_cls := preload("res://scripts/cel_style.gd")
 		var cel_mat_found := false
+		var boss_em_tex_ok := false
 		var cq: Array[Node] = [preview_model]
-		while not cq.is_empty() and not cel_mat_found:
+		while not cq.is_empty():
 			var cn: Node = cq.pop_back()
 			for ch in cn.get_children():
 				cq.append(ch)
 			if cn is MeshInstance3D and (cn as MeshInstance3D).mesh != null:
 				var cmesh := cn as MeshInstance3D
 				if cmesh.material_override is ShaderMaterial and (cmesh.material_override as ShaderMaterial).shader == cel_cls.CelShader:
+					var sh_m := cmesh.material_override as ShaderMaterial
 					cel_mat_found = true
-					break
+					if bool(sh_m.get_shader_parameter("has_emission_tex")) and int(sh_m.get_shader_parameter("emission_op")) == 1:
+						boss_em_tex_ok = true
 				for cs in cmesh.mesh.get_surface_count():
 					var sm: Material = cmesh.get_surface_override_material(cs)
 					if sm is ShaderMaterial and (sm as ShaderMaterial).shader == cel_cls.CelShader:
+						var sh_s := sm as ShaderMaterial
 						cel_mat_found = true
-						break
-		assert(cel_mat_found, "Codex 3D preview must use CelShader when cel_mode != 0")
+						if bool(sh_s.get_shader_parameter("has_emission_tex")) and int(sh_s.get_shader_parameter("emission_op")) == 1:
+							boss_em_tex_ok = true
+		assert(cel_mat_found and boss_em_tex_ok, "Codex 3D preview must use CelShader and preserve emission_tex + EMISSION_OP_MULTIPLY on rkn_boss")
 	assert(is_instance_valid(codex_inst._world_env) and codex_inst._world_env.environment != null and codex_inst._world_env.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "Codex 3D viewport must use Filmic tonemapping")
 	assert(codex_inst._disc_mat is ShaderMaterial, "Codex turntable pedestal must use holographic ShaderMaterial")
 	var boss_top_px: Vector2 = codex_inst._cam.unproject_position(Vector3(0.0, 6.79, -0.65))

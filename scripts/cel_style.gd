@@ -81,6 +81,11 @@ static func _to_cel_mat(src_mat: StandardMaterial3D, mode: int, is_building: boo
 	cel.set_shader_parameter("roughness_val", clampf(src_mat.roughness, 0.04, 1.0))
 	cel.set_shader_parameter("emission_color", src_mat.emission if src_mat.emission_enabled else Color.BLACK)
 	cel.set_shader_parameter("emission_energy", src_mat.emission_energy_multiplier if src_mat.emission_enabled else 0.0)
+	var has_em_tex := src_mat.emission_enabled and src_mat.emission_texture != null
+	cel.set_shader_parameter("has_emission_tex", has_em_tex)
+	if has_em_tex:
+		cel.set_shader_parameter("emission_tex", src_mat.emission_texture)
+		cel.set_shader_parameter("emission_op", 1 if src_mat.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY else 0)
 	if mode == MODE_TOON_OUTLINE:
 		cel.next_pass = _get_outline_mat(is_building)
 	else:

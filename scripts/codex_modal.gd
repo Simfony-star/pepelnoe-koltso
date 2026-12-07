@@ -383,9 +383,9 @@ func _build_3d_stage(parent: Control) -> void:
 	else:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("#8faec4")
-	env.ambient_light_energy = 0.68
+	env.ambient_light_energy = 0.48
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.02
+	env.tonemap_exposure = 0.96
 	env.tonemap_white = 6.0
 	env.adjustment_enabled = true
 	env.adjustment_contrast = 1.05
@@ -398,7 +398,7 @@ func _build_3d_stage(parent: Control) -> void:
 	_key_light = DirectionalLight3D.new()
 	_key_light.rotation_degrees = Vector3(-42.0, 34.0, 0.0)
 	_key_light.light_color = Color("#fff3e2")
-	_key_light.light_energy = 1.28
+	_key_light.light_energy = 1.15
 	_key_light.shadow_enabled = true
 	_key_light.shadow_opacity = 0.60
 	_key_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -408,12 +408,12 @@ func _build_3d_stage(parent: Control) -> void:
 	var fill_light := DirectionalLight3D.new()
 	fill_light.rotation_degrees = Vector3(-22.0, -140.0, 0.0)
 	fill_light.light_color = Color("#7db8e8")
-	fill_light.light_energy = 0.65
+	fill_light.light_energy = 0.32
 	_viewport.add_child(fill_light)
 
 	_rim_light = OmniLight3D.new()
 	_rim_light.position = Vector3(-2.4, 2.2, -2.0)
-	_rim_light.light_energy = 1.6
+	_rim_light.light_energy = 0.85
 	_rim_light.omni_range = 10.0
 	_rim_light.light_color = SIDE_COLORS[active_faction]
 	_viewport.add_child(_rim_light)
