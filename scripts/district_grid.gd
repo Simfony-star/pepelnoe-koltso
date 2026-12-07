@@ -280,7 +280,7 @@ func _patch(center: Vector2i, offsets: Array, kind: int) -> void:
 func _place_apartments() -> void:
 	# Hand-set street fronts, then fit smaller wings into the remaining parcels.
 	var sites := [
-		Rect2i(0,11,2,3),Rect2i(6,0,4,2),Rect2i(9,2,2,2),Rect2i(11,10,3,2),
+		Rect2i(0,12,2,3),Rect2i(11,10,3,2),
 		Rect2i(17,0,4,3),Rect2i(24,0,3,3),Rect2i(28,1,3,2),Rect2i(17,6,3,2),
 		Rect2i(24,7,3,3),Rect2i(30,3,2,3),Rect2i(35,7,3,2),Rect2i(39,1,3,4),
 		Rect2i(44,0,3,3),Rect2i(42,6,4,2),Rect2i(43,15,4,3),Rect2i(32,13,3,2),
@@ -298,7 +298,7 @@ func _place_apartments() -> void:
 		if ruins.size() >= 58:
 			break
 		var cell := Vector2i(rng.randi_range(0,45), rng.randi_range(0,45))
-		if Rect2i(0,0,9,10).has_point(cell) or Rect2i(38,36,10,12).has_point(cell):
+		if Rect2i(0,0,11,12).has_point(cell) or Rect2i(38,36,10,12).has_point(cell):
 			continue
 		var size_ := Vector2i(rng.randi_range(2,4),2)
 		if i % 2 == 0:
@@ -315,7 +315,7 @@ func _place_apartments() -> void:
 
 func _ruin(at: Vector2i, dimensions: Vector2i) -> void:
 	var rect := Rect2i(at,dimensions)
-	if rect.intersects(Rect2i(0,2,8,7)) or rect.intersects(Rect2i(38,36,10,12)):
+	if rect.intersects(Rect2i(0,0,11,12)) or rect.intersects(Rect2i(38,36,10,12)):
 		return
 	for z in range(at.y,rect.end.y):
 		for x in range(at.x,rect.end.x):

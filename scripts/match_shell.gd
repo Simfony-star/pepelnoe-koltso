@@ -13,6 +13,8 @@ const CampaignStore := preload("res://scripts/campaign_store.gd")
 const CampaignMap := preload("res://scripts/campaign_map.gd")
 const CampaignBriefing := preload("res://scripts/campaign_briefing.gd")
 const UnitModels := preload("res://scripts/unit_models.gd")
+const BaseModels := preload("res://scripts/base_models.gd")
+const SoundBank := preload("res://scripts/sound_bank.gd")
 const SYNDICATE_STEALTH: Array[String] = [
 	"res://assets/music/syndicate_stealth_1.mp3",
 	"res://assets/music/syndicate_stealth_2.mp3",
@@ -66,6 +68,7 @@ var sfx_volume := 1.0
 var game_speed := 1.0
 var locale := "ru"
 var graphics_quality := 1
+var cel_mode := 2
 var battle_muted := false
 var music_context := "menu"
 var _default_campaign_stream: AudioStream
@@ -83,8 +86,16 @@ var pvp_client: Node
 var leaderboard_client: Node
 var pvp_active := false
 var pvp_info: Dictionary = {}
+var _prewarmed_audio: Array[Resource] = []
 
 func _ready() -> void:
+	if OS.get_cmdline_user_args().has("--map-viewer"):
+		if is_instance_valid(menu):
+			menu.hide()
+		var viewer := preload("res://scripts/map_viewer.gd").new()
+		viewer.name = "MapViewer"
+		add_child(viewer)
+		return
 	if OS.has_feature("web"):
 		Engine.max_physics_steps_per_frame = 3
 	menu.campaign_requested.connect(_open_campaign_map)
@@ -139,6 +150,7 @@ func _ready() -> void:
 	game_speed = float(saved_cfg.get("game_speed", 1.0))
 	locale = "en" if str(saved_cfg.get("locale", "ru")) == "en" else "ru"
 	graphics_quality = clampi(int(saved_cfg.get("graphics_quality", StatsStore.detect_default_graphics_quality())), 0, 2)
+	cel_mode = clampi(int(saved_cfg.get("cel_mode", 2)), 0, 2)
 	TranslationServer.set_locale(locale)
 	menu.set_music_muted(music_muted)
 	menu.set_locale_state(locale)
@@ -301,7 +313,8 @@ func _save_settings() -> void:
 		"sfx_volume": sfx_volume,
 		"game_speed": game_speed,
 		"locale": locale,
-		"graphics_quality": graphics_quality
+		"graphics_quality": graphics_quality,
+		"cel_mode": cel_mode
 	})
 
 func _setup_campaign_ui() -> void:
@@ -589,6 +602,7 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.initial_game_speed = game_speed
 	game.initial_locale = locale
 	game.initial_graphics_quality = graphics_quality
+	game.initial_cel_mode = cel_mode
 	game.music_volume_changed.connect(func(v: float):
 		music_volume = clampf(v, 0.0, 1.0)
 		_apply_music(false)
@@ -605,6 +619,9 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 			menu.set_graphics_quality(graphics_quality)
 			if is_instance_valid(menu.codex_modal):
 				menu.codex_modal.apply_graphics_quality(graphics_quality)
+		_save_settings())
+	game.cel_mode_changed.connect(func(m: int):
+		cel_mode = clampi(m, 0, 2)
 		_save_settings())
 	game.locale_changed.connect(_apply_locale)
 	game.fullscreen_toggled.connect(toggle_fullscreen)
@@ -631,26 +648,101 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 	game.campaign_map_requested.connect(_return_to_campaign_map)
 	_battle_playlist = _build_battle_playlist(faction, "" if pvp_active else campaign_mission_id, survival_mode)
 	_battle_track_idx = 0
-	menu.set_loading_progress(0.78, "Заряжаем самокаты и варим лавандовый раф…")
+	var active_factions: Array[int] = [faction]
+	var opp_f := game.enemy_faction if game.enemy_faction >= 0 else ((1 - faction) if faction < 2 else 0)
+	if not active_factions.has(opp_f):
+		active_factions.append(opp_f)
+	if campaign_mission_id == "f7" and not pvp_active:
+		active_factions = [0, 1, 2]
+	var prewarm_units: Array[String] = UnitModels.kinds_for_factions(active_factions)
+	var prewarm_bases: Array[String] = BaseModels.prewarm_paths_for(active_factions)
+	var total_glbs := prewarm_units.size() + prewarm_bases.size()
+	var done_glbs := 0
+	var frame_t0 := Time.get_ticks_msec()
+	for uk: String in prewarm_units:
+		UnitModels.prewarm_one(uk)
+		done_glbs += 1
+		if Time.get_ticks_msec() - frame_t0 >= 40:
+			menu.set_loading_progress(lerpf(0.45, 0.65, float(done_glbs) / maxf(1.0, float(total_glbs))), "Собираем технику и бойцов…")
+			await get_tree().process_frame
+			frame_t0 = Time.get_ticks_msec()
+	for bp: String in prewarm_bases:
+		BaseModels.prewarm_one(bp)
+		done_glbs += 1
+		if Time.get_ticks_msec() - frame_t0 >= 40:
+			menu.set_loading_progress(lerpf(0.45, 0.65, float(done_glbs) / maxf(1.0, float(total_glbs))), "Готовим модули базы…")
+			await get_tree().process_frame
+			frame_t0 = Time.get_ticks_msec()
+	menu.set_loading_progress(0.65, "Заряжаем самокаты и варим лавандовый раф…")
 	await get_tree().process_frame
-	UnitModels.prewarm_glbs(UnitModels.GLB_PATHS.keys())
+	if _prewarmed_audio.is_empty():
+		var audio_paths := SoundBank.audio_asset_paths()
+		var total_aud := audio_paths.size()
+		var done_aud := 0
+		frame_t0 = Time.get_ticks_msec()
+		for ap: String in audio_paths:
+			var res := load(ap)
+			if res != null:
+				_prewarmed_audio.append(res)
+			done_aud += 1
+			if Time.get_ticks_msec() - frame_t0 >= 40:
+				menu.set_loading_progress(lerpf(0.65, 0.78, float(done_aud) / maxf(1.0, float(total_aud))), "Заряжаем самокаты и варим лавандовый раф…")
+				await get_tree().process_frame
+				frame_t0 = Time.get_ticks_msec()
+	menu.set_loading_progress(0.80, "Строим кварталы Москвы…")
+	await get_tree().process_frame
 	battlefield.add_child(game)
 	if is_instance_valid(game.sound):
 		game.sound.has_battle_music = not _battle_playlist.is_empty()
 		game.sound._apply_volumes()
-	menu.set_loading_progress(0.92, "Прогреваем шейдеры и отключаем врагу воду…")
-	# Frame the whole map for 1 frame behind the loading screen with ALL units/buildings
-	# temporarily visible + FX shader variants active so landmarks, river, enemy GLBs,
-	# FX alpha/emission shaders, and dynamic OmniLight3D compile up front with zero in-combat hitch.
+	# Stagger 3D scene & shader compilation across small single-frame batches behind the loading screen
+	# so even a brand-new visitor with an empty ANGLE shader cache never hits Chrome's unresponsive warning.
 	game.rig.camera.size = 96.0
 	game.rig.focus_on(Vector3.ZERO)
-	for view: Dictionary in game.troops.views.values():
-		view.body.visible = true
+	var deferred_scenery: Array[Node3D] = []
+	var scenery := game.get_node_or_null("Scenery") as Node3D
+	if is_instance_valid(scenery):
+		for ch: Node in scenery.get_children():
+			if ch is Node3D and (String(ch.name).begins_with("District_") or String(ch.name) == "VegetationPlots"):
+				var ch3 := ch as Node3D
+				if ch3.visible:
+					ch3.visible = false
+					deferred_scenery.append(ch3)
+	if is_instance_valid(game.base):
+		game.base.visible = false
+	if is_instance_valid(game.troops):
+		game.troops.visible = false
+	if is_instance_valid(game.fog):
+		game.fog.visible = false
+	menu.set_loading_progress(0.82, "Подготавливаем дороги и памятники…")
+	await get_tree().process_frame
+	for ds: Node3D in deferred_scenery:
+		if is_instance_valid(ds):
+			ds.visible = true
+	menu.set_loading_progress(0.85, "Расставляем кварталы и парки…")
+	await get_tree().process_frame
+	if is_instance_valid(game.base):
+		game.base.visible = true
 	for view: Dictionary in game.base.structures.values():
 		view.body.visible = true
 	for view: Dictionary in game.base.vehicles.values():
 		view.body.visible = true
-	game.troops.effects.prewarm_shaders(Vector3.ZERO)
+	menu.set_loading_progress(0.87, "Прогреваем шейдеры базы…")
+	await get_tree().process_frame
+	if is_instance_valid(game.troops):
+		game.troops.visible = true
+	for view: Dictionary in game.troops.views.values():
+		view.body.visible = true
+	menu.set_loading_progress(0.89, "Прогреваем шейдеры войск…")
+	await get_tree().process_frame
+	if is_instance_valid(game.fog):
+		game.fog.visible = true
+	menu.set_loading_progress(0.91, "Поднимаем туман войны…")
+	await get_tree().process_frame
+	for fx_stage in 6:
+		if game.troops.effects.prewarm_shader_batch(Vector3.ZERO, fx_stage):
+			menu.set_loading_progress(lerpf(0.92, 0.98, float(fx_stage + 1) / 6.0), "Прогреваем шейдеры и отключаем врагу воду…")
+			await get_tree().process_frame
 	await get_tree().process_frame
 	game.troops.effects.clear()
 	game.base.sync()
@@ -859,3 +951,4 @@ func _exit_tree() -> void:
 		ui_sfx_player.stream = null
 	ui_sfx_player = null
 	_ui_click_stream = null
+	_prewarmed_audio.clear()

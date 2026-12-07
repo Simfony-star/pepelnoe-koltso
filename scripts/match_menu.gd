@@ -226,16 +226,16 @@ func prepare() -> void:
 	loading_bar = null
 	records_modal = null
 	codex_modal = null
-	codex_button = choice("CodexToggle",Vector2(496,656),104,38,COPPER,func(): open_codex("units"))
+	codex_button = choice("CodexToggle",Vector2(564,656),96,38,COPPER,func(): open_codex("units"))
 	codex_icon = Control.new()
 	codex_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	codex_icon.position = Vector2(8, 7)
 	codex_icon.size = Vector2(22, 24)
 	codex_icon.draw.connect(_draw_codex_icon)
 	codex_button.add_child(codex_icon)
-	codex_label = label(codex_button,"Архив",Vector2(30,0),70,36,13,PAPER,"headline")
+	codex_label = label(codex_button,"Архив",Vector2(30,0),62,36,13,PAPER,"headline")
 	codex_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	records_button = choice("RecordsToggle",Vector2(606,656),144,38,Color("#ffd166"),func(): open_records("leaderboard"))
+	records_button = choice("RecordsToggle",Vector2(666,656),144,38,Color("#ffd166"),func(): open_records("leaderboard"))
 	records_icon = Control.new()
 	records_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	records_icon.position = Vector2(10, 7)
@@ -245,24 +245,24 @@ func prepare() -> void:
 	records_label = label(records_button,tr("Рекорды · %d/%d") % [Achievements.unlocked_count(), Achievements.DEFS.size()],Vector2(34,0),106,36,13,PAPER,"headline")
 	records_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var gfx_acc: Color = MUTED if graphics_quality <= 0 else (MINT if graphics_quality == 1 else Color("#ffd166"))
-	gfx_button = choice("GfxToggle",Vector2(756,656),124,38,gfx_acc,func(): graphics_toggled.emit())
-	gfx_label = label(gfx_button,GFX_BTN_LABELS[clampi(graphics_quality, 0, 2)],Vector2(0,0),124,36,13,PAPER,"headline")
+	gfx_button = choice("GfxToggle",Vector2(816,656),116,38,gfx_acc,func(): graphics_toggled.emit())
+	gfx_label = label(gfx_button,GFX_BTN_LABELS[clampi(graphics_quality, 0, 2)],Vector2(0,0),116,36,13,PAPER,"headline")
 	gfx_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	fs_button = choice("FullscreenToggle",Vector2(886,656),122,38,MINT,func(): fullscreen_toggled.emit())
-	fs_label = label(fs_button,"В окне (F11)" if _is_fullscreen() else "Полный экран",Vector2(0,0),122,36,13,PAPER,"headline")
+	fs_button = choice("FullscreenToggle",Vector2(938,656),116,38,MINT,func(): fullscreen_toggled.emit())
+	fs_label = label(fs_button,"В окне (F11)" if _is_fullscreen() else "Полный экран",Vector2(0,0),116,36,13,PAPER,"headline")
 	fs_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lang_button = choice("LangToggle",Vector2(1014,656),90,38,COPPER if current_locale == "en" else MINT,func(): locale_toggled.emit())
-	lang_label = label(lang_button,"Lang: EN" if current_locale == "en" else "Язык: RU",Vector2(0,0),90,36,14,PAPER,"headline")
+	lang_button = choice("LangToggle",Vector2(1060,656),84,38,COPPER if current_locale == "en" else MINT,func(): locale_toggled.emit())
+	lang_label = label(lang_button,"Lang: EN" if current_locale == "en" else "Язык: RU",Vector2(0,0),84,36,13,PAPER,"headline")
 	lang_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lang_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	music_button = choice("MusicToggle",Vector2(1110,656),120,38,MINT if not music_muted else COPPER,func(): music_toggled.emit())
+	music_button = choice("MusicToggle",Vector2(1150,656),106,38,MINT if not music_muted else COPPER,func(): music_toggled.emit())
 	music_icon = Control.new()
 	music_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	music_icon.position = Vector2(12, 7)
+	music_icon.position = Vector2(10, 7)
 	music_icon.size = Vector2(24, 24)
 	music_icon.draw.connect(_draw_music_icon)
 	music_button.add_child(music_icon)
-	music_label = label(music_button,"Музыка",Vector2(40,0),74,36,14,MUTED if music_muted else PAPER,"headline")
+	music_label = label(music_button,"Музыка",Vector2(36,0),66,36,13,MUTED if music_muted else PAPER,"headline")
 	music_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	visible = true
 	fit_content()
@@ -533,8 +533,11 @@ func show_start() -> void:
 	var show_rkn_stats: bool = CampaignStore.is_rkn_unlocked() or int(st.get("wins_2", 0)) > 0
 	var wins_txt := "%d / %d / %d" % [int(st.wins_0), int(st.wins_1), int(st.get("wins_2", 0))] if show_rkn_stats else "%d / %d" % [int(st.wins_0), int(st.wins_1)]
 	var rec_lbl := label(content,tr("РЕКОРДЫ: Победы %s  ·  Лучшее время %s  ·  Выживание: волна %d") % [wins_txt, best_t, int(st.best_survival_wave)],
-		Vector2(70, 662), 418, 22, 12, MUTED, "mono")
+		Vector2(70, 663), 482, 24, 11, MUTED, "mono")
 	rec_lbl.clip_text = true
+	rec_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	rec_lbl.custom_minimum_size = Vector2(482, 24)
+	rec_lbl.size = Vector2(482, 24)
 
 func _select_mode(m: int) -> void:
 	if m == 0:

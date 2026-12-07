@@ -3,6 +3,7 @@ extends Control
 signal resumed()
 signal speed_changed(mult: float)
 signal graphics_quality_changed(q: int)
+signal cel_mode_changed(m: int)
 signal music_volume_changed(vol: float)
 signal sfx_volume_changed(vol: float)
 signal restart_requested()
@@ -22,6 +23,8 @@ var speed_buttons: Array[Button] = []
 var current_speed := 1.0
 var gfx_buttons: Array[Button] = []
 var current_gfx := 1
+var cel_buttons: Array[Button] = []
+var current_cel := 2
 var music_slider: HSlider
 var sfx_slider: HSlider
 var music_val_lbl: Label
@@ -93,12 +96,21 @@ func _ready() -> void:
 		gfx_buttons.append(gb)
 	_apply_gfx_styles()
 
-	_label(card_panel, "ГРОМКОСТЬ МУЗЫКИ", Vector2(24, 222), 280, 18, 12, MUTED, "mono")
-	music_val_lbl = _label(card_panel, "72%", Vector2(312, 222), 96, 18, 12, PAPER, "mono")
+	_label(card_panel, "СТИЛЬ ГРАФИКИ", Vector2(24, 218), 384, 18, 12, MINT, "mono")
+	var cel_labels := ["PBR", "Toon", "Toon+Конт."]
+	for i in cel_labels.size():
+		var ci: int = i
+		var cb := _btn(card_panel, cel_labels[i], Vector2(24 + i * 132, 240), Vector2(120, 32), GOLD if i == current_cel else Color("#4a5c58"), func(): _pick_cel(ci), "CelBtn_%d" % i)
+		cb.add_theme_font_size_override("font_size", 13)
+		cel_buttons.append(cb)
+	_apply_cel_styles()
+
+	_label(card_panel, "ГРОМКОСТЬ МУЗЫКИ", Vector2(24, 284), 280, 18, 12, MUTED, "mono")
+	music_val_lbl = _label(card_panel, "72%", Vector2(312, 284), 96, 18, 12, PAPER, "mono")
 	music_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	music_slider = HSlider.new()
 	music_slider.focus_mode = Control.FOCUS_NONE
-	music_slider.position = Vector2(24, 244)
+	music_slider.position = Vector2(24, 306)
 	music_slider.size = Vector2(384, 20)
 	music_slider.min_value = 0.0
 	music_slider.max_value = 1.0
@@ -110,12 +122,12 @@ func _ready() -> void:
 		music_volume_changed.emit(v))
 	card_panel.add_child(music_slider)
 
-	_label(card_panel, "ГРОМКОСТЬ ЭФФЕКТОВ", Vector2(24, 274), 280, 18, 12, MUTED, "mono")
-	sfx_val_lbl = _label(card_panel, "100%", Vector2(312, 274), 96, 18, 12, PAPER, "mono")
+	_label(card_panel, "ГРОМКОСТЬ ЭФФЕКТОВ", Vector2(24, 336), 280, 18, 12, MUTED, "mono")
+	sfx_val_lbl = _label(card_panel, "100%", Vector2(312, 336), 96, 18, 12, PAPER, "mono")
 	sfx_val_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	sfx_slider = HSlider.new()
 	sfx_slider.focus_mode = Control.FOCUS_NONE
-	sfx_slider.position = Vector2(24, 296)
+	sfx_slider.position = Vector2(24, 358)
 	sfx_slider.size = Vector2(384, 20)
 	sfx_slider.min_value = 0.0
 	sfx_slider.max_value = 1.0
@@ -127,11 +139,11 @@ func _ready() -> void:
 		sfx_volume_changed.emit(v))
 	card_panel.add_child(sfx_slider)
 
-	resume_btn = _btn(card_panel, "Продолжить (Esc / P)", Vector2(24, 334), Vector2(384, 38), MINT, func(): resumed.emit(), "ResumeBtn")
-	restart_btn = _btn(card_panel, "Начать заново", Vector2(24, 380), Vector2(186, 36), COPPER, func(): restart_requested.emit(), "RestartBtn")
-	campaign_btn = _btn(card_panel, "К миссиям", Vector2(222, 380), Vector2(186, 36), GOLD, func(): campaign_map_requested.emit(), "CampaignMapBtn")
-	menu_btn = _btn(card_panel, "В главное меню", Vector2(222, 380), Vector2(186, 36), Color("#ff8a65"), func(): menu_requested.emit(), "MainMenuBtn")
-	hint_lbl = _label(card_panel, "Esc / P — пауза · Пробел — событие · Q — абилка · A — атака · 1-5 — отряды", Vector2(24, 428), 384, 44, 11, MUTED, "body")
+	resume_btn = _btn(card_panel, "Продолжить (Esc / P)", Vector2(24, 396), Vector2(384, 38), MINT, func(): resumed.emit(), "ResumeBtn")
+	restart_btn = _btn(card_panel, "Начать заново", Vector2(24, 442), Vector2(186, 36), COPPER, func(): restart_requested.emit(), "RestartBtn")
+	campaign_btn = _btn(card_panel, "К миссиям", Vector2(222, 442), Vector2(186, 36), GOLD, func(): campaign_map_requested.emit(), "CampaignMapBtn")
+	menu_btn = _btn(card_panel, "В главное меню", Vector2(222, 442), Vector2(186, 36), Color("#ff8a65"), func(): menu_requested.emit(), "MainMenuBtn")
+	hint_lbl = _label(card_panel, "Esc / P — пауза · Пробел — событие · Q — абилка · A — атака · 1-5 — отряды", Vector2(24, 490), 384, 44, 11, MUTED, "body")
 	hint_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	set_campaign_mode(false)
@@ -180,6 +192,27 @@ func _pick_gfx(q: int) -> void:
 	graphics_quality_changed.emit(current_gfx)
 
 
+func _apply_cel_styles() -> void:
+	for i in cel_buttons.size():
+		var active := (i == current_cel)
+		var s := StyleBoxFlat.new()
+		s.bg_color = Color("#34453d") if active else Color("#222d30")
+		s.border_width_left = 3
+		s.border_color = (GOLD if i == 2 else MINT) if active else Color("#4a5c58")
+		cel_buttons[i].add_theme_stylebox_override("normal", s)
+
+
+func set_cel_mode(m: int) -> void:
+	current_cel = clampi(m, 0, 2)
+	_apply_cel_styles()
+
+
+func _pick_cel(m: int) -> void:
+	current_cel = clampi(m, 0, 2)
+	_apply_cel_styles()
+	cel_mode_changed.emit(current_cel)
+
+
 func set_music_volume(v: float) -> void:
 	var clamped := clampf(v, 0.0, 1.0)
 	if is_instance_valid(music_slider):
@@ -218,18 +251,18 @@ func refresh_fullscreen_state() -> void:
 func set_campaign_mode(in_campaign: bool) -> void:
 	_in_campaign = in_campaign
 	if is_instance_valid(card_panel):
-		card_panel.custom_minimum_size = Vector2(432, 528 if in_campaign else 484)
+		card_panel.custom_minimum_size = Vector2(432, 590 if in_campaign else 546)
 	if is_instance_valid(campaign_btn):
 		campaign_btn.visible = in_campaign
 	if is_instance_valid(menu_btn):
 		if in_campaign:
-			menu_btn.position = Vector2(24, 424)
+			menu_btn.position = Vector2(24, 486)
 			menu_btn.size = Vector2(384, 36)
 		else:
-			menu_btn.position = Vector2(222, 380)
+			menu_btn.position = Vector2(222, 442)
 			menu_btn.size = Vector2(186, 36)
 	if is_instance_valid(hint_lbl):
-		hint_lbl.position = Vector2(24, 472 if in_campaign else 428)
+		hint_lbl.position = Vector2(24, 534 if in_campaign else 490)
 		hint_lbl.size = Vector2(384, 44)
 
 

@@ -41,10 +41,31 @@ var reveal_enemy_buildings:=false
 func add_reveal(world_pos:Vector3,radius_cells:int,duration:float)->void:
 	if not is_instance_valid(grid):return
 	var c:Vector2i=grid.world_to_cell(world_pos)
-	if _inside(c):
-		reveals.append({"cell":c,"radius":radius_cells,"ttl":duration})
-		_visual_sample_cd=0.0
-		refresh()
+	if not _inside(c):return
+	for r:Dictionary in reveals:
+		if str(r.get("key",""))=="" and Vector2i(r.cell)==c and int(r.radius)>=radius_cells:
+			r.ttl=maxf(float(r.ttl),duration)
+			return
+	reveals.append({"cell":c,"radius":radius_cells,"ttl":duration})
+	_visual_sample_cd=0.0
+	refresh()
+
+func upsert_reveal(key:String,world_pos:Vector3,radius_cells:int,duration:float)->void:
+	if not is_instance_valid(grid):return
+	var c:Vector2i=grid.world_to_cell(world_pos)
+	if not _inside(c):return
+	for r:Dictionary in reveals:
+		if str(r.get("key",""))==key:
+			r.ttl=maxf(float(r.ttl),duration)
+			if Vector2i(r.cell)!=c or int(r.radius)!=radius_cells:
+				r.cell=c
+				r.radius=radius_cells
+				_visual_sample_cd=0.0
+				refresh()
+			return
+	reveals.append({"key":key,"cell":c,"radius":radius_cells,"ttl":duration})
+	_visual_sample_cd=0.0
+	refresh()
 
 func tick_reveals(dt:float)->void:
 	if reveals.is_empty():return
@@ -230,10 +251,10 @@ func _process(delta:float)->void:
 	_visual_sample_cd-=dt
 	if _visual_sample_cd<=0.0:
 		_sample_visual_targets()
-		_visual_sample_cd=0.065
+		_visual_sample_cd=0.10
 	if _visual_dirty:
 		_blend_accum+=dt
-		if _blend_accum>=0.065:
+		if _blend_accum>=0.08:
 			var step_dt:=_blend_accum
 			_blend_accum=0.0
 			_blend_visual(step_dt)

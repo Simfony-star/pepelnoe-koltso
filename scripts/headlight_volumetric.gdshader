@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
 // Volumetric 3D air cones, physical headlamp lens flares + anamorphic streak,
 // ruby rear tail-lights, and soft radial ground halos.
@@ -25,8 +25,9 @@ void fragment() {
 	if (radial_pool || v_mode < 0.25) {
 		vec2 q = UV * 2.0 - 1.0;
 		float r2 = dot(q, q);
+		float edge_fade = smoothstep(1.0, 0.35, r2);
 		float soft = pow(max(0.0, 1.0 - r2), 2.2);
-		float center = exp(-4.5 * r2) * 0.35;
+		float center = exp(-4.5 * r2) * 0.35 * edge_fade;
 		rgb = (outer_tint * soft * 0.36 + core_tint * center * 0.22) * (radial_pool ? 1.0 : v_gain);
 	} else if (v_mode < 0.55) {
 		float u = UV.x * 2.0 - 1.0;
@@ -49,7 +50,7 @@ void fragment() {
 		rgb = vec3(1.0, 0.16, 0.12) * bulb * v_gain * 1.25;
 	}
 	rgb *= night_intensity;
-	if (max(rgb.r, max(rgb.g, rgb.b)) < 0.002) {
+	if (max(rgb.r, max(rgb.g, rgb.b)) < 0.0005) {
 		discard;
 	}
 	ALBEDO = rgb;

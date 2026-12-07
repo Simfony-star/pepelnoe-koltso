@@ -143,7 +143,7 @@ static func _world(p: Vector2, height: float = 0.0) -> Vector3:
 
 
 static func _build_atlas(grid: Node) -> ImageTexture:
-	var res := 2048
+	var res := 1024 if OS.has_feature("web") else 2048
 	var s := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 48 48">' % [res, res]])
 	s.append('<rect x="0" y="0" width="48" height="48" fill="#afa698"/>')
 	s.append('<rect x="0" y="0" width="20" height="14" fill="#a2998c"/>')

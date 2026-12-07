@@ -47,9 +47,30 @@ static var _is_web:bool=OS.has_feature("web")
 
 static func prewarm_glbs(kinds:Array)->void:
 	for k in kinds:
-		var ks:String=str(k)
-		if GLB_PATHS.has(ks) and not glb_cache.has(ks):
-			glb_cache[ks]=load(GLB_PATHS[ks])
+		prewarm_one(str(k))
+
+
+static func prewarm_one(kind:String)->void:
+	if GLB_PATHS.has(kind) and not glb_cache.has(kind):
+		glb_cache[kind]=load(GLB_PATHS[kind])
+
+
+static func kinds_for_factions(factions:Array)->Array[String]:
+	var seen:={}
+	var out:Array[String]=[]
+	var add_list:=func(arr:Array)->void:
+		for k_v in arr:
+			var ks:=str(k_v)
+			if GLB_PATHS.has(ks) and not seen.has(ks):
+				seen[ks]=true
+				out.append(ks)
+	for f_v in factions:
+		match clampi(int(f_v), 0, 2):
+			0: add_list.call(["scout","drone","streamer","buggy","neuro","carrier","eva_mech","alisa_hero"])
+			1: add_list.call(["survivor","barista","engineer","apc","craft","howitzer","mammoth_zhek"])
+			2: add_list.call(["rkn_rover","rkn_censor","rkn_enforcer","rkn_firewall","rkn_obelisk"])
+	add_list.call(["engineer"])
+	return out
 
 class Kit:
 	var transforms:Array[Transform3D]=[]

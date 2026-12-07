@@ -1,7 +1,34 @@
 extends Node
 
 const RATE := 22050
+const PROC_RATE := 11025
 const POOL := 28
+const VOICE_KEYS: Array[String] = [
+	"syn_sel_1", "syn_sel_2", "syn_sel_3", "syn_move_1", "syn_move_2", "syn_move_3", "syn_atk_1", "syn_atk_2", "syn_ready", "syn_poke_1", "syn_poke_2",
+	"ord_sel_1", "ord_sel_2", "ord_move_1", "ord_move_2", "ord_atk_1", "ord_atk_2", "ord_ready", "ord_poke_1", "ord_poke_2",
+	"rkn_sel_1", "rkn_sel_2", "rkn_move_1", "rkn_move_2", "rkn_atk_1", "rkn_atk_2", "rkn_ready", "rkn_poke_1", "rkn_poke_2",
+	"alert_attack", "alert_building", "alert_lowpower", "alert_crate"
+]
+const SFX_KEYS: Array[String] = [
+	"rifle_1", "rifle_2", "rifle_3",
+	"shell_1", "shell_2",
+	"burst_small_1", "burst_small_2",
+	"burst_heavy_1", "burst_heavy_2",
+	"shock", "beam", "pulse", "flame", "blade",
+	"hit_armor_1", "hit_armor_2", "grunt",
+	"ruin_collapse", "wood_shatter", "build", "slab", "emp",
+	"water_splash_1", "water_splash_2",
+	"click", "order", "attack_order", "repair", "alert", "ready", "cash",
+	"scream_1", "scream_2", "scream_4", "scream_wilhelm",
+	"promotion", "streak", "uber_deploy", "victory", "defeat",
+	"thunder", "metal_creak", "distant_battle",
+]
+const AMB_KEYS: Array[String] = ["wind", "rain", "metro_bed", "combat_bed", "battle_rhythm"]
+const BOSS_SFX_SPECS: Array = [
+	["ban_hammer", "res://assets/audio/sfx_ban_hammer.wav", 210.0],
+	["rkn_siren", "res://assets/audio/sfx_rkn_siren.wav", 310.0],
+	["orbital_emp", "res://assets/audio/sfx_orbital_emp.wav", 150.0],
+]
 
 var streams: Dictionary = {}
 var voice_streams: Dictionary = {}
@@ -221,7 +248,11 @@ func _exit_tree() -> void:
 	ambient_rhythm = null
 
 func play(name_: String, vol_db: float = -5.0, pitch: float = 1.0, min_gap: float = 0.045, cooldown_key: String = "") -> void:
-	if muted or sfx_volume <= 0.01 or not streams.has(name_):
+	if muted or sfx_volume <= 0.01:
+		return
+	if not streams.has(name_):
+		_ensure_proc_stream(name_)
+	if not streams.has(name_):
 		return
 	var cd_key := name_ if cooldown_key.is_empty() else cooldown_key
 	var now := Time.get_ticks_msec() * 0.001
@@ -343,34 +374,37 @@ func play_alert_voice(key: String) -> void:
 	voice_player.pitch_scale = 1.0
 	voice_player.play()
 
+static func audio_asset_paths() -> Array[String]:
+	var out: Array[String] = []
+	for vk: String in VOICE_KEYS:
+		var vp := "res://assets/audio/voices/%s.ogg" % vk
+		if ResourceLoader.exists(vp):
+			out.append(vp)
+	for sfx_key: String in SFX_KEYS:
+		var sp := "res://assets/audio/sfx_%s.wav" % sfx_key
+		if ResourceLoader.exists(sp):
+			out.append(sp)
+	for amb_key: String in AMB_KEYS:
+		var ap := "res://assets/audio/amb_%s.ogg" % amb_key
+		if ResourceLoader.exists(ap):
+			out.append(ap)
+	for sk: Array in BOSS_SFX_SPECS:
+		var bp := str(sk[1])
+		if ResourceLoader.exists(bp):
+			out.append(bp)
+	return out
+
+
 func _build_streams() -> void:
 	voice_streams.clear()
-	for vk: String in [
-		"syn_sel_1", "syn_sel_2", "syn_sel_3", "syn_move_1", "syn_move_2", "syn_move_3", "syn_atk_1", "syn_atk_2", "syn_ready", "syn_poke_1", "syn_poke_2",
-		"ord_sel_1", "ord_sel_2", "ord_move_1", "ord_move_2", "ord_atk_1", "ord_atk_2", "ord_ready", "ord_poke_1", "ord_poke_2",
-		"rkn_sel_1", "rkn_sel_2", "rkn_move_1", "rkn_move_2", "rkn_atk_1", "rkn_atk_2", "rkn_ready", "rkn_poke_1", "rkn_poke_2",
-		"alert_attack", "alert_building", "alert_lowpower", "alert_crate"
-	]:
+	for vk: String in VOICE_KEYS:
 		var vp := "res://assets/audio/voices/%s.ogg" % vk
 		if ResourceLoader.exists(vp):
 			var st := load(vp) as AudioStream
 			if st != null:
 				voice_streams[vk] = st
 	# Real CC0 acoustic combat, impact, water, UI, vocal & event SFX (22050 Hz mono WAV)
-	for sfx_key: String in [
-		"rifle_1", "rifle_2", "rifle_3",
-		"shell_1", "shell_2",
-		"burst_small_1", "burst_small_2",
-		"burst_heavy_1", "burst_heavy_2",
-		"shock", "beam", "pulse", "flame", "blade",
-		"hit_armor_1", "hit_armor_2", "grunt",
-		"ruin_collapse", "wood_shatter", "build", "slab", "emp",
-		"water_splash_1", "water_splash_2",
-		"click", "order", "attack_order", "repair", "alert", "ready", "cash",
-		"scream_1", "scream_2", "scream_4", "scream_wilhelm",
-		"promotion", "streak", "uber_deploy", "victory", "defeat",
-		"thunder", "metal_creak", "distant_battle",
-	]:
+	for sfx_key: String in SFX_KEYS:
 		var sfx_path := "res://assets/audio/sfx_%s.wav" % sfx_key
 		if ResourceLoader.exists(sfx_path):
 			var loaded_sfx := load(sfx_path) as AudioStream
@@ -390,7 +424,7 @@ func _build_streams() -> void:
 		if streams.has(src_k):
 			streams[dst_k] = streams[src_k]
 	# Mastered Ogg Vorbis ambient loops (seamless loop; synchronous procedural fallback if missing)
-	for amb_key: String in ["wind", "rain", "metro_bed", "combat_bed", "battle_rhythm"]:
+	for amb_key: String in AMB_KEYS:
 		var amb_path := "res://assets/audio/amb_%s.ogg" % amb_key
 		if ResourceLoader.exists(amb_path):
 			var amb_st := load(amb_path) as AudioStream
@@ -398,65 +432,10 @@ func _build_streams() -> void:
 				if amb_st is AudioStreamOggVorbis:
 					(amb_st as AudioStreamOggVorbis).loop = true
 				streams[amb_key] = amb_st
-	# Soft, warm, click-free 6.4s Moscow city breeze bed with crossfaded seamless loop
 	if not streams.has("wind"):
 		streams["wind"] = _make_soft_wind(6.4)
-	# Soft, warm, click-free 7.2s rainfall bed with crossfaded seamless loop
 	if not streams.has("rain"):
 		streams["rain"] = _make_soft_rain(7.2)
-	# Daytime park songbird chirps
-	# Graceful two-note Patriarch's Pond swan / goose honk
-	streams["honk"] = _make_wav(0.38, func(t: float, _d: float, _st: Array) -> float:
-		var pulse := 0 if t < 0.14 else (1 if t > 0.17 else -1)
-		if pulse < 0:
-			return 0.0
-		var lt := t if pulse == 0 else (t - 0.17)
-		var f := 335.0 if pulse == 0 else 285.0
-		var env := sin(minf(1.0, lt / 0.014) * PI * 0.5) * exp(-lt * 13.0)
-		var nasal := sin(TAU * f * lt) * 0.45 + sin(TAU * f * 2.0 * lt) * 0.30 + sin(TAU * f * 3.0 * lt) * 0.16
-		return clampf(nasal * env, -1.0, 1.0)
-	)
-	streams["bird_1"] = _make_wav(0.45, func(t: float, _d: float, _st: Array) -> float:
-		var note := 0 if t < 0.14 else (1 if t > 0.21 and t < 0.38 else -1)
-		if note < 0:
-			return 0.0
-		var lt := t if note == 0 else (t - 0.21)
-		var dur := 0.14 if note == 0 else 0.17
-		var u := lt / dur
-		var f := lerpf(2400.0, 3250.0, u) if note == 0 else lerpf(3100.0, 2600.0, u)
-		return sin(TAU * f * lt) * sin(u * PI) * 0.28
-	)
-	streams["bird_2"] = _make_wav(0.55, func(t: float, _d: float, _st: Array) -> float:
-		var seg := int(floor(t / 0.18))
-		if seg > 2:
-			return 0.0
-		var lt := fmod(t, 0.18)
-		var u := lt / 0.14
-		if u > 1.0:
-			return 0.0
-		var base := 2150.0 + float(seg) * 320.0
-		var f := base + 420.0 * sin(u * PI)
-		return sin(TAU * f * lt) * sin(u * PI) * 0.26
-	)
-	# Nighttime warm Moscow crickets
-	streams["cricket"] = _make_wav(0.65, func(t: float, _d: float, _st: Array) -> float:
-		var pulse_i := int(floor(t / 0.11))
-		if pulse_i > 4:
-			return 0.0
-		var lt := fmod(t, 0.11)
-		if lt > 0.065:
-			return 0.0
-		var u := lt / 0.065
-		return sin(TAU * 4250.0 * lt) * sin(u * PI) * (0.65 + 0.35 * sin(TAU * 90.0 * lt)) * 0.20
-	)
-	# Subtle distant Moscow metro / city rumble
-	streams["distant_city"] = _make_wav(1.4, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var n := _rng.randf_range(-1.0, 1.0)
-		st[0] = lerpf(st[0], n, 0.025)
-		var body: float = float(st[0]) * 1.6 + sin(TAU * 62.0 * t) * 0.15 + sin(TAU * 93.0 * t) * 0.09
-		return clampf(body * sin(u * PI) * 0.42, -1.0, 1.0)
-	)
 	# Underground subway drone bed fallback (seamless 4.8s loop)
 	if not streams.has("metro_bed"):
 		var metro_bed := _make_wav(4.8, func(t: float, d: float, st: Array) -> float:
@@ -507,20 +486,8 @@ func _build_streams() -> void:
 		battle_rhythm.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		battle_rhythm.loop_end = int(4.8 * RATE)
 		streams["battle_rhythm"] = battle_rhythm
-	# Distant wailing city air-raid siren
-	streams["siren_far"] = _make_wav(2.0, func(t: float, d: float, st: Array) -> float:
-		var u := t / d
-		var f := lerpf(340.0, 560.0, sin(u * PI))
-		var ph := float(st[0]) + TAU * f / RATE
-		st[0] = ph
-		return clampf((sin(ph) * 0.52 + sin(ph * 2.0) * 0.15) * sin(u * PI) * 0.35, -1.0, 1.0)
-	)
 	# SoundCraft DSP-mastered signature boss & EMP SFX
-	for sk: Array in [
-		["ban_hammer", "res://assets/audio/sfx_ban_hammer.wav", 210.0],
-		["rkn_siren", "res://assets/audio/sfx_rkn_siren.wav", 310.0],
-		["orbital_emp", "res://assets/audio/sfx_orbital_emp.wav", 150.0],
-	]:
+	for sk: Array in BOSS_SFX_SPECS:
 		var sname := str(sk[0])
 		var spath := str(sk[1])
 		var sfreq := float(sk[2])
@@ -532,6 +499,168 @@ func _build_streams() -> void:
 		streams[sname] = _make_wav(0.55, func(t: float, d: float, _st: Array) -> float:
 			return sin(TAU * sfreq * t) * exp(-(t / d) * 4.5) * 0.7
 		)
+	_ensure_proc_stream("honk")
+	_ensure_proc_stream("siren_far")
+
+
+func _finish_proc_wav(data: PackedByteArray) -> AudioStreamWAV:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = PROC_RATE
+	wav.stereo = false
+	wav.data = data
+	return wav
+
+
+func _ensure_proc_stream(name_: String) -> void:
+	if streams.has(name_):
+		return
+	var inv_rate := 1.0 / float(PROC_RATE)
+	match name_:
+		"honk":
+			var n := int(0.38 * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			for i in n:
+				var t := float(i) * inv_rate
+				var v := 0.0
+				if t < 0.14 or t > 0.17:
+					var lt := t if t < 0.14 else (t - 0.17)
+					var f := 335.0 if t < 0.14 else 285.0
+					var env := sin(minf(1.0, lt / 0.014) * PI * 0.5) * exp(-lt * 13.0)
+					var nasal := sin(TAU * f * lt) * 0.45 + sin(TAU * f * 2.0 * lt) * 0.30 + sin(TAU * f * 3.0 * lt) * 0.16
+					v = clampf(nasal * env, -1.0, 1.0)
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"bird_1":
+			var n := int(0.45 * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			for i in n:
+				var t := float(i) * inv_rate
+				var v := 0.0
+				if t < 0.14 or (t > 0.21 and t < 0.38):
+					var lt := t if t < 0.14 else (t - 0.21)
+					var dur := 0.14 if t < 0.14 else 0.17
+					var u := lt / dur
+					var f := lerpf(2400.0, 3250.0, u) if t < 0.14 else lerpf(3100.0, 2600.0, u)
+					v = sin(TAU * f * lt) * sin(u * PI) * 0.28
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"bird_2":
+			var n := int(0.55 * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			for i in n:
+				var t := float(i) * inv_rate
+				var seg := int(floor(t / 0.18))
+				var v := 0.0
+				if seg <= 2:
+					var lt := fmod(t, 0.18)
+					var u := lt / 0.14
+					if u <= 1.0:
+						var f := (2150.0 + float(seg) * 320.0) + 420.0 * sin(u * PI)
+						v = sin(TAU * f * lt) * sin(u * PI) * 0.26
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"cricket":
+			var n := int(0.65 * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			for i in n:
+				var t := float(i) * inv_rate
+				var pulse_i := int(floor(t / 0.11))
+				var v := 0.0
+				if pulse_i <= 4:
+					var lt := fmod(t, 0.11)
+					if lt <= 0.065:
+						var u := lt / 0.065
+						v = sin(TAU * 4250.0 * lt) * sin(u * PI) * (0.65 + 0.35 * sin(TAU * 90.0 * lt)) * 0.20
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"distant_city":
+			var dur := 1.4
+			var n := int(dur * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			var lp := 0.0
+			for i in n:
+				var t := float(i) * inv_rate
+				var u := t / dur
+				lp = lerpf(lp, _rng.randf_range(-1.0, 1.0), 0.05)
+				var body := lp * 1.6 + sin(TAU * 62.0 * t) * 0.15 + sin(TAU * 93.0 * t) * 0.09
+				var v := clampf(body * sin(u * PI) * 0.42, -1.0, 1.0)
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"siren_far":
+			var dur := 2.0
+			var n := int(dur * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			var ph := 0.0
+			for i in n:
+				var t := float(i) * inv_rate
+				var u := t / dur
+				var f := lerpf(340.0, 560.0, sin(u * PI))
+				ph += TAU * f * inv_rate
+				var v := clampf((sin(ph) * 0.52 + sin(ph * 2.0) * 0.15) * sin(u * PI) * 0.35, -1.0, 1.0)
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"kremlin_chimes":
+			var n := int(3.8 * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			var strikes := [[0.0, 392.0, 0.55], [0.58, 329.6, 0.52], [1.16, 349.2, 0.52], [1.74, 261.6, 0.58], [2.42, 130.8, 0.85]]
+			for i in n:
+				var t := float(i) * inv_rate
+				var out := 0.0
+				for st_row: Array in strikes:
+					var t0 := float(st_row[0])
+					if t < t0:
+						continue
+					var lt := t - t0
+					var f := float(st_row[1])
+					var att := minf(1.0, lt / 0.012)
+					var dec := exp(-lt * (1.55 if f < 180.0 else 2.65))
+					var bell := sin(TAU * f * lt) * 0.52 + sin(TAU * f * 2.0 * lt) * 0.28 + sin(TAU * f * 2.4 * lt) * 0.14 + sin(TAU * f * 3.0 * lt) * 0.08
+					out += bell * att * dec * float(st_row[2])
+				var v := clampf(out * 0.72, -1.0, 1.0)
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"ghost_train":
+			var dur := 3.2
+			var n := int(dur * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			var seed_i := 1337
+			for i in n:
+				var t := float(i) * inv_rate
+				var env := sin(clampf(t / dur, 0.0, 1.0) * PI)
+				var rumble := sin(TAU * 46.0 * t + sin(TAU * 3.5 * t) * 0.4) * 0.36 + sin(TAU * 71.0 * t) * 0.22
+				var wh := fmod(t, 0.36)
+				var clack := (exp(-wh * 34.0) + exp(-maxf(0.0, wh - 0.08) * 38.0) * (1.0 if wh >= 0.08 else 0.0)) * 0.28 * sin(TAU * 290.0 * wh)
+				seed_i = int((seed_i * 1103515245 + 12345) & 0x7fffffff)
+				var nz := (float(seed_i) / 1073741824.0) - 1.0
+				var spark := nz * 0.22 if (fmod(t * 7.3, 1.0) < 0.09) else nz * 0.06
+				var v := clampf((rumble + clack + spark) * env * 0.85, -1.0, 1.0)
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
 
 func _make_soft_wind(duration: float) -> AudioStreamWAV:
 	var samples := int(duration * RATE)

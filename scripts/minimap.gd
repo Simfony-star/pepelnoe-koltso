@@ -15,6 +15,9 @@ var rig: Node
 var raster: Image
 var surface: ImageTexture
 var memory := PackedInt32Array()
+var _rgba := PackedByteArray()
+var _vis_lut := PackedByteArray()
+var _shroud_lut := PackedByteArray()
 var refresh_in := 0.0
 var _last_fog_rev := -1
 var _ore_refresh_in := 0.0
@@ -46,6 +49,21 @@ func bind(grid_: Node, economy_: Node, combat_: Node, fog_: Node, rig_: Node) ->
 	surface = ImageTexture.create_from_image(raster)
 	memory.resize(side*side)
 	memory.fill(-1)
+	_rgba.resize(side * side * 4)
+	_vis_lut.resize(TERRAIN.size() * 4)
+	_shroud_lut.resize(TERRAIN.size() * 4)
+	for k in TERRAIN.size():
+		var vc: Color = TERRAIN[k]
+		var sc: Color = vc.lerp(UNKNOWN, 0.64)
+		var o := k * 4
+		_vis_lut[o] = clampi(roundi(vc.r * 255.0), 0, 255)
+		_vis_lut[o + 1] = clampi(roundi(vc.g * 255.0), 0, 255)
+		_vis_lut[o + 2] = clampi(roundi(vc.b * 255.0), 0, 255)
+		_vis_lut[o + 3] = 255
+		_shroud_lut[o] = clampi(roundi(sc.r * 255.0), 0, 255)
+		_shroud_lut[o + 1] = clampi(roundi(sc.g * 255.0), 0, 255)
+		_shroud_lut[o + 2] = clampi(roundi(sc.b * 255.0), 0, 255)
+		_shroud_lut[o + 3] = 255
 	rebuild_terrain()
 	queue_redraw()
 
@@ -71,23 +89,39 @@ func _process(delta: float) -> void:
 
 func rebuild_terrain() -> void:
 	var side: int = grid.CELLS
-	for y in side:
-		for x in side:
-			var cell := Vector2i(x,y)
-			var i := y*side+x
-			# Unsurveyed ground is black, exactly like the fog on the field.
-			var tint := Color(0,0,0)
-			if fog.cell_explored(cell):
-				var visible_now: bool = fog.cell_visible(cell)
-				if visible_now or memory[i] < 0:
-					var tile: int = grid.kind_at(cell)
-					if visible_now and tile == grid.Tile.LITHIUM and economy.ore_left.get(cell,0) <= 0:
-						tile = grid.Tile.ASH
-					memory[i] = tile
-				tint = TERRAIN[memory[i]]
-				if not visible_now:
-					tint = tint.lerp(UNKNOWN,0.64)
-			raster.set_pixel(x,y,tint)
+	var n := side * side
+	var exp_arr: PackedByteArray = fog.explored_cells
+	var vis_arr: PackedByteArray = fog.visible_cells
+	var tiles: PackedByteArray = grid._tiles
+	if exp_arr.size() < n or vis_arr.size() < n or tiles.size() < n or _rgba.size() < n * 4:
+		return
+	var ore_map: Dictionary = economy.ore_left
+	var lithium_id: int = grid.Tile.LITHIUM
+	var ash_id: int = grid.Tile.ASH
+	var max_t := TERRAIN.size() - 1
+	for i in n:
+		var off := i * 4
+		if exp_arr[i] == 0:
+			_rgba[off] = 0
+			_rgba[off + 1] = 0
+			_rgba[off + 2] = 0
+			_rgba[off + 3] = 255
+		else:
+			var vis_now := vis_arr[i] != 0
+			if vis_now or memory[i] < 0:
+				var tile: int = tiles[i]
+				if vis_now and tile == lithium_id:
+					var cell := Vector2i(i % side, i / side)
+					if int(ore_map.get(cell, 0)) <= 0:
+						tile = ash_id
+				memory[i] = tile
+			var lut_off := clampi(memory[i], 0, max_t) * 4
+			var lut := _vis_lut if vis_now else _shroud_lut
+			_rgba[off] = lut[lut_off]
+			_rgba[off + 1] = lut[lut_off + 1]
+			_rgba[off + 2] = lut[lut_off + 2]
+			_rgba[off + 3] = 255
+	raster.set_data(side, side, false, Image.FORMAT_RGBA8, _rgba)
 	surface.update(raster)
 
 func to_map(world: Vector3) -> Vector2:

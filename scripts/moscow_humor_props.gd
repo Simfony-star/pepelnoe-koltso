@@ -277,6 +277,15 @@ static func _make_roadwork_diorama(parent: Node3D, pos: Vector3) -> void:
 	_tag_prop(rw, "РЕМОНТ ПЛИТКИ", 70.0, true)
 
 
+static func _pick_ash_pos(grid: Node, candidates: Array[Vector2i], fallback: Vector3) -> Vector3:
+	for c: Vector2i in candidates:
+		if grid.is_inside(c) and int(grid.kind_at(c)) == grid.Tile.ASH:
+			if "prop_cells" in grid:
+				grid.prop_cells[c] = "humor"
+			return grid.cell_center(c)
+	return fallback
+
+
 static func populate(parent: Node3D, grid: Node) -> void:
 	var old := parent.get_node_or_null("MoscowHumorProps")
 	if old != null:
@@ -289,15 +298,17 @@ static func populate(parent: Node3D, grid: Node) -> void:
 	# Metro 0 (visible in starting camera frame!): compact shelter sign + 3-scooter pileup + Shawarma 24/7 kiosk
 	var stop0: Dictionary = grid.TRANSIT_STOPS[0]
 	var shelter0: Vector3 = grid.cell_center(stop0.shelter)
-	var taxi0: Vector3 = grid.cell_center(stop0.taxi)
+	var station0: Vector3 = grid.cell_center(stop0.station)
 	_make_sign(holder, shelter0 + Vector3(-0.65, 1.82, -0.15), 0.62, "САМОКАТЫ\nНЕ БРОСАТЬ!", Color("#123c73"), Color("#63c5ff"), Color("#ffffff"), 1.95, 0.64, 42, 0.0)
 	_make_scooter_pileup(holder, shelter0 + Vector3(-1.25, 0.0, -0.45))
-	_make_shawarma_kiosk(holder, taxi0 + Vector3(0.65, 0.0, -1.65), 0.62)
+	var sh0_pos := _pick_ash_pos(grid, [Vector2i(9, 3), Vector2i(8, 3), Vector2i(7, 4), Vector2i(10, 3)], station0 + Vector3(0.0, 0.0, -2.0))
+	_make_shawarma_kiosk(holder, sh0_pos, 0.0)
 
-	# Metro 2 (South bank near enemy side): second Shawarma kiosk
+	# Metro 2 (South bank near enemy side): second Shawarma kiosk tucked onto plaza sidewalk
 	var stop2: Dictionary = grid.TRANSIT_STOPS[2]
 	var station2: Vector3 = grid.cell_center(stop2.station)
-	_make_shawarma_kiosk(holder, station2 + Vector3(-0.45, 0.0, 1.75), 0.45)
+	var sh2_pos := _pick_ash_pos(grid, [Vector2i(30, 38), Vector2i(31, 38), Vector2i(32, 38), Vector2i(30, 36)], station2 + Vector3(0.0, 0.0, 2.0))
+	_make_shawarma_kiosk(holder, sh2_pos, PI)
 
 	# Roadwork "РЕМОНТ ПЛИТКИ" diorama on the open sunlit sidewalk triangle across the intersection
 	var rw_cell := Vector2i(12, 11)

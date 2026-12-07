@@ -148,16 +148,22 @@ class Pieces:
 			multi.use_colors = shape != "lamp_pool"
 			multi.mesh = primitive
 			multi.instance_count = data.size()
+			var audit_on := Engine.has_meta("audit_xforms")
+			var baked_xforms: Array[Transform3D] = []
 			for i in data.size():
 				var placement: Transform3D = data[i]
 				if shape == "mansard":
 					placement.basis = placement.basis * Basis(Vector3.UP, PI * 0.25)
 				multi.set_instance_transform(i, placement)
+				if audit_on:
+					baked_xforms.append(placement)
 				if shape != "lamp_pool":
 					multi.set_instance_color(i, palette[i])
 			var node := MultiMeshInstance3D.new()
 			node.name = "District_" + shape
 			node.multimesh = multi
+			if audit_on:
+				node.set_meta("audit_xforms", baked_xforms)
 			if shape in ["lamp", "ore_halo", "city_lamp", "lamp_pool", "paint", "disk", "ground", "asphalt"]:
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if shape == "ore_halo" and not halo_sites.is_empty():
@@ -206,12 +212,19 @@ class Pieces:
 				multi.mesh = batch_mesh
 				multi.instance_count = xforms.size()
 				var local_xf: Transform3D = mi.transform
+				var audit_glb := Engine.has_meta("audit_xforms")
+				var baked_glb: Array[Transform3D] = []
 				for i in xforms.size():
-					multi.set_instance_transform(i, xforms[i] * local_xf)
+					var ixf: Transform3D = xforms[i] * local_xf
+					multi.set_instance_transform(i, ixf)
+					if audit_glb:
+						baked_glb.append(ixf)
 				var node := MultiMeshInstance3D.new()
 				node.name = "District_" + glb_name
 				node.multimesh = multi
 				node.set_meta("local_xf", local_xf)
+				if audit_glb:
+					node.set_meta("audit_xforms", baked_glb)
 				parent.add_child(node)
 			inst.free()
 
@@ -851,10 +864,15 @@ static func _metro(a: Pieces, grid: Node, idx: int) -> void:
 	a.frame = Transform3D.IDENTITY
 	a.part("lamp_pool", station + Vector3(0, 0.035, 0), Vector3(4.2, 0.02, 4.2), Color.WHITE)
 	var taxi: Vector3 = grid.cell_center(stop.taxi)
-	var tx_dir := signf(taxi.x - station.x)
 	var taxi_yaw := PI * 0.5 + (0.04 if idx % 2 == 0 else -0.04)
-	_park_vehicle(a, taxi + Vector3(tx_dir * 0.48, 0.0, 0.0), taxi_yaw, false)
-	var af_off := Vector3(-0.85, 0.0, -1.15) if idx == 0 else (Vector3(1.25, 0.0, 0.85) if idx == 1 else Vector3(-1.25, 0.0, 1.15))
+	_park_vehicle(a, taxi, taxi_yaw, false)
+	var af_off := Vector3(-0.75, 0.0, -1.05) if idx == 0 else (Vector3(0.0, 0.0, 0.0) if idx == 1 else Vector3(0.85, 0.0, 0.85))
+	if idx == 1:
+		for ac: Vector2i in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1)]:
+			var cand: Vector2i = stop.station + ac
+			if grid.is_inside(cand) and int(grid.kind_at(cand)) == ASH:
+				af_off = grid.cell_center(cand) - station
+				break
 	_afisha_pillar(a, station + af_off)
 	var bay: Rect2i = stop.bus
 	if bay.has_area():
@@ -874,7 +892,7 @@ static func _afisha_pillar(a: Pieces, p: Vector3) -> void:
 
 
 static func _park_vehicle(a: Pieces, p: Vector3, yaw: float, is_bus: bool) -> void:
-	var scale_ := 0.96 if is_bus else 0.88
+	var scale_ := 0.96 if is_bus else 0.78
 	var tilt := -0.024 if is_bus else 0.016
 	var axes := Basis.from_euler(Vector3(tilt,yaw,0.012)).scaled_local(Vector3.ONE * scale_)
 	var lift := (0.36 if is_bus else 0.34) * scale_

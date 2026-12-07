@@ -28,8 +28,8 @@ const TILE_WATER := 5
 
 const THEME_PALETTES := {
 	"arbat": {
-		"ground": "#a39c92", "patch": "#948d83", "curb": "#c4bcb0", "road": "#545861", "dash": "#e6e0d4",
-		"accent": "#e8a852", "park": "#558239", "has_water": false
+		"ground": "#8f8579", "patch": "#7f766b", "curb": "#cfc3b2", "road": "#454a54", "dash": "#f0e4ce",
+		"accent": "#f0b04e", "park": "#4a7538", "has_water": false
 	},
 	"moscow_city": {
 		"ground": "#56616e", "patch": "#495461", "curb": "#7d8e9e", "road": "#3e4754", "dash": "#4fe8ff",
@@ -205,12 +205,13 @@ static func _place_ruin_blocks(grid: Node, candidates: Array) -> void:
 
 
 static func _build_arbat(grid: Node) -> void:
-	# Broad pedestrian Arbat promenade + continuous edge-to-edge Smolenskaya avenue & side lanes
+	# Broad pedestrian Arbat promenade connected edge-to-edge + Gogolevsky boulevard greenery
+	grid.park_rect = Rect2i(8, 16, 4, 14)
 	_fill_rect(grid, Rect2i(0, 12, 48, 3), TILE_ROAD)
 	_fill_rect(grid, Rect2i(0, 31, 48, 3), TILE_ROAD)
 	_fill_rect(grid, Rect2i(12, 0, 3, 48), TILE_ROAD)
 	_fill_rect(grid, Rect2i(31, 0, 3, 48), TILE_ROAD)
-	_fill_rect(grid, Rect2i(16, 20, 14, 6), TILE_ROAD) # Central Arbat pedestrian mall
+	_fill_rect(grid, Rect2i(15, 20, 16, 6), TILE_ROAD) # Central Arbat pedestrian mall (seamless into avenues)
 	_fill_rect(grid, Rect2i(21, 15, 4, 16), TILE_ROAD)
 
 	grid.landmark_plots = {
@@ -518,7 +519,7 @@ static func _is_pedestrian_plaza(mid: String, x: int, z: int) -> bool:
 	var c := Vector2i(x, z)
 	match mid:
 		"arbat":
-			return Rect2i(16, 20, 14, 6).has_point(c) or Rect2i(21, 15, 4, 16).has_point(c)
+			return Rect2i(15, 20, 16, 6).has_point(c) or Rect2i(21, 15, 4, 16).has_point(c)
 		"moscow_city":
 			return Rect2i(19, 13, 11, 6).has_point(c)
 		"vdnh_park":
@@ -535,7 +536,7 @@ static func _is_pedestrian_plaza(mid: String, x: int, z: int) -> bool:
 static func _build_atlas(grid: Node) -> ImageTexture:
 	var mid := str(grid.map_id)
 	var pal: Dictionary = THEME_PALETTES.get(mid, THEME_PALETTES["arbat"])
-	var res := 2048
+	var res := 1024 if OS.has_feature("web") else 2048
 	var s := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 48 48">' % [res, res]])
 	s.append('<rect x="0" y="0" width="48" height="48" fill="%s"/>' % pal.ground)
 	s.append('<rect x="0" y="0" width="18" height="14" fill="%s"/>' % pal.patch)
@@ -722,11 +723,22 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 
 	# Biome floor details
 	if mid == "arbat":
-		# Warm historic Old Arbat terracotta cobblestone pedestrian promenade + cross-walkway + stage medallion
-		s.append('<rect x="21" y="15" width="4" height="16" fill="#856350"/>')
-		s.append('<rect x="16" y="20" width="14" height="6" fill="#8f6a56"/>')
-		s.append('<rect x="16.25" y="20.25" width="13.5" height="5.5" fill="none" stroke="#d6c3ab" stroke-width="0.16" opacity="0.78"/>')
-		s.append('<circle cx="21.5" cy="23.0" r="1.85" fill="#7a5846" stroke="#e8b86d" stroke-width="0.12" opacity="0.82"/>')
+		# Warm historic Old Arbat cobblestone promenade, granite curbs, MID forecourt & Gogolevsky boulevard beds
+		s.append('<rect x="25.6" y="14.8" width="3.8" height="3.6" rx="0.18" fill="#b8ac9c" stroke="#dfd3c2" stroke-width="0.12"/>')
+		s.append('<rect x="25.9" y="15.1" width="3.2" height="3.0" rx="0.10" fill="#8c8276"/>')
+		s.append('<rect x="20.9" y="15.0" width="4.2" height="16.0" fill="#cfc0ab"/>')
+		s.append('<rect x="21.15" y="15.0" width="3.7" height="16.0" fill="#876350"/>')
+		s.append('<rect x="15.0" y="19.9" width="16.0" height="6.2" fill="#cfc0ab"/>')
+		s.append('<rect x="15.0" y="20.15" width="16.0" height="5.7" fill="#926c57"/>')
+		for ci in range(15, 31):
+			if ci % 2 == 0:
+				s.append('<rect x="%.2f" y="20.30" width="0.95" height="5.40" fill="#845f4b" opacity="0.34"/>' % float(ci))
+		s.append('<rect x="15.25" y="20.42" width="15.5" height="5.16" fill="none" stroke="#dfd0bc" stroke-width="0.14" opacity="0.78"/>')
+		s.append('<rect x="17.7" y="21.7" width="2.6" height="2.6" rx="0.14" fill="#5e524b" stroke="#e6b868" stroke-width="0.10" opacity="0.88"/>')
+		s.append('<circle cx="23.0" cy="23.0" r="2.05" fill="#7c5947" stroke="#e8bc72" stroke-width="0.14" opacity="0.90"/>')
+		s.append('<circle cx="23.0" cy="23.0" r="1.25" fill="#99715a" stroke="#f2d69c" stroke-width="0.09" opacity="0.82"/>')
+		s.append('<rect x="8.5" y="16.5" width="2.6" height="13.0" rx="0.25" fill="#3f6632" stroke="#b9ad9b" stroke-width="0.14" opacity="0.90"/>')
+		s.append('<rect x="9.35" y="16.7" width="0.9" height="12.6" fill="#b4a694" opacity="0.82"/>')
 	elif mid == "zil_factory":
 		# Continuous edge-to-edge ZIL industrial freight rail line (y=0..48) + gravel embankments + 2 road level crossings
 		# Off-road crushed-gravel embankment shoulders (North y=0..12, South y=33..48)
@@ -751,8 +763,47 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 		s.append('<rect x="23.72" y="0.0" width="0.07" height="48.0" fill="#bcc4cc"/>')
 		s.append('<rect x="24.21" y="0.0" width="0.07" height="48.0" fill="#bcc4cc"/>')
 	elif mid == "vdnh_park":
-		s.append('<rect x="17" y="21" width="14" height="5" fill="#c9bba3"/>')
-		s.append('<circle cx="24" cy="23.5" r="2.1" fill="#dba944"/>')
+		# Symmetrical VDNKh exhibition parterre lawns, stone walkways & floral carpets
+		for q: Array in [
+			[14.5, 14.3, 6.9, 6.2],
+			[26.6, 14.3, 5.0, 6.2],
+			[14.5, 26.4, 6.9, 5.2],
+			[26.6, 26.4, 5.0, 5.2],
+		]:
+			var qx := float(q[0])
+			var qy := float(q[1])
+			var qw := float(q[2])
+			var qh := float(q[3])
+			s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="0.35" fill="#4f6d42" stroke="#cfc1a5" stroke-width="0.14"/>' % [qx, qy, qw, qh])
+			s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="0.22" fill="#5d7e4a" opacity="0.72"/>' % [qx + 0.45, qy + 0.45, qw - 0.90, qh - 0.90])
+		# Crimson & gold exhibition tulip carpet strips flanking the Central Alley
+		for fl: Array in [
+			[15.2, 15.0, 1.3, 4.6, "#b84540"],
+			[19.6, 15.0, 1.1, 4.4, "#d6a43e"],
+			[15.2, 27.1, 1.3, 3.8, "#d6a43e"],
+			[19.6, 27.1, 1.1, 3.8, "#b84540"],
+			[27.2, 27.1, 1.1, 3.8, "#b84540"],
+			[29.8, 27.1, 1.1, 3.8, "#d6a43e"],
+			[27.1, 14.9, 1.2, 4.2, "#c85b6a"],
+		]:
+			s.append('<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" rx="0.25" fill="%s" opacity="0.58"/>' % [float(fl[0]), float(fl[1]), float(fl[2]), float(fl[3]), str(fl[4])])
+		# Grand Central Exhibition Alley + Fountain Plaza in warm cream limestone & granite tiles
+		s.append('<rect x="21.9" y="13.9" width="4.2" height="18.2" rx="0.14" fill="#d8cbb2"/>')
+		s.append('<rect x="22.15" y="14.1" width="3.7" height="17.8" fill="#baa98e"/>')
+		s.append('<rect x="16.9" y="20.9" width="14.2" height="5.2" rx="0.18" fill="#d8cbb2"/>')
+		s.append('<rect x="17.15" y="21.15" width="13.7" height="4.7" rx="0.12" fill="#c2b296"/>')
+		# Geometric stone paving joints along plaza & alley
+		for px_l in range(18, 31, 2):
+			s.append('<rect x="%.2f" y="21.2" width="0.06" height="4.6" fill="#9c8c72" opacity="0.52"/>' % float(px_l))
+		for pz_l in range(15, 32, 2):
+			s.append('<rect x="22.2" y="%.2f" width="3.6" height="0.06" fill="#9c8c72" opacity="0.52"/>' % float(pz_l))
+		# Double-ring golden Friendship of Peoples Fountain Medallion
+		s.append('<circle cx="24" cy="23.5" r="2.45" fill="#d8cbb2" stroke="#b88d3a" stroke-width="0.12"/>')
+		s.append('<circle cx="24" cy="23.5" r="2.05" fill="#dba944"/>')
+		s.append('<circle cx="24" cy="23.5" r="1.45" fill="none" stroke="#fff0c2" stroke-width="0.09" opacity="0.72"/>')
+		# Vostok Rocket orbital stone apron
+		s.append('<circle cx="30.5" cy="17.5" r="2.35" fill="#7c8791" opacity="0.72" stroke="#52f2e0" stroke-width="0.09"/>')
+		s.append('<circle cx="30.5" cy="17.5" r="1.75" fill="none" stroke="#d8cbb2" stroke-width="0.08" stroke-dasharray="0.45 0.25" opacity="0.75"/>')
 		# Substation "Kosmos-66" telemetry pad south of Vostok rocket at (30, 20)
 		s.append('<rect x="29.1" y="19.2" width="2.7" height="1.8" fill="#2f3e44" opacity="0.86"/>')
 		s.append('<rect x="29.1" y="19.2" width="2.7" height="1.8" fill="none" stroke="#52f2e0" stroke-width="0.11" stroke-dasharray="0.45 0.25" opacity="0.72"/>')
@@ -1062,25 +1113,26 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				art.part("lamp_pool", lp + Vector3(0.0, 0.06, 0.0), Vector3(4.2, 1.0, 4.2), Color("#4fe8ff"))
 		# Illuminated cyber-totem billboards & granite planters framing Afimall Plaza & avenues
 		var totems := [
-			Vector2(19.2, 13.4), Vector2(29.8, 13.4), Vector2(19.2, 18.6), Vector2(29.8, 18.6),
-			Vector2(14.6, 20.5), Vector2(33.4, 20.5), Vector2(14.6, 27.5), Vector2(33.4, 27.5)
+			Vector2(18.5, 15.5), Vector2(30.5, 13.5), Vector2(18.5, 18.4), Vector2(30.5, 18.4),
+			Vector2(14.5, 18.5), Vector2(33.5, 18.5), Vector2(14.5, 29.5), Vector2(33.5, 29.5)
 		]
 		for ti in totems.size():
 			var tp := Vector3(totems[ti].x * step - half, 0.0, totems[ti].y * step - half)
 			var tcol := Color("#4fe8ff") if ti % 2 == 0 else Color("#ffd27d")
 			art.box(tp + Vector3(0.0, 1.35, 0.0), Vector3(0.62, 2.7, 0.18), Color("#1e2834"))
 			art.part("city_lamp", tp + Vector3(0.0, 1.48, 0.0), Vector3(0.52, 1.85, 0.22), tcol)
-			# Adjacent granite planter with sculpted greenery
-			art.box(tp + Vector3(1.1, 0.28, 0.0), Vector3(0.95, 0.56, 0.95), Color("#58626e"))
-			art.box(tp + Vector3(1.1, 0.72, 0.0), Vector3(0.76, 0.42, 0.76), Color("#366c44"))
-		# Sleek glass-and-steel sky-arches spanning the Central Bagration Avenue at North & South Plaza entrances
-		for az_c: float in [12.8, 19.2, 28.8]:
+			# Adjacent granite planter with sculpted greenery tucked inside the sidewalk cell
+			var px_off := -0.46 if totems[ti].x > 24.0 else 0.46
+			art.box(tp + Vector3(px_off, 0.24, 0.0), Vector3(0.68, 0.48, 0.68), Color("#58626e"))
+			art.box(tp + Vector3(px_off, 0.60, 0.0), Vector3(0.54, 0.36, 0.54), Color("#366c44"))
+		# Sleek glass-and-steel sky-arches spanning the Central Bagration Avenue from sidewalk curbs
+		for az_c: float in [8.5, 29.5, 38.5]:
 			var ap := Vector3(24.5 * step - half, 0.0, az_c * step - half)
-			for sx: float in [-4.8, 4.8]:
+			for sx: float in [-5.35, 5.35]:
 				art.box(ap + Vector3(sx, 2.2, 0.0), Vector3(0.42, 4.4, 0.55), Color("#263442"))
-			art.box(ap + Vector3(0.0, 4.45, 0.0), Vector3(10.2, 0.42, 0.72), Color("#2e4052"))
-			art.part("glass", ap + Vector3(0.0, 4.52, 0.0), Vector3(9.6, 0.24, 1.15), Color("#4688ab"))
-			art.part("city_lamp", ap + Vector3(0.0, 4.22, 0.0), Vector3(9.4, 0.08, 0.14), Color("#4fe8ff"))
+			art.box(ap + Vector3(0.0, 4.45, 0.0), Vector3(11.2, 0.42, 0.72), Color("#2e4052"))
+			art.part("glass", ap + Vector3(0.0, 4.52, 0.0), Vector3(10.6, 0.24, 1.15), Color("#4688ab"))
+			art.part("city_lamp", ap + Vector3(0.0, 4.22, 0.0), Vector3(10.4, 0.08, 0.14), Color("#4fe8ff"))
 	elif mid == "mkad_highway":
 		for i in grid.metro_cells.size():
 			var chk_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
@@ -1099,9 +1151,9 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			art.place_glb("mkad_highway_gantry", Transform3D(Basis(Vector3.UP, float(gs[2])), gpos))
 		# 4 Parked logistics semi-trucks: 2 backed cleanly into IKEA East loading docks, 1 at Gas Station lay-by, 1 at East warehouse apron
 		var truck_specs: Array = [
-			[26.6, 6.1, PI * 0.5],
-			[26.6, 7.9, PI * 0.5],
-			[5.6, 16.8, PI * 0.5],
+			[26.8, 6.1, PI * 0.5],
+			[26.8, 7.9, PI * 0.5],
+			[5.6, 16.0, PI * 0.5],
 			[38.5, 27.2, -PI * 0.5]
 		]
 		for ts: Array in truck_specs:
@@ -1133,7 +1185,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	elif mid == "kremlin_finale":
 		for i in grid.metro_cells.size():
 			var kr_pos: Vector3 = grid.cell_center(grid.metro_cells[i])
-			art.place_glb("kremlin_banner_node", Transform3D(Basis.IDENTITY, kr_pos))
+			art.place_glb("kremlin_banner_node", Transform3D(Basis.from_scale(Vector3(0.70, 0.88, 0.70)), kr_pos))
 			art.part("lamp_pool", kr_pos + Vector3(0.0, 0.05, 0.0), Vector3(4.8, 1.0, 4.8), Color("#ffcf66"))
 	else:
 		for i in grid.metro_cells.size():
@@ -1484,10 +1536,10 @@ static func _build_biome_landmarks(art: DistrictArt.Pieces, grid: Node, mid: Str
 				art.place_glb("zil_factory_hall", Transform3D(Basis.IDENTITY, c))
 				art.part("lamp_pool", c + Vector3(0.0, 0.05, 0.0), Vector3(9.2, 1.0, 7.2), Color("#ffb86c"))
 			"mkad_ikea":
-				art.place_glb("mkad_ikea_hangar", Transform3D(Basis.IDENTITY, c))
+				art.place_glb("mkad_ikea_hangar", Transform3D(Basis.from_scale(Vector3(0.82, 0.88, 0.72)), c))
 			"mkad_secret_lab":
-				art.place_glb("mkad_secret_lab", Transform3D(Basis.IDENTITY, c))
-				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(13.8, 1.0, 9.6), Color("#52ff9a"))
+				art.place_glb("mkad_secret_lab", Transform3D(Basis.from_scale(Vector3(0.86, 0.90, 0.78)), c))
+				art.part("lamp_pool", c + Vector3(0.0, 0.06, 0.0), Vector3(11.6, 1.0, 7.6), Color("#52ff9a"))
 			"mkad_warehouse":
 				# Fallback generic warehouse hangar
 				art.box(c + Vector3(0, 2.4, 0), Vector3(10.8, 4.8, 6.8), Color("#4a5866"))
@@ -1570,7 +1622,7 @@ static func _spawn_monolith_fx(parent: Node3D, mid: String) -> void:
 	# 1. Counter-rotating glowing cyber halo ring materials (unshaded additive — zero WebGL2 light cost)
 	var ring_sh := Shader.new()
 	ring_sh.code = """shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, shadows_disabled;
 uniform vec3 ring_color = vec3(0.22, 1.0, 0.84);
 uniform float intensity = 1.15;
 void fragment() {
@@ -1602,7 +1654,7 @@ void fragment() {
 	# 2. Shimmering downward anti-gravity repulsor beam cone
 	var beam_sh := Shader.new()
 	beam_sh.code = """shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, shadows_disabled;
 void fragment() {
 	float edge = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 1.35);
 	float v_fade = smoothstep(0.0, 0.18, UV.y) * smoothstep(1.0, 0.08, UV.y);
@@ -1624,7 +1676,7 @@ void fragment() {
 	# 3. Concentric holographic ground anchor ring directly below each hovering monolith
 	var grd_sh := Shader.new()
 	grd_sh.code = """shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, unshaded;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, shadows_disabled;
 void fragment() {
 	float r = length(UV - vec2(0.5)) * 2.0;
 	float rings = smoothstep(0.08, 0.0, abs(fract(r * 3.0 - TIME * 0.75) - 0.5)) * smoothstep(1.0, 0.20, r);

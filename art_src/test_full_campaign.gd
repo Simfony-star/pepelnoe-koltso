@@ -2019,10 +2019,11 @@ func _run_all() -> void:
 	old_z5.commander.elapsed = 42.0
 	assert(not old_z5.match_over, "Active match before restart must have match_over=false")
 	shell._restart()
-	for _rw in 12:
+	for _rw in 60:
 		await process_frame
 		if not shell.loading and is_instance_valid(shell.game) and shell.game != old_z5:
 			break
+	assert(not shell.loading, "Restart must complete loading")
 	assert(is_instance_valid(shell.game) and shell.game != old_z5 and shell.game.campaign_mission_id == "z5", "Mid-battle _restart() must replace active match with a fresh Z5 instance")
 	assert(shell.game.commander.elapsed < 1.0, "Restarted match must reset commander.elapsed near 0")
 	shell.open_menu()

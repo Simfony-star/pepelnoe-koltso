@@ -202,6 +202,8 @@ func bake(parent: Node3D, plots: Node) -> void:
 		var node := MultiMeshInstance3D.new()
 		node.name = kind
 		node.multimesh = batch
+		if kind != "LeafLitter" and Engine.has_meta("audit_xforms"):
+			node.set_meta("audit_xforms", transforms[kind].duplicate())
 		if kind == "LeafLitter":
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(node)

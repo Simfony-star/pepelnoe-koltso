@@ -293,7 +293,7 @@ func apply_biome_preset(map_id: String) -> void:
 		return
 	var presets := {
 		"patriki": 15.2,
-		"arbat": 16.4,
+		"arbat": 18.9,
 		"moscow_city": 22.6,
 		"zil_factory": 15.8,
 		"mkad_highway": 7.4,

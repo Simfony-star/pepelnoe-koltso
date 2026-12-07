@@ -255,6 +255,39 @@ static func _add_chimney_smoke(root: Node3D, at: Vector3, warm_tint: Color) -> v
 	root.add_child(haze)
 
 
+static func prewarm_paths_for(factions: Array = [0, 1, 2]) -> Array[String]:
+	var paths: Array[String] = []
+	var seen := {}
+	for f_v in factions:
+		var f := clampi(int(f_v), 0, 2)
+		for prefix: String in ["yard", "generator", "refinery", "barracks", "factory", "turret_base", "turret_head"]:
+			var p := "res://assets/models/%s_%d.glb" % [prefix, f]
+			if not seen.has(p) and ResourceLoader.exists(p):
+				seen[p] = true
+				paths.append(p)
+		var hp := "res://assets/models/harvester_%d.glb" % f
+		if not seen.has(hp) and ResourceLoader.exists(hp):
+			seen[hp] = true
+			paths.append(hp)
+	return paths
+
+
+static func prewarm_one(path: String) -> void:
+	if path.ends_with("harvester_0.glb"):
+		if not _harvester_cache.has(0): _harvester_cache[0] = load(path)
+	elif path.ends_with("harvester_1.glb"):
+		if not _harvester_cache.has(1): _harvester_cache[1] = load(path)
+	elif path.ends_with("harvester_2.glb"):
+		if not _harvester_cache.has(2): _harvester_cache[2] = load(path)
+	elif not _glb_cache.has(path):
+		_glb_cache[path] = load(path)
+
+
+static func prewarm_glbs(factions: Array = [0, 1, 2]) -> void:
+	for p: String in prewarm_paths_for(factions):
+		prewarm_one(p)
+
+
 static func _load_glb(path: String, src_faction: int = 1, color_slot: int = -1) -> Node3D:
 	if not _glb_cache.has(path):
 		_glb_cache[path] = load(path)

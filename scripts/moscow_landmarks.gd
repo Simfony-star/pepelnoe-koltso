@@ -5,7 +5,7 @@ const ContactAO := preload("res://scripts/contact_ao.gdshader")
 
 const MONUMENTS := {
 	"kremlin": preload("res://assets/models/center_kremlin.glb"),
-	"basil": preload("res://assets/models/center_basil.glb"),
+	"basil": preload("res://assets/models/kremlin_basil.glb"),
 	"gum": preload("res://assets/models/center_gum.glb"),
 	"mausoleum": preload("res://assets/models/center_mausoleum.glb"),
 	"vysotka": preload("res://assets/models/center_vysotka.glb"),
@@ -36,7 +36,7 @@ static func _polish_landmark(node: Node3D) -> void:
 					smat.metallic_specular = maxf(smat.metallic_specular, 0.52)
 					continue
 				var c: Color = smat.albedo_color
-				if c.r > 0.55 and c.g < 0.25 and c.b < 0.25:
+				if c.r > 0.78 and c.g < 0.16 and c.b < 0.18:
 					smat.emission_enabled = true
 					smat.emission = Color("#ff2a1e")
 					smat.emission_energy_multiplier = 1.35
@@ -75,6 +75,8 @@ static func populate(parent: Node3D, grid: Node) -> void:
 		_polish_landmark(monument)
 		var center: Vector3 = (grid.cell_center(plot.position) + grid.cell_center(plot.end - Vector2i.ONE)) * 0.5
 		monument.position = center
+		if id == "basil":
+			monument.scale = Vector3.ONE * 0.90
 		ensemble.add_child(monument)
 		var ao_mesh := PlaneMesh.new()
 		ao_mesh.size = Vector2(float(plot.size.x) * float(grid.STEP) * 1.16, float(plot.size.y) * float(grid.STEP) * 1.16)

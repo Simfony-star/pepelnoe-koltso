@@ -90,7 +90,7 @@ static func _street_intersections(streets: Array[Dictionary]) -> Array[Dictionar
 	return hits
 
 static func _build_map(grid: Node) -> ImageTexture:
-	var resolution := 2048
+	var resolution := 1024 if OS.has_feature("web") else 2048
 	var svg := PackedStringArray(['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 48 48">'%[resolution,resolution]])
 	var plan: Plan = grid.plan
 	svg.append(_rect(0,0,48,48,"#a9a093"))
@@ -347,7 +347,7 @@ static func populate(parent: Node3D, grid: Node, art: RefCounted) -> void:
 	channel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(channel)
 	_quays(plan,art)
-	_bridges(plan,art)
+	_bridges(parent,plan,art)
 	_river_tram(parent,plan,art)
 
 static func _span(art: RefCounted, a: Vector3, b: Vector3, width: float, height: float, col: Color) -> void:
@@ -362,13 +362,16 @@ static func _quays(plan: Plan, art: RefCounted) -> void:
 			var a := _world(points[i-1])
 			var b := _world(points[i])
 			var stone := Color("#987c76") if (i/4)%3 == 0 else Color("#ae9386")
-			_span(art,a-Vector3.UP*0.69,b-Vector3.UP*0.69,0.36,1.48,stone)
 			var x := (points[i-1].x + points[i].x)*0.5
 			var entrance := false
 			for bridge in plan.BRIDGES.size():
-				if absf(x-float(plan.BRIDGES[bridge])) < float(plan.BRIDGE_WIDTH[bridge])*0.5+0.14:
+				if absf(x-float(plan.BRIDGES[bridge])) < float(plan.BRIDGE_WIDTH[bridge])*0.5+0.08:
 					entrance = true
-			if entrance: continue
+			if entrance:
+				# Keep granite retaining abutment strictly BELOW the bridge deck (top y=-0.12) so it never slices the road
+				_span(art,a-Vector3.UP*0.78,b-Vector3.UP*0.78,0.36,1.32,stone)
+				continue
+			_span(art,a-Vector3.UP*0.69,b-Vector3.UP*0.69,0.36,1.48,stone)
 			_span(art,a+Vector3.UP*0.13,b+Vector3.UP*0.13,0.43,0.23,Color("#d0bdb0"))
 			_span(art,a+Vector3.UP*0.38,b+Vector3.UP*0.38,0.06,0.055,Color("#484b51"))
 			if i % 2 == 0:
@@ -380,46 +383,83 @@ static func _quays(plan: Plan, art: RefCounted) -> void:
 				art.part("city_lamp",p+Vector3.UP*1.87,Vector3(0.23,0.29,0.23),Color(1.0, 0.81, 0.50, 0.0))
 				art.part("lamp_pool",p+Vector3.UP*0.032,Vector3(3.6,0.02,3.6),Color.WHITE)
 
-static func _bridges(plan: Plan, art: RefCounted) -> void:
+static func _bridges(parent: Node3D, plan: Plan, art: RefCounted) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var add_quad := func(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, nrm: Vector3, col: Color) -> void:
+		for v: Vector3 in [p0, p1, p2, p0, p2, p3]:
+			st.set_color(col)
+			st.set_normal(nrm)
+			st.add_vertex(v)
+
 	for i in plan.BRIDGES.size():
 		var x: float = plan.BRIDGES[i]
-		var width: float = plan.BRIDGE_WIDTH[i]*2.0
-		# The slanted embankment reaches each corner of the rectangular deck at a different Z.
-		var low := INF
-		var high := -INF
-		for delta in [-width*0.25,0.0,width*0.25]:
-			low = minf(low,plan.bank_z(x+delta,-1))
-			high = maxf(high,plan.bank_z(x+delta,1))
-		var a := _world(Vector2(x,low-0.14))
-		var b := _world(Vector2(x,high+0.14))
-		var middle := (a+b)*0.5
-		var length := b.z-a.z
+		var half_cell_w: float = float(plan.BRIDGE_WIDTH[i]) * 0.5
 		var steel: Color = [Color("#486674"),Color("#7f4745"),Color("#58675e")][i]
-		art.part("paint",middle-Vector3.UP*0.19,Vector3(width,0.43,length),Color("#32363d"))
-		for j in range(ceili(length/1.65)):
-			var z := a.z+0.55+j*1.65
-			art.part("paint",Vector3(a.x,0.033,z),Vector3(0.07,0.014,0.85),Color("#ebe0c2"))
-		for side in [-1,1]:
-			var edge := middle + Vector3(side*(width*0.5-0.12),0,0)
-			art.part("paint",edge+Vector3.UP*0.07,Vector3(0.36,0.12,length),Color("#cdb9a6"))
-			art.part("paint",edge+Vector3.UP*0.56,Vector3(0.09,0.084,length),steel)
-			var n := ceili(length/1.12)
-			for j in range(n+1):
-				var t := float(j)/n
-				var post := Vector3(edge.x,0,lerpf(a.z,b.z,t))
-				art.part("paint",post+Vector3.UP*0.31,Vector3(0.105,0.54,0.105),steel)
-				if j == 0 or j == n:
-					art.part("paint",post+Vector3.UP*0.41,Vector3(0.38,0.85,0.40),Color("#af9287"))
-					art.part("city_lamp",post+Vector3.UP*0.99,Vector3(0.21,0.32,0.21),Color(1.0, 0.88, 0.62, 0.0))
-					art.part("lamp_pool",post+Vector3.UP*0.04,Vector3(3.2,0.02,3.2),Color.WHITE)
-				elif i == 1:
-					var z2 := lerpf(a.z,b.z,(j+0.5)/n)
-					art.part("paint",Vector3(edge.x,0.34,z2),Vector3(0.065,0.34,0.34),Color("#ab8366"),Vector3(PI*0.25,0,0))
-			var feet := Vector3(edge.x,-0.95,middle.z)
-			for j in 2:
-				var pier := feet+Vector3(0,0,length*(0.24 if j == 0 else -0.24))
-				art.part("round",pier,Vector3(0.72,1.54,0.92),Color("#857b79"))
+		# Exact 4 corners of the skewed bridge parallelogram sitting flush on both riverbanks
+		var x_l := x - half_cell_w
+		var x_r := x + half_cell_w
+		var nw := _world(Vector2(x_l, plan.bank_z(x_l, -1) - 0.03), 0.014)
+		var ne := _world(Vector2(x_r, plan.bank_z(x_r, -1) - 0.03), 0.014)
+		var se := _world(Vector2(x_r, plan.bank_z(x_r,  1) + 0.03), 0.014)
+		var sw := _world(Vector2(x_l, plan.bank_z(x_l,  1) + 0.03), 0.014)
+		var drop := Vector3(0.0, -0.44, 0.0)
+		# Seamless top asphalt deck matching street tone + side girder fascias
+		add_quad.call(nw, ne, se, sw, Vector3.UP, Color("#3b414c"))
+		add_quad.call(sw, nw, nw + drop, sw + drop, Vector3.LEFT, Color("#2b3038"))
+		add_quad.call(ne, se, se + drop, ne + drop, Vector3.RIGHT, Color("#2b3038"))
+		add_quad.call(nw, ne, ne + drop, nw + drop, Vector3.FORWARD, Color("#2b3038"))
+		add_quad.call(se, sw, sw + drop, se + drop, Vector3.BACK, Color("#2b3038"))
+		# Subtle dark-steel bridge expansion joint strips right along the skewed bank seams
+		_span(art, nw + Vector3.UP * 0.008, ne + Vector3.UP * 0.008, 0.14, 0.016, Color("#565c66"))
+		_span(art, sw + Vector3.UP * 0.008, se + Vector3.UP * 0.008, 0.14, 0.016, Color("#565c66"))
 
+		# Center dashed road marking strictly inside the bridge centerline span
+		var ca := _world(Vector2(x, plan.bank_z(x, -1)))
+		var cb := _world(Vector2(x, plan.bank_z(x, 1)))
+		var dz_cur := ca.z + 0.65
+		while dz_cur <= cb.z - 0.65:
+			art.part("paint", Vector3(ca.x, 0.028, dz_cur), Vector3(0.07, 0.014, 0.82), Color("#ebe0c2"))
+			dz_cur += 1.65
+
+		# Each railing, curb, bollard & pier conforms to its own exact riverbank intersection
+		for side in [-1, 1]:
+			var edge_cell_x := x + float(side) * (half_cell_w - 0.06)
+			var sa := _world(Vector2(edge_cell_x, plan.bank_z(edge_cell_x, -1) - 0.02))
+			var sb := _world(Vector2(edge_cell_x, plan.bank_z(edge_cell_x, 1) + 0.02))
+			var smid := (sa + sb) * 0.5
+			var slen := sb.z - sa.z
+			art.part("paint", smid + Vector3.UP * 0.07, Vector3(0.34, 0.12, slen), Color("#cdb9a6"))
+			art.part("paint", smid + Vector3.UP * 0.56, Vector3(0.09, 0.084, slen), steel)
+			var n := maxi(4, roundi(slen / 1.12))
+			for j in range(n + 1):
+				var t := float(j) / float(n)
+				var post := Vector3(smid.x, 0.0, lerpf(sa.z, sb.z, t))
+				art.part("paint", post + Vector3.UP * 0.31, Vector3(0.105, 0.54, 0.105), steel)
+				if j == 0 or j == n:
+					art.part("paint", post + Vector3.UP * 0.41, Vector3(0.38, 0.85, 0.40), Color("#af9287"))
+					art.part("city_lamp", post + Vector3.UP * 0.99, Vector3(0.21, 0.32, 0.21), Color(1.0, 0.88, 0.62, 0.0))
+					art.part("lamp_pool", post + Vector3.UP * 0.04, Vector3(3.2, 0.02, 3.2), Color.WHITE)
+				elif i == 1:
+					var z2 := lerpf(sa.z, sb.z, (float(j) + 0.5) / float(n))
+					if z2 < sb.z - 0.15:
+						art.part("paint", Vector3(smid.x, 0.34, z2), Vector3(0.065, 0.34, 0.34), Color("#ab8366"), Vector3(PI * 0.25, 0.0, 0.0))
+			var feet := Vector3(smid.x, -0.95, smid.z)
+			for j in 2:
+				var pier := feet + Vector3(0.0, 0.0, slen * (0.24 if j == 0 else -0.24))
+				art.part("round", pier, Vector3(0.72, 1.54, 0.92), Color("#857b79"))
+
+	var deck_mat := StandardMaterial3D.new()
+	deck_mat.vertex_color_use_as_albedo = true
+	deck_mat.vertex_color_is_srgb = true
+	deck_mat.roughness = 0.88
+	deck_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(deck_mat)
+	var deck_node := MeshInstance3D.new()
+	deck_node.name = "Мосты Москвы-реки"
+	deck_node.mesh = st.commit()
+	deck_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(deck_node)
 
 static func _river_tram(parent: Node3D, plan: Plan, art: RefCounted) -> void:
 	var x := 17.6

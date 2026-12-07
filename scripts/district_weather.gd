@@ -156,7 +156,7 @@ static func plant(parent: Node3D, cracks: PackedVector3Array, roofs: PackedVecto
 					if prop_map.has(nc):
 						near_prop_or_wall = true
 						break
-					if (absi(dx) + absi(dz) == 1) and grid.is_inside(nc) and int(grid.kind_at(nc)) == int(grid.Tile.RUBBLE):
+					if grid.is_inside(nc) and int(grid.kind_at(nc)) in [int(grid.Tile.RUBBLE), int(grid.Tile.WATER)]:
 						near_prop_or_wall = true
 						break
 				if near_prop_or_wall:
@@ -183,8 +183,6 @@ static func plant(parent: Node3D, cracks: PackedVector3Array, roofs: PackedVecto
 					break
 			if not has_space:
 				continue
-			trunks.append(world_xz)
-			tree_roots.append(tree_pos)
 			var species := growth.Species.BIRCH
 			var height := rng.randf_range(2.35, 3.45)
 			if avenue_tree and not park:
@@ -200,6 +198,14 @@ static func plant(parent: Node3D, cracks: PackedVector3Array, roofs: PackedVecto
 				species = growth.Species.BARE
 			else:
 				species = growth.Species.MAPLE
+			var crown_r := (0.48 if species == growth.Species.POPLAR else (0.64 if species == growth.Species.BIRCH else (0.76 if species == growth.Species.MAPLE else 0.48))) * height
+			if not _is_crown_clear(grid, tree_pos, crown_r):
+				species = growth.Species.POPLAR
+				height = minf(height, 2.40)
+				if not _is_crown_clear(grid, tree_pos, 1.15):
+					continue
+			trunks.append(world_xz)
+			tree_roots.append(tree_pos)
 			growth.tree(tree_pos, height, species)
 			if species != growth.Species.BARE:
 				growth.leaves(tree_pos)
@@ -437,6 +443,23 @@ static func plant(parent: Node3D, cracks: PackedVector3Array, roofs: PackedVecto
 		pit_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(pit_node)
 
+static func _is_crown_clear(grid: Node, pos: Vector3, rad: float) -> bool:
+	var diag := rad * 0.72
+	var samples := [
+		Vector3(rad, 0.0, 0.0), Vector3(-rad, 0.0, 0.0),
+		Vector3(0.0, 0.0, rad), Vector3(0.0, 0.0, -rad),
+		Vector3(diag, 0.0, diag), Vector3(-diag, 0.0, diag),
+		Vector3(diag, 0.0, -diag), Vector3(-diag, 0.0, -diag)
+	]
+	for off: Vector3 in samples:
+		var c: Vector2i = grid.world_to_cell(pos + off)
+		if not grid.is_inside(c):
+			return false
+		if int(grid.kind_at(c)) in [int(grid.Tile.ROAD), int(grid.Tile.WATER), int(grid.Tile.RUBBLE)]:
+			return false
+	return true
+
+
 static func _safe_tree_jitter(grid: Node, cell: Vector2i, raw_jitter: Vector3, is_center: bool) -> Dictionary:
 	var j := raw_jitter
 	var road_k: int = grid.Tile.ROAD
@@ -466,13 +489,13 @@ static func _safe_tree_jitter(grid: Node, cell: Vector2i, raw_jitter: Vector3, i
 					j.x = minf(absf(j.x), 0.15) * signf(j.x)
 					j.z = minf(absf(j.z), 0.15) * signf(j.z)
 	if left_r or left_w:
-		j.x = maxf(j.x, 0.36)
+		j.x = maxf(j.x, 0.54)
 	if right_r or right_w:
-		j.x = minf(j.x, -0.36)
+		j.x = minf(j.x, -0.54)
 	if up_r or up_w:
-		j.z = maxf(j.z, 0.36)
+		j.z = maxf(j.z, 0.54)
 	if down_r or down_w:
-		j.z = minf(j.z, -0.36)
+		j.z = minf(j.z, -0.54)
 	var final_pos: Vector3 = grid.cell_center(cell) + j
 	if grid.world_to_cell(final_pos) != cell:
 		return {"ok": false, "jitter": Vector3.ZERO}

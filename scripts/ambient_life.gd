@@ -72,6 +72,17 @@ var hud: Control
 
 var agents: Array[Dictionary] = []
 var _spawn_pool: Array[Vector2i] = []
+var _mkad_vehicles: Array[Dictionary] = []
+var _mkad_t := 0.0
+var _kremlin_chime_cd := -1.0
+var _kremlin_chime_first := true
+var _ghost_train: Node3D
+var _ghost_active := false
+var _ghost_cd := -1.0
+var _ghost_dir := 1.0
+var _ghost_z := 0.0
+var _ghost_first := true
+var _ghost_spark_cd := 0.0
 var _rng := RandomNumberGenerator.new()
 var _popup_cd := 1.5
 var _order_seq := 4820
@@ -162,6 +173,15 @@ func setup(grid_node: Node, combat_node: Node, fog_node: Node, tactics_node: Con
 		ch.queue_free()
 	agents.clear()
 	_spawn_pool.clear()
+	_mkad_vehicles.clear()
+	_mkad_t = 0.0
+	_kremlin_chime_cd = -1.0
+	_kremlin_chime_first = true
+	_ghost_train = null
+	_ghost_active = false
+	_ghost_cd = -1.0
+	_ghost_first = true
+	_ghost_spark_cd = 0.0
 
 	grid = grid_node
 	combat = combat_node
@@ -219,6 +239,16 @@ func setup(grid_node: Node, combat_node: Node, fog_node: Node, tactics_node: Con
 
 	if str(grid.map_id) == "moscow_city":
 		_spawn_river_trams()
+	elif str(grid.map_id) == "zil_factory":
+		_spawn_zil_tram()
+	elif str(grid.map_id) == "mkad_highway":
+		_spawn_mkad_traffic()
+	elif str(grid.map_id) == "vdnh_park":
+		_spawn_vdnh_shuttles()
+	elif str(grid.map_id) == "kremlin_finale":
+		_kremlin_chime_cd = 3.6
+	elif str(grid.map_id) in ["metro_mayakovskaya", "metro_komsomolskaya"]:
+		_setup_metro_ghost_train()
 	_pond_cells.clear()
 	if not bool(grid.is_underground):
 		var p_rect: Rect2i = grid.park_rect if grid.get("park_rect") != null else Rect2i()
@@ -278,17 +308,81 @@ func _spawn_river_trams() -> void:
 	var half: float = float(grid.HALF_WORLD)
 	var wz: float = 24.0 * step - half
 	var tram_scene: PackedScene = load("res://assets/models/moscow_river_tram.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_river_tram.glb") else null
-	# Two opposite shipping lanes cruising the entire Moskva River cleanly UNDER all 3 bridges (water y=-1.72, bridge deck bottom y=-0.32)
-	for ti in 2:
+	# Shared additive searchlight cone & navigation beacon meshes
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 0.95
+	beam_mesh.bottom_radius = 0.10
+	beam_mesh.height = 5.4
+	beam_mesh.radial_segments = 12
+	beam_mesh.cap_top = false
+	beam_mesh.cap_bottom = false
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam_mat.albedo_color = Color(0.56, 0.94, 1.0, 0.24)
+	var nav_mesh := SphereMesh.new()
+	nav_mesh.radius = 0.09
+	nav_mesh.height = 0.18
+	var red_mat := StandardMaterial3D.new()
+	red_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	red_mat.albedo_color = Color("#ff3b48")
+	var grn_mat := StandardMaterial3D.new()
+	grn_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	grn_mat.albedo_color = Color("#42ff88")
+	var glint_mesh := PlaneMesh.new()
+	glint_mesh.size = Vector2(2.6, 1.6)
+	var glint_mat := StandardMaterial3D.new()
+	glint_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glint_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	glint_mat.albedo_color = Color(0.48, 0.92, 1.0, 0.22)
+
+	# Three electric river trams cruising Moskva River cleanly UNDER all 3 bridges with sweeping bow searchlights
+	var lane_specs := [
+		[-half * 0.58, -1.20,  1.0, 2.55],
+		[ half * 0.42,  1.20, -1.0, 2.85],
+		[ half * 0.12, -1.20,  1.0, 2.35],
+	]
+	for ti in lane_specs.size():
+		var sp: Array = lane_specs[ti]
 		var boat := Node3D.new()
 		boat.name = "Sinichka_%d" % ti
-		var start_x := -half * 0.55 if ti == 0 else half * 0.45
-		boat.position = Vector3(start_x, -1.70, wz + (-1.15 if ti == 0 else 1.15))
-		boat.rotation.y = 0.0 if ti == 0 else PI
+		boat.position = Vector3(float(sp[0]), -1.70, wz + float(sp[1]))
+		boat.rotation.y = 0.0 if float(sp[2]) > 0.0 else PI
+		boat.set_meta("dir", float(sp[2]))
+		boat.set_meta("spd", float(sp[3]))
 		if tram_scene != null:
 			var inst := tram_scene.instantiate() as Node3D
 			inst.scale = Vector3.ONE * 0.78
 			boat.add_child(inst)
+		# Sweeping bow searchlight pivot (+X forward)
+		var light_pivot := Node3D.new()
+		light_pivot.name = "BowSearchlight"
+		light_pivot.position = Vector3(1.55, 0.62, 0.0)
+		var cone := MeshInstance3D.new()
+		cone.mesh = beam_mesh
+		cone.material_override = beam_mat
+		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cone.position = Vector3(2.65, -0.22, 0.0)
+		cone.rotation = Vector3(0.0, 0.0, -PI * 0.5 + 0.08)
+		light_pivot.add_child(cone)
+		var glint := MeshInstance3D.new()
+		glint.mesh = glint_mesh
+		glint.material_override = glint_mat
+		glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		glint.position = Vector3(4.2, -0.58, 0.0)
+		light_pivot.add_child(glint)
+		boat.add_child(light_pivot)
+		# Port (red) & Starboard (green) navigation beacons
+		for side_i in [-1, 1]:
+			var nav := MeshInstance3D.new()
+			nav.mesh = nav_mesh
+			nav.material_override = red_mat if side_i < 0 else grn_mat
+			nav.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			nav.position = Vector3(0.95, 0.72, float(side_i) * 0.56)
+			boat.add_child(nav)
 		holder.add_child(boat)
 	var scr := GDScript.new()
 	scr.source_code = """extends Node3D
@@ -299,17 +393,347 @@ func _process(dt: float) -> void:
 	for i in get_child_count():
 		var b := get_child(i) as Node3D
 		if b == null: continue
-		var dir := 1.0 if i == 0 else -1.0
-		b.position.x += dir * (2.4 + float(i) * 0.45) * dt
+		var dir := float(b.get_meta("dir", 1.0))
+		var spd := float(b.get_meta("spd", 2.5))
+		b.position.x += dir * spd * dt
 		if b.position.x > half_w: b.position.x = -half_w
 		elif b.position.x < -half_w: b.position.x = half_w
 		b.position.y = -1.70 + sin(t * 2.2 + float(i) * 1.9) * 0.035
 		b.rotation.x = sin(t * 1.7 + float(i)) * 0.025
+		var sl := b.get_node_or_null("BowSearchlight") as Node3D
+		if sl != null:
+			sl.rotation.y = sin(t * 1.15 + float(i) * 2.1) * 0.28
 """
 	scr.reload()
 	holder.set_script(scr)
 	add_child(holder)
 
+
+func _spawn_zil_tram() -> void:
+	var holder := Node3D.new()
+	holder.name = "ZilTrams"
+	var step: float = float(grid.STEP)
+	var half: float = float(grid.HALF_WORLD)
+	var rail_x: float = 24.0 * step - half
+	var tram := Node3D.new()
+	tram.name = "MoscowTram_T3"
+	tram.position = Vector3(rail_x, 0.0, -half * 0.35)
+
+	var mat_red := StandardMaterial3D.new()
+	mat_red.albedo_color = Color("#c83226")
+	mat_red.roughness = 0.42
+	var mat_cream := StandardMaterial3D.new()
+	mat_cream.albedo_color = Color("#efe5d2")
+	mat_cream.roughness = 0.46
+	var mat_dark := StandardMaterial3D.new()
+	mat_dark.albedo_color = Color("#282e35")
+	mat_dark.roughness = 0.65
+	var mat_win := StandardMaterial3D.new()
+	mat_win.albedo_color = Color("#ffe09a")
+	mat_win.emission_enabled = true
+	mat_win.emission = Color("#ffd478")
+	mat_win.emission_energy_multiplier = 1.15
+	var mat_head := StandardMaterial3D.new()
+	mat_head.albedo_color = Color("#fff4cc")
+	mat_head.emission_enabled = true
+	mat_head.emission = Color("#fff0b5")
+	mat_head.emission_energy_multiplier = 2.4
+	var mat_tail := StandardMaterial3D.new()
+	mat_tail.albedo_color = Color("#ff3b30")
+	mat_tail.emission_enabled = true
+	mat_tail.emission = Color("#ff3b30")
+	mat_tail.emission_energy_multiplier = 2.0
+
+	var add_box := func(parent_n: Node3D, pos: Vector3, sz: Vector3, mat: Material, rot_x: float = 0.0) -> void:
+		var mi := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = sz
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = pos
+		mi.rotation.x = rot_x
+		parent_n.add_child(mi)
+
+	# Two-car classic Moscow Tatra T3 consist (lead + trailer, total height 3.45m < 4.24m gantry clearance)
+	for car_i in 2:
+		var car := Node3D.new()
+		car.position = Vector3(0.0, 0.0, 0.0 if car_i == 0 else -5.95)
+		# Wheel bogies & undercarriage riding directly on the rails
+		add_box.call(car, Vector3(0.0, 0.24, -1.55), Vector3(1.18, 0.42, 1.35), mat_dark)
+		add_box.call(car, Vector3(0.0, 0.24, 1.55), Vector3(1.18, 0.42, 1.35), mat_dark)
+		add_box.call(car, Vector3(0.0, 0.42, 0.0), Vector3(1.36, 0.22, 5.20), mat_dark)
+		# Iconic red lower body, cream window belt, dark roof
+		add_box.call(car, Vector3(0.0, 0.96, 0.0), Vector3(1.48, 0.88, 5.36), mat_red)
+		add_box.call(car, Vector3(0.0, 1.78, 0.0), Vector3(1.46, 0.78, 5.28), mat_cream)
+		add_box.call(car, Vector3(0.0, 2.28, 0.0), Vector3(1.40, 0.24, 5.16), mat_dark)
+		# Warm glowing passenger windows along both flanks + front/rear windshields
+		for wz: float in [-1.75, -0.60, 0.60, 1.75]:
+			add_box.call(car, Vector3(0.74, 1.78, wz), Vector3(0.04, 0.50, 0.88), mat_win)
+			add_box.call(car, Vector3(-0.74, 1.78, wz), Vector3(0.04, 0.50, 0.88), mat_win)
+		add_box.call(car, Vector3(0.0, 1.78, 2.66), Vector3(1.16, 0.52, 0.04), mat_win)
+		add_box.call(car, Vector3(0.0, 1.78, -2.66), Vector3(1.16, 0.52, 0.04), mat_win)
+		if car_i == 0:
+			# Twin warm headlights + destination board + diamond roof pantograph
+			add_box.call(car, Vector3(-0.44, 0.86, 2.70), Vector3(0.24, 0.20, 0.05), mat_head)
+			add_box.call(car, Vector3(0.44, 0.86, 2.70), Vector3(0.24, 0.20, 0.05), mat_head)
+			add_box.call(car, Vector3(0.0, 2.24, 2.62), Vector3(0.76, 0.16, 0.06), mat_head)
+			add_box.call(car, Vector3(0.0, 2.68, 0.45), Vector3(0.08, 0.62, 0.08), mat_dark, 0.48)
+			add_box.call(car, Vector3(0.0, 3.08, 0.22), Vector3(0.08, 0.62, 0.08), mat_dark, -0.48)
+			add_box.call(car, Vector3(0.0, 3.36, 0.45), Vector3(0.92, 0.07, 0.10), mat_dark)
+		else:
+			# Red taillights on rear trailer + coupler bar
+			add_box.call(car, Vector3(-0.46, 0.86, -2.70), Vector3(0.22, 0.16, 0.05), mat_tail)
+			add_box.call(car, Vector3(0.46, 0.86, -2.70), Vector3(0.22, 0.16, 0.05), mat_tail)
+			add_box.call(car, Vector3(0.0, 0.56, 2.98), Vector3(0.22, 0.14, 0.72), mat_dark)
+		tram.add_child(car)
+
+	holder.add_child(tram)
+	var scr := GDScript.new()
+	scr.source_code = """extends Node3D
+var t := 0.0
+var half_z := 46.0
+func _process(dt: float) -> void:
+	t += dt
+	for i in get_child_count():
+		var tr := get_child(i) as Node3D
+		if tr == null: continue
+		tr.position.z += 4.6 * dt
+		if tr.position.z > half_z + 6.0:
+			tr.position.z = -half_z - 2.0
+		tr.position.y = absf(sin(t * 7.2)) * 0.014
+		tr.rotation.z = sin(t * 3.8) * 0.008
+"""
+	scr.reload()
+	holder.set_script(scr)
+	add_child(holder)
+
+
+func _spawn_mkad_traffic() -> void:
+	var holder := Node3D.new()
+	holder.name = "MkadTraffic"
+	add_child(holder)
+	var step: float = float(grid.STEP)
+	var half: float = float(grid.HALF_WORLD)
+	var taxi_sc: PackedScene = load("res://assets/models/moscow_taxi.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_taxi.glb") else null
+	var bus_sc: PackedScene = load("res://assets/models/moscow_electrobus.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_electrobus.glb") else null
+	var truck_sc: PackedScene = load("res://assets/models/mkad_semi_truck.glb") as PackedScene if ResourceLoader.exists("res://assets/models/mkad_semi_truck.glb") else null
+
+	var mat_beacon := StandardMaterial3D.new()
+	mat_beacon.albedo_color = Color("#ff4a28")
+	mat_beacon.emission_enabled = true
+	mat_beacon.emission = Color("#ff3b1f")
+	mat_beacon.emission_energy_multiplier = 2.8
+
+	# [axis("x"|"z"), dir(+1|-1), lane_tile, start_tile, speed, kind("taxi"|"bus"|"hazard_truck")]
+	# Right-hand Moscow traffic: Westbound z=18..20 (-X), Eastbound z=23..25 (+X), Radials x=13..16 & 30..33
+	var specs: Array = [
+		["x", -1.0, 20.1, 14.0, 9.2, "taxi"],
+		["x", -1.0, 20.1, 38.0, 9.2, "taxi"],
+		["x", -1.0, 18.8, 26.0, 6.2, "hazard_truck"],
+		["x", 1.0, 23.9, 10.0, 9.4, "taxi"],
+		["x", 1.0, 23.9, 34.0, 9.4, "taxi"],
+		["x", 1.0, 25.2, 20.0, 6.4, "hazard_truck"],
+		["x", 1.0, 25.2, 42.0, 6.4, "bus"],
+		["z", 1.0, 14.0, 10.0, 6.4, "hazard_truck"],
+		["z", -1.0, 15.8, 36.0, 6.6, "bus"],
+		["z", 1.0, 31.0, 16.0, 6.4, "hazard_truck"],
+		["z", -1.0, 32.8, 32.0, 8.2, "taxi"]
+	]
+
+	for i in specs.size():
+		var sp: Array = specs[i]
+		var axis: String = str(sp[0])
+		var dir: float = float(sp[1])
+		var lane: float = float(sp[2]) * step - half
+		var start: float = float(sp[3]) * step - half
+		var speed: float = float(sp[4])
+		var kind: String = str(sp[5])
+		var is_hazard := kind == "hazard_truck"
+		var veh := Node3D.new()
+		veh.name = "MkadVeh_%d_%s" % [i, kind]
+		if axis == "x":
+			veh.position = Vector3(start, 0.0, lane)
+			veh.rotation.y = PI * 0.5 if dir > 0.0 else -PI * 0.5
+		else:
+			veh.position = Vector3(lane, 0.0, start)
+			veh.rotation.y = 0.0 if dir > 0.0 else PI
+		var sc: PackedScene = truck_sc if is_hazard else (bus_sc if kind == "bus" else taxi_sc)
+		if sc != null:
+			var inst := sc.instantiate() as Node3D
+			inst.scale = Vector3.ONE * (0.78 if is_hazard else (0.86 if kind == "bus" else 0.92))
+			veh.add_child(inst)
+		var beacon: MeshInstance3D = null
+		if is_hazard:
+			beacon = MeshInstance3D.new()
+			var sph := SphereMesh.new()
+			sph.radius = 0.24
+			sph.height = 0.48
+			beacon.mesh = sph
+			beacon.material_override = mat_beacon
+			beacon.position = Vector3(0.0, 2.55, 0.85)
+			veh.add_child(beacon)
+		holder.add_child(veh)
+		_mkad_vehicles.append({
+			"node": veh,
+			"beacon": beacon,
+			"axis": axis,
+			"dir": dir,
+			"lane": lane,
+			"spd": speed,
+			"hazard": is_hazard,
+			"respawn_cd": 0.0,
+			"idx": i
+		})
+
+
+func _spawn_vdnh_shuttles() -> void:
+	if not is_instance_valid(grid):
+		return
+	var step := float(grid.STEP)
+	var half := float(grid.HALF_WORLD)
+	var bus_scene: PackedScene = load("res://assets/models/moscow_electrobus.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_electrobus.glb") else null
+	var taxi_scene: PackedScene = load("res://assets/models/moscow_taxi.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_taxi.glb") else null
+	# Exhibition electrobus shuttles & park taxis cruising the 4 perimeter boulevards of VDNKh
+	var specs := [
+		["bus", 11.8, "x",  1.0, 5.4, 0.12],
+		["taxi", 13.0, "x", -1.0, 7.2, 0.58],
+		["bus", 33.2, "x", -1.0, 5.2, 0.35],
+		["taxi", 34.1, "x",  1.0, 7.0, 0.80],
+		["bus", 12.2, "z",  1.0, 5.0, 0.25],
+		["bus", 33.4, "z", -1.0, 5.0, 0.72],
+	]
+	for si in specs.size():
+		var sp: Array = specs[si]
+		var kind := str(sp[0])
+		var lane := float(sp[1]) * step - half
+		var axis := str(sp[2])
+		var dir := float(sp[3])
+		var speed := float(sp[4])
+		var phase := float(sp[5])
+		var veh := Node3D.new()
+		veh.name = "VdnhShuttle_%s_%d" % [kind, si]
+		var sc: PackedScene = bus_scene if kind == "bus" else taxi_scene
+		if sc != null:
+			var mdl := sc.instantiate() as Node3D
+			mdl.scale = Vector3.ONE * (0.95 if kind == "bus" else 0.88)
+			veh.add_child(mdl)
+		else:
+			var fallback := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = Vector3(1.15, 1.35, 3.1) if kind == "bus" else Vector3(0.85, 0.75, 1.8)
+			fallback.mesh = bm
+			fallback.position.y = bm.size.y * 0.5
+			veh.add_child(fallback)
+		var yaw := (PI * 0.5 if dir > 0.0 else -PI * 0.5) if axis == "x" else (0.0 if dir > 0.0 else PI)
+		veh.rotation.y = yaw
+		var t_pos := lerpf(-half - 5.0, half + 5.0, phase)
+		veh.position = Vector3(t_pos, 0.06, lane) if axis == "x" else Vector3(lane, 0.06, t_pos)
+		add_child(veh)
+		_mkad_vehicles.append({
+			"node": veh,
+			"kind": kind,
+			"axis": axis,
+			"lane": lane,
+			"dir": dir,
+			"spd": speed,
+			"idx": si,
+			"hazard": false,
+			"respawn_cd": 0.0,
+			"beacon": null,
+		})
+
+func _advance_mkad_traffic(dt: float) -> void:
+	if _mkad_vehicles.is_empty():
+		return
+	_mkad_t += dt
+	var lim := 50.0
+	for v: Dictionary in _mkad_vehicles:
+		var node: Node3D = v.node
+		if not is_instance_valid(node):
+			continue
+		if float(v.respawn_cd) > 0.0:
+			v.respawn_cd = float(v.respawn_cd) - dt
+			node.visible = false
+			if float(v.respawn_cd) <= 0.0:
+				var dir_r: float = float(v.dir)
+				var start_coord := -lim if dir_r > 0.0 else lim
+				if str(v.axis) == "x":
+					node.position = Vector3(start_coord, 0.0, float(v.lane))
+				else:
+					node.position = Vector3(float(v.lane), 0.0, start_coord)
+			continue
+		var dir: float = float(v.dir)
+		var spd: float = float(v.spd)
+		if str(v.axis) == "x":
+			node.position.x += dir * spd * dt
+			if node.position.x > lim:
+				node.position.x = -lim
+			elif node.position.x < -lim:
+				node.position.x = lim
+		else:
+			node.position.z += dir * spd * dt
+			if node.position.z > lim:
+				node.position.z = -lim
+			elif node.position.z < -lim:
+				node.position.z = lim
+		node.position.y = absf(sin(_mkad_t * 9.0 + float(v.idx) * 1.7)) * 0.012
+		var pos := node.position
+		node.visible = _is_visible(pos)
+		if not bool(v.hazard):
+			continue
+		var bcn: MeshInstance3D = v.beacon
+		if is_instance_valid(bcn):
+			var pulse := 0.75 + 0.45 * absf(sin(_mkad_t * 7.5 + float(v.idx)))
+			bcn.scale = Vector3.ONE * pulse
+		if not is_instance_valid(combat):
+			continue
+		var hit := false
+		for u: Dictionary in combat.units.values():
+			if float(u.get("hp", 0.0)) <= 0.0 or str(u.get("kind", "")) == "drone":
+				continue
+			var up := Vector3(u.pos)
+			var dx := up.x - pos.x
+			var dz := up.z - pos.z
+			if dx * dx + dz * dz <= 7.02: # ~2.65m contact radius
+				hit = true
+				break
+		if hit:
+			_detonate_mkad_truck(v)
+
+
+func _detonate_mkad_truck(v: Dictionary) -> void:
+	var node: Node3D = v.node
+	var pos := node.position
+	var yaw := node.rotation.y
+	v.respawn_cd = 26.0
+	node.visible = false
+	# Kill all ground units caught in the blast radius (4.6m) alongside the colliding vehicle
+	if is_instance_valid(combat):
+		var victim_ids: Array[int] = []
+		for uid in combat.units.keys():
+			var u: Dictionary = combat.units[uid]
+			if float(u.get("hp", 0.0)) <= 0.0 or str(u.get("kind", "")) == "drone":
+				continue
+			var up := Vector3(u.pos)
+			var dx := up.x - pos.x
+			var dz := up.z - pos.z
+			if dx * dx + dz * dz <= 21.16: # 4.6m blast radius
+				victim_ids.append(int(uid))
+		for uid in victim_ids:
+			if combat.units.has(uid):
+				var u: Dictionary = combat.units[uid]
+				var lethal := float(u.get("max_hp", 500.0)) * 2.0 + 500.0
+				combat._damage("unit", u, lethal, -1)
+	if is_instance_valid(effects):
+		effects.burst(pos + Vector3.UP * 0.6, true)
+		effects.spawn_wreck(pos, yaw, true)
+		effects.shockwave_impulse(pos, 8.0, 2.0)
+	if is_instance_valid(sound) and sound.has_method("play_burst"):
+		sound.play_burst(true, pos)
+	if _is_visible(pos):
+		_say(pos + Vector3.UP * 0.9, "ФУРА ВЗОРВАЛАСЬ!", Color("#ff6a3d"), true)
+		if is_instance_valid(hud) and hud.has_method("add_feed"):
+			hud.add_feed("ДТП на МКАД — фура взорвалась вместе с техникой!", Color("#ff8a52"), "blast")
 
 func _spawn_agent(kind: String) -> void:
 	var c := _pick_free_cell()
@@ -742,7 +1166,7 @@ func _spawn_water_crocodiles() -> void:
 		basins = _collect_water_basins(all_water)
 	if basins.is_empty():
 		return
-	var croc_count := 1 if (mid in ["patriki", "ostankino"]) else 2
+	var croc_count := 1 if (mid in ["patriki", "ostankino"]) else (3 if mid == "metro_mayakovskaya" else 2)
 	for ci in croc_count:
 		var basin: Array = basins[ci % basins.size()]
 		_spawn_water_croc(basin, surface_y)
@@ -773,7 +1197,7 @@ func _spawn_water_croc(basin: Array, surface_y: float) -> void:
 	add_child(root)
 
 	var body := Node3D.new()
-	var sc := _rng.randf_range(0.95, 1.10)
+	var sc := _rng.randf_range(1.24, 1.38) if (is_instance_valid(grid) and bool(grid.is_underground)) else _rng.randf_range(0.95, 1.10)
 	body.scale = Vector3.ONE * sc
 	root.add_child(body)
 	if _croc_scene == null and ResourceLoader.exists("res://assets/models/water_crocodile.glb"):
@@ -804,6 +1228,23 @@ func _spawn_water_croc(basin: Array, surface_y: float) -> void:
 		wmat.albedo_color = Color(0.86, 0.96, 1.0, 0.34)
 		tm.material = wmat
 		_wake_mesh = tm
+	# Eerie glowing yellow-green predator eyes so crocs stand out in the dark flooded metro collector
+	var eye_mesh := SphereMesh.new()
+	eye_mesh.radius = 0.058
+	eye_mesh.height = 0.116
+	var eye_mat := StandardMaterial3D.new()
+	eye_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	eye_mat.albedo_color = Color("#dcff42")
+	var eye_parent: Node3D = head if is_instance_valid(head) else body
+	var eye_pos_base := Vector3(0.0, 0.16, 0.24) if is_instance_valid(head) else Vector3(0.0, 0.22, 0.68)
+	for ex: float in [-0.11, 0.11]:
+		var eye := MeshInstance3D.new()
+		eye.mesh = eye_mesh
+		eye.material_override = eye_mat
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		eye.position = eye_pos_base + Vector3(ex, 0.0, 0.0)
+		eye_parent.add_child(eye)
+
 	var wake1 := MeshInstance3D.new()
 	wake1.mesh = _wake_mesh
 	wake1.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -891,6 +1332,16 @@ func _tick_water_croc(ag: Dictionary, dt: float, _vis: bool) -> void:
 	ag.pos = pos
 	root.position = pos
 	root.rotation.y = float(ag.yaw)
+
+	# Occasional predator lunge with water splash in the flooded canal
+	var lcd := float(ag.get("lunge_cd", _rng.randf_range(9.0, 16.0))) - dt
+	if lcd <= 0.0 and not fleeing:
+		lcd = _rng.randf_range(11.0, 19.0)
+		ag.flee_t = 1.35
+		ag.chomp_t = 0.85
+		if _vis and is_instance_valid(effects):
+			effects.spawn_water_splash(Vector3(pos.x, surface_y + 0.14, pos.z), false)
+	ag["lunge_cd"] = lcd
 
 	var ph := float(ag.phase)
 	if is_instance_valid(body):
@@ -1102,6 +1553,9 @@ func _say(pos: Vector3, text: String, col: Color, force: bool = false) -> void:
 
 func advance(dt: float) -> void:
 	_popup_cd = maxf(0.0, _popup_cd - dt)
+	_advance_mkad_traffic(dt)
+	_advance_kremlin_chimes(dt)
+	_advance_metro_ghost_train(dt)
 	for ag: Dictionary in agents:
 		var kind: String = str(ag.kind)
 		var root: Node3D = ag.root
@@ -1613,3 +2067,140 @@ func try_click(world_pos: Vector3) -> bool:
 			var txt: String = str(pool[(streak - 1 + _rng.randi()) % pool.size()])
 			_say(best.pos, txt, Color("#e6ecea"), true)
 	return true
+
+
+func _advance_kremlin_chimes(dt: float) -> void:
+	if _kremlin_chime_cd < 0.0:
+		return
+	_kremlin_chime_cd -= dt
+	if _kremlin_chime_cd <= 0.0:
+		_kremlin_chime_cd = 55.0
+		if is_instance_valid(sound) and sound.has_method("play"):
+			sound.play("kremlin_chimes", -6.5, 1.0)
+		if _kremlin_chime_first:
+			_kremlin_chime_first = false
+			if is_instance_valid(hud) and hud.has_method("add_feed"):
+				hud.add_feed("Бой курантов на Спасской башне — штурм Кремля!", Color("#ffd86b"), "info")
+
+
+func _setup_metro_ghost_train() -> void:
+	if not is_instance_valid(grid):
+		return
+	var step := float(grid.STEP)
+	var half := float(grid.HALF_WORLD)
+	var mid := str(grid.map_id)
+	# Glide spectrally along the deep rail / flooded collector axis
+	_ghost_z = (25.5 if mid == "metro_mayakovskaya" else 23.5) * step - half
+	_ghost_dir = 1.0
+	_ghost_active = false
+	_ghost_cd = 11.5
+
+	var train := Node3D.new()
+	train.name = "MetroPhantomTrain"
+	train.visible = false
+
+	var body_mat := StandardMaterial3D.new()
+	body_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	body_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	body_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	body_mat.albedo_color = Color(0.26, 0.78, 1.0, 0.34)
+	var win_mat := StandardMaterial3D.new()
+	win_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	win_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	win_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	win_mat.albedo_color = Color(0.76, 0.96, 1.0, 0.72)
+	var head_mat := StandardMaterial3D.new()
+	head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	head_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	head_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	head_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	head_mat.albedo_color = Color(0.70, 0.95, 1.0, 0.38)
+
+	var car_mesh := BoxMesh.new()
+	car_mesh.size = Vector3(6.4, 2.25, 1.75)
+	var win_mesh := BoxMesh.new()
+	win_mesh.size = Vector3(5.6, 0.62, 1.82)
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 1.65
+	beam_mesh.bottom_radius = 0.16
+	beam_mesh.height = 9.5
+	beam_mesh.radial_segments = 12
+	beam_mesh.cap_top = false
+	beam_mesh.cap_bottom = false
+
+	# 3-car ghostly spectral subway train
+	for ci in 3:
+		var ox := (float(ci) - 1.0) * 6.9
+		var car := MeshInstance3D.new()
+		car.mesh = car_mesh
+		car.material_override = body_mat
+		car.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		car.position = Vector3(ox, 1.45, 0.0)
+		train.add_child(car)
+		var win := MeshInstance3D.new()
+		win.mesh = win_mesh
+		win.material_override = win_mat
+		win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		win.position = Vector3(ox, 1.72, 0.0)
+		train.add_child(win)
+
+	# Cold spectral twin headlight cone (+X front)
+	var hcone := MeshInstance3D.new()
+	hcone.mesh = beam_mesh
+	hcone.material_override = head_mat
+	hcone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hcone.position = Vector3(14.8, 1.35, 0.0)
+	hcone.rotation = Vector3(0.0, 0.0, -PI * 0.5)
+	train.add_child(hcone)
+
+	# Third-rail spark glow strips under cars
+	var spk_mesh := BoxMesh.new()
+	spk_mesh.size = Vector3(1.1, 0.35, 0.35)
+	for si in 4:
+		var spk := MeshInstance3D.new()
+		spk.name = "RailSpark_%d" % si
+		spk.mesh = spk_mesh
+		spk.material_override = win_mat
+		spk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spk.position = Vector3(-7.0 + float(si) * 4.8, 0.30, 0.95)
+		train.add_child(spk)
+
+	add_child(train)
+	_ghost_train = train
+
+
+func _advance_metro_ghost_train(dt: float) -> void:
+	if not is_instance_valid(_ghost_train):
+		return
+	if not _ghost_active:
+		if _ghost_cd < 0.0:
+			return
+		_ghost_cd -= dt
+		if _ghost_cd <= 0.0:
+			_ghost_active = true
+			_ghost_dir = 1.0 if _rng.randf() < 0.5 else -1.0
+			_ghost_train.position = Vector3(-56.0 if _ghost_dir > 0.0 else 56.0, 0.15, _ghost_z)
+			_ghost_train.rotation.y = 0.0 if _ghost_dir > 0.0 else PI
+			_ghost_train.visible = true
+			if is_instance_valid(sound) and sound.has_method("play"):
+				sound.play("ghost_train", -7.5, _rng.randf_range(0.92, 1.05))
+			if _ghost_first:
+				_ghost_first = false
+				if is_instance_valid(hud) and hud.has_method("add_feed"):
+					hud.add_feed("По тоннелю пролетел фантомный состав — контактный рельс искрит!", Color("#6ee8ff"), "info")
+		return
+
+	_ghost_train.position.x += _ghost_dir * 32.0 * dt
+	_ghost_train.position.y = 0.15 + sin(_mkad_t * 24.0) * 0.04
+	# Flicker electric third-rail sparks under the spectral wheels
+	for si in 4:
+		var spk := _ghost_train.get_node_or_null("RailSpark_%d" % si) as Node3D
+		if spk != null:
+			var flash := _rng.randf() < 0.42
+			spk.visible = flash
+			if flash:
+				spk.scale = Vector3(_rng.randf_range(0.7, 2.1), _rng.randf_range(0.6, 1.8), _rng.randf_range(0.7, 1.6))
+	if absf(_ghost_train.position.x) > 58.0:
+		_ghost_active = false
+		_ghost_train.visible = false
+		_ghost_cd = _rng.randf_range(26.0, 38.0)

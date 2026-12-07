@@ -172,6 +172,7 @@ static func _sanitize_settings(raw: Dictionary) -> Dictionary:
 		"game_speed": 1.0,
 		"locale": loc,
 		"graphics_quality": detect_default_graphics_quality(),
+		"cel_mode": 2,
 		"player_id": pid,
 		"player_name": pname
 	}
@@ -185,6 +186,8 @@ static func _sanitize_settings(raw: Dictionary) -> Dictionary:
 		base["game_speed"] = _normalize_speed(raw["game_speed"])
 	if raw.has("graphics_quality"):
 		base["graphics_quality"] = clampi(int(raw["graphics_quality"]), 0, 2)
+	if raw.has("cel_mode"):
+		base["cel_mode"] = clampi(int(raw["cel_mode"]), 0, 2)
 	return base
 
 

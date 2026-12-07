@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled;
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
 uniform vec3 light_col : source_color = vec3(1.0, 0.64, 0.32);
 uniform float intensity : hint_range(0.0, 3.0) = 1.0;

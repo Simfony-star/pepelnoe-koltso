@@ -8,6 +8,7 @@ signal music_volume_changed(vol: float)
 signal sfx_volume_changed(vol: float)
 signal game_speed_changed(spd: float)
 signal graphics_quality_changed(q: int)
+signal cel_mode_changed(mode: int)
 signal audio_mute_changed(is_muted: bool)
 signal radio_duck_changed(duck: bool)
 signal boss_phase_started()
@@ -16,6 +17,7 @@ signal locale_changed(loc: String)
 signal fullscreen_toggled()
 
 const DistrictGrid = preload("res://scripts/district_grid.gd")
+const CelStyle = preload("res://scripts/cel_style.gd")
 const CameraRig = preload("res://scripts/rts_camera.gd")
 const DistrictArt = preload("res://scripts/district_art.gd")
 const BaseEconomy = preload("res://scripts/base_economy.gd")
@@ -126,6 +128,8 @@ var initial_sfx_volume := 1.0
 var initial_game_speed := 1.0
 var initial_locale := "ru"
 var initial_graphics_quality := 1
+var initial_cel_mode: int = CelStyle.MODE_TOON_OUTLINE
+var cel_mode: int = CelStyle.MODE_TOON_OUTLINE
 var graphics_quality := 1
 var campaign_radio: Control
 var campaign_director: Node
@@ -682,6 +686,11 @@ func _ready() -> void:
 		initial_graphics_quality = clampi(q, 0, 2)
 		apply_graphics_quality(initial_graphics_quality)
 		graphics_quality_changed.emit(graphics_quality))
+	pause_menu.set_cel_mode(initial_cel_mode)
+	pause_menu.cel_mode_changed.connect(func(m: int):
+		initial_cel_mode = clampi(m, 0, 2)
+		apply_cel_mode(initial_cel_mode)
+		cel_mode_changed.emit(cel_mode))
 	pause_menu.set_music_volume(initial_music_volume)
 	pause_menu.set_sfx_volume(initial_sfx_volume)
 	pause_menu.set_locale_state(initial_locale)
@@ -740,6 +749,9 @@ func _ready() -> void:
 	base.bind_fx(troops.effects)
 	apply_graphics_quality(initial_graphics_quality)
 	troops.sync(selected)
+	apply_cel_mode(initial_cel_mode)
+	troops.child_entered_tree.connect(_on_troops_child_added)
+	base.child_entered_tree.connect(_on_base_child_added)
 	tactics.setup(rig.camera,combat,economy,base,fog)
 	tactics.spec_op_terminals_mode = mission_spec_op_mode
 	tactics.m3_garage_mode = (campaign_mission_id == "m3" and not pvp_mode)
@@ -1551,7 +1563,7 @@ func advance_match(delta: float) -> void:
 	troops.sync(selected)
 	if f7_boss_phase == 1 and combat.units.has(f7_boss_id):
 		var bu: Dictionary = combat.units[f7_boss_id]
-		fog.add_reveal(Vector3(bu.pos), 9, 0.5)
+		fog.upsert_reveal("f7_boss", Vector3(bu.pos), 9, 0.6)
 		if not f7_overdrive and float(bu.hp) <= float(bu.max_hp) * 0.5:
 			_trigger_f7_overdrive(bu)
 		if boss_hud_atlas != null:
@@ -4073,8 +4085,10 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 					return
 	var cell := grid.world_to_cell(hit.position)
 	var exploring := grid.is_inside(cell) and not fog.cell_visible(cell)
-	if exploring and not grid.is_walkable(cell):
-		cell = _scouting_approach(cell)
+	if grid.is_inside(cell) and not grid.is_walkable(cell):
+		var snapped := _nearest_walkable_approach(cell, 4)
+		if snapped != NO_CELL:
+			cell = snapped
 	var is_amove := command_mode == "attack_move"
 	command_mode = ""
 	if is_instance_valid(hud): hud.clear_sticky_toast()
@@ -4087,15 +4101,41 @@ func _issue_order(hit: Dictionary, ray: PhysicsRayQueryParameters3D = null, queu
 	else:
 		_set_status("Выберите другую точку для разведки" if exploring else "До этой клетки нет прохода", Color("#ff8765"))
 
-func _scouting_approach(goal: Vector2i) -> Vector2i:
-	# A click in the shroud may land on a rooftop. Approach its perimeter.
-	for radius in range(1,5):
-		for z in range(-radius,radius+1):
-			for x in range(-radius,radius+1):
-				var cell := goal + Vector2i(x,z)
-				if maxi(absi(x),absi(z)) == radius and grid.is_walkable(cell):
-					return cell
+func _nearest_walkable_approach(goal: Vector2i, max_radius: int = 4) -> Vector2i:
+	var start_cell := NO_CELL
+	for uid: int in selected:
+		var u: Dictionary = combat.units.get(uid, {})
+		if not u.is_empty():
+			var uc: Vector2i = grid.world_to_cell(Vector3(u.pos))
+			if grid.is_walkable(uc):
+				start_cell = uc
+				break
+	for radius in range(1, max_radius + 1):
+		var cands: Array[Vector2i] = []
+		for z in range(-radius, radius + 1):
+			for x in range(-radius, radius + 1):
+				if maxi(absi(x), absi(z)) != radius:
+					continue
+				var cand := goal + Vector2i(x, z)
+				if grid.is_walkable(cand):
+					cands.append(cand)
+		if cands.is_empty():
+			continue
+		cands.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+			var sa := Vector2(a - goal).length_squared()
+			var sb := Vector2(b - goal).length_squared()
+			if start_cell != NO_CELL:
+				sa += Vector2(a - start_cell).length_squared() * 0.08
+				sb += Vector2(b - start_cell).length_squared() * 0.08
+			return sa < sb)
+		var sw: Vector3 = grid.cell_center(start_cell) if start_cell != NO_CELL else Vector3.ZERO
+		for cand: Vector2i in cands:
+			if start_cell == NO_CELL or not grid.find_path(sw, grid.cell_center(cand)).is_empty():
+				return cand
 	return NO_CELL
+
+func _scouting_approach(goal: Vector2i) -> Vector2i:
+	return _nearest_walkable_approach(goal, 4)
 
 func _place(cell: Vector2i) -> void:
 	var anchor := preview_anchor(cell,tool)
@@ -4676,3 +4716,22 @@ func _on_pvp_chat(from_team: int, text: String) -> void:
 func _focus_chat() -> void:
 	if is_instance_valid(_chat_input):
 		_chat_input.grab_focus()
+
+
+func apply_cel_mode(mode: int) -> void:
+	cel_mode = clampi(mode, CelStyle.MODE_PBR, CelStyle.MODE_TOON_OUTLINE)
+	CelStyle.apply_to_district(self, cel_mode)
+	if is_instance_valid(pause_menu):
+		pause_menu.set_cel_mode(cel_mode)
+
+
+func _on_troops_child_added(ch: Node) -> void:
+	if cel_mode != CelStyle.MODE_PBR and is_instance_valid(ch) and str(ch.name).begins_with("Unit_"):
+		CelStyle.apply_to_node.call_deferred(ch, cel_mode, false)
+
+
+func _on_base_child_added(ch: Node) -> void:
+	if cel_mode != CelStyle.MODE_PBR and is_instance_valid(ch):
+		var cname := str(ch.name)
+		if cname.begins_with("Building_") or cname.begins_with("Harvester_"):
+			CelStyle.apply_to_node.call_deferred(ch, cel_mode, true)
