@@ -69,6 +69,12 @@ static func _to_cel_mat(src_mat: StandardMaterial3D, mode: int, is_building: boo
 	if src_mat.albedo_texture != null:
 		cel.set_shader_parameter("albedo_tex", src_mat.albedo_texture)
 	cel.set_shader_parameter("uv_scale", Vector2(src_mat.uv1_scale.x, src_mat.uv1_scale.y))
+	cel.set_shader_parameter("uv_offset", Vector2(src_mat.uv1_offset.x, src_mat.uv1_offset.y))
+	var has_norm := src_mat.normal_enabled and src_mat.normal_texture != null
+	cel.set_shader_parameter("has_normal_tex", has_norm)
+	if has_norm:
+		cel.set_shader_parameter("normal_tex", src_mat.normal_texture)
+		cel.set_shader_parameter("normal_depth", clampf(src_mat.normal_scale, 0.0, 2.0))
 	cel.set_shader_parameter("use_vertex_color", src_mat.vertex_color_use_as_albedo)
 	cel.set_shader_parameter("vertex_color_srgb", src_mat.vertex_color_is_srgb)
 	cel.set_shader_parameter("metallic_val", src_mat.metallic)
