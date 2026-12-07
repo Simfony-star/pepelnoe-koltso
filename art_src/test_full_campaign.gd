@@ -2179,11 +2179,41 @@ func _run_all() -> void:
 		var co_mos := codex_inst._body_box.get_node_or_null("CodexCO_mosadmin") as Button
 		var co_rila := codex_inst._body_box.get_node_or_null("CodexCO_rila") as Button
 		assert(co_mos != null and co_mos.disabled and co_rila != null and co_rila.disabled, "RKN commanders must stay locked in Codex before F7")
+	codex_inst.selected_co = "max"
+	codex_inst.open_modal("commanders")
+	await process_frame
+	var p_frame_node := codex_inst._body_box.find_child("PortraitFrame", true, false) as Panel
+	var p_img_node := codex_inst._body_box.find_child("PortraitImg", true, false) as TextureRect
+	assert(p_frame_node != null and p_frame_node.clip_contents, "Codex PortraitFrame must clip portrait image")
+	assert(p_img_node != null and p_img_node.size.x <= 228.5 and p_img_node.size.y <= 228.5, "Codex PortraitImg must stay within 228x228 bounds (got %s)" % str(p_img_node.size if p_img_node != null else Vector2.ZERO))
+
 	codex_inst.open_modal("units")
 	await process_frame
 	codex_inst.selected_unit = "rkn_boss"
 	codex_inst._spawn_preview_model()
 	await process_frame
+	assert(codex_inst._preview_root.get_child_count() > 0, "Codex preview root must contain spawned model")
+	var preview_model := codex_inst._preview_root.get_child(0)
+	assert(preview_model.has_meta("_cel_touched") or codex_inst.cel_mode == 0, "Codex 3D preview model must apply CelStyle when cel_mode != 0")
+	if codex_inst.cel_mode != 0:
+		var cel_cls := preload("res://scripts/cel_style.gd")
+		var cel_mat_found := false
+		var cq: Array[Node] = [preview_model]
+		while not cq.is_empty() and not cel_mat_found:
+			var cn: Node = cq.pop_back()
+			for ch in cn.get_children():
+				cq.append(ch)
+			if cn is MeshInstance3D and (cn as MeshInstance3D).mesh != null:
+				var cmesh := cn as MeshInstance3D
+				if cmesh.material_override is ShaderMaterial and (cmesh.material_override as ShaderMaterial).shader == cel_cls.CelShader:
+					cel_mat_found = true
+					break
+				for cs in cmesh.mesh.get_surface_count():
+					var sm: Material = cmesh.get_surface_override_material(cs)
+					if sm is ShaderMaterial and (sm as ShaderMaterial).shader == cel_cls.CelShader:
+						cel_mat_found = true
+						break
+		assert(cel_mat_found, "Codex 3D preview must use CelShader when cel_mode != 0")
 	assert(is_instance_valid(codex_inst._world_env) and codex_inst._world_env.environment != null and codex_inst._world_env.environment.tonemap_mode == Environment.TONE_MAPPER_FILMIC, "Codex 3D viewport must use Filmic tonemapping")
 	assert(codex_inst._disc_mat is ShaderMaterial, "Codex turntable pedestal must use holographic ShaderMaterial")
 	var boss_top_px: Vector2 = codex_inst._cam.unproject_position(Vector3(0.0, 6.79, -0.65))

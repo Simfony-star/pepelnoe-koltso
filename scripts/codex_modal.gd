@@ -12,6 +12,7 @@ const BaseModels := preload("res://scripts/base_models.gd")
 const CampaignData := preload("res://scripts/campaign_data.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
 const StatsStore := preload("res://scripts/stats_store.gd")
+const CelStyle := preload("res://scripts/cel_style.gd")
 
 const PAPER := Color("#f6eed9")
 const MUTED := Color("#c6d1cb")
@@ -88,6 +89,7 @@ var active_faction := 0 # 0 | 1 | 2
 var selected_unit := "scout"
 var selected_building := "yard"
 var selected_co := "max"
+var cel_mode: int = CelStyle.MODE_TOON_OUTLINE
 
 var _body_box: Control
 var _viewport: SubViewport
@@ -111,6 +113,7 @@ func _ready() -> void:
 	size = Vector2(1280, 720)
 	position = Vector2.ZERO
 	_init_fonts()
+	cel_mode = clampi(int(StatsStore.load_settings().get("cel_mode", CelStyle.MODE_TOON_OUTLINE)), 0, 2)
 	_rebuild()
 
 
@@ -133,8 +136,10 @@ func _init_fonts() -> void:
 func open_modal(start_tab: String = "units") -> void:
 	active_tab = start_tab
 	visible = true
+	var cfg := StatsStore.load_settings()
+	cel_mode = clampi(int(cfg.get("cel_mode", CelStyle.MODE_TOON_OUTLINE)), 0, 2)
 	_rebuild()
-	apply_graphics_quality(int(StatsStore.load_settings().get("graphics_quality", 1)))
+	apply_graphics_quality(int(cfg.get("graphics_quality", 1)))
 	_sync_viewport_active()
 
 
@@ -144,6 +149,14 @@ func apply_graphics_quality(gq: int) -> void:
 		_viewport.msaa_3d = Viewport.MSAA_DISABLED if q <= 0 else (Viewport.MSAA_2X if (q == 1 or OS.has_feature("web")) else Viewport.MSAA_4X)
 	if is_instance_valid(_key_light):
 		_key_light.shadow_enabled = (q >= 1)
+
+
+func apply_cel_mode(mode: int) -> void:
+	cel_mode = clampi(mode, CelStyle.MODE_PBR, CelStyle.MODE_TOON_OUTLINE)
+	if is_instance_valid(_preview_root):
+		var is_bldg := (active_tab == "buildings")
+		for ch in _preview_root.get_children():
+			CelStyle.apply_to_node(ch, cel_mode, is_bldg)
 
 
 func close_modal() -> void:
@@ -328,7 +341,7 @@ func _build_3d_stage(parent: Control) -> void:
 	frame.position = Vector2(342, 46)
 	frame.size = Vector2(436, 362)
 	var fst := StyleBoxFlat.new()
-	fst.bg_color = Color("#080e12")
+	fst.bg_color = Color("#16222c")
 	fst.set_border_width_all(1)
 	fst.border_color = Color("#2e424a")
 	frame.add_theme_stylebox_override("panel", fst)
@@ -355,7 +368,7 @@ func _build_3d_stage(parent: Control) -> void:
 	var env_node := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#081015")
+	env.background_color = Color("#1a2733")
 	if ResourceLoader.exists("res://assets/textures/moscow_sky_day.hdr"):
 		var pano := PanoramaSkyMaterial.new()
 		pano.panorama = load("res://assets/textures/moscow_sky_day.hdr") as Texture2D
@@ -531,6 +544,7 @@ func _spawn_preview_model() -> void:
 
 	if model != null:
 		_preview_root.add_child(model)
+		CelStyle.apply_to_node(model, cel_mode, active_tab == "buildings")
 	_cam.position = Vector3(0.0, cam_h, cam_dist)
 	_cam.look_at(Vector3(0.0, look_y, 0.0), Vector3.UP)
 
@@ -739,6 +753,8 @@ func _build_commanders_view() -> void:
 	_body_box.add_child(dossier)
 
 	var p_frame := Panel.new()
+	p_frame.name = "PortraitFrame"
+	p_frame.clip_contents = true
 	p_frame.position = Vector2(26, 26)
 	p_frame.size = Vector2(236, 236)
 	var pf_st := StyleBoxFlat.new()
@@ -753,19 +769,23 @@ func _build_commanders_view() -> void:
 		var ptex := load(p_path) as Texture2D
 		if ptex != null:
 			var tr_img := TextureRect.new()
-			tr_img.texture = ptex
-			tr_img.position = Vector2(4, 4)
-			tr_img.size = Vector2(228, 228)
+			tr_img.name = "PortraitImg"
 			tr_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr_img.clip_contents = true
+			tr_img.position = Vector2(4, 4)
+			tr_img.size = Vector2(228, 228)
 			tr_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tr_img.texture = ptex
 			p_frame.add_child(tr_img)
 
 	_label(dossier, tr("ДОСЬЕ КОМАНДИРА   ·   %s") % tr(SIDES[cfac]).to_upper(), Vector2(284, 28), 420, 22, 12, ccol, "mono")
-	var nm := _label(dossier, str(cur.get("name", selected_co)), Vector2(284, 54), 420, 52, 30, PAPER, "headline")
+	var nm := _label(dossier, str(cur.get("name", selected_co)), Vector2(284, 54), 420, 60, 30, PAPER, "headline")
 	nm.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var rl := _label(dossier, str(cur.get("role", "")), Vector2(284, 114), 420, 56, 16, MUTED, "body")
+	nm.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var rl := _label(dossier, str(cur.get("role", "")), Vector2(284, 118), 420, 144, 16, MUTED, "body")
 	rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 	var rule := ColorRect.new()
 	rule.color = Color("#34474e")

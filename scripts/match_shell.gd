@@ -630,6 +630,8 @@ func start_match(side: int, level: int = 1, survival: bool = false) -> void:
 		_save_settings())
 	game.cel_mode_changed.connect(func(m: int):
 		cel_mode = clampi(m, 0, 2)
+		if is_instance_valid(menu) and is_instance_valid(menu.codex_modal):
+			menu.codex_modal.apply_cel_mode(cel_mode)
 		_save_settings())
 	game.locale_changed.connect(_apply_locale)
 	game.fullscreen_toggled.connect(toggle_fullscreen)
