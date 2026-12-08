@@ -615,10 +615,15 @@ func _save_ogv_cache(dst: String, body: PackedByteArray) -> bool:
 	return true
 
 
+const WEB_VID_CACHE_VER := 4
+const WEB_VID_CACHE_DIR := "user://briefing_videos_v4"
+const WEB_VID_OLD_CACHE_DIRS := ["user://briefing_videos", "user://briefing_videos_v2", "user://briefing_videos_v3"]
+
+
 func _ensure_web_vid_base() -> void:
 	if not _vid_old_cache_purged:
 		_vid_old_cache_purged = true
-		for old_dir: String in ["user://briefing_videos", "user://briefing_videos_v2"]:
+		for old_dir: String in WEB_VID_OLD_CACHE_DIRS:
 			var old_da := DirAccess.open(old_dir)
 			if old_da != null:
 				old_da.list_dir_begin()
@@ -629,7 +634,7 @@ func _ensure_web_vid_base() -> void:
 					old_fn = old_da.get_next()
 				old_da.list_dir_end()
 				DirAccess.remove_absolute(old_dir)
-	DirAccess.make_dir_recursive_absolute("user://briefing_videos_v3")
+	DirAccess.make_dir_recursive_absolute(WEB_VID_CACHE_DIR)
 	if _web_vid_base.is_empty():
 		var raw_url: Variant = JavaScriptBridge.eval("new URL('videos/', window.location.href).href")
 		var js_url := str(raw_url) if raw_url != null else ""
@@ -672,7 +677,7 @@ func _start_bg_video_for(bg_path: String) -> void:
 			return
 	if OS.has_feature("web") and is_instance_valid(_vid_http):
 		_ensure_web_vid_base()
-		var cache_path := "user://briefing_videos_v3/%s.ogv" % stem
+		var cache_path := "%s/%s.ogv" % [WEB_VID_CACHE_DIR, stem]
 		if _has_valid_cached_ogv(cache_path):
 			_play_ogv_file(cache_path)
 			return
@@ -682,7 +687,7 @@ func _start_bg_video_for(bg_path: String) -> void:
 		_vid_req_tmp = ""
 		_vid_req_dst = cache_path
 		_vid_http.download_file = ""
-		var req_err := _vid_http.request(_web_vid_base + stem + ".ogv?v=3")
+		var req_err := _vid_http.request("%s%s.ogv?v=%d" % [_web_vid_base, stem, WEB_VID_CACHE_VER])
 		if req_err != OK:
 			_vid_req_stem = ""
 			_vid_req_dst = ""
@@ -700,7 +705,7 @@ func _queue_mission_video_prefetch() -> void:
 		if stem.is_empty() or seen.has(stem):
 			continue
 		seen[stem] = true
-		var cache_path := "user://briefing_videos_v3/%s.ogv" % stem
+		var cache_path := "%s/%s.ogv" % [WEB_VID_CACHE_DIR, stem]
 		if not _has_valid_cached_ogv(cache_path) and stem != _cur_bg_stem:
 			_vid_prefetch_queue.append(stem)
 	_pump_vid_prefetch()
@@ -713,13 +718,13 @@ func _pump_vid_prefetch() -> void:
 		var stem: String = _vid_prefetch_queue.pop_front()
 		if stem == _vid_req_stem:
 			continue
-		var cache_path := "user://briefing_videos_v3/%s.ogv" % stem
+		var cache_path := "%s/%s.ogv" % [WEB_VID_CACHE_DIR, stem]
 		if _has_valid_cached_ogv(cache_path):
 			continue
 		_vid_prefetch_stem = stem
 		_vid_prefetch_dst = cache_path
 		_vid_prefetch_http.download_file = ""
-		var req_err := _vid_prefetch_http.request(_web_vid_base + stem + ".ogv?v=3")
+		var req_err := _vid_prefetch_http.request("%s%s.ogv?v=%d" % [_web_vid_base, stem, WEB_VID_CACHE_VER])
 		if req_err != OK:
 			_vid_prefetch_stem = ""
 			_vid_prefetch_dst = ""
