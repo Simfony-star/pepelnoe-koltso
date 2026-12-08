@@ -615,9 +615,9 @@ func _save_ogv_cache(dst: String, body: PackedByteArray) -> bool:
 	return true
 
 
-const WEB_VID_CACHE_VER := 4
-const WEB_VID_CACHE_DIR := "user://briefing_videos_v4"
-const WEB_VID_OLD_CACHE_DIRS := ["user://briefing_videos", "user://briefing_videos_v2", "user://briefing_videos_v3"]
+const WEB_VID_CACHE_VER := 5
+const WEB_VID_CACHE_DIR := "user://briefing_videos_v5"
+const WEB_VID_OLD_CACHE_DIRS := ["user://briefing_videos", "user://briefing_videos_v2", "user://briefing_videos_v3", "user://briefing_videos_v4"]
 
 
 func _ensure_web_vid_base() -> void:
