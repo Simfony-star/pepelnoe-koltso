@@ -23,7 +23,8 @@ const SKIP_NODES := {
 	"TurretRangeRing": true,
 	"GhostBorder": true,
 	"PlacementPreview": true,
-	"BattleEffects": true
+	"BattleEffects": true,
+	"BossEnergyMotes": true
 }
 
 static var _mat_cache: Dictionary = {}

@@ -572,6 +572,7 @@ static func make_rkn_boss()->Node3D:
 		inst.name="BossMesh"
 		root.add_child(inst)
 	var halo_mat:=StandardMaterial3D.new()
+	halo_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	halo_mat.albedo_color=Color("#52a8ff")
 	halo_mat.emission_enabled=true
 	halo_mat.emission=Color("#1e78ff")
@@ -591,6 +592,7 @@ static func make_rkn_boss()->Node3D:
 	root.add_child(halo_out)
 
 	var inner_mat:=StandardMaterial3D.new()
+	inner_mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	inner_mat.albedo_color=Color("#ff5868")
 	inner_mat.emission_enabled=true
 	inner_mat.emission=Color("#ff2838")
@@ -643,6 +645,41 @@ static func make_rkn_boss()->Node3D:
 	aura.light_energy=1.35
 	aura.position=Vector3(0.0, 3.6, 0.4)
 	root.add_child(aura)
+
+	var motes:=Node3D.new()
+	motes.name="BossEnergyMotes"
+	var mote_mesh:=BoxMesh.new()
+	mote_mesh.size=Vector3(0.085, 0.145, 0.085)
+	var mote_mat_c:=StandardMaterial3D.new()
+	mote_mat_c.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mote_mat_c.albedo_color=Color("#4ce4ff")
+	mote_mat_c.emission_enabled=true
+	mote_mat_c.emission=Color("#4ce4ff")
+	mote_mat_c.emission_energy_multiplier=2.4
+	var mote_mat_r:=StandardMaterial3D.new()
+	mote_mat_r.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mote_mat_r.albedo_color=Color("#ff3d68")
+	mote_mat_r.emission_enabled=true
+	mote_mat_r.emission=Color("#ff3d68")
+	mote_mat_r.emission_energy_multiplier=2.4
+	for ki in 8:
+		var ang0:=float(ki) * (TAU / 8.0) + 0.35
+		var rad0:=1.35 + fmod(float(ki) * 0.37, 1.0)
+		var y0:=0.85 + (float(ki) / 7.0) * 4.55
+		var spd:=0.75 + float(ki % 3) * 0.28
+		var mote:=MeshInstance3D.new()
+		mote.name="Mote_%d" % ki
+		mote.mesh=mote_mesh
+		mote.material_override=mote_mat_c if (ki % 2 == 0) else mote_mat_r
+		mote.position=Vector3(cos(ang0) * rad0, y0, sin(ang0) * rad0)
+		mote.rotation=Vector3(0.65, ang0, 0.7854)
+		mote.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mote.set_meta("mote_ang", ang0)
+		mote.set_meta("mote_rad", rad0)
+		mote.set_meta("mote_y0", y0)
+		mote.set_meta("mote_spd", spd)
+		motes.add_child(mote)
+	root.add_child(motes)
 	return root
 
 

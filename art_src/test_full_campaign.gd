@@ -2224,6 +2224,17 @@ func _run_all() -> void:
 	var boss_top_px: Vector2 = codex_inst._cam.unproject_position(Vector3(0.0, 6.79, -0.65))
 	var boss_feet_px: Vector2 = codex_inst._cam.unproject_position(Vector3(0.0, 0.0, 0.0))
 	assert(boss_top_px.y >= 12.0 and boss_feet_px.y <= 328.0, "Codex rkn_boss must fit cleanly inside 430x356 viewport (top_y=%.1f, feet_y=%.1f)" % [boss_top_px.y, boss_feet_px.y])
+	var codex_halo := preview_model.get_node_or_null("BossHaloOuter") as Node3D
+	var codex_mons := preview_model.get_node_or_null("BossMonoliths") as Node3D
+	var codex_head := preview_model.find_child("Head", true, false) as Node3D
+	var codex_motes := preview_model.get_node_or_null("BossEnergyMotes") as Node3D
+	assert(codex_mons != null and codex_mons.get_child_count() == 4, "Codex rkn_boss BossMonoliths must keep 4 children")
+	assert(codex_motes != null and codex_motes.get_child_count() >= 6, "Codex rkn_boss must expose BossEnergyMotes sparkles")
+	var rot_h0 := codex_halo.rotation.z
+	var rot_m0 := codex_mons.rotation.y
+	var head_y0 := codex_head.rotation.y
+	codex_inst._process(0.45)
+	assert(absf(codex_halo.rotation.z - rot_h0) > 0.05 and absf(codex_mons.rotation.y - rot_m0) > 0.05 and absf(codex_head.rotation.y - head_y0) > 0.02, "Codex rkn_boss must animate live (halo, monoliths, head)")
 	codex_inst.close_modal()
 	codex_inst.queue_free()
 	await process_frame

@@ -106,6 +106,8 @@ static var _disc_shader: Shader
 var _dragging := false
 var _last_drag_x := 0.0
 var _yaw := 0.45
+var _preview_time := 0.0
+var _preview_rig := {}
 
 
 func _ready() -> void:
@@ -180,9 +182,98 @@ func _process(delta: float) -> void:
 	if not visible or not is_instance_valid(_stage_pivot):
 		return
 	if active_tab == "units" or active_tab == "buildings":
+		var rot_spd := 0.34 if (active_tab == "units" and selected_unit == "rkn_boss") else 0.65
 		if not _dragging:
-			_yaw += delta * 0.65
+			_yaw += delta * rot_spd
 		_stage_pivot.rotation.y = _yaw
+		_animate_preview(delta)
+
+
+func _animate_preview(delta: float) -> void:
+	_preview_time += delta
+	if active_tab != "units" or _preview_rig.is_empty():
+		return
+	var t := _preview_time
+	var kind := str(_preview_rig.get("kind", ""))
+	if kind == "rkn_boss":
+		var pelvis := _preview_rig.get("pelvis") as Node3D
+		if is_instance_valid(pelvis):
+			pelvis.position.y = float(_preview_rig.get("pelvis_y0", 0.0)) + sin(t * 2.1) * 0.032
+			pelvis.rotation.z = sin(t * 1.05) * 0.025
+		var torso := _preview_rig.get("torso") as Node3D
+		if is_instance_valid(torso):
+			torso.rotation.x = sin(t * 2.1 - 0.35) * 0.042
+			torso.rotation.y = sin(t * 0.85) * 0.065
+		var head := _preview_rig.get("head") as Node3D
+		if is_instance_valid(head):
+			head.rotation.y = sin(t * 0.92 + 0.6) * 0.14 + sin(t * 2.3) * 0.025
+			head.rotation.x = sin(t * 1.65) * 0.045 - 0.02
+			head.rotation.z = sin(t * 0.72) * 0.055
+		var arm_r := _preview_rig.get("arm_r") as Node3D
+		if is_instance_valid(arm_r):
+			arm_r.rotation.x = sin(t * 2.1 - 0.7) * 0.065 - 0.03
+			arm_r.rotation.z = sin(t * 1.05) * 0.03
+		var arm_l := _preview_rig.get("arm_l") as Node3D
+		if is_instance_valid(arm_l):
+			arm_l.rotation.x = sin(t * 1.7 + 0.8) * 0.06
+			arm_l.rotation.z = sin(t * 1.05 + 0.4) * 0.045
+		var hair_l := _preview_rig.get("hair_l") as Node3D
+		var hair_r := _preview_rig.get("hair_r") as Node3D
+		if is_instance_valid(hair_l):
+			hair_l.rotation.x = sin(t * 2.6 + 0.3) * 0.08 + 0.05
+			hair_l.rotation.z = sin(t * 1.8) * 0.045
+		if is_instance_valid(hair_r):
+			hair_r.rotation.x = sin(t * 2.6 + 0.9) * 0.08 + 0.05
+			hair_r.rotation.z = -sin(t * 1.8 + 0.4) * 0.045
+		var wing_l := _preview_rig.get("wing_l") as Node3D
+		var wing_r := _preview_rig.get("wing_r") as Node3D
+		if is_instance_valid(wing_l) and is_instance_valid(wing_r):
+			var wflap := sin(t * 2.3) * 0.065 + 0.04
+			wing_l.rotation.y = wflap
+			wing_r.rotation.y = -wflap
+			wing_l.rotation.z = wflap * 0.42
+			wing_r.rotation.z = -wflap * 0.42
+		var h_out := _preview_rig.get("halo_out") as Node3D
+		if is_instance_valid(h_out):
+			var s_o := 1.0 + sin(t * 2.4) * 0.055
+			h_out.rotation = Vector3(PI * 0.5 + sin(t * 1.3) * 0.07, cos(t * 0.9) * 0.06, t * 0.75)
+			h_out.scale = Vector3.ONE * s_o
+		var h_in := _preview_rig.get("halo_in") as Node3D
+		if is_instance_valid(h_in):
+			var s_i := 1.0 + cos(t * 3.1) * 0.065
+			h_in.rotation = Vector3(PI * 0.5 + cos(t * 1.6) * 0.09, sin(t * 1.2) * 0.08, -t * 1.15)
+			h_in.scale = Vector3.ONE * s_i
+		var mons := _preview_rig.get("monoliths") as Node3D
+		if is_instance_valid(mons):
+			mons.rotation.y = t * 0.68
+			mons.position.y = 3.4 + sin(t * 2.2) * 0.20
+			for mi in mons.get_child_count():
+				var slab := mons.get_child(mi) as Node3D
+				if is_instance_valid(slab):
+					slab.position.y = sin(t * 2.8 + float(mi) * 1.57) * 0.16
+		var aura := _preview_rig.get("aura_light") as OmniLight3D
+		if is_instance_valid(aura):
+			aura.light_energy = 1.45 + sin(t * 3.0) * 0.35
+		var motes := _preview_rig.get("motes") as Node3D
+		if is_instance_valid(motes):
+			for mch in motes.get_children():
+				var mn := mch as Node3D
+				if is_instance_valid(mn):
+					var a0 := float(mn.get_meta("mote_ang", 0.0))
+					var r0 := float(mn.get_meta("mote_rad", 1.7))
+					var y0 := float(mn.get_meta("mote_y0", 2.5))
+					var spd := float(mn.get_meta("mote_spd", 1.0))
+					var ang := a0 + t * spd
+					mn.position = Vector3(cos(ang) * r0, y0 + sin(t * (1.8 + spd * 0.5) + a0) * 0.32, sin(ang) * r0)
+					mn.rotation.y = t * 2.4 + a0
+					mn.rotation.x = t * 1.5 + a0
+	else:
+		var torso := _preview_rig.get("torso") as Node3D
+		if is_instance_valid(torso):
+			torso.rotation.x = sin(t * 2.2) * 0.025
+		var head := _preview_rig.get("head") as Node3D
+		if is_instance_valid(head):
+			head.rotation.y = sin(t * 1.1) * 0.08
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -264,6 +355,8 @@ func _rebuild() -> void:
 	_cam = null
 	_rim_light = null
 	_dragging = false
+	_preview_time = 0.0
+	_preview_rig = {}
 	for c in get_children():
 		remove_child(c)
 		c.queue_free()
@@ -504,6 +597,8 @@ func _spawn_preview_model() -> void:
 	var cam_h := 2.2
 	var look_y := 0.65
 
+	_preview_rig = {}
+	_preview_time = 0.0
 	if active_tab == "units":
 		var ukind := selected_unit
 		var udata: Dictionary = CombatSim.DATA.get(ukind, {})
@@ -513,6 +608,8 @@ func _spawn_preview_model() -> void:
 			cam_dist = 13.2
 			cam_h = 4.4
 			look_y = 3.15
+			_yaw = 0.18
+			_stage_pivot.rotation.y = _yaw
 		else:
 			model = UnitModels.make(ukind, ufac)
 			if bool(udata.get("uber", false)):
@@ -546,6 +643,26 @@ func _spawn_preview_model() -> void:
 	if model != null:
 		_preview_root.add_child(model)
 		CelStyle.apply_to_node(model, cel_mode, active_tab == "buildings")
+		if active_tab == "units":
+			var pelvis_p := model.find_child("Pelvis", true, false) as Node3D
+			_preview_rig = {
+				"kind": selected_unit,
+				"pelvis": pelvis_p,
+				"pelvis_y0": pelvis_p.position.y if is_instance_valid(pelvis_p) else 0.0,
+				"torso": model.find_child("Torso", true, false) as Node3D,
+				"head": model.find_child("Head", true, false) as Node3D,
+				"arm_l": model.find_child("ArmL", true, false) as Node3D,
+				"arm_r": model.find_child("ArmR", true, false) as Node3D,
+				"wing_l": model.find_child("WingL", true, false) as Node3D,
+				"wing_r": model.find_child("WingR", true, false) as Node3D,
+				"hair_l": model.find_child("HairL", true, false) as Node3D,
+				"hair_r": model.find_child("HairR", true, false) as Node3D,
+				"halo_out": model.get_node_or_null("BossHaloOuter") as Node3D,
+				"halo_in": model.get_node_or_null("BossHaloInner") as Node3D,
+				"monoliths": model.get_node_or_null("BossMonoliths") as Node3D,
+				"aura_light": model.get_node_or_null("BossAuraLight") as OmniLight3D,
+				"motes": model.get_node_or_null("BossEnergyMotes") as Node3D,
+			}
 	_cam.position = Vector3(0.0, cam_h, cam_dist)
 	_cam.look_at(Vector3(0.0, look_y, 0.0), Vector3.UP)
 

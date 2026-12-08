@@ -284,6 +284,7 @@ func _create(unit:Dictionary)->Dictionary:
 		"quad_pos0":quad_n.position if is_instance_valid(quad_n) else Vector3.ZERO,
 		"boss_halo_out":model.get_node_or_null("BossHaloOuter"),"boss_halo_in":model.get_node_or_null("BossHaloInner"),
 		"boss_monoliths":model.get_node_or_null("BossMonoliths"),"boss_light":model.get_node_or_null("BossAuraLight"),
+		"boss_motes":model.get_node_or_null("BossEnergyMotes"),
 		"rise_t":0.0,
 		"phase":float(int(unit.id)%9)*0.41,"team":unit.team,"faction":unit.faction,"color_slot":cslot,"kind":unit.kind,
 		"recoil":0.0,"lunge":0.0,"prev_yaw":float(unit.yaw),"lean":0.0,"dust_cd":0.0,"smoke_cd":0.0,"emp_cd":0.0,
@@ -567,18 +568,25 @@ func _process(dt:float)->void:
 					swing_arm_x=lerpf(1.65,0.0,ease_k)
 					swing_torso_x=lerpf(0.34,0.0,ease_k)
 					swing_torso_y=lerpf(0.42,0.0,ease_k)
+			var idle_w:=clampf(1.0-mb,0.0,1.0)
+			var b_pelvis:=view.get("pelvis") as Node3D
+			if is_instance_valid(b_pelvis):
+				b_pelvis.position.y=float(view.pelvis_y0)+sin(now*2.3)*0.035*idle_w
+				b_pelvis.rotation.z=sin(now*1.1)*0.025*idle_w
 			var b_torso:=view.get("torso") as Node3D
 			if is_instance_valid(b_torso):
-				b_torso.rotation.x=sin(now*2.2)*0.035+mb*0.09+swing_torso_x
-				b_torso.rotation.y=cos(st_b)*0.08*mb+swing_torso_y
+				b_torso.rotation.x=sin(now*2.3-0.35)*0.042+mb*0.09+swing_torso_x
+				b_torso.rotation.y=(cos(st_b)*0.08*mb)+(sin(now*0.9)*0.065*idle_w)+swing_torso_y
 			var arm_l:=view.get("arm_l") as Node3D
 			var arm_r:=view.get("arm_r") as Node3D
 			if is_instance_valid(arm_l):
-				arm_l.rotation.x=-step_sin*0.32*mb+sin(now*2.0)*0.05-swing_torso_x*0.6
-				arm_l.rotation.z=0.08+bass*0.10
+				arm_l.rotation.x=-step_sin*0.32*mb+sin(now*1.8+0.8)*0.065-swing_torso_x*0.6
+				arm_l.rotation.z=0.06+sin(now*1.1+0.4)*0.04*idle_w+bass*0.10
 			if is_instance_valid(arm_r):
 				# Full wind-up + smash Banhammer swing on every attack and EMP pulse!
-				arm_r.rotation.x=step_sin*0.24*mb+swing_arm_x-0.06
+				var r_idle:=sin(now*2.3-0.7)*0.065*idle_w if (hc<=0.001 and hsw<=0.001) else 0.0
+				arm_r.rotation.x=step_sin*0.24*mb+swing_arm_x+r_idle-0.04
+				arm_r.rotation.z=sin(now*1.1)*0.03*idle_w
 			var wing_l:=view.get("wing_l") as Node3D
 			var wing_r:=view.get("wing_r") as Node3D
 			if is_instance_valid(wing_l) and is_instance_valid(wing_r):
@@ -589,25 +597,28 @@ func _process(dt:float)->void:
 				wing_r.rotation.z=-wflap*0.45
 			var b_head:=view.get("head") as Node3D
 			if is_instance_valid(b_head):
-				b_head.rotation.y=sin(now*1.3+float(view.phase))*0.14
-				b_head.rotation.x=sin(now*2.6)*0.04+beat*0.08
+				b_head.rotation.y=sin(now*1.3+float(view.phase))*0.15
+				b_head.rotation.x=sin(now*2.6)*0.045+beat*0.08-0.02
+				b_head.rotation.z=sin(now*0.95+float(view.phase))*0.065*idle_w
 			var hair_l:=view.get("hair_l") as Node3D
 			var hair_r:=view.get("hair_r") as Node3D
 			if is_instance_valid(hair_l) and is_instance_valid(hair_r):
-				var hsway:=sin(now*4.2+float(view.phase))*0.12+mb*0.22
+				var hsway:=sin(now*3.8+float(view.phase))*0.11+mb*0.22
 				hair_l.rotation.x=hsway+absf(step_sin)*0.16*mb
-				hair_r.rotation.x=hsway+absf(step_sin)*0.16*mb
+				hair_r.rotation.x=sin(now*3.8+float(view.phase)+0.6)*0.11+mb*0.22+absf(step_sin)*0.16*mb
+				hair_l.rotation.z=sin(now*2.0)*0.045
+				hair_r.rotation.z=-sin(now*2.0+0.4)*0.045
 			if observed and mb>0.25 and float(view.step_dust_cd)<=0.0:
 				var back_b:=-Vector3(sin(float(unit.yaw)),0.0,cos(float(unit.yaw)))
 				effects.dust(unit.pos,back_b,true)
 				view.step_dust_cd=0.42
 			var h_out:=view.get("boss_halo_out") as Node3D
 			if is_instance_valid(h_out):
-				h_out.rotation.z=now*(0.9+bass*2.4)
+				h_out.rotation=Vector3(PI*0.5+sin(now*1.4)*0.07,cos(now*0.9)*0.06,now*(0.9+bass*2.4))
 				h_out.scale=Vector3.ONE*(1.0+bass*0.22+beat*0.18)
 			var h_in:=view.get("boss_halo_in") as Node3D
 			if is_instance_valid(h_in):
-				h_in.rotation.z=-now*(1.4+mid*2.8)
+				h_in.rotation=Vector3(PI*0.5+cos(now*1.7)*0.09,sin(now*1.2)*0.08,-now*(1.4+mid*2.8))
 				h_in.scale=Vector3.ONE*(1.0+mid*0.20+high*0.14)
 			var mons:=view.get("boss_monoliths") as Node3D
 			if is_instance_valid(mons):
@@ -617,6 +628,20 @@ func _process(dt:float)->void:
 			if is_instance_valid(bl):
 				bl.light_energy=2.0+bass*3.8+beat*2.4
 				bl.omni_range=15.0+bass*7.0
+			var motes:=view.get("boss_motes") as Node3D
+			if is_instance_valid(motes):
+				var mote_boost:=1.0+bass*1.6+mid*0.9
+				for mch in motes.get_children():
+					var mn:=mch as Node3D
+					if is_instance_valid(mn):
+						var a0:=float(mn.get_meta("mote_ang",0.0))
+						var r0:=float(mn.get_meta("mote_rad",1.7))
+						var y0:=float(mn.get_meta("mote_y0",2.5))
+						var spd:=float(mn.get_meta("mote_spd",1.0))*mote_boost
+						var ang:=a0+now*spd
+						mn.position=Vector3(cos(ang)*r0,y0+sin(now*2.4+a0)*(0.30+beat*0.28),sin(ang)*r0)
+						mn.rotation.y=now*2.6+a0
+						mn.rotation.x=now*1.7+a0
 		elif view.kind=="eva_mech" and not is_rover and is_instance_valid(view.get("pelvis")):
 			var heave_m:float=float(view.heave)
 			var heave_vm:float=float(view.heave_v)
