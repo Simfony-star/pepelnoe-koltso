@@ -7012,3 +7012,168 @@ msgstr "GFX: Med"
 
 msgid "Граф: Ультра"
 msgstr "GFX: Ultra"
+
+msgid "АВАРИЙНЫЙ РЕМОНТ"
+msgstr "EMERGENCY REPAIR"
+
+msgid "Новое: Бариста-огнемётчик, Сеньор-инженер · Берегите механиков!"
+msgstr "New: Barista Flamethrower, Senior Engineer · Protect your mechanics!"
+
+msgid "На затопленной «Маяковской» прорвало стояки и выбило главный фидер. Прикрывайте механиков: почините все 3 аварийных узла, откройте гермозатвор и восстановите фидер! Потеря всех механиков — провал."
+msgstr "Burst risers flooded Mayakovskaya and tripped the main feeder. Escort your mechanics: repair all 3 broken pump stations, open the bulkhead gate, and restore the feeder! Losing all mechanics means defeat."
+
+msgid "Стальные арки «Маяковской», затопленные переходы, парящие насосные узлы"
+msgstr "Mayakovskaya steel arches, flooded passages, steaming pump stations"
+
+msgid "Осн.: Починить главный фидер механиком (берегите инженеров!)"
+msgstr "Main: Repair the main feeder with a mechanic (protect engineers!)"
+
+msgid "Осн.: Починить главный фидер механиком"
+msgstr "Main: Repair the main feeder with a mechanic"
+
+msgid "Доп.: Починить все 3 аварийных узла (0/3)"
+msgstr "Bonus: Repair all 3 broken pump stations (0/3)"
+
+msgid "Доп.: Починить все 3 аварийных узла (%d/%d)"
+msgstr "Bonus: Repair all 3 broken pump stations (%d/%d)"
+
+msgid "Доп.: Выручить бригаду слесарей в гермоотсеке"
+msgstr "Bonus: Rescue the plumber crew in the sealed bay"
+
+msgid "Гермозатвор «Главный фидер»"
+msgstr "Main Feeder Bulkhead Gate"
+
+msgid "Аварийный узел починен · прорыв перекрыт!"
+msgstr "Pump station repaired · leak sealed!"
+
+msgid "УЗЕЛ ПОЧИНЕН · ШЛЮЗ ОТКРЫТ"
+msgstr "PUMP FIXED · SLUICE OPEN"
+
+msgid "УЗЕЛ ПОЧИНЕН!"
+msgstr "PUMP REPAIRED!"
+
+msgid "УЗЕЛ ПОЧИНЕН"
+msgstr "PUMP FIXED"
+
+msgid "РЕМОНТ УЗЛА..."
+msgstr "REPAIRING PUMP..."
+
+msgid "НУЖЕН МЕХАНИК!"
+msgstr "NEED MECHANIC!"
+
+msgid "ПОЧИНИТЬ УЗЕЛ"
+msgstr "REPAIR PUMP"
+
+msgid "ЗАТВОР · ПОЧИНИТЬ УЗЛЫ (%d/%d)"
+msgstr "GATE · REPAIR PUMPS (%d/%d)"
+
+msgid "ЦЕЛЬ · ПОЧИНИТЬ ФИДЕР (%d%%)"
+msgstr "GOAL · REPAIR FEEDER (%d%%)"
+
+msgid "ЦЕЛЬ МИССИИ · РЕМОНТ"
+msgstr "MISSION GOAL · REPAIR"
+
+msgid "Повреждённый фидер 825В · почините механиком до 100%!"
+msgstr "Damaged 825V feeder · repair to 100% with a mechanic!"
+
+msgid "Подведите Сеньор-инженера (механика) или нажмите ПКМ по фидеру, чтобы починить его."
+msgstr "Bring a Senior Engineer (mechanic) nearby or right-click the feeder to repair it."
+
+msgid "Только механик (Сеньор-инженер) может починить главный фидер!"
+msgstr "Only a mechanic (Senior Engineer) can repair the main feeder!"
+
+msgid "Подведите Сеньор-инженера — только механик починит этот узел!"
+msgstr "Bring a Senior Engineer — only a mechanic can repair this pump station!"
+
+msgid "УЗЕЛ ПОЧИНЕН · +2 ПОДКРЕПЛЕНИЕ · +35% ХП!"
+msgstr "PUMP FIXED · +2 REINFORCEMENTS · +35% HP!"
+
+msgid "Аварийный узел починен! Подкрепление (+2) и ремонт отряда!"
+msgstr "Pump station repaired! Reinforcements (+2) and squad heal!"
+
+msgid "Все 3 аварийных узла починены (+150 кр.)! Гермозатвор к главному фидеру открыт!"
+msgstr "All 3 broken pump stations repaired (+150 cr.)! Bulkhead gate to the main feeder is open!"
+
+msgid "Осторожно! Остался последний механик — берегите его!"
+msgstr "Warning! Last mechanic remaining — protect him!"
+
+msgid "Осторожно! Остался последний механик!"
+msgstr "Warning! Last mechanic remaining!"
+
+msgid "Все механики выбыли — чинить станцию некому!"
+msgstr "All mechanics lost — nobody left to repair the station!"
+
+msgid "Все механики выбыли — поражение!"
+msgstr "All mechanics lost — defeat!"
+
+msgid "ФИДЕР ВОССТАНОВЛЕН!"
+msgstr "FEEDER RESTORED!"
+
+msgid "Тридцать три метра под землёй, воды по щиколотку, из труб валит пар, а главный фидер искрит на последнем издыхании. Кто-то дистанционно сорвал стояк прямо под центром!"
+msgstr "Thirty-three meters underground, ankle-deep water, steam pouring from the pipes, and the main feeder sparking on its last legs. Someone remotely blew the riser right under downtown!"
+
+msgid "Мы сюда не крушить спустились, а чинить! Только Сеньор-инженеры перекроют все три прорванных насосных узла, откроют гермозатвор и восстановят фидер. Потеряем всех механиков — станция уйдёт под воду!"
+msgstr "We didn't come down here to smash things — we came to fix them! Only Senior Engineers can seal all three burst pump stations, open the bulkhead gate, and restore the feeder. Lose all mechanics and the station floods!"
+
+msgid "Не подпускайте инженеров Ордена к фидеру! Я не знаю, кто сорвал трубы, но если они перепаяют кабель под свой ГОСТ — весь центр останется без нашей сети!"
+msgstr "Keep Order engineers away from the feeder! I don't know who blew the pipes, but if they rewire it to their GOST spec, all of downtown loses our network!"
+
+msgid "Фидер гудит ровно, пар перекрыт, слесари живы, станция спасена. Вот что делают прямые руки и синяя изолента!"
+msgstr "The feeder hums steady, steam is sealed, plumbers are safe, station saved. That's what skilled hands and blue electrical tape can do!"
+
+msgid "Пока чинили релейный шкаф, я достала журнал команд. Стояк сорвали по поддельной печати БТИ, и тем же приказом наш дом на ЗИЛе выставили на торги!"
+msgstr "While fixing the relay cabinet, I pulled the command log. The riser was blown using a forged BTI stamp, and the same order put our ZIL building up for auction!"
+
+msgid "Поддельная печать БТИ — это уже диверсия. Вызываем Геннадия и едем на ЗИЛ спасать стройку!"
+msgstr "A forged BTI stamp is straight-up sabotage. Call Gennady — we're heading to ZIL to save the site!"
+
+msgid "Все механики Ордена выбыли. Без инженеров этот фидер им не поднять — линия остаётся за нами."
+msgstr "All Order mechanics are down. Without engineers they can't revive that feeder — the line stays ours."
+
+msgid "Остались без механиков — чинить стояки и фидер больше некому. Перегруппируемся, прячем инженеров за спинами огнемётчиков и заходим снова!"
+msgstr "We lost all our mechanics — nobody left to fix the pipes and feeder. Regroup, keep the engineers behind our flamethrowers, and go again!"
+
+msgid "Западный ход завалило обвалом — идём через центральный зал. Механики, держитесь за спинами огнемётчиков!"
+msgstr "West tunnel is caved in — pushing through the central hall. Mechanics, stay behind the flamethrowers!"
+
+msgid "Только Сеньор-инженеры могут чинить насосные узлы и главный фидер. Потеря всех механиков — провал операции!"
+msgstr "Only Senior Engineers can repair the pump stations and main feeder. Losing all mechanics fails the mission!"
+
+msgid "Димон, не уроните гаечный ключ в коллектор!"
+msgstr "Dimon, don't drop your wrench into the collector!"
+
+msgid "Ключ на страховке! Зачищаем насосный узел и заводим туда механика!"
+msgstr "Wrench is tethered! Clear the pump station and bring a mechanic in!"
+
+msgid "За западным шлюзом заперло нашу бригаду слесарей — с ними ещё один механик! Выручим их и ускорим ремонт!"
+msgstr "Our plumber crew is trapped past the west sluice — with another mechanic! Rescue them to speed up repairs!"
+
+msgid "Починим первый узел — шлюз опустится, и вытащим ребят."
+msgstr "Fix the first pump station — the sluice drops and we pull our guys out."
+
+msgid "Не лезьте в наш фидер — ваши паяльники вырубят сеть на весь север Москвы!"
+msgstr "Hands off our feeder — your soldering irons will black out the entire north of Moscow!"
+
+msgid "Вы посадили на него свои серверы и спалили изоляцию — из-за вас больницы без света! Отойдите, наши механики починят линию по ГОСТу."
+msgstr "You overloaded it with your servers and fried the insulation — hospitals are losing power because of you! Step back, our mechanics are fixing it to GOST spec."
+
+msgid "Гермозатвор открыт, в зале плотная охрана и дымящийся фидер! Зачищаем комнату и паяем подстанцию до ста процентов!"
+msgstr "Bulkhead gate is open — heavy guards and a smoking feeder inside! Clear the hall and weld the substation back to 100%!"
+
+msgid "Сразу после ремонта выставим Синдикату акт и счёт за стояк!"
+msgstr "Right after repairs we're billing the Syndicate for the burst riser!"
+
+msgid "Шлюз ушёл в настил, путь свободен — ведём механиков дальше!"
+msgstr "Sluice dropped into the deck, path clear — move the mechanics up!"
+
+msgid "Бригада слесарей на свободе! В строю ещё один механик — теперь починим всё вдвое быстрее!"
+msgstr "Plumber crew is free! Another mechanic in the squad — we'll fix everything twice as fast now!"
+
+msgid "С таким пополнением и узлы перекроем, и фидер поднимем за пару секунд!"
+msgstr "With these reinforcements we'll seal the pumps and revive the feeder in seconds!"
+
+msgid "Прорыв перекрыт, узел починен — шлюз пошёл вниз!"
+msgstr "Leak sealed, pump station repaired — sluice is going down!"
+
+msgid "Засада с мостиков! Огнемётчики вперёд, прикройте механиков!"
+msgstr "Ambush from the bridges! Flamethrowers forward, shield the mechanics!"

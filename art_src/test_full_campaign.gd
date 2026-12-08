@@ -1282,6 +1282,20 @@ func _run_all() -> void:
 				for wz_m2 in range(24, 28):
 					assert(int(d_rm.grid.kind_at(Vector2i(wx_m2, wz_m2))) == d_rm.grid.Tile.WATER, "M2 eastern canal (%d,%d) must remain continuous water" % [wx_m2, wz_m2])
 			assert(d_rm.grid.ruins.size() >= 1 and d_rm.grid.ruins[0].size.x == 4, "M2 west corridor barricade must span full 4-cell width")
+			assert(d_rm.grid.metro_cells.size() == 3 and d_rm.grid.metro_cells[0] == Vector2i(11, 4) and d_rm.grid.metro_cells[1] == Vector2i(24, 17) and d_rm.grid.metro_cells[2] == Vector2i(11, 30), "M2 pump stations must sit at (11,4), (24,17), (11,30)")
+			assert(d_rm.grid.blast_doors.size() == 3 and bool(d_rm.grid.blast_doors[2].get("require_all_terminals", false)) and not bool(d_rm.grid.blast_doors[2].open), "M2 must seal SE Feeder Hall behind Blast Door #2 requiring all 3 pumps")
+			assert(int(d_rm.grid.kind_at(Vector2i(36, 35))) == d_rm.grid.Tile.RUBBLE and not d_rm.grid.is_walkable(Vector2i(34, 35)), "M2 SE Feeder Hall entrance must be hermetically sealed at z=35")
+			var m2_eng_cnt := 0
+			var m2_se_foes := 0
+			for m2_u: Dictionary in d_rm.combat.units.values():
+				if int(m2_u.team) == 0 and str(m2_u.kind) == "engineer":
+					m2_eng_cnt += 1
+				elif int(m2_u.team) == 1:
+					var m2_uc: Vector2i = d_rm.grid.world_to_cell(Vector3(m2_u.pos))
+					if m2_uc.x >= 36 and m2_uc.y >= 33:
+						m2_se_foes += 1
+			assert(m2_eng_cnt >= 2, "M2 must start with >= 2 player mechanics (got %d)" % m2_eng_cnt)
+			assert(m2_se_foes >= 7, "M2 SE Main Feeder Hall must be heavily defended (>= 7 guards, got %d)" % m2_se_foes)
 			var m2_da := preload("res://scripts/district_art.gd")
 			var m2_ruin_pieces := 0
 			if m2_da.ruin_slices.has(0):
@@ -1330,7 +1344,14 @@ func _run_all() -> void:
 			assert(float(d_rm.combat.ability_cd[0]) <= 0.01, "M6 must start with Artillery Strike Q ready")
 		d_rm.advance_match(0.5)
 		if rem_id == "m2":
-			assert(str(d_rm.economy.buildings[d_rm.mission_d6_core_id].kind) == "metro_feeder", "M2 must spawn metro_feeder objective instead of outdoor radio jammer")
+			var m2_feeder: Dictionary = d_rm.economy.buildings[d_rm.mission_d6_core_id]
+			assert(str(m2_feeder.kind) == "metro_feeder" and int(m2_feeder.team) == 0 and bool(m2_feeder.get("repair_target", false)), "M2 must spawn friendly repair_target metro_feeder")
+			assert(float(m2_feeder.hp) < float(m2_feeder.max_hp) * 0.35, "M2 metro_feeder must start critically damaged")
+			var hp_before_dmg: float = float(m2_feeder.hp)
+			d_rm.combat._damage("building", m2_feeder, 999.0, -1)
+			assert(is_equal_approx(float(m2_feeder.hp), hp_before_dmg), "M2 repair_target metro_feeder must be immune to combat damage")
+			assert(not d_rm.economy.toggle_repair(d_rm.mission_d6_core_id, 0) and d_rm.economy.sell_building(d_rm.mission_d6_core_id, 0) == 0, "M2 repair_target metro_feeder must reject credit repair and selling")
+			assert(not d_rm.fog.entity_visible("building", d_rm.mission_d6_core_id), "M2 damaged metro_feeder must stay hidden under fog until explored")
 			var mf_view: Dictionary = d_rm.base.structures[d_rm.mission_d6_core_id]
 			assert(is_instance_valid(mf_view.get("beacon")) and is_instance_valid(mf_view.get("jwave")) and not is_instance_valid(mf_view.get("head")), "M2 metro_feeder must have Beacon + JammerWave and zero spinning radio dish Head")
 			var steam0 := d_rm.get_node_or_null("Scenery/MayakSteamVents/Steam_0")
@@ -1342,10 +1363,35 @@ func _run_all() -> void:
 			for cr_v: Dictionary in d_rm.economy.crates.values():
 				if Vector2i(cr_v.cell) == Vector2i(39, 32):
 					has_rank_corridor = true
-			assert(has_rank_corridor, "M2 rank crate must sit at (39, 32) clear of terminal (33, 35) bottleneck")
-			d_rm.economy.metro_points[0].owner = 0
-			d_rm._on_metro_captured(0, 0, Vector3(d_rm.economy.metro_points[0].pos))
-			assert(not steam0.visible, "Capturing M2 terminal #0 must still hide MayakSteamVents/Steam_0")
+			assert(has_rank_corridor, "M2 rank crate must sit at (39, 32) clear of terminal bottleneck")
+			# Verify engineer-only pump repair & Door #2 opening ONLY after all 3 pumps are repaired
+			var p0_pos: Vector3 = Vector3(d_rm.economy.metro_points[0].pos)
+			for fu_k: int in d_rm.combat.units.keys():
+				var fu_d: Dictionary = d_rm.combat.units[fu_k]
+				if int(fu_d.team) == 1 and Vector3(fu_d.pos).distance_to(p0_pos) <= 7.0:
+					d_rm.combat.units.erase(fu_k)
+			var m2_non_eng_id := -1
+			var m2_eng_id := -1
+			for pu_k: int in d_rm.combat.units.keys():
+				var pu_d: Dictionary = d_rm.combat.units[pu_k]
+				if int(pu_d.team) == 0:
+					if str(pu_d.kind) == "engineer" and m2_eng_id < 0:
+						m2_eng_id = pu_k
+					elif str(pu_d.kind) != "engineer" and m2_non_eng_id < 0:
+						m2_non_eng_id = pu_k
+			assert(m2_non_eng_id >= 0 and m2_eng_id >= 0, "M2 must have both engineer and non-engineer units")
+			d_rm.combat.units[m2_non_eng_id].pos = p0_pos + Vector3(1.5, 0.0, 0.0)
+			d_rm.economy.advance_metro_capture(d_rm.combat.units, 2.0)
+			assert(float(d_rm.economy.metro_points[0].progress) <= 0.001 and bool(d_rm.economy.metro_points[0].get("needs_engineer", false)), "Non-engineer must not repair M2 pump station")
+			d_rm.combat.units[m2_eng_id].pos = p0_pos + Vector3(1.2, 0.0, 0.0)
+			for _ri in 6:
+				d_rm.economy.advance_metro_capture(d_rm.combat.units, 1.0)
+			assert(int(d_rm.economy.metro_points[0].owner) == 0 and bool(d_rm.grid.blast_doors[0].open) and not bool(d_rm.grid.blast_doors[2].open), "Repairing Pump #0 must open Door #0 but keep SE Door #2 locked")
+			d_rm.economy.complete_metro_hack(1, 0)
+			assert(not bool(d_rm.grid.blast_doors[2].open), "SE Door #2 must remain locked after only 2/3 pumps repaired")
+			d_rm.economy.complete_metro_hack(2, 0)
+			assert(bool(d_rm.grid.blast_doors[2].open) and d_rm.grid.is_walkable(Vector2i(34, 35)), "Repairing all 3/3 pumps must open SE Door #2")
+			assert(not steam0.visible, "Repairing M2 pump #0 must hide MayakSteamVents/Steam_0")
 			for e_id: Variant in d_rm.combat.units.keys():
 				if int(d_rm.combat.units[e_id].team) != 0:
 					d_rm.combat.units.erase(e_id)
@@ -1353,7 +1399,7 @@ func _run_all() -> void:
 			for p_id: Variant in d_rm.combat.units.keys():
 				if int(d_rm.combat.units[p_id].team) == 0:
 					order_ids.append(p_id)
-			assert(order_ids.size() == 8, "M2 must have 6 starting + 2 terminal-0 reinforcement Order units (%d)" % order_ids.size())
+			assert(order_ids.size() == 13, "M2 must have 7 starting + 6 pump-repair reinforcement Order units (%d)" % order_ids.size())
 			assert(d_rm.combat.command_move(order_ids, Vector2i(22, 31), false, 0), "M2 Order squad move across West sluice bridge must succeed")
 			for _m2_step in 250:
 				d_rm.advance_match(0.1)
@@ -1363,6 +1409,21 @@ func _run_all() -> void:
 				var ocell: Vector2i = d_rm.grid.world_to_cell(Vector3(ou.pos))
 				var odist: float = Vector3(ou.pos).distance_to(dst_world)
 				assert(ocell.y >= 28 and odist <= 9.0, "M2 Order unit %s stuck/short across narrow bridge (cell=%s dist=%.2f)" % [str(ou.kind), str(ocell), odist])
+			# Verify repairing metro_feeder to 100% triggers victory
+			m2_feeder.hp = float(m2_feeder.max_hp)
+			d_rm._check_outcome()
+			assert(d_rm.match_ending and d_rm.match_end_won, "Repairing M2 metro_feeder to 100% must trigger victory")
+			# Verify losing all mechanics triggers immediate defeat in a fresh M2 instance
+			var d_m2_loss := _spawn_district(1, 0, "m2")
+			await process_frame
+			for lk: int in d_m2_loss.combat.units.keys().duplicate():
+				var lu: Dictionary = d_m2_loss.combat.units[lk]
+				if int(lu.team) == 0 and str(lu.kind) == "engineer":
+					d_m2_loss.combat.units.erase(lk)
+			d_m2_loss._check_outcome()
+			assert(d_m2_loss.match_ending and not d_m2_loss.match_end_won, "Losing all mechanics in M2 must immediately trigger defeat")
+			d_m2_loss.queue_free()
+			await process_frame
 			var min_pair := 999.0
 			for oi in order_ids.size():
 				for oj in range(oi + 1, order_ids.size()):

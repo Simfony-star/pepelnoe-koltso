@@ -672,6 +672,12 @@ func _hold(u: Dictionary, dt: float) -> void:
 		_act(u, t, dt)
 	else:
 		u.job = "idle"
+		if str(u.kind) == "engineer" and str(u.order) in ["idle", "guard"] and is_instance_valid(economy):
+			for rb: Dictionary in economy.buildings.values():
+				if int(rb.team) == int(u.team) and bool(rb.get("repair_target", false)) and float(rb.hp) < float(rb.max_hp) - 0.5:
+					if _motion.separation(u.pos, rb) <= 8.5:
+						command_target([int(u.id)], "building", int(rb.id), int(u.team))
+						return
 		var rnk: int = int(u.get("rank", 0))
 		if rnk > 0 and float(u.hp) < float(u.max_hp):
 			u.hp = minf(float(u.max_hp), float(u.hp) + 3.5 * float(rnk) * dt)
@@ -825,6 +831,12 @@ func _passive(u: Dictionary,dt: float) -> void:
 		_go(u,u.patrol[u.patrol_index],dt)
 	else:
 		u.job = "idle"
+		if str(u.kind) == "engineer" and str(u.order) in ["idle", "guard"] and is_instance_valid(economy):
+			for rb: Dictionary in economy.buildings.values():
+				if int(rb.team) == int(u.team) and bool(rb.get("repair_target", false)) and float(rb.hp) < float(rb.max_hp) - 0.5:
+					if _motion.separation(u.pos, rb) <= 8.5:
+						command_target([int(u.id)], "building", int(rb.id), int(u.team))
+						return
 		var rnk: int = int(u.get("rank", 0))
 		if rnk > 0 and float(u.hp) < float(u.max_hp):
 			u.hp = minf(float(u.max_hp), float(u.hp) + 3.5 * float(rnk) * dt)
@@ -849,6 +861,7 @@ func _scan(at: Vector3,team: int,reach: float, shooter_rect := Rect2i(), sticky_
 		var population: Dictionary = units if type=="unit" else (economy.buildings if type=="building" else economy.harvesters)
 		for t: Dictionary in population.values():
 			if t.team==team: continue
+			if type=="building" and bool(t.get("repair_target", false)): continue
 			var dist := _motion.separation(at,t)
 			if dist>reach: continue
 			var bias := 0.0
@@ -1088,7 +1101,8 @@ func _act(u: Dictionary,t: Dictionary,dt: float) -> void:
 	var muzzle: Vector3 = u.pos + Vector3.UP*(1.12 if d.facility=="factory" else 0.87)
 	var hit := at+Vector3.UP*(1.35 if t.has("rect") else 0.8)
 	if u.job=="repair":
-		t.hp = minf(t.max_hp,t.hp + REPAIR_PER_SECOND*dt)
+		var rep_rate: float = REPAIR_PER_SECOND * (1.5 if bool(t.get("repair_target", false)) else 1.0)
+		t.hp = minf(t.max_hp,t.hp + rep_rate*dt)
 		u.progress = t.hp/float(t.max_hp)
 		if u.reload<=0:
 			fired.emit(muzzle,hit,"repair",economy.color_for(int(u.team)))
@@ -1368,6 +1382,8 @@ func _counter_mult(weapon: String, target_type: String, is_infantry: bool) -> fl
 
 
 func _damage(type: String,t: Dictionary,amount: float,attacker_id: int = -1) -> void:
+	if type == "building" and bool(t.get("repair_target", false)):
+		return
 	var hit_pos := _motion.target_position(t)
 	var v_team: int = int(t.get("team", 0))
 	var hit_dir := Vector3.ZERO

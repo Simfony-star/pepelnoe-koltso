@@ -101,6 +101,7 @@ var restrict_tech: bool = false
 var player_no_base: bool = false
 var enemy_no_base: bool = false
 var metro_manual_hack_team0: bool = false
+var metro_engineer_only_team0: bool = false
 var _dispatch := Dispatch.new()
 var _next_id := 1
 var _order_homes: Array[int] = [-1,-1]
@@ -127,6 +128,7 @@ func setup(new_grid: Node, new_faction: int = 0, enemy_faction: int = -1, local_
 	repair_buildings.clear()
 	metro_points.clear()
 	metro_manual_hack_team0 = false
+	metro_engineer_only_team0 = false
 	upgrades = [{}, {}]
 	crates.clear()
 	mines.clear()
@@ -417,7 +419,7 @@ func remove_building(id: int) -> void:
 
 func toggle_repair(id: int, team: int = 0) -> bool:
 	var b: Dictionary = buildings.get(id, {})
-	if b.is_empty() or int(b.team) != team or not b.ready:
+	if b.is_empty() or int(b.team) != team or not b.ready or bool(b.get("repair_target", false)):
 		return false
 	if repair_buildings.has(id):
 		repair_buildings.erase(id)
@@ -436,7 +438,7 @@ func toggle_repair(id: int, team: int = 0) -> bool:
 
 func sell_building(id: int, team: int = 0) -> int:
 	var b: Dictionary = buildings.get(id, {})
-	if b.is_empty() or int(b.team) != team or bool(b.get("ally", false)):
+	if b.is_empty() or int(b.team) != team or bool(b.get("ally", false)) or bool(b.get("repair_target", false)):
 		return 0
 	var own_count := 0
 	for other: Dictionary in buildings.values():
@@ -465,29 +467,39 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 	var is_mkad: bool = mid == "mkad_highway"
 	var is_ost: bool = mid == "ostankino"
 	var is_d6: bool = mid == "metro_d6"
+	var is_mayak: bool = mid == "metro_mayakovskaya"
 	var is_zil: bool = mid == "zil_factory"
-	var cap_gain_txt := "Вышка 5G захвачена · +5 кр/с и обзор!" if is_5g else ("Дата-центр захвачен · +12 кр/с и обзор!" if is_dc else ("КПП МКАД захвачен · +5 кр/с и обзор!" if is_mkad else ("Ретранслятор захвачен · +5 кр/с и ускорение взлома!" if is_ost else ("Узел Д-6 захвачен · шлюз открыт и подкрепление!" if is_d6 else ("Диспетчерская захвачена · +5 кр/с и обзор!" if is_zil else "Станция метро захвачена · +5 кр/с и обзор!")))))
+	var cap_gain_txt := "Вышка 5G захвачена · +5 кр/с и обзор!" if is_5g else ("Дата-центр захвачен · +12 кр/с и обзор!" if is_dc else ("КПП МКАД захвачен · +5 кр/с и обзор!" if is_mkad else ("Ретранслятор захвачен · +5 кр/с и ускорение взлома!" if is_ost else ("Узел Д-6 захвачен · шлюз открыт и подкрепление!" if is_d6 else ("Аварийный узел починен · прорыв перекрыт!" if is_mayak else ("Диспетчерская захвачена · +5 кр/с и обзор!" if is_zil else "Станция метро захвачена · +5 кр/с и обзор!"))))))
 	var cap_lost_txt := "Противник захватил вышку 5G!" if is_5g else ("Противник захватил дата-центр!" if is_dc else ("Противник захватил КПП МКАД!" if is_mkad else ("Противник захватил ретранслятор!" if is_ost else ("Противник захватил узел Д-6!" if is_d6 else ("Противник захватил диспетчерскую!" if is_zil else "Противник захватил станцию метро!")))))
 	for m: Dictionary in metro_points:
 		var c0 := 0
+		var eng0 := 0
 		var c1 := 0
 		var mpos: Vector3 = m.pos
 		for u: Dictionary in units_dict.values():
 			if Vector3(u.pos).distance_squared_to(mpos) <= 27.0:
-				if int(u.team) == 0: c0 += 1
-				else: c1 += 1
-		if c0 > 0 and c1 == 0:
+				if int(u.team) == 0:
+					c0 += 1
+					if str(u.get("kind", "")) == "engineer":
+						eng0 += 1
+				else:
+					c1 += 1
+		var can_cap0: bool = (eng0 > 0) if metro_engineer_only_team0 else (c0 > 0)
+		m["needs_engineer"] = metro_engineer_only_team0 and c0 > 0 and eng0 == 0 and c1 == 0 and int(m.owner) != 0
+		if can_cap0 and c1 == 0:
 			if not metro_manual_hack_team0:
 				if int(m.owner) != 0:
 					if int(m.capturing_team) != 0:
 						m.capturing_team = 0
 						m.progress = 0.0
-					m.progress = minf(1.0, float(m.progress) + dt / 5.5)
+					var cap_rate: float = (dt / 4.5 * minf(1.8, 1.0 + 0.7 * float(eng0 - 1))) if metro_engineer_only_team0 else (dt / 5.5)
+					m.progress = minf(1.0, float(m.progress) + cap_rate)
 					if float(m.progress) >= 1.0 - 0.0001:
 						var was_rival: bool = int(m.owner) == 1
 						m.owner = 0
 						m.progress = 0.0
 						m.capturing_team = -1
+						m["needs_engineer"] = false
 						metro_captured.emit(int(m.idx), 0, mpos)
 						_notify_team(0, cap_gain_txt)
 						if was_rival:
@@ -497,7 +509,7 @@ func advance_metro_capture(units_dict: Dictionary, dt: float) -> void:
 					if float(m.progress) <= 0.001:
 						m.progress = 0.0
 						m.capturing_team = -1
-		elif c1 > 0 and c0 == 0:
+		elif c1 > 0 and c0 == 0 and not metro_engineer_only_team0:
 			if int(m.owner) != 1:
 				if int(m.capturing_team) != 1:
 					m.capturing_team = 1

@@ -468,16 +468,18 @@ func _draw() -> void:
 			if is_jammer and _font != null and not camera.is_position_behind(top):
 				var jp := camera.unproject_position(top).round()
 				if Rect2(Vector2.ZERO, size).has_point(jp):
-					var is_core: bool = bkind_s in ["proxy_core", "gost_breaker"]
+					var is_repair_tgt: bool = bool(b.get("repair_target", false))
+					var is_core: bool = (bkind_s in ["proxy_core", "gost_breaker"]) or is_repair_tgt
 					var mid_b: String = str(economy.grid.map_id) if is_instance_valid(economy.grid) else ""
-					var jtxt := "ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · САУНД-СЦЕНА" if (bkind_s == "sound_stage" or mid_b == "arbat") else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА"))))
-					var bw := 154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if (bkind_s == "metro_feeder" or mid_b == "metro_mayakovskaya") else (128.0 if (bkind_s == "sound_stage" or mid_b == "arbat") else 110.0)))
+					var rep_pct: int = roundi(100.0 * clampf(float(b.hp) / maxf(1.0, float(b.max_hp)), 0.0, 1.0))
+					var jtxt := (TranslationServer.translate("ЦЕЛЬ · ПОЧИНИТЬ ФИДЕР (%d%%)") % rep_pct) if is_repair_tgt else ("ЦЕЛЬ · ПРОКСИ-ЯДРО Д-6" if bkind_s == "proxy_core" else ("ЦЕЛЬ · РУБИЛЬНИК ГОСТ-74" if bkind_s == "gost_breaker" else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if bkind_s == "metro_feeder" else ("ЦЕЛЬ · САУНД-СЦЕНА" if (bkind_s == "sound_stage" or mid_b == "arbat") else ("ЦЕЛЬ · ГЛАВНЫЙ ФИДЕР" if mid_b == "metro_mayakovskaya" else "ЦЕЛЬ · ГЛУШИЛКА")))))
+					var bw := 178.0 if is_repair_tgt else (154.0 if bkind_s == "gost_breaker" else (148.0 if bkind_s == "proxy_core" else (136.0 if (bkind_s == "metro_feeder" or mid_b == "metro_mayakovskaya") else (128.0 if (bkind_s == "sound_stage" or mid_b == "arbat") else 110.0))))
 					var jbox := Rect2(jp + Vector2(-bw * 0.5, -24.0), Vector2(bw, 16.0))
 					draw_rect(jbox, Color(0.07, 0.11, 0.08, 0.90) if is_core else Color(0.11, 0.08, 0.06, 0.90))
 					var jpulse := 0.72 + 0.28 * sin(float(Time.get_ticks_msec()) * 0.008)
 					var bcol := Color(0.35, 1.0, 0.62, jpulse) if is_core else Color(0.96, 0.81, 0.28, jpulse)
 					draw_rect(jbox, bcol, false, 1.3)
-					draw_string(_font, jp + Vector2(-bw * 0.5 + 3.0, -12.0), String(TranslationServer.translate(jtxt)), HORIZONTAL_ALIGNMENT_CENTER, bw - 6.0, 10, Color("#a8ffd0") if is_core else Color("#ffe066"))
+					draw_string(_font, jp + Vector2(-bw * 0.5 + 3.0, -12.0), String(jtxt if is_repair_tgt else TranslationServer.translate(jtxt)), HORIZONTAL_ALIGNMENT_CENTER, bw - 6.0, 10, Color("#a8ffd0") if is_core else Color("#ffe066"))
 		if highlight and b.team == int(economy.local_team) and combat.rally_points.has(b.id):
 			var rcell: Vector2i = combat.rally_points[b.id]
 			var from_w: Vector3 = base.footprint_center(b.rect) + Vector3.UP * 0.4
@@ -528,7 +530,25 @@ func _draw() -> void:
 		var rate_i: int = roundi(economy.metro_income_rate()) if is_instance_valid(economy) else 5
 		var label_txt := "%s  +%d" % [prefix, rate_i] if own == lt_m else (TranslationServer.translate("%s  ВРАГ") % prefix if own >= 0 else TranslationServer.translate("%s  НЕЙТР.") % prefix)
 		var badge_w := 80.0 if prefix.length() >= 4 else (72.0 if prefix.length() == 3 else 64.0)
-		if m3_garage_mode and is_zil:
+		if is_mayak and is_instance_valid(economy) and bool(economy.metro_engineer_only_team0):
+			var cap_r: float = float(m.progress)
+			if own == lt_m:
+				label_txt = "УЗЕЛ ПОЧИНЕН"
+				badge_w = 104.0
+				col = Color("#4ae08a")
+			elif cap_r > 0.01:
+				label_txt = "РЕМОНТ УЗЛА..."
+				badge_w = 106.0
+				col = Color("#4ef2e0")
+			elif bool(m.get("needs_engineer", false)):
+				label_txt = "НУЖЕН МЕХАНИК!"
+				badge_w = 114.0
+				col = Color("#ffd152") if sin(float(Time.get_ticks_msec()) * 0.008) > 0.0 else Color("#ff8a50")
+			else:
+				label_txt = "ПОЧИНИТЬ УЗЕЛ"
+				badge_w = 106.0
+				col = Color("#ffb05e")
+		elif m3_garage_mode and is_zil:
 			var garage_ready: bool = not m3_garages_unlocked.has(int(m.get("idx", -1)))
 			if garage_ready:
 				label_txt = "ГАРАЖ · +2 БТР"
@@ -553,6 +573,30 @@ func _draw() -> void:
 				var gp := camera.unproject_position(g_pos)
 				draw_arc(gp, 22.0, -PI * 0.5, -PI * 0.5 + TAU, 24, Color(0.05, 0.09, 0.12, 0.55), 3.0, true)
 				draw_arc(gp, 22.0, -PI * 0.5, -PI * 0.5 + TAU * cap_p, 24, cap_c, 3.2, true)
+	# Floating status badge for locked require_all_terminals bulkhead gates (e.g. Mayakovskaya SE Feeder Gate)
+	if is_instance_valid(economy) and is_instance_valid(economy.grid) and _font != null:
+		var fixed_m := 0
+		var total_m: int = economy.metro_points.size()
+		for fm: Dictionary in economy.metro_points:
+			if int(fm.owner) == int(economy.local_team):
+				fixed_m += 1
+		for bd: Dictionary in economy.grid.blast_doors:
+			if bool(bd.get("open", false)) or not bool(bd.get("require_all_terminals", false)):
+				continue
+			var bd_cells: Array = bd.get("cells", [])
+			if bd_cells.is_empty() or not fog.cell_explored(bd_cells[0]):
+				continue
+			var dpos: Vector3 = Vector3(bd.center) + Vector3.UP * 3.1
+			if camera.is_position_behind(dpos):
+				continue
+			var dp := camera.unproject_position(dpos).round()
+			if not Rect2(Vector2.ZERO, size).has_point(dp):
+				continue
+			var dtxt: String = TranslationServer.translate("ЗАТВОР · ПОЧИНИТЬ УЗЛЫ (%d/%d)") % [fixed_m, total_m]
+			var dbw := 196.0
+			draw_rect(Rect2(dp - Vector2(dbw * 0.5, 12.0), Vector2(dbw, 16.0)), Color(0.14, 0.06, 0.06, 0.90))
+			draw_rect(Rect2(dp - Vector2(dbw * 0.5, 12.0), Vector2(dbw, 16.0)), Color("#ff7654"), false, 1.3)
+			draw_string(_font, dp + Vector2(-dbw * 0.5 + 3.0, 0.0), dtxt, HORIZONTAL_ALIGNMENT_CENTER, dbw - 6.0, 10, Color("#ffd6b8"))
 	# Remaining harvest stock counters above explored resource deposit clusters
 	if is_instance_valid(economy) and is_instance_valid(economy.grid):
 		for cl: Dictionary in get_ore_clusters():

@@ -343,15 +343,17 @@ static func _build_mayakovskaya_grid(grid: Node) -> void:
 
 	# South Pumping Gallery
 	_carve_rect(grid, Rect2i(13, 28, 23, 7), TILE_ASH)
-	_carve_rect(grid, Rect2i(33, 35, 4, 4), TILE_ROAD)
+	_carve_rect(grid, Rect2i(33, 35, 3, 4), TILE_ROAD)
 	_carve_rect(grid, Rect2i(37, 28, 5, 7), TILE_ROAD)
+	# Extend divider wall x=36 down to z=35 so Blast Door #2 at (33..35, 35) hermetically seals SE Feeder Hall
+	grid._tiles[35 * grid.CELLS + 36] = TILE_RUBBLE
 
 	# Destructible barricade in West technical corridor (full 4-cell width so no squeeze bypass)
 	var west_ruin := Rect2i(5, 19, 4, 2)
 	grid.ruins.append(west_ruin)
 	_carve_rect(grid, west_ruin, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(12, 10), Vector2i(24, 17), Vector2i(33, 35)])
+	grid.metro_cells.assign([Vector2i(11, 4), Vector2i(24, 17), Vector2i(11, 30)])
 	grid.blast_doors.assign([
 		{
 			"idx": 0, "name": "Шлюзовой затвор «Запад»", "terminal_idx": 0, "open": false,
@@ -362,6 +364,11 @@ static func _build_mayakovskaya_grid(grid: Node) -> void:
 			"idx": 1, "name": "Шлюзовой затвор «Восток»", "terminal_idx": 1, "open": false,
 			"horizontal": true, "retract_down": true, "cells": [Vector2i(29, 26), Vector2i(30, 26), Vector2i(31, 26)],
 			"center": grid.cell_center(Vector2i(30, 26))
+		},
+		{
+			"idx": 2, "name": "Гермозатвор «Главный фидер»", "terminal_idx": -1, "require_all_terminals": true, "open": false,
+			"horizontal": true, "retract_down": true, "cells": [Vector2i(33, 35), Vector2i(34, 35), Vector2i(35, 35)],
+			"center": grid.cell_center(Vector2i(34, 35))
 		}
 	])
 
@@ -640,13 +647,20 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 	if is_mayak:
 		var hall_pool := Color("#80ff6e") if is_gost else Color("#ffd28a")
 		for lc: Vector2i in [
-			Vector2i(7, 6), Vector2i(7, 17), Vector2i(7, 29),
+			Vector2i(7, 6), Vector2i(11, 4), Vector2i(7, 17), Vector2i(7, 29), Vector2i(11, 30),
 			Vector2i(19, 18), Vector2i(24, 18), Vector2i(29, 18),
 			Vector2i(18, 30), Vector2i(24, 31), Vector2i(31, 31),
 			Vector2i(39, 31), Vector2i(39, 32), Vector2i(38, 39), Vector2i(42, 42)
 		]:
 			var lp: Vector3 = grid.cell_center(lc)
 			art.part("lamp_pool", lp + Vector3(0.0, 0.045, 0.0), Vector3(7.4, 0.02, 7.4), hall_pool)
+		# Hazard boundary bars & doorway warning beacons for SE Feeder Bulkhead Gate (Door #2)
+		if grid.blast_doors.size() > 2:
+			var d2_c: Vector3 = Vector3(grid.blast_doors[2].center)
+			_build_hazard_bar(art, d2_c + Vector3(0.0, 0.025, -1.05), 5.8, false)
+			_build_hazard_bar(art, d2_c + Vector3(0.0, 0.025, 1.05), 5.8, false)
+			art.part("city_lamp", d2_c + Vector3(-3.05, 2.55, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
+			art.part("city_lamp", d2_c + Vector3(3.05, 2.55, 0.0), Vector3(0.24, 0.24, 0.24), Color("#ff4638"))
 
 	for i in grid.metro_cells.size():
 		_build_metro_terminal(art, grid, i, is_d6, is_gost, is_mayak)
@@ -704,33 +718,37 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
-		smat.albedo_color = Color(0.84, 0.92, 0.98, 0.15)
+		smat.albedo_color = Color(0.86, 0.94, 1.0, 0.22)
 		var sph := SphereMesh.new()
-		sph.radius = 0.17
-		sph.height = 0.34
+		sph.radius = 0.19
+		sph.height = 0.38
 		sph.radial_segments = 16
 		sph.rings = 10
+		var fault_mat := StandardMaterial3D.new()
+		fault_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		fault_mat.albedo_color = Color("#ff4d2e")
+		var fault_sph := SphereMesh.new()
+		fault_sph.radius = 0.14
+		fault_sph.height = 0.28
+		fault_sph.radial_segments = 12
+		fault_sph.rings = 8
+		fault_sph.material = fault_mat
 		for si in mini(3, grid.metro_cells.size()):
 			var vent := Node3D.new()
 			vent.name = "Steam_%d" % si
 			vent.position = grid.cell_center(grid.metro_cells[si])
-			var standpipe := MeshInstance3D.new()
-			standpipe.mesh = pipe_mesh
-			standpipe.position = Vector3(-0.74, 0.525, -0.46)
-			standpipe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			vent.add_child(standpipe)
-			var handwheel := MeshInstance3D.new()
-			handwheel.mesh = wheel_mesh
-			handwheel.position = Vector3(-0.74, 0.88, -0.36)
-			handwheel.rotation = Vector3(PI * 0.5, 0.0, 0.0)
-			handwheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			vent.add_child(handwheel)
+			var fault_orb := MeshInstance3D.new()
+			fault_orb.name = "FaultOrb"
+			fault_orb.mesh = fault_sph
+			fault_orb.position = Vector3(0.46, 1.58, 0.32)
+			fault_orb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			vent.add_child(fault_orb)
 			for k in 3:
 				var puff := MeshInstance3D.new()
 				puff.mesh = sph
 				puff.material_override = smat
-				puff.position = Vector3(-0.74 + float(k) * 0.06, 1.18 + float(k) * 0.32, -0.46)
-				puff.scale = Vector3(0.85 + float(k) * 0.25, 0.75 + float(k) * 0.22, 0.85 + float(k) * 0.25)
+				puff.position = Vector3(-0.50 + float(k) * 0.05, 1.56 + float(k) * 0.30, -0.18)
+				puff.scale = Vector3(0.88 + float(k) * 0.26, 0.78 + float(k) * 0.22, 0.88 + float(k) * 0.26)
 				puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				vent.add_child(puff)
 			steam_root.add_child(vent)
@@ -1034,8 +1052,34 @@ static func _build_metro_terminal(art: DistrictArt.Pieces, grid: Node, idx: int,
 	if idx < 0 or idx >= grid.metro_cells.size():
 		return
 	var pos: Vector3 = grid.cell_center(grid.metro_cells[idx])
-	var glow_col := Color("#80ff6e") if is_gost else (Color("#58ffa8") if is_d6 else (Color("#ffb05e") if is_mayak else Color("#4ef2e0")))
 	art.frame = Transform3D.IDENTITY
+	if is_mayak:
+		# Industrial Broken Steam-Pump & Valve Manifold (no cyber-computer desk!)
+		art.box(pos + Vector3(0.0, 0.12, 0.0), Vector3(1.72, 0.24, 1.72), Color("#2a333b"))
+		art.box(pos + Vector3(0.0, 0.25, 0.78), Vector3(1.64, 0.06, 0.10), Color("#e0a628"))
+		art.box(pos + Vector3(0.0, 0.25, -0.78), Vector3(1.64, 0.06, 0.10), Color("#e0a628"))
+		# Cast-iron saddles & pressurized horizontal green-steel pump boiler
+		art.box(pos + Vector3(-0.22, 0.38, -0.04), Vector3(0.24, 0.32, 0.74), Color("#232b32"))
+		art.box(pos + Vector3(0.42, 0.38, -0.04), Vector3(0.24, 0.32, 0.74), Color("#232b32"))
+		art.part("round", pos + Vector3(0.10, 0.72, -0.04), Vector3(0.66, 1.24, 0.66), Color("#3f5954"), Vector3(0.0, 0.0, PI * 0.5))
+		art.part("round", pos + Vector3(-0.18, 0.72, -0.04), Vector3(0.71, 0.10, 0.71), Color("#c89b3c"), Vector3(0.0, 0.0, PI * 0.5))
+		art.part("round", pos + Vector3(0.38, 0.72, -0.04), Vector3(0.71, 0.10, 0.71), Color("#c89b3c"), Vector3(0.0, 0.0, PI * 0.5))
+		# Vertical flanged red-oxide burst steam riser pipe + flared burst collar + bypass conduit
+		art.part("round", pos + Vector3(-0.50, 0.88, -0.18), Vector3(0.32, 1.32, 0.32), Color("#b83a2c"))
+		art.part("round", pos + Vector3(-0.50, 1.50, -0.18), Vector3(0.46, 0.12, 0.46), Color("#4a545e"))
+		art.beam(pos + Vector3(-0.46, 1.12, -0.16), pos + Vector3(0.22, 0.96, -0.06), 0.16, 0.16, Color("#687480"), "round")
+		# Prominent bright-red spoked valve handwheel on front face
+		art.part("round", pos + Vector3(0.08, 0.76, 0.38), Vector3(0.12, 0.28, 0.12), Color("#2d3640"), Vector3(PI * 0.5, 0.0, 0.0))
+		art.part("round", pos + Vector3(0.08, 0.76, 0.52), Vector3(0.56, 0.08, 0.56), Color("#d93829"), Vector3(PI * 0.5, 0.0, 0.0))
+		art.box(pos + Vector3(0.08, 0.76, 0.53), Vector3(0.50, 0.07, 0.06), Color("#8c241b"))
+		art.box(pos + Vector3(0.08, 0.76, 0.53), Vector3(0.07, 0.50, 0.06), Color("#8c241b"))
+		# Pressure gauge box with glowing amber dial + warning mast
+		art.box(pos + Vector3(0.46, 1.18, 0.32), Vector3(0.34, 0.34, 0.20), Color("#232b32"))
+		art.part("city_lamp", pos + Vector3(0.46, 1.18, 0.43), Vector3(0.24, 0.24, 0.05), Color("#ffd470"))
+		art.box(pos + Vector3(0.46, 1.44, 0.32), Vector3(0.08, 0.24, 0.08), Color("#46545e"))
+		art.part("lamp_pool", pos + Vector3(0.0, 0.04, 0.0), Vector3(3.8, 0.02, 3.8), Color("#ff9c42"))
+		return
+	var glow_col := Color("#80ff6e") if is_gost else (Color("#58ffa8") if is_d6 else Color("#4ef2e0"))
 	# Armored plinth & hazard perimeter bars
 	art.box(pos + Vector3(0.0, 0.12, 0.0), Vector3(1.56, 0.24, 1.56), Color("#263038"))
 	art.box(pos + Vector3(0.0, 0.25, 0.72), Vector3(1.48, 0.06, 0.10), Color("#e0a628"))

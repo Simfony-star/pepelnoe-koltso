@@ -159,7 +159,8 @@ func entity_visible(kind:String,id:int)->bool:
 		"harvester":record=economy.harvesters.get(id,{})
 		_:return false
 	if record.is_empty():return false
-	if int(record.get("team",0))==local_team:return true
+	var unfixed_repair := kind=="building" and bool(record.get("repair_target",false)) and float(record.get("hp",0.0)) < float(record.get("max_hp",1.0)) - 0.5
+	if int(record.get("team",0))==local_team and not unfixed_repair:return true
 	if kind!="building":return world_visible(record.pos)
 	if reveal_enemy_buildings:return true
 	var rect:Rect2i=record.rect
@@ -209,7 +210,7 @@ func refresh()->void:
 	# Its signature changes only on crossing a grid edge or completing a building.
 	var next:Array[Vector4i]=[]
 	for b:Dictionary in economy.buildings.values():
-		var is_mine:=int(b.get("team",0))==local_team
+		var is_mine:=int(b.get("team",0))==local_team and not (bool(b.get("repair_target",false)) and float(b.hp) < float(b.max_hp) - 0.5)
 		if not is_mine and not reveal_enemy_buildings:continue
 		var rect:Rect2i=b.rect
 		var reach:int=(BUILDING_VISION.get(b.kind,5) if b.ready else 2) if is_mine else 2
@@ -270,7 +271,7 @@ func _sample_visual_targets()->void:
 	var world_to_tex:float=float(_mask_size)/span
 	var cell_to_tex:float=float(_mask_size)/float(_width)
 	for b:Dictionary in economy.buildings.values():
-		var is_mine:=int(b.get("team",0))==local_team
+		var is_mine:=int(b.get("team",0))==local_team and not (bool(b.get("repair_target",false)) and float(b.hp) < float(b.max_hp) - 0.5)
 		if not is_mine and not reveal_enemy_buildings:continue
 		var rect:Rect2i=b.rect
 		var reach:int=(BUILDING_VISION.get(b.kind,5) if b.ready else 2) if is_mine else 2

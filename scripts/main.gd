@@ -254,6 +254,10 @@ var mission_jammer_pos: Dictionary = {}
 var mission_jammers_total := 0
 var mission_towers_total := 0
 var mission_d6_core_id := -1
+var mission_repair_core := false
+var mission_require_engineers := false
+var _m2_weld_fx_cd := 0.0
+var _m2_need_eng_hint_cd := 0.0
 var d6_terminals_total := 0
 var d6_gate_qrf_spawned := false
 var d6_core_surge_spawned := false
@@ -472,6 +476,10 @@ func _ready() -> void:
 	mission_jammers_total = 0
 	mission_towers_total = 0
 	mission_d6_core_id = -1
+	mission_repair_core = false
+	mission_require_engineers = false
+	_m2_weld_fx_cd = 0.0
+	_m2_need_eng_hint_cd = 0.0
 	d6_terminals_total = 0
 	d6_gate_qrf_spawned = false
 	d6_core_surge_spawned = false
@@ -603,15 +611,24 @@ func _ready() -> void:
 		var d6c: Dictionary = m_cfg.get("d6_raid", {})
 		var ckind: String = str(d6c.get("core_kind", "proxy_core"))
 		d6_no_qrf = bool(d6c.get("no_qrf", false))
+		mission_repair_core = bool(d6c.get("repair_core", false))
+		mission_require_engineers = bool(d6c.get("require_engineers", false))
+		if mission_repair_core:
+			economy.metro_engineer_only_team0 = true
 		var ccell: Vector2i = d6c.core_cell
 		var crect := Rect2i(ccell, BaseEconomy.DATA[ckind].size)
 		var cid: int = int(economy._next_id)
+		var core_team: int = local_team if mission_repair_core else 1
 		if grid.reserve_footprint(crect, cid):
-			economy._make_building(ckind, crect, 1.0, true, 1)
+			economy._make_building(ckind, crect, 1.0, true, core_team)
 			mission_d6_core_id = cid
-			if d6c.has("core_hp") and economy.buildings.has(cid):
-				economy.buildings[cid].max_hp = float(d6c.core_hp)
-				economy.buildings[cid].hp = float(d6c.core_hp)
+			if economy.buildings.has(cid):
+				if d6c.has("core_hp"):
+					economy.buildings[cid].max_hp = float(d6c.core_hp)
+					economy.buildings[cid].hp = float(d6c.core_hp)
+				if mission_repair_core:
+					economy.buildings[cid]["repair_target"] = true
+					economy.buildings[cid].hp = float(d6c.get("core_start_hp", 110.0))
 		for tc_d6: Vector2i in d6c.get("turrets", []):
 			var trect_d6 := Rect2i(tc_d6, BaseEconomy.DATA.turret.size)
 			var d6_tid: int = int(economy._next_id)
@@ -1852,6 +1869,8 @@ func _check_outcome() -> void:
 	var player := false
 	var opponent := false
 	for b: Dictionary in economy.buildings.values():
+		if bool(b.get("repair_target", false)):
+			continue
 		if b.team == local_team:
 			player = true
 		else:
@@ -1874,8 +1893,32 @@ func _check_outcome() -> void:
 		_trigger_match_end(true)
 		return
 	if mission_d6_core_id >= 0 and not pvp_mode:
+		if mission_require_engineers:
+			var eng_alive := 0
+			for eu: Dictionary in combat.units.values():
+				if int(eu.team) == local_team and str(eu.kind) == "engineer" and float(eu.hp) > 0.0:
+					eng_alive += 1
+			if eng_alive <= 0:
+				if is_instance_valid(hud):
+					hud.add_feed("Все механики выбыли — чинить станцию некому!", Color("#ff6e5e"), "alert")
+				_set_status("Все механики выбыли — поражение!", Color("#ff6e5e"))
+				_trigger_match_end(false)
+				return
 		if not player:
 			_trigger_match_end(false)
+			return
+		if mission_repair_core:
+			if economy.buildings.has(mission_d6_core_id):
+				var rcb: Dictionary = economy.buildings[mission_d6_core_id]
+				if float(rcb.hp) >= float(rcb.max_hp) - 0.5:
+					var fpos: Vector3 = base.footprint_center(rcb.rect) if is_instance_valid(base) else grid.cell_center((rcb.rect as Rect2i).position)
+					if is_instance_valid(troops) and is_instance_valid(troops.effects):
+						troops.effects.spawn_crate_pickup(fpos, "heal")
+					if is_instance_valid(tactics):
+						tactics.add_popup(fpos + Vector3.UP * 2.5, "ФИДЕР ВОССТАНОВЛЕН!", Color("#4ae08a"))
+					objectives_done["primary_goal"] = true
+					_refresh_objectives()
+					_trigger_match_end(true)
 			return
 		if not economy.buildings.has(mission_d6_core_id) or int(economy.buildings[mission_d6_core_id].team) == local_team:
 			objectives_done["primary_goal"] = true
@@ -3072,7 +3115,7 @@ func _primary_hud_text() -> String:
 		"commando":
 			if mission_d6_core_id >= 0:
 				if campaign_mission_id == "m2":
-					return "Осн.: Захватить или снести фидер Синдиката"
+					return "Осн.: Починить главный фидер механиком"
 				return "Осн.: Снять защиту Рубильника ГОСТ-74" if campaign_mission_id == "m6" else "Осн.: Уничтожить Прокси-ядро Д-6"
 			return "Осн.: Прорваться и уничтожить штаб"
 		"timed":
@@ -3231,8 +3274,8 @@ func _refresh_objectives() -> void:
 		elif key == "terminals" and mission_spec_op_mode:
 			lbl.text = TranslationServer.translate("Доп.: Взломать гермотерминалы (%d/%d)") % [mini(spec_op_terminals_done, spec_op_terminals_target), spec_op_terminals_target]
 		elif key == "d6_all_terminals" and mission_d6_core_id >= 0:
-			var t_lbl := "Доп.: Взломать все пульты ГОСТ-74 (%d/%d)" if campaign_mission_id == "m6" else "Доп.: Взломать все узлы Д-6 (%d/%d)"
-			lbl.text = t_lbl % [_towers_owned_by_local(), d6_terminals_total]
+			var t_lbl := "Доп.: Починить все 3 аварийных узла (%d/%d)" if mission_repair_core else ("Доп.: Взломать все пульты ГОСТ-74 (%d/%d)" if campaign_mission_id == "m6" else "Доп.: Взломать все узлы Д-6 (%d/%d)")
+			lbl.text = TranslationServer.translate(t_lbl) % [_towers_owned_by_local(), d6_terminals_total]
 		if is_primary:
 			lbl.add_theme_color_override("font_color", Color("#d4ba58") if done else Color("#ffe68a"))
 		else:
@@ -3513,13 +3556,15 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	var is_msu: bool = mid_m == "msu_hills"
 	var is_d6_m: bool = mid_m == "metro_d6"
 	var is_gost_m: bool = mid_m == "metro_gost74"
+	var is_mayak_m: bool = mid_m == "metro_mayakovskaya"
 	var is_krem: bool = mid_m == "kremlin_finale"
 	var is_arbat: bool = mid_m == "arbat"
 	var is_zil: bool = mid_m == "zil_factory"
 	var is_vdnh: bool = mid_m == "vdnh_park"
 	panel.add_ping(pos, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if not mission_spec_op_mode:
-		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if (is_ost or is_msu) else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else ("ПУЛЬТ ГОСТ-74 · ШЛЮЗ ОТКРЫТ" if is_gost_m else ("МАЯК КРЕМЛЯ +5/с · СОЮЗ!" if is_krem else ("ЭЛЕКТРОЩИТОК +5/с" if is_arbat else ("ДИСПЕТЧЕРСКАЯ +5/с" if is_zil else ("ЭЛЕКТРОУЗЕЛ +5/с" if is_vdnh else "МЕТРО +5/с")))))))))
+		var mayak_pop := "УЗЕЛ ПОЧИНЕН · ШЛЮЗ ОТКРЫТ" if idx < 2 else "УЗЕЛ ПОЧИНЕН!"
+		var pop_gain := "ВЫШКА 5G +5/с" if is_5g else ("ДАТА-ЦЕНТР +12/с" if is_dc else ("КПП МКАД +5/с" if is_mkad else ("РЕТРАНСЛЯТОР +5/с · УСКОРЕНИЕ!" if (is_ost or is_msu) else ("УЗЕЛ Д-6 · ШЛЮЗ ОТКРЫТ" if is_d6_m else ("ПУЛЬТ ГОСТ-74 · ШЛЮЗ ОТКРЫТ" if is_gost_m else (mayak_pop if is_mayak_m else ("МАЯК КРЕМЛЯ +5/с · СОЮЗ!" if is_krem else ("ЭЛЕКТРОЩИТОК +5/с" if is_arbat else ("ДИСПЕТЧЕРСКАЯ +5/с" if is_zil else ("ЭЛЕКТРОУЗЕЛ +5/с" if is_vdnh else "МЕТРО +5/с"))))))))))
 		var pop_lost := "ВЫШКА 5G ПОТЕРЯНА" if is_5g else ("ДАТА-ЦЕНТР ПОТЕРЯН" if is_dc else ("КПП МКАД ПОТЕРЯН" if is_mkad else ("РЕТРАНСЛЯТОР ПОТЕРЯН" if (is_ost or is_msu) else ("УЗЕЛ Д-6 ПОТЕРЯН" if is_d6_m else ("ПУЛЬТ ГОСТ-74 ПОТЕРЯН" if is_gost_m else ("МАЯК КРЕМЛЯ ПОТЕРЯН" if is_krem else ("ЭЛЕКТРОЩИТОК ПОТЕРЯН" if is_arbat else ("ДИСПЕТЧЕРСКАЯ ПОТЕРЯНА" if is_zil else ("ЭЛЕКТРОУЗЕЛ ПОТЕРЯН" if is_vdnh else "МЕТРО ПОТЕРЯНО")))))))))
 		tactics.add_popup(pos + Vector3.UP * 1.5, pop_gain if mine else pop_lost, Color("#89e7c2") if mine else Color("#ff8a65"))
 	if is_ost or is_msu:
@@ -3531,6 +3576,10 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 	if is_instance_valid(sound): sound.play("ready" if mine else "alert", -6.0)
 	if grid.is_underground:
 		grid.unlock_doors_for_terminal(idx)
+		if mine and _towers_owned_by_local() >= economy.metro_points.size():
+			for bd: Dictionary in grid.blast_doors:
+				if bool(bd.get("require_all_terminals", false)) and not bool(bd.open):
+					grid.open_blast_door(int(bd.idx))
 	if mission_spec_op_mode and not pvp_mode:
 		if mine and not spec_op_hacked_terminals.has(idx):
 			spec_op_hacked_terminals[idx] = true
@@ -3567,8 +3616,8 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				var want_k: String = str(desired_pair[pi])
 				var pick_k: String = want_k if combat.is_unit_allowed(want_k) else fallback_k
 				combat._spawn(pick_k, local_team, combat._nearest_free_cell(mc + offs[pi]))
-			tactics.add_popup(pos + Vector3.UP * 2.4, "+2 ПОДКРЕПЛЕНИЕ · +45% ХП · Q ГОТОВ!", Color("#4ef2e0"))
-			panel.show_message("Терминал взят! Подкрепление (+2), +45% ХП и Q перезаряжен!")
+			tactics.add_popup(pos + Vector3.UP * 2.4, "УЗЕЛ ПОЧИНЕН · +2 ПОДКРЕПЛЕНИЕ · +35% ХП!" if mission_repair_core else "+2 ПОДКРЕПЛЕНИЕ · +45% ХП · Q ГОТОВ!", Color("#4ef2e0"))
+			panel.show_message("Аварийный узел починен! Подкрепление (+2) и ремонт отряда!" if mission_repair_core else "Терминал взят! Подкрепление (+2), +45% ХП и Q перезаряжен!")
 	if mission_sabotage_mode and not pvp_mode:
 		if mine:
 			var twr_owned := _towers_owned_by_local()
@@ -3590,7 +3639,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 		if _towers_owned_by_local() >= d6_terminals_total and not bool(objectives_done.get("d6_all_terminals", false)):
 			objectives_done["d6_all_terminals"] = true
 			economy.deliver(0, 150, pos)
-			var done_msg := "Доп. задание выполнено: все пульты ГОСТ-74 взломаны (+150 кр.)!" if campaign_mission_id == "m6" else ("Доп. задание выполнено: все гермоузлы Маяковской захвачены (+150 кр.)!" if d6_no_qrf else "Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!")
+			var done_msg := "Все 3 аварийных узла починены (+150 кр.)! Гермозатвор к главному фидеру открыт!" if mission_repair_core else ("Доп. задание выполнено: все пульты ГОСТ-74 взломаны (+150 кр.)!" if campaign_mission_id == "m6" else ("Доп. задание выполнено: все гермоузлы Маяковской захвачены (+150 кр.)!" if d6_no_qrf else "Доп. задание выполнено: все узлы Д-6 захвачены (+150 кр.)!"))
 			panel.show_message(done_msg)
 		_refresh_objectives()
 	if mine and campaign_mission_id == "m3" and not pvp_mode and not m3_garages_unlocked.has(idx):
@@ -3723,6 +3772,15 @@ func _on_vehicle_wrecked(pos: Vector3, _yaw: float, heavy: bool) -> void:
 	tactics.add_popup(pos + Vector3.UP * 1.1, toss_quips[idx], Color("#ffd95e"))
 
 func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amount: float, team: int, _is_infantry: bool, killed: bool, _hit_dir: Vector3) -> void:
+	if killed and target_type == "unit" and team == local_team and mission_require_engineers and not pvp_mode:
+		var eng_left := 0
+		for eu_d: Dictionary in combat.units.values():
+			if int(eu_d.team) == local_team and str(eu_d.kind) == "engineer" and int(eu_d.id) != target_id and float(eu_d.hp) > 0.0:
+				eng_left += 1
+		if eng_left == 1:
+			if is_instance_valid(hud):
+				hud.add_feed("Осторожно! Остался последний механик — берегите его!", Color("#ff9852"), "alert")
+			_set_status("Осторожно! Остался последний механик!", Color("#ff9852"))
 	if target_type == "building" and team != local_team:
 		_last_enemy_bldg_pos = pos
 		if target_id == mission_d6_core_id and not killed and not pvp_mode and not d6_no_qrf and not d6_core_surge_spawned and economy.buildings.has(mission_d6_core_id):
@@ -4312,7 +4370,10 @@ func _cmd_target(ids: Array, kind: String, id: int) -> bool:
 			return false
 		_send_cmd({"a": "target", "ids": ids.duplicate(), "k": kind, "id": id})
 		return true
-	return combat.command_target(ids, kind, id, local_team)
+	var ok_t: bool = combat.command_target(ids, kind, id, local_team)
+	if not ok_t and kind == "building" and economy.buildings.has(id) and bool(economy.buildings[id].get("repair_target", false)):
+		_set_status("Только механик (Сеньор-инженер) может починить главный фидер!", Color("#ffd95e"))
+	return ok_t
 
 
 func _cmd_stop(ids: Array) -> void:
@@ -4465,6 +4526,26 @@ func _advance_pvp(delta: float) -> void:
 			return
 		economy.advance(delta)
 		combat.advance(delta)
+		if economy.metro_engineer_only_team0 and not match_over:
+			_m2_weld_fx_cd -= delta
+			_m2_need_eng_hint_cd = maxf(0.0, _m2_need_eng_hint_cd - delta)
+			var any_need_eng := false
+			for mp_r: Dictionary in economy.metro_points:
+				if bool(mp_r.get("needs_engineer", false)):
+					any_need_eng = true
+				if _m2_weld_fx_cd <= 0.0 and int(mp_r.owner) != local_team and int(mp_r.capturing_team) == local_team and float(mp_r.progress) > 0.01:
+					var mpos_r: Vector3 = Vector3(mp_r.pos)
+					for eu_r: Dictionary in combat.units.values():
+						if int(eu_r.team) == local_team and str(eu_r.kind) == "engineer" and Vector3(eu_r.pos).distance_squared_to(mpos_r) <= 27.0:
+							var dv_r: Vector3 = mpos_r - Vector3(eu_r.pos)
+							if dv_r.x * dv_r.x + dv_r.z * dv_r.z > 0.04:
+								eu_r.yaw = atan2(dv_r.x, dv_r.z)
+							combat.fired.emit(Vector3(eu_r.pos) + Vector3.UP * 0.87, mpos_r + Vector3.UP * 1.15, "repair", economy.color_for(local_team))
+			if _m2_weld_fx_cd <= 0.0:
+				_m2_weld_fx_cd = 0.50
+			if any_need_eng and _m2_need_eng_hint_cd <= 0.0:
+				_set_status("Подведите Сеньор-инженера — только механик починит этот узел!", Color("#ffd95e"))
+				_m2_need_eng_hint_cd = 12.0
 	else:
 		economy.guest_extrapolate(delta)
 		combat.guest_extrapolate(delta)

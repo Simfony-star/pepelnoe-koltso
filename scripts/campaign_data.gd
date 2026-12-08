@@ -1227,11 +1227,11 @@ const MISSIONS: Array[Dictionary] = [
 		"station": "Маяковская",
 		"biome": "Затопленное метро · Сталь",
 		"mission_type": "commando",
-		"mission_type_label": "СПАСАТЕЛЬНЫЙ РЕЙД",
-		"unlock_hint": "Новое: Бариста-огнемётчик, Сеньор-инженер · Рейд без базы",
-		"star_par_seconds": 330.0,
-		"star_max_losses": 4,
-		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall"], "units": ["scout", "streamer", "survivor", "barista", "engineer"], "upgrades": ["speed"], "ability": false, "no_base": true, "enemy_no_base": true, "starting_units": ["survivor", "survivor", "barista", "barista", "barista", "engineer"], "enemy_starting_units": []},
+		"mission_type_label": "АВАРИЙНЫЙ РЕМОНТ",
+		"unlock_hint": "Новое: Бариста-огнемётчик, Сеньор-инженер · Берегите механиков!",
+		"star_par_seconds": 360.0,
+		"star_max_losses": 5,
+		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall"], "units": ["scout", "streamer", "survivor", "barista", "engineer"], "upgrades": ["speed"], "ability": false, "no_base": true, "enemy_no_base": true, "starting_units": ["survivor", "survivor", "barista", "barista", "barista", "engineer", "engineer"], "enemy_starting_units": []},
 		"balance": {"player_credits": 1100, "enemy_credits": 0, "bonus": 0, "first_wave": 115.0, "wave_gap": 90.0, "min_gap": 72.0, "max_wave": 3, "turrets": 0, "harvesters": 0, "raids": false, "allow_ability": false, "commando_cap": 5},
 		"pow_rescue": {
 			"pow_cell": Vector2i(18, 30),
@@ -1240,15 +1240,22 @@ const MISSIONS: Array[Dictionary] = [
 		},
 		"d6_raid": {
 			"core_kind": "metro_feeder",
-			"core_hp": 720,
+			"core_hp": 480,
+			"core_start_hp": 110,
 			"core_cell": Vector2i(41, 41),
+			"repair_core": true,
+			"require_engineers": true,
 			"no_qrf": true,
 			"turrets": [],
 			"garrison": [
-				["scout", Vector2i(11, 9)], ["streamer", Vector2i(13, 10)],
+				["scout", Vector2i(10, 6)], ["streamer", Vector2i(12, 6)],
 				["scout", Vector2i(19, 15)], ["streamer", Vector2i(23, 16)], ["streamer", Vector2i(27, 19)],
+				["scout", Vector2i(13, 29)], ["streamer", Vector2i(13, 32)],
 				["scout", Vector2i(26, 30)], ["streamer", Vector2i(31, 31)],
-				["scout", Vector2i(38, 38)], ["streamer", Vector2i(40, 39)], ["streamer", Vector2i(43, 40)]
+				["scout", Vector2i(38, 37)], ["buggy", Vector2i(41, 38)],
+				["streamer", Vector2i(37, 39)], ["streamer", Vector2i(43, 39)],
+				["scout", Vector2i(44, 41)], ["streamer", Vector2i(39, 43)],
+				["drone", Vector2i(42, 43)], ["scout", Vector2i(39, 34)]
 			],
 			"crates": [
 				[Vector2i(22, 17), "heal"],
@@ -1264,14 +1271,14 @@ const MISSIONS: Array[Dictionary] = [
 		"art": "res://assets/campaign/briefings/briefing_m2_mayakovskaya.jpg",
 		"map_pos": Vector2(564, 140),
 		"label_align": "right",
-		"cast": ["dimon", "galina", "igor", "alisa"],
-		"summary": "На затопленной «Маяковской» захлопнулись гермозатворы, заперев бригаду слесарей. Выручите людей и возьмите главный фидер под контроль!",
-		"landmarks": "Стальные арки «Маяковской», затопленные переходы, парящие трубы",
+		"cast": ["dimon", "galina", "igor", "alisa", "max"],
+		"summary": "На затопленной «Маяковской» прорвало стояки и выбило главный фидер. Прикрывайте механиков: почините все 3 аварийных узла, откройте гермозатвор и восстановите фидер! Потеря всех механиков — провал.",
+		"landmarks": "Стальные арки «Маяковской», затопленные переходы, парящие насосные узлы",
 		"gags": "«ГОРЯЧЕЙ ВОДЫ НЕ БУДЕТ ДО ПОБЕДЫ», «РЕМОНТ ЭСКАЛАТОРА С 2019»",
 		"objectives": [
-			["primary_goal", "Осн.: Захватить или снести главный фидер", true],
-			["metro", "Доп.: Перекрыть щитовую и открыть шлюз (+150)", false],
-			["pows", "Доп.: Выручить слесарей в гермоотсеке", false]
+			["primary_goal", "Осн.: Починить главный фидер механиком (берегите инженеров!)", true],
+			["d6_all_terminals", "Доп.: Починить все 3 аварийных узла (0/3)", false],
+			["pows", "Доп.: Выручить бригаду слесарей в гермоотсеке", false]
 		],
 		"briefing": [
 			{
@@ -1283,7 +1290,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.16,
-				"text": "Тридцать три метра под землёй, воды по щиколотку, из труб валит пар. Кто-то дистанционно сорвал стояк прямо под центром."
+				"text": "Тридцать три метра под землёй, воды по щиколотку, из труб валит пар, а главный фидер искрит на последнем издыхании. Кто-то дистанционно сорвал стояк прямо под центром!"
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_m2_valves.jpg",
@@ -1295,7 +1302,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(-0.02, 0.01),
 				"zoom_from": 1.12,
 				"zoom_to": 1.20,
-				"text": "За западным шлюзом заперло нашу бригаду слесарей! Открываем щитовую, вытаскиваем людей и забираем главный фидер!"
+				"text": "Мы сюда не крушить спустились, а чинить! Только Сеньор-инженеры перекроют все три прорванных насосных узла, откроют гермозатвор и восстановят фидер. Потеряем всех механиков — станция уйдёт под воду!"
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_m2_catwalk.jpg",
@@ -1307,7 +1314,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.08,
 				"zoom_to": 1.16,
-				"text": "Не трогайте фидер, Орден! Я не знаю, кто прорвал трубы, но если отключите кабель — половина центра останется без связи!"
+				"text": "Не подпускайте инженеров Ордена к фидеру! Я не знаю, кто сорвал трубы, но если они перепаяют кабель под свой ГОСТ — весь центр останется без нашей сети!"
 			}
 		],
 		"epilogue_win": [
@@ -1319,7 +1326,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.02),
 				"zoom_from": 1.06,
 				"zoom_to": 1.15,
-				"text": "Вентили перекрыты, слесари спасены, станция цела. Вот что значит старые стальные арки."
+				"text": "Фидер гудит ровно, пар перекрыт, слесари живы, станция спасена. Вот что делают прямые руки и синяя изолента!"
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_m2_mayakovskaya.jpg",
@@ -1329,7 +1336,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.02, 0.01),
 				"zoom_from": 1.10,
 				"zoom_to": 1.05,
-				"text": "Я достала журнал команд из релейного шкафа. Стояк прорвали по поддельной печати БТИ, и тем же приказом наш дом на ЗИЛе выставили на торги!"
+				"text": "Пока чинили релейный шкаф, я достала журнал команд. Стояк сорвали по поддельной печати БТИ, и тем же приказом наш дом на ЗИЛе выставили на торги!"
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_m2_catwalk.jpg",
@@ -1339,7 +1346,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(-0.02, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.14,
-				"text": "Поддельная печать БТИ — это уже серьёзно. Вызываем Геннадия и едем на ЗИЛ спасать стройку!"
+				"text": "Поддельная печать БТИ — это уже диверсия. Вызываем Геннадия и едем на ЗИЛ спасать стройку!"
 			}
 		],
 		"epilogue_lose": [
@@ -1351,7 +1358,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(-0.03, 0.0),
 				"zoom_from": 1.08,
 				"zoom_to": 1.14,
-				"text": "Фидер остался за Синдикатом. В следующий раз не лезьте к нашим кабелям."
+				"text": "Все механики Ордена выбыли. Без инженеров этот фидер им не поднять — линия остаётся за нами."
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_m2_mayakovskaya.jpg",
@@ -1361,37 +1368,37 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.02, 0.0),
 				"zoom_from": 1.08,
 				"zoom_to": 1.14,
-				"text": "Не оставим бригаду в затопленном отсеке. Прикрываем инженера огнемётчиками и заходим снова!"
+				"text": "Остались без механиков — чинить стояки и фидер больше некому. Перегруппируемся, прячем инженеров за спинами огнемётчиков и заходим снова!"
 			}
 		],
 		"radio_script": {
 			"intro": [
-				{"speaker": "dimon", "text": "Сырость и пар на всю станцию. Продвигаемся осторожно.", "mood": "normal"},
-				{"speaker": "galina", "text": "Берегите инженера — он чинит отряд и перехватит фидер без боя!", "mood": "normal"}
+				{"speaker": "dimon", "text": "Западный ход завалило обвалом — идём через центральный зал. Механики, держитесь за спинами огнемётчиков!", "mood": "normal"},
+				{"speaker": "galina", "text": "Только Сеньор-инженеры могут чинить насосные узлы и главный фидер. Потеря всех механиков — провал операции!", "mood": "normal"}
 			],
 			"act1": [
-				{"speaker": "alisa", "text": "Димон, не уроните перфоратор в коллектор!", "mood": "normal"},
-				{"speaker": "dimon", "text": "Он на страховке! Освободите проход к щитовой!", "mood": "alarm"}
+				{"speaker": "alisa", "text": "Димон, не уроните гаечный ключ в коллектор!", "mood": "normal"},
+				{"speaker": "dimon", "text": "Ключ на страховке! Зачищаем насосный узел и заводим туда механика!", "mood": "alarm"}
 			],
 			"side": [
-				{"speaker": "galina", "text": "Слесари стучат по трубе из западного отсека — надо вскрыть их шлюз!", "mood": "normal"},
-				{"speaker": "igor", "text": "Вытащим своих — получим крепкое подкрепление.", "mood": "normal"}
+				{"speaker": "galina", "text": "За западным шлюзом заперло нашу бригаду слесарей — с ними ещё один механик! Выручим их и ускорим ремонт!", "mood": "normal"},
+				{"speaker": "igor", "text": "Починим первый узел — шлюз опустится, и вытащим ребят.", "mood": "normal"}
 			],
 			"act2": [
-				{"speaker": "max", "text": "Не рубите фидер — север Москвы останется без сети!", "mood": "alarm"},
-				{"speaker": "igor", "text": "А без него больницы останутся без света. Отойди от рубильника.", "mood": "alarm"}
+				{"speaker": "max", "text": "Не лезьте в наш фидер — ваши паяльники вырубят сеть на весь север Москвы!", "mood": "alarm"},
+				{"speaker": "igor", "text": "Вы посадили на него свои серверы и спалили изоляцию — из-за вас больницы без света! Отойдите, наши механики починят линию по ГОСТу.", "mood": "alarm"}
 			],
 			"act3": [
-				{"speaker": "dimon", "text": "Переходы наши! Дожимаем до юго-восточного зала и берём фидер.", "mood": "normal"},
-				{"speaker": "galina", "text": "Заодно выставим им счёт за ремонт труб!", "mood": "normal"}
+				{"speaker": "dimon", "text": "Гермозатвор открыт, в зале плотная охрана и дымящийся фидер! Зачищаем комнату и паяем подстанцию до ста процентов!", "mood": "normal"},
+				{"speaker": "galina", "text": "Сразу после ремонта выставим Синдикату акт и счёт за стояк!", "mood": "normal"}
 			],
-			"on_door": [{"speaker": "dimon", "text": "Гермодверь открыта, путь свободен.", "mood": "normal"}],
+			"on_door": [{"speaker": "dimon", "text": "Шлюз ушёл в настил, путь свободен — ведём механиков дальше!", "mood": "normal"}],
 			"on_pow_rescued": [
-				{"speaker": "galina", "text": "Бригада на свободе! Вставайте в строй, мужики!", "mood": "normal"},
-				{"speaker": "dimon", "text": "Отличное подкрепление — теперь прочистим коллектор быстро!", "mood": "normal"}
+				{"speaker": "galina", "text": "Бригада слесарей на свободе! В строю ещё один механик — теперь починим всё вдвое быстрее!", "mood": "normal"},
+				{"speaker": "dimon", "text": "С таким пополнением и узлы перекроем, и фидер поднимем за пару секунд!", "mood": "normal"}
 			],
-			"on_metro": [{"speaker": "galina", "text": "Щитовая переключена, шлюз пошёл вверх!", "mood": "normal"}],
-			"on_attack": [{"speaker": "galina", "text": "Огонь с мостиков! Прикройте инженера!", "mood": "alarm"}]
+			"on_metro": [{"speaker": "galina", "text": "Прорыв перекрыт, узел починен — шлюз пошёл вниз!", "mood": "normal"}],
+			"on_attack": [{"speaker": "galina", "text": "Засада с мостиков! Огнемётчики вперёд, прикройте механиков!", "mood": "alarm"}]
 		}
 	},
 	{
