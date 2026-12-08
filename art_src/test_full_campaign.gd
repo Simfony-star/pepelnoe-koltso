@@ -86,6 +86,7 @@ func _run_all() -> void:
 	for ck: String in CampaignData.CHARACTERS:
 		var ch: Dictionary = CampaignData.CHARACTERS[ck]
 		assert(ResourceLoader.exists(str(ch.portrait)), "Missing CO portrait: " + ck)
+	assert(ResourceLoader.exists("res://assets/campaign/portraits/gennady_robot.jpg"), "Missing traitor-robot Gennady portrait")
 
 	assert(CampaignData.MISSIONS.size() == 13, "Expected 13 missions")
 	var seen_ids := {}
@@ -173,7 +174,7 @@ func _run_all() -> void:
 			assert(cast_box.position.y + cast_box.size.y < 518.0, "Cast portraits overflow into buttons on %s (%.1f >= 518)" % [str(m.id), cast_box.position.y + cast_box.size.y])
 		cmap._process(0.1)
 		cbrief.start_sequence(str(m.id), "briefing", false)
-		if str(m.id) in ["z1", "z6", "m2", "f7"]:
+		if str(m.id) in ["z1", "z6", "m2", "m5", "m6", "f7"]:
 			assert(is_instance_valid(cbrief.back_btn), "Briefing top bar must include visible BackToMap exit button")
 			assert(not ("role_lbl" in cbrief) and cbrief.text_lbl.position.y <= 56.0, "Briefing must not show role subtitle under speaker name")
 			var mm := InputEventMouseMotion.new()
@@ -196,6 +197,35 @@ func _run_all() -> void:
 				assert(was_cancelled[0] and not cbrief.visible, "Briefing BackToMap button must emit cancelled & hide briefing even when launch_after=true")
 		cbrief.start_sequence(str(m.id), "epilogue_win", false)
 		cbrief.start_sequence(str(m.id), "epilogue_lose", false)
+	# 4b. Verify Red Alert traitor-robot Gennady reveal (M5/M6), meme payoff, and F7 continuity
+	for rmid: String in ["m5", "m6"]:
+		var rm := CampaignData.get_mission(rmid)
+		var found_robot_frame := false
+		cbrief.start_sequence(rmid, "briefing", false)
+		var rframes: Array = rm.get("briefing", [])
+		for rfi in rframes.size():
+			var rfr: Dictionary = rframes[rfi]
+			if str(rfr.get("speaker", "")) == "gennady" and str(rfr.get("mood", "")) == "mosadmin":
+				assert(str(rfr.get("portrait_override", "")) == "res://assets/campaign/portraits/gennady_robot.jpg", "%s robot Gennady frame must use gennady_robot.jpg" % rmid)
+				cbrief._load_frame(rfi)
+				assert(cbrief._portrait_base_pos.x > 800.0, "%s traitor Gennady must flip to enemy right side (got %.1f)" % [rmid, cbrief._portrait_base_pos.x])
+				assert(cbrief.portrait_rect.texture != null, "%s traitor Gennady portrait texture failed to load" % rmid)
+				found_robot_frame = true
+		assert(found_robot_frame, "%s briefing must include traitor-robot Gennady reveal frame" % rmid)
+	var m6_win_txt := ""
+	for efr: Dictionary in CampaignData.get_mission("m6").get("epilogue_win", []):
+		m6_win_txt += str(efr.get("text", "")) + " "
+	assert(m6_win_txt.find("Полезай в робота") >= 0, "M6 epilogue_win must include 'Полезай в робота' payoff")
+	var f7_m := CampaignData.get_mission("f7")
+	assert(not (f7_m.get("cast", []) as Array).has("gennady"), "F7 cast must not list traitor Gennady as an ally")
+	var f7_radio: Dictionary = f7_m.get("radio_script", {})
+	var f7_factory_txt := ""
+	for rk: String in f7_radio:
+		for rline: Dictionary in (f7_radio[rk] as Array):
+			assert(str(rline.get("speaker", "")) != "gennady", "F7 radio_script.%s must not use traitor Gennady as ally" % rk)
+			if rk == "on_factory":
+				f7_factory_txt += str(rline.get("text", "")) + " "
+	assert(f7_factory_txt.find("полезай в робота") >= 0, "F7 on_factory radio must include 'полезай в робота' payoff")
 	for fm: int in [-1, 0, 1]:
 		assert(CampaignMap._build_metro_svg_tex(fm) != null, "Metro SVG failed for filter %d" % fm)
 	assert(ResourceLoader.exists(CampaignMap.MAP_BG_PATH), "Missing tactical map backdrop: " + CampaignMap.MAP_BG_PATH)

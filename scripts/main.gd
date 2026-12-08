@@ -3662,7 +3662,7 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 					var sc_1: Vector2i = combat._nearest_free_cell(mc_f7 + (Vector2i(1, 0) if uk_1 == "apc" else Vector2i(-1, 0)))
 					combat._spawn(uk_1, local_team, sc_1)
 				tactics.add_popup(pos + Vector3.UP * 2.5, "КОЛОННА ОРДЕНА ПРИБЫЛА!", Color("#ffb347"))
-				panel.show_message("Маяк 1/3 взят! Колонна Ордена (Игорь и Геннадий) вышла на подмогу!")
+				panel.show_message("Маяк 1/3 взят! Колонна Ордена (Игорь и Галина) вышла на подмогу!")
 				if is_instance_valid(campaign_radio):
 					campaign_radio.enqueue("igor", "Чуть задержались в пробке на набережной. Мужики на площади — плечом к плечу, молодёжь!", 5.5, "normal")
 			else:
@@ -3692,9 +3692,9 @@ func _on_metro_captured(idx: int, owner: int, pos: Vector3) -> void:
 				if local_team >= 0 and local_team < combat.ability_cd.size():
 					combat.ability_cd[local_team] = 0.0
 				tactics.add_popup(pos + Vector3.UP * 2.5, "БРОНЕГРУППА + АРТУДАР ГОТОВ!", Color("#ffb347"))
-				panel.show_message("Маяк 2/3 взят! Бронегруппа Геннадия и Димона прибыла, Артудар (Q) перезаряжен!")
+				panel.show_message("Маяк 2/3 взят! Бронегруппа Галины и Димона прибыла, Артудар (Q) перезаряжен!")
 				if is_instance_valid(campaign_radio):
-					campaign_radio.enqueue("gennady", "Глушилка снята, броня на брусчатке, а артудар заряжен по полной. Работаем, мужики!", 5.5, "normal")
+					campaign_radio.enqueue("galina", "Глушилка снята, броня на брусчатке, а артудар заряжен по полной. Работаем, мужики!", 5.5, "normal")
 			if is_instance_valid(sound): sound.play("uber_deploy", -3.0, 1.08)
 		else:
 			economy.deliver(local_team, 500, pos)

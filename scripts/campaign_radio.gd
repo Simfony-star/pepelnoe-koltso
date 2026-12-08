@@ -161,7 +161,7 @@ func enqueue(speaker_id: String, text: String, duration: float = 5.4, mood: Stri
 	if text.strip_edges().is_empty():
 		return
 	var entry := {"speaker": speaker_id, "text": text, "duration": duration, "mood": mood}
-	for k: String in ["speaker_override", "silhouette"]:
+	for k: String in ["speaker_override", "silhouette", "portrait_override"]:
 		if extra.has(k):
 			entry[k] = extra[k]
 	_queue.append(entry)
@@ -218,7 +218,9 @@ func _pop_next() -> void:
 		portrait_rect.texture = null
 		portrait_rect.visible = false
 	else:
-		var p_path := str(ch.get("portrait", ""))
+		var p_path := str(_current.get("portrait_override", ch.get("portrait", "")))
+		if p_path.is_empty():
+			p_path = str(ch.get("portrait", ""))
 		portrait_rect.texture = _get_portrait(p_path)
 		portrait_rect.modulate = Color.WHITE
 		portrait_rect.visible = true

@@ -386,8 +386,10 @@ func _load_frame(idx: int) -> void:
 	var sp_id := str(fr.get("speaker", "max"))
 	var ch := CampaignData.get_character(sp_id)
 	var accent: Color = ch.get("color", Color("#5cb8ff"))
-	_accent = accent
 	var mood := str(fr.get("mood", "normal"))
+	if mood == "mosadmin":
+		accent = Color("#a8f26b")
+	_accent = accent
 	if mood == "alarm":
 		bg_mat.set_shader_parameter("tint_mode", 1.0)
 	elif mood == "mosadmin":
@@ -416,7 +418,7 @@ func _load_frame(idx: int) -> void:
 	var m := CampaignData.get_mission(_mission_id)
 	var player_fac := int(m.get("faction", 0))
 	var sp_fac := int(ch.get("faction", 0))
-	var on_right := sp_fac != player_fac
+	var on_right := sp_fac != player_fac or mood == "mosadmin"
 
 	# Place portrait left for friendly CO, right for rival/MOS-ADMIN
 	if on_right:
@@ -447,7 +449,10 @@ func _load_frame(idx: int) -> void:
 			portrait_anon_ctrl.visible = true
 			portrait_anon_ctrl.queue_redraw()
 	else:
-		portrait_rect.texture = _get_tex(str(ch.get("portrait", "")))
+		var p_path := str(fr.get("portrait_override", ch.get("portrait", "")))
+		if p_path.is_empty():
+			p_path = str(ch.get("portrait", ""))
+		portrait_rect.texture = _get_tex(p_path)
 		portrait_rect.modulate = Color.WHITE
 		portrait_rect.visible = true
 		if is_instance_valid(portrait_anon_ctrl):

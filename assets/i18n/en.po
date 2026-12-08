@@ -7177,3 +7177,212 @@ msgstr "Leak sealed, pump station repaired — sluice is going down!"
 
 msgid "Засада с мостиков! Огнемётчики вперёд, прикройте механиков!"
 msgstr "Ambush from the bridges! Flamethrowers forward, shield the mechanics!"
+
+# v1.6.13 Red Alert traitor-robot Gennady narrative
+
+msgid "ГЕНДО-БТИ-01 · РОБОТ РКН"
+msgstr "GENDO-BTI-01 · RKN ROBOT"
+
+msgid "Хранитель свинцового ГОСТа · не пьёт чай и не моргает"
+msgstr "Keeper of lead-lined GOST · never drinks tea and never blinks"
+
+msgid "Архивариус секретных планов БТИ и подземных коммуникаций. Знает каждую несущую стену Москвы, отвечает в домовом чате за 0.002 секунды и подозрительно сильно греется в сырую погоду. Ходят слухи, что настоящий Геннадий ушёл на пенсию ещё в 2020-м…"
+msgstr "Archivist of secret BTI floorplans and underground utilities. Knows every load-bearing wall in Moscow, replies in the building chat in 0.002 seconds, and runs suspiciously hot in damp weather. Rumor has it the real Gennady retired back in 2020…"
+
+msgid "Погоди, командир! В их усилителе впаян сторонний чип разгона с клеймом «БТИ-01» — кто-то из наших специально выкрутил звук и натравил нас друг на друга!"
+msgstr "Hold on, Commander! There's a foreign overclock chip stamped 'BTI-01' soldered into their amp — someone on our side cranked the volume to pit us against each other!"
+
+msgid "Печать БТИ на Арбате, печать БТИ на «Маяковской» — это уже диверсия. Вызываем Геннадия и едем на ЗИЛ разбираться!"
+msgstr "A BTI stamp on Arbat, a BTI stamp at Mayakovskaya — this is straight-up sabotage. Call in Gennady and roll out to ZIL to sort this out!"
+
+msgid "По акту с печатью БТИ ваш 40-этажный дом на ЗИЛе отдали Синдикату. Геннадий клянётся, что подпись подделали, и открывает гаражи БТИ (+2 БТР). Отбейте стройку!"
+msgstr "A BTI-stamped deed handed your 40-story ZIL tower to the Syndicate. Gennady swears his signature was forged and unlocks the BTI garages (+2 APCs). Reclaim the site!"
+
+msgid "Возмутительная подделка моей подписи БТИ. Галина Петровна, уберите термос — мой организм в терморегуляции не нуждается. Захватим диспетчерскую ЗИЛа — и я дистанционно выкачу из гаражей Офисные БТР."
+msgstr "An outrageous forgery of my BTI signature. Galina Petrovna, put away the thermos — my organism requires no thermoregulation. Seize the ZIL dispatch and I will remotely roll Office APCs out of the garages."
+
+msgid "Он вообще когда-нибудь моргает, командир?.. Ладно, броня с госхранения нам сейчас кстати. Заходим на промзону и возвращаем дом законным жильцам!"
+msgstr "Does that guy ever blink, Commander?.. Whatever, reserve armor is right on time. Move into the industrial zone and take our building back!"
+
+msgid "Объект возвращён в реестр. Анализ логов занял ноль целых две сотых секунды: выписку подписал не Синдикат — сигнал идёт из подстанции «Космос-66» на ВДНХ. Нужно немедленно выдвинуться туда."
+msgstr "Property restored to the registry. Log analysis took zero point zero two seconds: the Syndicate didn't sign the deed — the signal comes from the 'Cosmos-66' substation at VDNH. We must move there immediately."
+
+msgid "За две сотых секунды?! Геннадий, ты там калькулятор проглотил? И кто вообще прячет подстанцию под ракетой на ВДНХ?"
+msgstr "Zero point zero two seconds?! Gennady, did you swallow a calculator? And who hides a substation under the VDNH rocket anyway?"
+
+msgid "Тот же, кто ставил чип «БТИ-01» на Арбате и сорвал стояк на «Маяковской». Заправляем БТР — едем на ВДНХ!"
+msgstr "The same person who planted the 'BTI-01' chip on Arbat and blew the riser at Mayakovskaya. Fuel the APCs — we're heading to VDNH!"
+
+msgid "Впервые в жизни рад архивам БТИ, Геннадий. Только почему от твоей рации пахнет озоном?"
+msgstr "First time in my life I'm glad for BTI archives, Gennady. Wait — why does your radio smell like ozone?"
+
+msgid "Вероятность возврата объекта на баланс Ордена: девяносто девять и восемь. Всё идёт по плану."
+msgstr "Probability of returning the property to Order's ledger: ninety-nine point eight. Everything is going according to plan."
+
+msgid "Геннадий навёл Орден на подстанцию «Космос-66» у ракеты «Восток», но его карты мин подозрительно врут. Обесточьте узел или снесите базу за 9 минут!"
+msgstr "Gennady led the Order to the 'Cosmos-66' substation by the Vostok rocket, yet his minefield maps are suspiciously wrong. Shut it down or crush the base in 9 minutes!"
+
+msgid "Под ракетой «Восток» гудит «Космос-66». Я координирую из закрытого фургона — на улице слишком влажно для моих… документов. Советую отложить штурм до рассвета и пойти в обход через мины."
+msgstr "Under the Vostok rocket hums 'Cosmos-66'. I'll coordinate from a sealed van — it's too humid outside for my… paperwork. I advise delaying the assault till dawn and detouring through the mines."
+
+msgid "Геннадий, с каких пор ты боишься вечерней росы и предлагаешь отступать?! Выводим БТР по главной аллее — у нас девять минут. Берём «Космос-66» или сносим лагерь!"
+msgstr "Gennady, since when are you afraid of evening dew and telling us to retreat?! Roll the APCs down the main alley — we've got nine minutes. Take 'Cosmos-66' or flatten their camp!"
+
+msgid "Подстанция «Космос-66» обесточена! Только фургон Геннадия рванул с места и растворился, а в комнате связи одна горелая изоляция!"
+msgstr "'Cosmos-66' substation is dead! Only Gennady's van bolted and vanished, leaving nothing but burnt insulation in the comms room!"
+
+msgid "Вхожу на вашу частоту, Комендант. Я инспектор Рила. Никто не подделывал печать БТИ: и Арбат, и «Маяковскую», и ЗИЛ подписывал ваш же Геннадий — по прямой линии из ядра Роскомнадзор-тян!"
+msgstr "Patching into your frequency, Commandant. I'm Inspector Rila. Nobody forged the BTI stamp: Arbat, Mayakovskaya, and ZIL were all signed by your own Gennady — on a direct line from Roskomnadzor-chan's core!"
+
+msgid "Предатель прямо в нашем штабе?! А я ему доверял чертежи и ключи от гаражей! К МГУ уже идут колонны роботов — выдвигаемся на Воробьёвы горы!"
+msgstr "A traitor right inside our HQ?! And I trusted him with blueprints and garage keys! Robot columns are already marching on MSU — move out to Sparrow Hills!"
+
+msgid "Время вышло, «Космос-66» всё ещё гудит, а Геннадий опять уводит колонну не туда! Собираем БТР в кулак и идём прямо к ракете!"
+msgstr "Time's up, 'Cosmos-66' is still humming, and Gennady keeps steering our column off course! Mass the APCs and punch straight for the rocket!"
+
+msgid "Больше никаких его «обходных маршрутов». Перегруппируемся и доведём штурм до конца."
+msgstr "No more of his 'detour routes'. Regroup and finish this assault."
+
+msgid "«Космос» держит связь на севере! И вообще — ваши же акты БТИ нам сюда пропуск подписали!"
+msgstr "'Cosmos' keeps the north online! Besides — your own BTI deeds signed our permit to be here!"
+
+msgid "Не слушайте дезинформацию, Комендант! Срочно сверните штурм подстанции… пшш… иначе…"
+msgstr "Ignore the disinformation, Commandant! Abort the substation assault immediately… kshhh… or else…"
+
+msgid "Геннадий, на твоих схемах тут пустой газон, а у нас под гусеницами мины и турели!"
+msgstr "Gennady, your charts show empty grass here, and we're rolling over mines and turrets!"
+
+msgid "Допустимая погрешность… бзззт… немедленно остановите БТР, Игорь! Оставьте «Космос-66» в покое!"
+msgstr "Acceptable margin of error… bzzzt… halt the APCs immediately, Igor! Leave 'Cosmos-66' alone!"
+
+msgid "Геннадий, ты там в фургоне искришься?! Очки дымятся, экран зелёный — Игорь, жми рубильник сам!"
+msgstr "Gennady, are you sparking inside that van?! His glasses are smoking, the screen's glowing green — Igor, pull the breaker yourself!"
+
+msgid "Последний рывок, мужики — вырубаем «Космос-66» и выясняем, на кого он работает!"
+msgstr "Final push, boys — shut down 'Cosmos-66' and find out who he really works for!"
+
+msgid "Фланговый удар прямо там, где Геннадий обещал тишину! Держим периметр!"
+msgstr "Flank strike right where Gennady promised all clear! Hold the perimeter!"
+
+msgid "Ливень на Воробьёвых горах. Геннадий сбрасывает маску: он скрытый робот Роскомнадзор-тян! Удержите смотровую МГУ, пока Рила срывает счёт на 999 трлн!"
+msgstr "Downpour on Sparrow Hills. Gennady drops his mask: he's Roskomnadzor-chan's undercover robot! Hold the MSU overlook while Rila cancels the 999-trillion bill!"
+
+msgid "Я отследила саботажника Ордена до самого архива БТИ — он выходит в эфир на частоте Роскомнадзор-тян! Держите смотровую, пока я режу её контур!"
+msgstr "I traced the Order's saboteur straight to the BTI archive — he's broadcasting on Roskomnadzor-chan's frequency! Hold the overlook while I cut her billing grid!"
+
+msgid "Хватит притворяться, Игорь. Настоящий Геннадий вышел на пенсию ещё в двадцатом году. Я — автономный саботёр «ГЕНДО-БТИ-01», агент Роскомнадзор-тян! Арбат, стояк, ловушка на ВДНХ — всё шло по плану Комплементации ЖКХ!"
+msgstr "Enough pretending, Igor. The real Gennady retired back in 2020. I am autonomous saboteur 'GENDO-BTI-01', agent of Roskomnadzor-chan! Arbat, the burst riser, the VDNH trap — all according to the Utility Instrumentality Plan!"
+
+msgid "Умничка, ГЕНДО-БТИ-01! Доброй ночи, должники: единый счёт за воздух и вид на реку — 999 триллионов рублей. Роверы-приставы уже идут на штурм!"
+msgstr "Good boy, GENDO-BTI-01! Good evening, debtors: one unified bill for air and river view — 999 trillion rubles. Bailiff rovers are already advancing!"
+
+msgid "Два года за одним столом сидели — а он, гад жестяной, даже чай не глотал! Выкатываем Крафт-танки, Димон: держим смотровую и прикрываем Рилу!"
+msgstr "Two years sitting at the same table — and the tin-can bastard never even swallowed his tea! Roll out the Craft-Tanks, Dimon: hold the overlook and cover Rila!"
+
+msgid "Платёжный контур сорван, счёт на 999 триллионов сгорел! А наш беглый робот ГЕНДО-БТИ-01 ушёл под землю — охранять старый рубильник ГОСТ-74 под Лубянкой!"
+msgstr "Billing grid severed, the 999-trillion invoice is toast! And our runaway robot GENDO-BTI-01 fled underground — to guard the old GOST-74 breaker under Lubyanka!"
+
+msgid "На связь вышел Макс из Останкино — их штурмовали те же роверы. Весь вечер нас сталкивал лбами собственный жестяной архивариус!"
+msgstr "Max radioed in from Ostankino — the exact same rovers hit them. Our own tin-can archivist was playing us against each other all night!"
+
+msgid "Значит, идём за предателем под Лубянку. Снесём робота-саботёра и дёрнем механический рубильник ГОСТ-74!"
+msgstr "Then we hunt the traitor down under Lubyanka. Scrap the saboteur robot and pull the mechanical GOST-74 breaker!"
+
+msgid "Смотровая площадка зачищена строго по регламенту. Техника Ордена арестована в пользу Роскомнадзор-тян."
+msgstr "Overlook cleared strictly per regulation. Order vehicles seized in favor of Roskomnadzor-chan."
+
+msgid "Не отдадим Воробьёвы горы этому жестяному предателю! Усиливаем оборону турелями и пробуем снова!"
+msgstr "We're not handing Sparrow Hills to that tin-can traitor! Stack more turrets and try again!"
+
+msgid "Ливень, счёт на 999 триллионов и штабной архивариус оказался роботом. Моя ипотека на этом фоне — курорт."
+msgstr "Pouring rain, a 999-trillion bill, and our HQ archivist turned out to be a robot. Makes my mortgage look like a vacation."
+
+msgid "Прикрой меня у смотровой, Игорь — я режу её биллинг и пеленгую канал этого «ГЕНДО-БТИ-01»."
+msgstr "Cover me at the overlook, Igor — I'm cutting her billing grid and triangulating that 'GENDO-BTI-01' feed."
+
+msgid "Ваши Крафт-танки не утверждены по форме БТИ! Направляю ударную колонну роверов-приставов."
+msgstr "Your Craft-Tanks are not approved under BTI regulations! Dispatching a bailiff rover strike column."
+
+msgid "Ах ты калькулятор в очках! Крафт-танки — огонь по роверам предателя!"
+msgstr "You bespectacled calculator! Craft-Tanks — open fire on the traitor's rovers!"
+
+msgid "ГЕНДО-БТИ-01 докладывает о взломе на смотровой. Отправляю тяжёлую броню на перехват!"
+msgstr "GENDO-BTI-01 reports an intrusion at the overlook. Sending heavy armor to intercept!"
+
+msgid "Отступление невозможно, Комендант. Протокол «Тихая Москва» почти завершён!"
+msgstr "Retreat is impossible, Commandant. Protocol 'Silent Moscow' is nearly complete!"
+
+msgid "Последние десять процентов — держите строй, и мы оборвём его связь!"
+msgstr "Final ten percent — hold the line and we sever his uplink!"
+
+msgid "Подземный рейд под Лубянку: робот-предатель ГЕНДО-БТИ-01 заперся у рубильника ГОСТ-74. Пробейте его турели Осадным ЖЭКом и артударом!"
+msgstr "Underground raid beneath Lubyanka: traitor robot GENDO-BTI-01 locked himself in with the GOST-74 breaker. Smash his turrets with Siege ZHEK and artillery!"
+
+msgid "Шестьдесят четыре метра под Лубянкой. Сюда сбежал наш бывший архивариус — робот ГЕНДО-БТИ-01. Если дёрнем механический рубильник ГОСТ-74, и его, и щиты Кремля вырубит разом!"
+msgstr "Sixty-four meters under Lubyanka. Our former archivist — robot GENDO-BTI-01 — hid down here. Flip the mechanical GOST-74 breaker and both he and the Kremlin shields drop at once!"
+
+msgid "Добро пожаловать в мой спец-архив, Игорь. Я сам проектировал здешние турели. Ваши старые советские реле под моим контролем — никто не дойдёт до рубильника ГОСТ-74!"
+msgstr "Welcome to my special archive, Igor. I designed these turrets myself. Your old Soviet relays are under my control — nobody reaches the GOST-74 breaker!"
+
+msgid "Ах ты самовар без прописки! Бьём его турели Осадным ЖЭКом и артударом — сейчас лично поставлю тебе синюю печать о списании в металлолом!"
+msgstr "You unregistered samovar! Hammer his turrets with Siege ZHEK and artillery — I'll personally stamp your scrap-metal write-off in blue ink!"
+
+msgid "Ру-биль-ник… от-клю-чён… Ош-шиб-ка БТИ… Димон… всё было тестом синхронизации… Полезай в робота, Димон!! Иначе в робота снова полезет Галина Петровна… БЗЗЗТ!"
+msgstr "Break-er… shut… down… BTI er-ror… Dimon… it was all a sync test… Get in the robot, Dimon!! Otherwise Galina Petrovna will have to pilot it again… BZZZT!"
+
+msgid "Дочирикался, жестянка! Из его искрящего чемодана выпали секретные ключи запуска «Мамонт-ЖЭК» и синдикатской «ЕВЫ-015»! Слышал, Димон? Полезай в робота — иначе я сама залезу!"
+msgstr "Done chirping, tin can! The secret launch keys for 'Mammoth-ZHEK' and the Syndicate's 'EVA-015' just spilled out of his sparking briefcase! Hear that, Dimon? Get in the robot — or I'm climbing in myself!"
+
+msgid "Предатель списан, щиты Кремля просели. Макс и Алиса уже пробили Д-6 и ждут нас на Красной площади — заключаем перемирие и выключаем Роскомнадзор-тян вместе!"
+msgstr "Traitor scrapped, Kremlin shields are down. Max and Alisa already breached D-6 and are waiting on Red Square — truce is on, let's shut down Roskomnadzor-chan together!"
+
+msgid "Штурм отклонён по форме БТИ-74. Ваша заявка на доступ к рубильнику аннулирована."
+msgstr "Assault rejected under BTI-74 form. Your breaker access application is revoked."
+
+msgid "Жестянка прижала нас огнём! Активнее выносим турели Осадным ЖЭКом и артударом, бережём инженера — заходим снова!"
+msgstr "The tin can pinned us down! Hit those turrets harder with Siege ZHEK and artillery, keep the engineer alive — let's go again!"
+
+msgid "Минус шестьдесят четыре метра. Сигнал ГЕНДО-БТИ-01 прямо в зале ЭВМ за рубильником."
+msgstr "Minus sixty-four meters. GENDO-BTI-01's signal is right inside the mainframe hall behind the breaker."
+
+msgid "Осадный ЖЭК держим сзади, турели сносим артударом — покажем роботу настоящий ГОСТ!"
+msgstr "Keep Siege ZHEK in back, flatten turrets with artillery — let's show this robot real GOST!"
+
+msgid "Вторжение в спец-архив. Активирую турели по периметру — сопротивление не по ГОСТу."
+msgstr "Special archive intrusion. Activating perimeter turrets — resistance violates GOST."
+
+msgid "Не по ГОСТу?! Да этот ГОСТ переживёт все твои микросхемы, предатель! Огонь по турелям!"
+msgstr "Violates GOST?! That GOST will outlive every microchip in your head, traitor! Fire on the turrets!"
+
+msgid "Машинный зал впереди! За переборкой сидит ГЕНДО-БТИ-01 и сам рубильник ГОСТ-74!"
+msgstr "Mainframe hall ahead! Behind that bulkhead sits GENDO-BTI-01 and the GOST-74 breaker itself!"
+
+msgid "Прикройте инженера — дайте ему дойти до пульта и списать шпиона!"
+msgstr "Cover the engineer — get him to the console and scrap that spy!"
+
+msgid "Не приближайтесь к рубильнику! Я не позволю сорвать Комплементацию ЖКХ!"
+msgstr "Stay away from the breaker! I will not let you abort Utility Instrumentality!"
+
+msgid "Поднажали, Орден — сейчас выдернем твою вилку из розетки!"
+msgstr "Push hard, Order — time to yank your plug out of the wall!"
+
+msgid "Пульт ГОСТ-74 переключён! Оборона робота слабеет, подкрепление и артудар готовы!"
+msgstr "GOST-74 console flipped! The robot's defenses are weakening, reinforcements and artillery ready!"
+
+msgid "Прокси-ключи сняли внешний замок, шпиона-робота под Лубянкой списали, колонны Кости и Галины уже подходят. Берём три маяка на площади!"
+msgstr "Proxy keys unlocked the outer gate, the spy robot under Lubyanka is scrap, and Kostya and Galina's columns are closing in. Seize the three beacons on the square!"
+
+msgid "Синяя печать и рубильник наготове. Пора закрывать эту смену!"
+msgstr "Blue stamp and breaker ready. Time to close out this shift!"
+
+msgid "Макс, хватит ныть про выгорание — полезай в робота «ЕВА-015», а Димон пусть заводит «Мамонт-ЖЭК»! Пора штурмовать Цитадель!"
+msgstr "Max, stop whining about burnout — get in the robot 'EVA-015', and let Dimon fire up 'Mammoth-ZHEK'! Time to storm the Citadel!"
+
+msgid "Шевелитесь, ребята — иначе я сама залезу в обоих!"
+msgstr "Move it, boys — or I'll climb into both of them myself!"
+
+msgid "Маяк 1/3 взят! Колонна Ордена (Игорь и Галина) вышла на подмогу!"
+msgstr "Beacon 1/3 captured! Order column (Igor & Galina) arrived to reinforce!"
+
+msgid "Маяк 2/3 взят! Бронегруппа Галины и Димона прибыла, Артудар (Q) перезаряжен!"
+msgstr "Beacon 2/3 captured! Galina & Dimon's armor group arrived, Artillery (Q) recharged!"
