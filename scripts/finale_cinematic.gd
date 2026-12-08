@@ -5,8 +5,8 @@ extends Control
 signal finished(from_victory: bool)
 
 const DESKTOP_OGV := "res://assets/campaign/briefing_videos/finale_cinematic.ogv"
-const WEB_MP4_REL := "videos/finale_cinematic.mp4?v=1"
-const EXPECTED_DURATION := 71.83
+const WEB_MP4_REL := "videos/finale_cinematic.mp4?v=2"
+const EXPECTED_DURATION := 65.72
 
 var backdrop: ColorRect
 var aspect_box: AspectRatioContainer
@@ -253,14 +253,14 @@ func _process(delta: float) -> void:
 	if _web_active:
 		if OS.has_feature("web"):
 			var done_val: Variant = JavaScriptBridge.eval("window.__pkFinaleDone ? 1 : 0")
-			if int(done_val) == 1 or _elapsed >= 85.0:
+			if int(done_val) == 1 or _elapsed >= 78.0:
 				_complete()
 		else:
 			_complete()
 		return
 	if is_instance_valid(progress_fill):
 		progress_fill.size.x = size.x * clampf(_elapsed / EXPECTED_DURATION, 0.0, 1.0)
-	if (_elapsed >= 1.5 and is_instance_valid(video_player) and not video_player.is_playing()) or _elapsed >= 76.0:
+	if (_elapsed >= 1.5 and is_instance_valid(video_player) and not video_player.is_playing()) or _elapsed >= 70.0:
 		_complete()
 
 
