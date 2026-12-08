@@ -116,6 +116,8 @@ func _run_all() -> void:
 				assert(CampaignData.CHARACTERS.has(str(fr.speaker)), "Invalid speaker in %s.%s" % [mid, mode_k])
 				var bgp := str(fr.bg)
 				assert(ResourceLoader.exists(bgp), "Invalid bg in %s.%s" % [mid, mode_k])
+				var ogv_p := "res://assets/campaign/briefing_videos/%s.ogv" % bgp.get_file().get_basename()
+				assert(ResourceLoader.exists(ogv_p), "Missing animated briefing OGV: " + ogv_p)
 				seen_bgs[bgp] = true
 			if mode_k == "briefing":
 				assert(seen_bgs.size() >= 3 and seen_bgs.size() == frames.size(), "Briefing for %s must have >=3 unique CGs with zero repeats (%d/%d)" % [mid, seen_bgs.size(), frames.size()])

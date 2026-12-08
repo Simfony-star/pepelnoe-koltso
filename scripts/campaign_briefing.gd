@@ -14,10 +14,19 @@ const ART_SHADER := preload("res://scripts/briefing_art.gdshader")
 const PAPER := Color("#f6eed9")
 const MUTED := Color("#b7c7c2")
 
+var bg_video_player: VideoStreamPlayer
 var bg_prev_rect: TextureRect
 var bg_prev_mat: ShaderMaterial
 var bg_rect: TextureRect
 var bg_mat: ShaderMaterial
+var _vid_http: HTTPRequest
+var _cur_bg_stem := ""
+var _vid_active := false
+var _vid_req_stem := ""
+var _vid_req_tmp := ""
+var _vid_req_dst := ""
+var _web_vid_base := ""
+var _vid_logged_stem := ""
 var mid_fx_layer: Control
 var fg_sil_layer: Control
 var fg_fx_layer: Control
@@ -132,6 +141,23 @@ func _setup_particles() -> void:
 
 
 func _build_ui() -> void:
+	bg_video_player = VideoStreamPlayer.new()
+	bg_video_player.name = "BriefingVideoPlayer"
+	bg_video_player.position = Vector2.ZERO
+	bg_video_player.size = Vector2(2, 2)
+	bg_video_player.expand = false
+	bg_video_player.loop = true
+	bg_video_player.volume_db = -80.0
+	bg_video_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_video_player.visible = true
+	add_child(bg_video_player)
+
+	_vid_http = HTTPRequest.new()
+	_vid_http.name = "BriefingVideoHttp"
+	_vid_http.accept_gzip = false
+	_vid_http.request_completed.connect(_on_vid_http_completed)
+	add_child(_vid_http)
+
 	bg_prev_rect = TextureRect.new()
 	bg_prev_rect.name = "BriefingPrevBackdrop"
 	bg_prev_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -313,6 +339,7 @@ func start_sequence(mission_id: String, mode: String = "briefing", launch_after:
 		}]
 	_frame_idx = 0
 	_cur_bg_path = ""
+	_stop_bg_video()
 	_fade = 1.0
 	_parallax_offset = Vector2.ZERO
 	_mouse_smooth = Vector2.ZERO
@@ -352,25 +379,32 @@ func _load_frame(idx: int) -> void:
 	var fr: Dictionary = _frames[idx]
 	var bg_path := str(fr.get("bg", ""))
 	var bg_tex := _get_tex(bg_path)
+	var bg_changed := bg_path != _cur_bg_path
 	if bg_tex != null:
-		if bg_path != _cur_bg_path and not _cur_bg_path.is_empty() and bg_rect.texture != null and is_instance_valid(bg_prev_rect):
-			bg_prev_rect.texture = bg_rect.texture
+		if bg_changed and not _cur_bg_path.is_empty() and is_instance_valid(bg_prev_rect):
+			var prev_static := _get_tex(_cur_bg_path)
+			bg_prev_rect.texture = prev_static if prev_static != null else bg_rect.texture
 			for p_name: String in ["tex_size", "view_size", "pan", "zoom", "tint_mode", "parallax_shift", "depth_strength", "anim_time", "water_shimmer", "glow_pulse", "chroma"]:
 				var pv: Variant = bg_mat.get_shader_parameter(p_name)
 				if pv != null:
 					bg_prev_mat.set_shader_parameter(p_name, pv)
+			if bg_prev_rect.texture != null:
+				bg_prev_mat.set_shader_parameter("tex_size", bg_prev_rect.texture.get_size())
 			bg_prev_mat.set_shader_parameter("flash", 0.0)
 			bg_prev_rect.show()
 			_fade = 0.0
 			bg_rect.modulate.a = 0.0
-		else:
+		elif bg_changed:
 			_fade = 1.0
 			bg_rect.modulate.a = 1.0
 			if is_instance_valid(bg_prev_rect):
 				bg_prev_rect.hide()
-		bg_rect.texture = bg_tex
-		bg_mat.set_shader_parameter("tex_size", bg_tex.get_size())
+		if bg_changed or not _vid_active:
+			bg_rect.texture = bg_tex
+			bg_mat.set_shader_parameter("tex_size", bg_tex.get_size())
 		_cur_bg_path = bg_path
+		if bg_changed:
+			_start_bg_video_for(bg_path)
 
 	var pan_a: Vector2 = fr.get("pan_from", Vector2(-0.02, 0.0))
 	var pan_b: Vector2 = fr.get("pan_to", Vector2(0.02, 0.0))
@@ -489,6 +523,7 @@ func _advance_or_complete() -> void:
 
 
 func _finish_now() -> void:
+	_stop_bg_video()
 	if is_instance_valid(sfx):
 		sfx.play_close()
 	hide()
@@ -496,10 +531,107 @@ func _finish_now() -> void:
 
 
 func _cancel_now() -> void:
+	_stop_bg_video()
 	if is_instance_valid(sfx):
 		sfx.play_close()
 	hide()
 	cancelled.emit()
+
+
+func _stop_bg_video() -> void:
+	_vid_active = false
+	_cur_bg_stem = ""
+	_vid_logged_stem = ""
+	if is_instance_valid(_vid_http):
+		_vid_http.cancel_request()
+	_vid_req_stem = ""
+	if not _vid_req_tmp.is_empty() and FileAccess.file_exists(_vid_req_tmp):
+		DirAccess.remove_absolute(_vid_req_tmp)
+	_vid_req_tmp = ""
+	_vid_req_dst = ""
+	if is_instance_valid(bg_video_player):
+		bg_video_player.stop()
+		bg_video_player.stream = null
+
+
+func _play_ogv_file(path: String) -> void:
+	if not is_instance_valid(bg_video_player):
+		return
+	var vs := VideoStreamTheora.new()
+	vs.file = path
+	bg_video_player.stream = vs
+	bg_video_player.loop = true
+	bg_video_player.volume_db = -80.0
+	bg_video_player.play()
+	_vid_active = true
+
+
+func _start_bg_video_for(bg_path: String) -> void:
+	_stop_bg_video()
+	var stem := bg_path.get_file().get_basename()
+	_cur_bg_stem = stem
+	if DisplayServer.get_name() == "headless" or stem.is_empty() or not is_instance_valid(bg_video_player):
+		return
+	var res_ogv := "res://assets/campaign/briefing_videos/%s.ogv" % stem
+	if ResourceLoader.exists(res_ogv):
+		var vs := load(res_ogv) as VideoStream
+		if vs != null:
+			bg_video_player.stream = vs
+			bg_video_player.loop = true
+			bg_video_player.volume_db = -80.0
+			bg_video_player.play()
+			_vid_active = true
+			return
+	if OS.has_feature("web") and is_instance_valid(_vid_http):
+		DirAccess.make_dir_recursive_absolute("user://briefing_videos")
+		var cache_path := "user://briefing_videos/%s.ogv" % stem
+		if FileAccess.file_exists(cache_path):
+			var fa := FileAccess.open(cache_path, FileAccess.READ)
+			var fsz := fa.get_length() if fa != null else 0
+			if fa != null:
+				fa.close()
+			if fsz > 10000:
+				_play_ogv_file(cache_path)
+				return
+			DirAccess.remove_absolute(cache_path)
+		if _web_vid_base.is_empty():
+			var raw_url: Variant = JavaScriptBridge.eval("new URL('videos/', window.location.href).href")
+			var js_url := str(raw_url) if raw_url != null else ""
+			_web_vid_base = js_url if js_url.begins_with("http") else "videos/"
+		_vid_req_stem = stem
+		_vid_req_tmp = "user://briefing_videos/%s.part" % stem
+		_vid_req_dst = cache_path
+		if FileAccess.file_exists(_vid_req_tmp):
+			DirAccess.remove_absolute(_vid_req_tmp)
+		_vid_http.download_file = _vid_req_tmp
+		var req_err := _vid_http.request(_web_vid_base + stem + ".ogv")
+		if req_err != OK:
+			_vid_req_stem = ""
+			_vid_req_tmp = ""
+			_vid_req_dst = ""
+
+
+func _on_vid_http_completed(result: int, response_code: int, _headers: PackedStringArray, _body: PackedByteArray) -> void:
+	var stem := _vid_req_stem
+	var tmp := _vid_req_tmp
+	var dst := _vid_req_dst
+	_vid_req_stem = ""
+	_vid_req_tmp = ""
+	_vid_req_dst = ""
+	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and not tmp.is_empty() and FileAccess.file_exists(tmp):
+		var fa := FileAccess.open(tmp, FileAccess.READ)
+		var fsz := fa.get_length() if fa != null else 0
+		if fa != null:
+			fa.close()
+		if fsz > 10000:
+			if FileAccess.file_exists(dst):
+				DirAccess.remove_absolute(dst)
+			if DirAccess.rename_absolute(tmp, dst) == OK:
+				if visible and _cur_bg_stem == stem:
+					_play_ogv_file(dst)
+				return
+	if not tmp.is_empty() and FileAccess.file_exists(tmp):
+		DirAccess.remove_absolute(tmp)
 
 
 func _on_dialog_click(event: InputEvent) -> void:
@@ -575,6 +707,15 @@ func _process(delta: float) -> void:
 		bg_prev_mat.set_shader_parameter("water_shimmer", _water_shimmer)
 		bg_prev_mat.set_shader_parameter("glow_pulse", 0.80)
 		bg_prev_mat.set_shader_parameter("chroma", chroma_val)
+
+	if _vid_active and is_instance_valid(bg_video_player) and bg_video_player.is_playing():
+		var vt := bg_video_player.get_video_texture()
+		if vt != null and vt.get_size().x > 16.0:
+			bg_rect.texture = vt
+			bg_mat.set_shader_parameter("tex_size", vt.get_size())
+			if _vid_logged_stem != _cur_bg_stem:
+				_vid_logged_stem = _cur_bg_stem
+				print("BRIEFING_VIDEO_PLAYING: %s (%dx%d)" % [_cur_bg_stem, int(vt.get_size().x), int(vt.get_size().y)])
 
 	if _frame_idx < _frames.size():
 		var shake_off := Vector2(sin(_anim_t * 48.0), cos(_anim_t * 53.0)) * (_shake * 0.008)
