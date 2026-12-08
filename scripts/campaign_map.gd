@@ -26,6 +26,7 @@ const SEC_TXT := Color("#aef5c8")
 
 static var _svg_cache: Dictionary = {}
 static var _track_cache: Dictionary = {}
+static var _icon_cache: Dictionary = {}
 
 var content: Control
 var map_canvas: Control
@@ -144,6 +145,7 @@ func _build_shell() -> void:
 	map_canvas.position = Vector2(0, 0)
 	map_canvas.size = Vector2(780, 560)
 	map_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	map_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	map_canvas.draw.connect(_draw_metro_map)
 	map_frame.add_child(map_canvas)
 
@@ -235,6 +237,7 @@ func _rebuild_station_nodes() -> void:
 		btn.flat = true
 		btn.focus_mode = Control.FOCUS_NONE
 		btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		btn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		if is_fin:
 			btn.position = pos - Vector2(37, 21)
 			btn.size = Vector2(74, 42)
@@ -272,6 +275,64 @@ func _refresh_station_draws() -> void:
 			(b as Control).queue_redraw()
 
 
+static func _get_svg_icon(key: String) -> ImageTexture:
+	if _icon_cache.has(key):
+		return _icon_cache[key] as ImageTexture
+	var svg := ""
+	match key:
+		"station_done":
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">' \
+				+ '<circle cx="12" cy="12" r="10.4" fill="#040a0f" fill-opacity="0.88"/>' \
+				+ '<circle cx="12" cy="12" r="8.8" fill="#42d99b"/>' \
+				+ '<circle cx="12" cy="12" r="8.1" fill="none" stroke="#a6ffda" stroke-opacity="0.40" stroke-width="0.9"/>' \
+				+ '<path d="M 7.3 12.3 L 10.4 15.5 L 16.9 8.7" fill="none" stroke="#08141a" stroke-width="2.55" stroke-linecap="round" stroke-linejoin="round"/>' \
+				+ '</svg>'
+		"finale_done":
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">' \
+				+ '<circle cx="12" cy="12" r="9.8" fill="#040a0f" fill-opacity="0.88"/>' \
+				+ '<circle cx="12" cy="12" r="8.2" fill="#42d99b"/>' \
+				+ '<path d="M 7.4 12.4 L 10.4 15.4 L 16.8 8.8" fill="none" stroke="#08141a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>' \
+				+ '</svg>'
+		"station_halo":
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">' \
+				+ '<circle cx="12" cy="12" r="10.4" fill="#ffffff" fill-opacity="0.22" stroke="#ffffff" stroke-opacity="0.92" stroke-width="1.35"/>' \
+				+ '</svg>'
+		"station_unlocked_0", "station_unlocked_1", "station_unlocked_0_sel", "station_unlocked_1_sel":
+			var ring_col := "#2ca4ff" if key.contains("_0") else "#f05442"
+			var core_col := "#f6eed9" if key.ends_with("_sel") else ring_col
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">' \
+				+ '<circle cx="12" cy="12" r="10.2" fill="#040a0f" fill-opacity="0.82"/>' \
+				+ '<circle cx="12" cy="12" r="8.2" fill="#0b141b" stroke="%s" stroke-width="3.0"/>' % ring_col \
+				+ '<circle cx="12" cy="12" r="3.4" fill="%s"/>' % core_col \
+				+ '</svg>'
+		"station_locked":
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 24 24">' \
+				+ '<circle cx="12" cy="12" r="9.8" fill="#040a0f" fill-opacity="0.80"/>' \
+				+ '<circle cx="12" cy="12" r="8.0" fill="#0b141b" stroke="#4b5f6b" stroke-width="2.2"/>' \
+				+ '<path d="M 9.6 11.4 V 9.8 A 2.4 2.4 0 0 1 14.4 9.8 V 11.4" fill="none" stroke="#8ba0ad" stroke-width="1.6" stroke-linecap="round"/>' \
+				+ '<rect x="8.6" y="11.2" width="6.8" height="5.2" rx="1.1" fill="#8ba0ad"/>' \
+				+ '</svg>'
+		"badge_prim_done":
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 16 16">' \
+				+ '<rect x="1.2" y="1.2" width="13.6" height="13.6" rx="2.4" fill="#4f3e0b" stroke="#ffd84d" stroke-width="1.4"/>' \
+				+ '<path d="M 4.1 8.3 L 6.8 11.1 L 12.1 5.1" fill="none" stroke="#fff4b8" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>' \
+				+ '</svg>'
+		"badge_sec_done":
+			svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 16 16">' \
+				+ '<rect x="1.2" y="1.2" width="13.6" height="13.6" rx="2.4" fill="#164f30" stroke="#5cf09a" stroke-width="1.35"/>' \
+				+ '<path d="M 4.1 8.3 L 6.8 11.1 L 12.1 5.1" fill="none" stroke="#d4ffe6" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>' \
+				+ '</svg>'
+		_:
+			return null
+	var img := Image.new()
+	if img.load_svg_from_string(svg) != OK:
+		return null
+	img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	_icon_cache[key] = tex
+	return tex
+
+
 func _draw_station_node(btn: Button, m: Dictionary, unlocked: bool, done: bool) -> void:
 	var mid := str(m.id)
 	var is_sel := mid == selected_id
@@ -290,7 +351,9 @@ func _draw_station_node(btn: Button, m: Dictionary, unlocked: bool, done: bool) 
 			btn.draw_line(Vector2(21, 21 - 17.5 * pulse), Vector2(53, 21 - 17.5 * pulse), glow_col, 3.0, true)
 			btn.draw_line(Vector2(21, 21 + 17.5 * pulse), Vector2(53, 21 + 17.5 * pulse), glow_col, 3.0, true)
 		if done:
-			btn.draw_circle(c, 5.0, GREEN_UI)
+			var ftex := _get_svg_icon("finale_done")
+			if ftex != null:
+				btn.draw_texture_rect(ftex, Rect2(c - Vector2(6.5, 6.5), Vector2(13.0, 13.0)), false)
 		elif unlocked:
 			btn.draw_circle(c, 4.2, GOLD_UI)
 		return
@@ -305,25 +368,28 @@ func _draw_station_node(btn: Button, m: Dictionary, unlocked: bool, done: bool) 
 		btn.draw_arc(c, 7.2, 0.0, TAU, 22, Color("#4e565d"), 2.1, true)
 		btn.draw_line(c + Vector2(-4.4, 4.4), c + Vector2(4.4, -4.4), Color("#7a5c59"), 1.8, true)
 		return
+	var halo_col := GREEN_UI if done else col
 	if is_sel or is_hov:
 		var pulse := 13.5 + (sin(anim_t * 5.0) * 1.8 if is_sel else 0.0)
-		btn.draw_circle(c, pulse, Color(col.r, col.g, col.b, 0.20 if is_sel else 0.12))
-		btn.draw_arc(c, pulse, 0.0, TAU, 28, Color(col.r, col.g, col.b, 0.85 if is_sel else 0.45), 1.8, true)
+		var htex := _get_svg_icon("station_halo")
+		if htex != null:
+			var hr := pulse + 1.5
+			btn.draw_texture_rect(htex, Rect2(c - Vector2(hr, hr), Vector2(hr * 2.0, hr * 2.0)), false, Color(halo_col.r, halo_col.g, halo_col.b, 0.92 if is_sel else 0.52))
 
-	# Sleek Lebedev station ring (r=8.2)
-	var ring := GREEN_UI if done else (col if unlocked else Color("#4b5f6b"))
+	# Sleek Lebedev station icons (supersampled SVG + mipmaps to eliminate staircase edges)
 	if done:
-		btn.draw_circle(c, 8.8, GREEN_UI)
-		btn.draw_polyline(PackedVector2Array([c + Vector2(-4.0, 0.3), c + Vector2(-1.0, 3.3), c + Vector2(4.4, -3.3)]), Color("#091318"), 2.2, true)
+		var dtex := _get_svg_icon("station_done")
+		if dtex != null:
+			btn.draw_texture_rect(dtex, Rect2(c - Vector2(10.5, 10.5), Vector2(21.0, 21.0)), false)
 	elif unlocked:
-		btn.draw_circle(c, 8.2, Color("#0b141b"))
-		btn.draw_arc(c, 8.2, 0.0, TAU, 24, ring, 3.0 if is_sel else 2.6, true)
-		btn.draw_circle(c, 3.2, Color("#f6eed9") if is_sel else ring)
+		var ukey := "station_unlocked_%d%s" % [f, "_sel" if is_sel else ""]
+		var utex := _get_svg_icon(ukey)
+		if utex != null:
+			btn.draw_texture_rect(utex, Rect2(c - Vector2(10.5, 10.5), Vector2(21.0, 21.0)), false)
 	else:
-		btn.draw_circle(c, 7.6, Color("#0b141b"))
-		btn.draw_arc(c, 7.6, 0.0, TAU, 22, Color("#4b5f6b"), 2.0, true)
-		btn.draw_arc(c + Vector2(0.0, -1.6), 2.2, PI, TAU, 10, Color("#8ba0ad"), 1.4, true)
-		btn.draw_rect(Rect2(c.x - 3.0, c.y - 1.2, 6.0, 4.6), Color("#8ba0ad"), true)
+		var ltex := _get_svg_icon("station_locked")
+		if ltex != null:
+			btn.draw_texture_rect(ltex, Rect2(c - Vector2(10.0, 10.0), Vector2(20.0, 20.0)), false)
 
 
 static func _get_track_samples(faction: int) -> Dictionary:
@@ -827,6 +893,7 @@ func _rebuild_dossier() -> void:
 		s_icon.position = Vector2(20, row_y + 3.0)
 		s_icon.size = Vector2(13, 13)
 		s_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		s_icon.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		s_icon.draw.connect(_draw_dossier_badge.bind(s_icon, is_prim, done))
 		dossier_panel.add_child(s_icon)
 		row_y += row_h + 3.0
@@ -918,24 +985,19 @@ func _rebuild_dossier() -> void:
 
 
 func _draw_dossier_badge(ctrl: Control, is_primary: bool, is_done: bool) -> void:
+	if is_done:
+		var btex := _get_svg_icon("badge_prim_done" if is_primary else "badge_sec_done")
+		if btex != null:
+			ctrl.draw_texture_rect(btex, Rect2(0.0, 0.0, 13.0, 13.0), false)
+		return
 	var r := Rect2(1.0, 1.0, 11.0, 11.0)
 	if is_primary:
-		if is_done:
-			ctrl.draw_rect(r, Color(0.32, 0.25, 0.04, 0.95), true)
-			ctrl.draw_rect(r, Color("#ffd84d"), false, 1.4)
-			ctrl.draw_polyline(PackedVector2Array([Vector2(3.0, 6.8), Vector2(5.6, 9.6), Vector2(10.2, 3.8)]), Color("#fff4b8"), 1.8, true)
-		else:
-			ctrl.draw_rect(r, Color(0.20, 0.16, 0.03, 0.90), true)
-			ctrl.draw_rect(r, PRIM_OBJ, false, 1.4)
-			ctrl.draw_circle(Vector2(6.5, 6.5), 1.8, PRIM_TXT)
+		ctrl.draw_rect(r, Color(0.20, 0.16, 0.03, 0.90), true)
+		ctrl.draw_rect(r, PRIM_OBJ, false, 1.4)
+		ctrl.draw_circle(Vector2(6.5, 6.5), 1.8, PRIM_TXT)
 	else:
-		if is_done:
-			ctrl.draw_rect(r, Color(0.09, 0.31, 0.19, 0.95), true)
-			ctrl.draw_rect(r, Color("#5cf09a"), false, 1.3)
-			ctrl.draw_polyline(PackedVector2Array([Vector2(3.0, 6.8), Vector2(5.6, 9.6), Vector2(10.2, 3.8)]), Color("#c4ffdc"), 1.7, true)
-		else:
-			ctrl.draw_rect(r, Color(0.04, 0.17, 0.10, 0.90), true)
-			ctrl.draw_rect(r, SEC_OBJ, false, 1.3)
+		ctrl.draw_rect(r, Color(0.04, 0.17, 0.10, 0.90), true)
+		ctrl.draw_rect(r, SEC_OBJ, false, 1.3)
 
 
 func _draw_star(ctrl: Control, center: Vector2, r_out: float, filled: bool) -> void:

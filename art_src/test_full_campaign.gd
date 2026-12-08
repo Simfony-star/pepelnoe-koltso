@@ -228,6 +228,14 @@ func _run_all() -> void:
 	assert(f7_factory_txt.find("полезай в робота") >= 0, "F7 on_factory radio must include 'полезай в робота' payoff")
 	for fm: int in [-1, 0, 1]:
 		assert(CampaignMap._build_metro_svg_tex(fm) != null, "Metro SVG failed for filter %d" % fm)
+	for ikey: String in ["station_done", "finale_done", "station_halo", "badge_prim_done", "badge_sec_done", "station_unlocked_0", "station_unlocked_1", "station_unlocked_0_sel", "station_unlocked_1_sel", "station_locked"]:
+		var itex := CampaignMap._get_svg_icon(ikey)
+		assert(itex != null and itex.get_image().has_mipmaps(), "Supersampled SVG icon with mipmaps missing: " + ikey)
+	cmap.progress = {"completed": {"z1": true, "m1": true, "f7": true}, "stars": {"z1": 3, "m1": 2, "f7": 3}}
+	cmap.selected_id = "z1"
+	cmap._rebuild_station_nodes()
+	cmap._rebuild_dossier()
+	assert(cmap.station_buttons.has("z1") and cmap.station_buttons.has("m1") and cmap.station_buttons.has("f7"), "Completed station nodes must rebuild cleanly")
 	assert(ResourceLoader.exists(CampaignMap.MAP_BG_PATH), "Missing tactical map backdrop: " + CampaignMap.MAP_BG_PATH)
 	for fac: int in [0, 1]:
 		var tr := CampaignMap._get_track_samples(fac)
