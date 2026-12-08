@@ -1433,7 +1433,7 @@ func _damage(type: String,t: Dictionary,amount: float,attacker_id: int = -1) -> 
 	elif type == "building":
 		var b_rect: Rect2i = t.rect
 		building_collapsed.emit(hit_pos, Vector2(b_rect.size) * float(grid.STEP))
-	elif is_infantry:
+	elif is_infantry and not str(t.kind).begins_with("rkn_") and str(t.kind) != "gendo_mech":
 		infantry_blasted.emit(hit_pos, hit_dir, economy.color_for(int(t.team)))
 	if type == "unit":
 		if int(t.team) == 1:

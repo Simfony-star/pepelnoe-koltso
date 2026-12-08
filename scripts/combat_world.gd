@@ -71,8 +71,12 @@ func setup(model:Node)->void:
 
 func _on_damaged(target_type:String, target_id:int, pos:Vector3, amount:float, _team:int, is_infantry:bool, killed:bool, hit_dir:Vector3)->void:
 	if fog!=null and not fog.world_visible(pos):return
-	var rover_hit:bool=target_type=="unit" and views.has(target_id) and bool(views[target_id].get("is_rover",false))
-	if is_infantry and not rover_hit:
+	var view_d:Dictionary=views[target_id] if (target_type=="unit" and views.has(target_id)) else {}
+	var kind_s:String=str(view_d.get("kind",""))
+	if kind_s.is_empty() and target_type=="unit" and sim!=null and sim.units.has(target_id):
+		kind_s=str(sim.units[target_id].get("kind",""))
+	var robot_hit:bool=target_type=="unit" and (bool(view_d.get("is_robot",false)) or bool(view_d.get("is_rover",false)) or kind_s.begins_with("rkn_") or kind_s=="gendo_mech")
+	if is_infantry and not robot_hit:
 		effects.spawn_blood(pos, hit_dir, killed)
 		if is_instance_valid(sound):
 			if killed:
@@ -81,7 +85,11 @@ func _on_damaged(target_type:String, target_id:int, pos:Vector3, amount:float, _
 				sound.play_hit(true, amount >= 24.0, pos)
 	else:
 		effects.spawn_armor_hit(pos + Vector3.UP * 0.72, hit_dir, killed or amount >= 28.0)
-		if not killed and amount >= 10.0 and is_instance_valid(sound):
+		if robot_hit and killed:
+			effects.spawn_emp_sparks(pos + Vector3.UP * 0.60)
+			if is_instance_valid(sound):
+				sound.play_robot_death(pos)
+		elif not killed and amount >= 10.0 and is_instance_valid(sound):
 			sound.play_hit(false, amount >= 35.0, pos)
 	if target_type == "unit" and views.has(target_id) and not killed:
 		var tv:Dictionary=views[target_id]
@@ -100,6 +108,9 @@ func _on_collapsed(center:Vector3,extent:Vector2)->void:
 
 func _on_infantry_blasted(pos:Vector3,blast_dir:Vector3,faction:int)->void:
 	if fog!=null and not fog.world_visible(pos):return
+	if rover_enemy_skin and sim!=null and faction==sim.economy.color_for(1 - sim.local_team):
+		effects.spawn_emp_sparks(pos + Vector3.UP * 0.45)
+		return
 	effects.spawn_infantry_tumble(pos,blast_dir,faction)
 
 func _on_artillery_incoming(pos:Vector3)->void:
@@ -267,7 +278,7 @@ func _create(unit:Dictionary)->Dictionary:
 			elif nname.begins_with("MiniDrone_") and not nname.begins_with("MiniDroneEye_"):
 				drones_a.append({"node":wn3,"pos0":wn3.position})
 	return {"body":body,"model":model,"ring":ring,"proj":lights.get("proj"),"vol":lights.get("vol"),
-		"is_rover":is_rover,"is_zombie_5g":is_zombie_5g,"zombie_halo":z_halo,"lidar":model.get_node_or_null("Lidar"),"flag":model.get_node_or_null("Flag"),
+		"is_rover":is_rover,"is_robot":is_rover or is_native_rkn,"is_zombie_5g":is_zombie_5g,"zombie_halo":z_halo,"lidar":model.get_node_or_null("Lidar"),"flag":model.get_node_or_null("Flag"),
 		"pelvis":pelvis_n,"torso":model.find_child("Torso",true,false) as Node3D,
 		"leg_l":model.find_child("LegL",true,false) as Node3D,"shin_l":model.find_child("ShinL",true,false) as Node3D,
 		"leg_r":model.find_child("LegR",true,false) as Node3D,"shin_r":model.find_child("ShinR",true,false) as Node3D,

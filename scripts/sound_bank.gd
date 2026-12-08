@@ -153,6 +153,13 @@ func play_infantry_scream(world_pos: Vector3 = Vector3.ZERO) -> void:
 		play(picks[_rng.randi_range(0, picks.size() - 1)], -3.5 + atten_for(world_pos), _rng.randf_range(0.86, 1.18), 0.14)
 	notify_combat(0.22)
 
+func play_robot_death(world_pos: Vector3 = Vector3.ZERO) -> void:
+	var att := atten_for(world_pos)
+	var rk := "robot_death_2" if _rng.randf() < 0.5 else "robot_death_1"
+	play(rk, -3.8 + att, _rng.randf_range(0.90, 1.12), 0.12, "robot_death")
+	play("hit_armor_2" if _rng.randf() < 0.5 else "hit_armor_1", -6.0 + att, _rng.randf_range(0.85, 1.08), 0.10, "robot_death_clank")
+	notify_combat(0.22)
+
 func play_hit(is_infantry: bool, heavy: bool, world_pos: Vector3 = Vector3.ZERO) -> void:
 	var att := atten_for(world_pos)
 	if is_infantry:
@@ -501,6 +508,8 @@ func _build_streams() -> void:
 		)
 	_ensure_proc_stream("honk")
 	_ensure_proc_stream("siren_far")
+	_ensure_proc_stream("robot_death_1")
+	_ensure_proc_stream("robot_death_2")
 
 
 func _finish_proc_wav(data: PackedByteArray) -> AudioStreamWAV:
@@ -614,6 +623,48 @@ func _ensure_proc_stream(name_: String) -> void:
 				var f := lerpf(340.0, 560.0, sin(u * PI))
 				ph += TAU * f * inv_rate
 				var v := clampf((sin(ph) * 0.52 + sin(ph * 2.0) * 0.15) * sin(u * PI) * 0.35, -1.0, 1.0)
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"robot_death_1":
+			var dur := 0.44
+			var n := int(dur * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			var ph := 0.0
+			var ph2 := 0.0
+			for i in n:
+				var t := float(i) * inv_rate
+				var u := t / dur
+				var f := lerpf(740.0, 115.0, pow(u, 0.72))
+				ph += TAU * f * inv_rate
+				ph2 += TAU * (f * 1.47) * inv_rate
+				var servo := (sin(ph) * 0.42 + sin(ph2) * 0.24) * exp(-u * 3.1)
+				var buzz := (1.0 if sin(ph * 0.5) >= 0.0 else -1.0) * 0.14 * exp(-u * 5.2)
+				var crackle := _rng.randf_range(-1.0, 1.0) * (0.48 * exp(-u * 14.0) + (0.28 if _rng.randf() < 0.07 else 0.0) * (1.0 - u))
+				var v := clampf((servo + buzz + crackle) * 0.78, -1.0, 1.0)
+				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
+				data[i * 2] = s & 0xFF
+				data[i * 2 + 1] = (s >> 8) & 0xFF
+			streams[name_] = _finish_proc_wav(data)
+		"robot_death_2":
+			var dur := 0.40
+			var n := int(dur * PROC_RATE)
+			var data := PackedByteArray()
+			data.resize(n * 2)
+			var ph := 0.0
+			var ph_m := 0.0
+			for i in n:
+				var t := float(i) * inv_rate
+				var u := t / dur
+				var f := lerpf(520.0, 88.0, pow(u, 0.65))
+				ph += TAU * f * inv_rate
+				ph_m += TAU * 92.0 * inv_rate
+				var ring_sig := sin(ph) * (0.55 + 0.45 * sin(ph_m)) * exp(-u * 3.4)
+				var zap := _rng.randf_range(-1.0, 1.0) * exp(-u * 9.5) * 0.45
+				var clang := sin(TAU * 1180.0 * t) * exp(-u * 18.0) * 0.28
+				var v := clampf((ring_sig * 0.65 + zap + clang) * 0.80, -1.0, 1.0)
 				var s := clampi(int(roundf(v * 32767.0)), -32768, 32767)
 				data[i * 2] = s & 0xFF
 				data[i * 2 + 1] = (s >> 8) & 0xFF
