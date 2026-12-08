@@ -415,12 +415,27 @@ func _draw() -> void:
 	for u: Dictionary in combat.units.values():
 		if not fog.entity_visible("unit",u.id):
 			continue
+		var ukind_s: String = str(u.kind)
 		var heavy: bool = combat.DATA[u.kind].facility == "factory"
 		var height := 1.65 if heavy else 1.85
-		if u.kind == "drone":
-			height = 2.45
+		var bar_w := 32 if heavy else 23
+		match ukind_s:
+			"rkn_boss":
+				height = 6.55
+				bar_w = 48
+			"gendo_mech":
+				height = 4.15
+				bar_w = 44
+			"eva_mech":
+				height = 3.25
+				bar_w = 38
+			"mammoth_zhek":
+				height = 2.35
+				bar_w = 38
+			"drone":
+				height = 2.45
 		var highlight: bool = u.id in selected or (pick_type == "unit" and pick_id == u.id)
-		_health(u.pos + Vector3.UP*height, u, 32 if heavy else 23, highlight, int(unit_groups.get(u.id, 0)), "u_%d" % int(u.id))
+		_health(u.pos + Vector3.UP*height, u, bar_w, highlight, int(unit_groups.get(u.id, 0)), "u_%d" % int(u.id))
 		if str(u.kind) == "alisa_hero" and _font != null:
 			var hp_w: Vector3 = Vector3(u.pos) + Vector3.UP * (height + 0.45)
 			if not camera.is_position_behind(hp_w):

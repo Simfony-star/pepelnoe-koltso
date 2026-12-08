@@ -13,7 +13,7 @@
   <a href="https://simfony-star.itch.io/pepelnoe-koltso"><img src="https://img.shields.io/badge/itch.io-WebGL%20%7C%20Win%20%7C%20Linux%20%7C%20macOS-ecad7e?style=for-the-badge" alt="itch.io Storefront" /></a>
   <a href="https://amvfeed.com/games/pepelnoe-koltso/trailer.mp4"><img src="https://img.shields.io/badge/Watch-Trailer%20MP4-ffd166?style=for-the-badge" alt="Watch Trailer" /></a>
   <img src="https://img.shields.io/badge/Godot-4.7.2--stable-478cbf?style=for-the-badge" alt="Godot 4.7.2" />
-  <img src="https://img.shields.io/badge/Release-v1.6.17-58e0b0?style=for-the-badge" alt="v1.6.17" />
+  <img src="https://img.shields.io/badge/Release-v1.6.18-58e0b0?style=for-the-badge" alt="v1.6.18" />
 </p>
 
 <p align="center">
@@ -26,7 +26,8 @@
 
 **«Пепельное кольцо»** — классическая 3D-RTS в духе *Command & Conquer / Red Alert*, действие которой разворачивается в разрушенной Москве. В городе не осталось ни Wi-Fi, ни скидок на кофе — две враждующие стороны делят последний литий в руинах столицы, пока за всем этим наблюдает третья сила.
 
-### Ключевые особенности (`v1.6.17`)
+### Ключевые особенности (`v1.6.18`)
+- **Финальный 3D CGI-ролик кампании (`v1.6.18`)** — полноэкранная 72-секундная катсцена разгрома робота Роскомнадзор-тян запускается после победы в миссии **F7 «Красная площадь»** (и доступна для повторного просмотра из досье `F7`), плюс обновлена PBR/Toon-модель меха «БТИ-ЕВА-01» и разведён HUD босса с окном рации в M6.
 - **Живые анимированные брифинги (`v1.6.17`)** — все 45 сюжетных сцен кампании оживлены бесшовными зацикленными роликами (`VideoStreamTheora`: вшиты оффлайн для ПК и лениво подгружаются с кэшем для WebGL без утяжеления `.pck`).
 - **Единый 2K-ремастер графики кампании (`v1.6.16`)** — все 45 сцен брифингов (`1600×900`) и 12 портретов командиров (`512×512`) перерисованы в едином чётком стиле графического романа.
 - **3 игровые фракции** со своими базами, техами, репликами, музыкой и супер-юнитами:
@@ -47,7 +48,8 @@
 
 **Ashen Ring (`Пепельное кольцо`)** is a satirical 3D real-time strategy game inspired by classic *Command & Conquer / Red Alert*, set across the ruins of Moscow. With Wi-Fi dead and coffee discounts gone, rival generations wage war over the city's last lithium deposits.
 
-### Highlights (`v1.6.17`)
+### Highlights (`v1.6.18`)
+- **72s 3D CGI Campaign Finale Cutscene (`v1.6.18`)** — full-screen dramatic finale cinematic automatically plays upon beating **F7 (Red Square)** (and can be replayed anytime from the completed F7 dossier), plus upgraded multi-material PBR/Toon armor on the M6 boss mech and non-overlapping Boss HUD / Radio layout.
 - **Live Animated Briefings (`v1.6.17`)** — all 45 campaign briefing scenes feature seamless looping animated backdrops (`VideoStreamTheora`: bundled offline for Desktop and lazy-streamed with local cache on WebGL with zero `.pck` bloat).
 - **Full 2K Campaign Art Remaster (`v1.6.16`)** — all 45 mission briefing scenes (`1600×900`) and 12 CO portraits (`512×512`) unified in crisp bold-ink cel-shaded graphic-novel style.
 - **3 Playable Factions** with unique bases, tech trees, barks, adaptive soundtracks, and uber-units:

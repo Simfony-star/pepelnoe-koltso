@@ -12,6 +12,7 @@ const CampaignData := preload("res://scripts/campaign_data.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
 const CampaignMap := preload("res://scripts/campaign_map.gd")
 const CampaignBriefing := preload("res://scripts/campaign_briefing.gd")
+const FinaleCinematic := preload("res://scripts/finale_cinematic.gd")
 const UnitModels := preload("res://scripts/unit_models.gd")
 const BaseModels := preload("res://scripts/base_models.gd")
 const SoundBank := preload("res://scripts/sound_bank.gd")
@@ -53,6 +54,7 @@ const F7_BOSS_TRACK := "res://assets/music/f7_boss_theme.mp3"
 @onready var menu: Menu = $FrontEnd/MatchMenu
 var campaign_map: Control
 var campaign_briefing: Control
+var finale_cinematic: Control
 var campaign_mission_id := ""
 var game: Match
 var music_player: AudioStreamPlayer
@@ -284,6 +286,8 @@ func _toggle_music() -> void:
 	menu.set_music_muted(music_muted)
 	if is_instance_valid(campaign_briefing):
 		campaign_briefing.set_muted(music_muted)
+	if is_instance_valid(finale_cinematic):
+		finale_cinematic.set_muted(music_muted)
 	_apply_music(false)
 	_save_settings()
 
@@ -350,6 +354,7 @@ func _setup_campaign_ui() -> void:
 		campaign_briefing.set_muted(music_muted)
 		campaign_briefing.start_sequence(mid, "briefing", launch_after))
 	campaign_map.quick_start_requested.connect(start_campaign_mission)
+	campaign_map.finale_replay_requested.connect(func() -> void: _start_finale_cinematic(false))
 
 	campaign_briefing = CampaignBriefing.new()
 	campaign_briefing.name = "CampaignBriefing"
@@ -378,6 +383,32 @@ func _setup_campaign_ui() -> void:
 			menu.show_campaign_result(res)
 		else:
 			_open_campaign_map())
+
+	finale_cinematic = FinaleCinematic.new()
+	finale_cinematic.name = "FinaleCinematic"
+	finale_cinematic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	finale_cinematic.hide()
+	fe.add_child(finale_cinematic)
+	finale_cinematic.finished.connect(func(from_victory: bool) -> void:
+		if from_victory:
+			_set_campaign_music_for("f7", "epilogue")
+			music_context = "briefing"
+			_apply_music(true)
+			campaign_briefing.set_muted(music_muted)
+			campaign_briefing.start_sequence("f7", "epilogue_win", false)
+		else:
+			music_context = "campaign_map"
+			_apply_music(true))
+
+
+func _start_finale_cinematic(from_victory: bool) -> void:
+	if not is_instance_valid(finale_cinematic):
+		return
+	music_context = "cinematic"
+	_apply_music(false)
+	if is_instance_valid(stinger_player):
+		stinger_player.stop()
+	finale_cinematic.play_finale(music_muted, from_victory)
 
 func _set_campaign_music_for(mid: String, mode: String) -> void:
 	if not is_instance_valid(campaign_music_player):
@@ -428,6 +459,8 @@ func start_campaign_mission(mid: String) -> void:
 		campaign_map.hide()
 	if is_instance_valid(campaign_briefing):
 		campaign_briefing.hide()
+	if is_instance_valid(finale_cinematic):
+		finale_cinematic.stop_and_hide()
 	var m_diff := int(m.get("difficulty", 1))
 	start_match(side, m_diff, false)
 
@@ -800,6 +833,8 @@ func _leave_match_to_frontend() -> void:
 		campaign_map.hide()
 	if is_instance_valid(campaign_briefing):
 		campaign_briefing.hide()
+	if is_instance_valid(finale_cinematic):
+		finale_cinematic.stop_and_hide()
 	in_menu = true
 	battle_muted = false
 	_radio_duck = false
@@ -867,6 +902,9 @@ func _on_match_ended(won: bool) -> void:
 		_clear_match()
 		battle_muted = false
 		_radio_duck = false
+		if mid == "f7" and won and is_instance_valid(finale_cinematic):
+			_start_finale_cinematic(true)
+			return
 		_set_campaign_music_for(mid, "epilogue")
 		music_context = "briefing"
 		_apply_music(true)

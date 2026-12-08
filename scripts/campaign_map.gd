@@ -7,6 +7,7 @@ extends Control
 signal back_requested()
 signal briefing_requested(mission_id: String, launch_after: bool)
 signal quick_start_requested(mission_id: String)
+signal finale_replay_requested()
 
 const CampaignData := preload("res://scripts/campaign_data.gd")
 const CampaignStore := preload("res://scripts/campaign_store.gd")
@@ -754,6 +755,9 @@ func _rebuild_dossier() -> void:
 		var st_lbl_txt := "ПРОЙДЕНО" if bt_sec <= 0 else ("%d:%02d" % [bt_sec / 60, bt_sec % 60])
 		var st_lbl := _make_label(preview_stamp, st_lbl_txt, Vector2(62, 3), Vector2(98, 24), 12, GREEN_UI, "mono")
 		st_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		if selected_id == "f7":
+			var fin_btn := _make_btn(frame, "ReplayFinaleBtn", "ФИНАЛ ›", Vector2(10, 10), Vector2(108, 30), GOLD_UI, func(): finale_replay_requested.emit())
+			fin_btn.add_theme_font_size_override("font_size", 12)
 
 	# Title & Location (auto-fit headline size so long mission names never clip)
 	var title_str := "Сектор «Центр»" if fin_secret else str(m.title)

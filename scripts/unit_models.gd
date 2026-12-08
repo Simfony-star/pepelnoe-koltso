@@ -43,6 +43,7 @@ static var _rover_flag_mat:StandardMaterial3D
 static var _rover_meshes:Dictionary={}
 static var _uber_halo_meshes:Dictionary={}
 static var _uber_halo_mats:Dictionary={}
+static var _gendo_mats:Dictionary={}
 static var _is_web:bool=OS.has_feature("web")
 
 static func prewarm_glbs(kinds:Array)->void:
@@ -115,6 +116,42 @@ class Kit:
 				builder.add_vertex(xf*vertices[j])
 		builder.set_material(material)
 		return builder.commit()
+
+	func finish_multi_mesh(mats:Dictionary,color_to_key:Dictionary,default_key:String="steel")->ArrayMesh:
+		var buckets:Dictionary={}
+		for i in shapes.size():
+			var c:Color=colors[i]
+			var mkey:String=str(color_to_key.get(c, default_key))
+			if not buckets.has(mkey):
+				buckets[mkey]=[]
+			(buckets[mkey] as Array).append(i)
+		var out_mesh:=ArrayMesh.new()
+		for mkey:String in buckets.keys():
+			var mat:Material=mats.get(mkey, mats.get(default_key, null)) as Material
+			if mat==null:
+				continue
+			var builder:=SurfaceTool.new()
+			builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var indices_list:Array=buckets[mkey]
+			for idx_v in indices_list:
+				var i:int=int(idx_v)
+				var primitive:=Base._mesh(shapes[i],Color.WHITE)
+				var data:=primitive.surface_get_arrays(0)
+				var vertices:PackedVector3Array=data[Mesh.ARRAY_VERTEX]
+				var normals:PackedVector3Array=data[Mesh.ARRAY_NORMAL]
+				var has_uv:bool=data.size()>Mesh.ARRAY_TEX_UV and data[Mesh.ARRAY_TEX_UV]!=null
+				var uvs:PackedVector2Array=data[Mesh.ARRAY_TEX_UV] if has_uv else PackedVector2Array()
+				var indices:PackedInt32Array=data[Mesh.ARRAY_INDEX]
+				var xf:=transforms[i]
+				var normal_xf:=xf.basis.inverse().transposed()
+				for j in indices:
+					builder.set_uv(uvs[j] if has_uv and j<uvs.size() else Vector2.ZERO)
+					builder.set_normal((normal_xf*normals[j]).normalized())
+					builder.add_vertex(xf*vertices[j])
+			builder.generate_tangents()
+			builder.set_material(mat)
+			out_mesh=builder.commit(out_mesh)
+		return out_mesh
 
 
 static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void:
@@ -685,18 +722,57 @@ static func make_rkn_boss()->Node3D:
 	return root
 
 
+static func _get_gendo_mats()->Dictionary:
+	if not _gendo_mats.is_empty():
+		return _gendo_mats
+	var armor_n:Texture2D=load("res://assets/models/eva_mech_f_eva_mech_armor_panel_n.png") as Texture2D if ResourceLoader.exists("res://assets/models/eva_mech_f_eva_mech_armor_panel_n.png") else null
+	var tread_n:Texture2D=load("res://assets/models/eva_mech_f_eva_mech_tread_plate_n.png") as Texture2D if ResourceLoader.exists("res://assets/models/eva_mech_f_eva_mech_tread_plate_n.png") else null
+
+	var make_pbr:=func(albedo:Color, met:float, rough:float, spec:float, norm_tex:Texture2D=null, norm_sc:float=0.6, em_col:Color=Color.BLACK, em_en:float=0.0)->StandardMaterial3D:
+		var m:=StandardMaterial3D.new()
+		m.albedo_color=albedo
+		m.metallic=met
+		m.roughness=rough
+		m.metallic_specular=spec
+		if norm_tex!=null:
+			m.normal_enabled=true
+			m.normal_texture=norm_tex
+			m.normal_scale=norm_sc
+		if em_en>0.001:
+			m.emission_enabled=true
+			m.emission=em_col
+			m.emission_energy_multiplier=em_en
+		return m
+
+	_gendo_mats["armor"]=make_pbr.call(Color("#617c6c"), 0.36, 0.36, 0.72, armor_n, 0.65)
+	_gendo_mats["steel"]=make_pbr.call(Color("#8fa3ab"), 0.44, 0.34, 0.78, armor_n, 0.55)
+	_gendo_mats["dark"]=make_pbr.call(Color("#4f616b"), 0.38, 0.42, 0.68, armor_n, 0.45)
+	_gendo_mats["boot"]=make_pbr.call(Color("#465057"), 0.24, 0.56, 0.52, tread_n, 0.60)
+	_gendo_mats["hazard"]=make_pbr.call(Color("#f5a342"), 0.22, 0.34, 0.68, armor_n, 0.45, Color("#f5a342"), 0.24)
+	_gendo_mats["core_glow"]=make_pbr.call(Color("#6cff5e"), 0.12, 0.22, 0.85, null, 0.0, Color("#6cff5e"), 2.4)
+	_gendo_mats["canopy_amber"]=make_pbr.call(Color("#ffad3b"), 0.14, 0.18, 0.88, null, 0.0, Color("#ff9c2a"), 1.9)
+	_gendo_mats["crimson_eye"]=make_pbr.call(Color("#ff3558"), 0.12, 0.18, 0.88, null, 0.0, Color("#ff3558"), 2.6)
+	return _gendo_mats
+
+
 static func make_gendo_mech()->Node3D:
-	if finish==null:
-		finish=StandardMaterial3D.new()
-		finish.vertex_color_use_as_albedo=true
-		finish.vertex_color_is_srgb=true
-		finish.roughness=0.82
+	var gmats:=_get_gendo_mats()
 	var dark:=Color("#1e2629")
 	var armor:=Color("#38443a")
 	var hazard:=Color("#f5a342")
 	var core_glow:=Color("#6cff5e")
 	var canopy_amber:=Color("#ff9c2a")
 	var crimson_eye:=Color("#ff3558")
+	var c2k:={
+		dark: "dark",
+		armor: "armor",
+		STEEL: "steel",
+		TIRE: "boot",
+		hazard: "hazard",
+		core_glow: "core_glow",
+		canopy_amber: "canopy_amber",
+		crimson_eye: "crimson_eye",
+	}
 	var hip_y:=1.85
 	var knee_y:=1.08
 
@@ -706,19 +782,19 @@ static func make_gendo_mech()->Node3D:
 	var pelvis_mi:=MeshInstance3D.new()
 	pelvis_mi.name="Pelvis"
 	pelvis_mi.position=Vector3(0.0, hip_y, 0.0)
-	var pk_key:="gendo_mech_pelvis"
+	var pk_key:="gendo_mech_pelvis_v2"
 	if not mesh_cache.has(pk_key):
 		var kp:=Kit.new()
 		kp.box(0.0, 0.0, 0.0, 1.24, 0.34, 0.68, STEEL)
 		kp.box(0.0, -0.04, 0.35, 0.52, 0.24, 0.14, hazard)
-		mesh_cache[pk_key]=kp.finish_mesh(finish)
+		mesh_cache[pk_key]=kp.finish_multi_mesh(gmats, c2k)
 	pelvis_mi.mesh=mesh_cache[pk_key]
 	root.add_child(pelvis_mi)
 
 	var torso_mi:=MeshInstance3D.new()
 	torso_mi.name="Torso"
 	torso_mi.position=Vector3.ZERO
-	var tk_key:="gendo_mech_torso"
+	var tk_key:="gendo_mech_torso_v2"
 	if not mesh_cache.has(tk_key):
 		var kt:=Kit.new()
 		kt.round_(0.0, 2.38-hip_y, 0.02, 1.26, 0.88, 0.80, dark, "bevel")
@@ -743,14 +819,14 @@ static func make_gendo_mech()->Node3D:
 				# Right arm: heavy BTI Stamp-Hammer / hydraulic pincer claw
 				kt.box(side*1.00, 1.80-hip_y, 0.48, 0.36, 0.38, 1.02, hazard)
 				kt.box(side*1.00, 1.82-hip_y, 1.04, 0.42, 0.28, 0.32, STEEL)
-		mesh_cache[tk_key]=kt.finish_mesh(finish)
+		mesh_cache[tk_key]=kt.finish_multi_mesh(gmats, c2k)
 	torso_mi.mesh=mesh_cache[tk_key]
 	pelvis_mi.add_child(torso_mi)
 
 	var head_mi:=MeshInstance3D.new()
 	head_mi.name="Head"
 	head_mi.position=Vector3(0.0, 2.98-hip_y, 0.06)
-	var hk_key:="gendo_mech_head"
+	var hk_key:="gendo_mech_head_v2"
 	if not mesh_cache.has(hk_key):
 		var kh:=Kit.new()
 		kh.round_(0.0, 0.12, 0.0, 0.58, 0.52, 0.60, armor, "bevel")
@@ -760,23 +836,23 @@ static func make_gendo_mech()->Node3D:
 		kh.box(0.12, 0.14, 0.32, 0.18, 0.11, 0.08, core_glow)
 		kh.box(0.12, 0.14, 0.35, 0.09, 0.09, 0.05, crimson_eye)
 		kh.add("box", Vector3(0.0, 0.46, 0.22), Vector3(0.10, 0.44, 0.18), hazard, Vector3(-0.35, 0.0, 0.0))
-		mesh_cache[hk_key]=kh.finish_mesh(finish)
+		mesh_cache[hk_key]=kh.finish_multi_mesh(gmats, c2k)
 	head_mi.mesh=mesh_cache[hk_key]
 	torso_mi.add_child(head_mi)
 
-	var thigh_key:="gendo_mech_thigh"
+	var thigh_key:="gendo_mech_thigh_v2"
 	if not mesh_cache.has(thigh_key):
 		var kl:=Kit.new()
 		kl.link(Vector3(0.0, knee_y-hip_y, -0.02), Vector3(0.0, 0.0, 0.0), 0.42, 0.44, armor)
 		kl.round_(0.0, knee_y-hip_y, 0.04, 0.40, 0.34, 0.40, hazard)
-		mesh_cache[thigh_key]=kl.finish_mesh(finish)
+		mesh_cache[thigh_key]=kl.finish_multi_mesh(gmats, c2k)
 
-	var shin_key:="gendo_mech_shin"
+	var shin_key:="gendo_mech_shin_v2"
 	if not mesh_cache.has(shin_key):
 		var ks:=Kit.new()
 		ks.box(0.0, 0.16-knee_y, 0.08, 0.48, 0.30, 0.82, TIRE)
 		ks.link(Vector3(0.0, 0.32-knee_y, 0.0), Vector3(0.0, 0.0, -0.04), 0.36, 0.40, dark)
-		mesh_cache[shin_key]=ks.finish_mesh(finish)
+		mesh_cache[shin_key]=ks.finish_multi_mesh(gmats, c2k)
 
 	for s_i:int in 2:
 		var side_sign:float=1.0 if s_i==0 else -1.0

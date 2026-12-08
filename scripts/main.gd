@@ -698,8 +698,7 @@ func _ready() -> void:
 					mission_timer_left = tsec
 					mission_timer_mode = mt
 					_build_mission_timer_panel()
-					if is_instance_valid(campaign_radio):
-						campaign_radio.top_offset = 64.0
+					_sync_campaign_radio_top()
 		_build_objectives_panel()
 		if campaign_mission_id in ["m6", "f7"] and not pvp_mode:
 			_build_boss_hud()
@@ -1945,6 +1944,7 @@ func _check_outcome() -> void:
 				m6_overdrive = false
 				if is_instance_valid(boss_hud_panel):
 					boss_hud_panel.hide()
+				_sync_campaign_radio_top()
 				objectives_done["m6_boss"] = true
 				_refresh_objectives()
 				if is_instance_valid(hud):
@@ -2026,6 +2026,7 @@ func _check_outcome() -> void:
 			objectives_done["boss"] = true
 			if is_instance_valid(boss_hud_panel):
 				boss_hud_panel.hide()
+			_sync_campaign_radio_top()
 			if is_instance_valid(audio_arena):
 				audio_arena.set_overdrive(false)
 				audio_arena.set_boss_phase(false)
@@ -2352,6 +2353,17 @@ func _build_boss_hud() -> void:
 	_build_touch_bar()
 	if DisplayServer.is_touchscreen_available():
 		_enable_touch_mode()
+
+func _sync_campaign_radio_top() -> void:
+	if not is_instance_valid(campaign_radio):
+		return
+	var top_y := 16.0
+	if is_instance_valid(mission_timer_box) and mission_timer_box.visible:
+		top_y = maxf(top_y, 64.0)
+	if is_instance_valid(boss_hud_panel) and boss_hud_panel.visible:
+		top_y = maxf(top_y, 82.0)
+	campaign_radio.top_offset = top_y
+	campaign_radio._layout_card()
 
 func _enable_touch_mode() -> void:
 	touch_mode = true
@@ -2691,6 +2703,7 @@ func _start_m6_boss_phase() -> void:
 	_update_boss_hud(boss_hp, boss_hp)
 	if is_instance_valid(boss_hud_panel):
 		boss_hud_panel.show()
+	_sync_campaign_radio_top()
 	_add_m6_boss_objective_row()
 	if is_instance_valid(hud):
 		hud.add_feed("ТРЕВОГА АРХИВА: ГЕНДО-БТИ-01 в боевом мехе «БТИ-ЕВА-01»!", Color("#a8f26b"), "uber")
@@ -2797,6 +2810,7 @@ func _start_f7_boss_phase() -> void:
 	_update_boss_hud(float(boss_u.hp), float(boss_u.max_hp))
 	if is_instance_valid(boss_hud_panel):
 		boss_hud_panel.show()
+	_sync_campaign_radio_top()
 	_add_boss_objective_row()
 	if is_instance_valid(hud):
 		hud.add_feed("ФАЗА 2: Появилась гигантская Роскомнадзор-тян!", Color("#ff6884"), "uber")
