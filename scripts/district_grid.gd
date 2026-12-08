@@ -11,9 +11,9 @@ const BIOME_MAPS := ["arbat", "moscow_city", "zil_factory", "mkad_highway", "vdn
 const SPAWN_CELLS := [Vector2i(3,3), Vector2i(44,44)]
 const INVALID_CELL := Vector2i(-1,-1)
 const TRANSIT_STOPS := [
-	{"station": Vector2i(9,4), "shelter": Vector2i(8,4), "taxi": Vector2i(10,4), "bus": Rect2i(8,5,2,1)},
-	{"station": Vector2i(22,12), "shelter": Vector2i(21,11), "taxi": Vector2i(20,11), "bus": Rect2i()},
-	{"station": Vector2i(30,37), "shelter": Vector2i(31,37), "taxi": Vector2i(32,37), "bus": Rect2i(31,36,2,1)}
+	{"station": Vector2i(9,3), "shelter": Vector2i(8,3), "taxi": Vector2i(10,3), "bus": Rect2i(8,4,2,1)},
+	{"station": Vector2i(34,14), "shelter": Vector2i(33,14), "taxi": Vector2i(35,14), "bus": Rect2i()},
+	{"station": Vector2i(34,42), "shelter": Vector2i(33,42), "taxi": Vector2i(35,42), "bus": Rect2i(33,43,2,1)}
 ]
 enum Tile { ASH, ROAD, RUBBLE, CRATER, LITHIUM, WATER }
 
@@ -248,7 +248,7 @@ func _place_landmarks() -> void:
 	var ore := [Vector2i(14,4),Vector2i(4,16),Vector2i(18,9),Vector2i(34,3),Vector2i(43,10),Vector2i(6,33),Vector2i(22,39),Vector2i(38,28)]
 	for center: Vector2i in ore:
 		_ore_field(center)
-	for center: Vector2i in [Vector2i(15,2),Vector2i(33,14),Vector2i(4,27),Vector2i(24,46)]:
+	for center: Vector2i in [Vector2i(15,2),Vector2i(37,17),Vector2i(4,27),Vector2i(24,46)]:
 		_patch(center,[Vector2i.ZERO,Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN],Tile.CRATER)
 
 
@@ -280,22 +280,21 @@ func _patch(center: Vector2i, offsets: Array, kind: int) -> void:
 func _place_apartments() -> void:
 	# Hand-set street fronts, then fit smaller wings into the remaining parcels.
 	var sites := [
-		Rect2i(0,12,2,3),Rect2i(11,10,3,2),
-		Rect2i(17,0,4,3),Rect2i(24,0,3,3),Rect2i(28,1,3,2),Rect2i(17,6,3,2),
-		Rect2i(24,7,3,3),Rect2i(30,3,2,3),Rect2i(35,7,3,2),Rect2i(39,1,3,4),
-		Rect2i(44,0,3,3),Rect2i(42,6,4,2),Rect2i(43,15,4,3),Rect2i(32,13,3,2),
-		Rect2i(1,29,2,4),Rect2i(5,27,2,4),Rect2i(11,30,4,2),Rect2i(12,32,4,2),
-		Rect2i(0,39,4,2),Rect2i(4,38,4,3),Rect2i(9,38,3,2),Rect2i(16,44,2,4),
-		Rect2i(20,33,4,2),Rect2i(25,36,2,3),Rect2i(21,43,3,2),Rect2i(30,43,3,3),
-		Rect2i(36,31,2,3),Rect2i(43,26,4,2),Rect2i(42,34,4,2),Rect2i(1,46,5,2)
+		Rect2i(17,0,4,3), Rect2i(24,0,3,3), Rect2i(28,1,3,2), Rect2i(17,6,3,2),
+		Rect2i(24,7,3,3), Rect2i(29,2,2,3), Rect2i(35,6,3,2), Rect2i(39,1,3,4),
+		Rect2i(44,0,3,3), Rect2i(40,4,4,2), Rect2i(43,15,2,2),
+		Rect2i(0,29,2,4), Rect2i(5,27,2,4), Rect2i(12,32,4,2),
+		Rect2i(0,39,4,2), Rect2i(4,38,4,3), Rect2i(8,38,3,2), Rect2i(16,44,2,4),
+		Rect2i(24,37,2,3), Rect2i(20,44,3,2), Rect2i(31,44,3,3),
+		Rect2i(36,30,2,3), Rect2i(43,26,4,2), Rect2i(42,34,4,2), Rect2i(1,46,5,2)
 	]
 	for site: Rect2i in sites:
 		_ruin(site.position,site.size)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1907
 	# Leave shared courts, both construction zones and the park walks open.
-	for i in 550:
-		if ruins.size() >= 58:
+	for i in 850:
+		if ruins.size() >= 48:
 			break
 		var cell := Vector2i(rng.randi_range(0,45), rng.randi_range(0,45))
 		if Rect2i(0,0,11,12).has_point(cell) or Rect2i(38,36,10,12).has_point(cell):
@@ -316,6 +315,8 @@ func _place_apartments() -> void:
 func _ruin(at: Vector2i, dimensions: Vector2i) -> void:
 	var rect := Rect2i(at,dimensions)
 	if rect.intersects(Rect2i(0,0,11,12)) or rect.intersects(Rect2i(38,36,10,12)):
+		return
+	if plan.rect_near_street(rect, 0.24, 0.04):
 		return
 	for z in range(at.y,rect.end.y):
 		for x in range(at.x,rect.end.x):

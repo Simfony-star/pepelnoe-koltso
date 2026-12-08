@@ -592,18 +592,37 @@ const MISSIONS: Array[Dictionary] = [
 		"secret_lab": {
 			"cell": Vector2i(22, 37),
 			"guards": [
+				["craft", Vector2i(21, 34)],
+				["craft", Vector2i(23, 34)],
 				["apc", Vector2i(19, 35)],
 				["apc", Vector2i(25, 35)],
-				["survivor", Vector2i(20, 34)],
-				["survivor", Vector2i(24, 34)],
-				["survivor", Vector2i(19, 37)],
-				["barista", Vector2i(22, 34)],
-				["barista", Vector2i(25, 37)],
-				["barista", Vector2i(22, 39)]
+				["apc", Vector2i(22, 39)],
+				["barista", Vector2i(20, 33)],
+				["barista", Vector2i(24, 33)],
+				["barista", Vector2i(19, 38)],
+				["barista", Vector2i(25, 38)],
+				["survivor", Vector2i(22, 32)],
+				["survivor", Vector2i(19, 34)],
+				["survivor", Vector2i(25, 34)],
+				["survivor", Vector2i(20, 39)],
+				["survivor", Vector2i(24, 39)],
+				["engineer", Vector2i(25, 37)]
 			],
 			"turrets": [
-				Vector2i(18, 34),
-				Vector2i(26, 34)
+				Vector2i(20, 32),
+				Vector2i(24, 32),
+				Vector2i(18, 35),
+				Vector2i(26, 35),
+				Vector2i(18, 39)
+			],
+			"walls": [
+				Vector2i(19, 32), Vector2i(25, 32),
+				Vector2i(17, 35), Vector2i(17, 36), Vector2i(17, 37), Vector2i(17, 38),
+				Vector2i(27, 35), Vector2i(27, 36), Vector2i(27, 37)
+			],
+			"mines": [
+				Vector2i(21, 31), Vector2i(23, 31), Vector2i(22, 33),
+				Vector2i(18, 33), Vector2i(19, 40)
 			]
 		},
 		"summary": "Алиса выбралась из метро с флешкой, но дешифратор спрятан за МКАДом в лабе БД-14. У вас 8 минут, чтобы взломать бункер или снести базу Димона!",
@@ -1051,7 +1070,7 @@ const MISSIONS: Array[Dictionary] = [
 			{"cell": Vector2i(39, 38), "guards": [["scout", Vector2i(38, 37)], ["scout", Vector2i(41, 38)], ["scout", Vector2i(39, 41)]]}
 		],
 		"tower_guards": [
-			[["scout", Vector2i(22, 19)], ["scout", Vector2i(25, 20)]],
+			[["scout", Vector2i(25, 20)], ["scout", Vector2i(28, 22)]],
 			[["scout", Vector2i(32, 29)], ["scout", Vector2i(34, 32)]]
 		],
 		"objectives": [
@@ -1547,10 +1566,36 @@ const MISSIONS: Array[Dictionary] = [
 		"balance": {"player_credits": 1650, "enemy_credits": 1000, "bonus": 80, "first_wave": 86.0, "wave_gap": 62.0, "min_gap": 46.0, "turrets": 2, "harvesters": 1, "refineries": 1, "factories": 1, "raids": false, "flank": false, "allow_upgrades": false, "max_wave": 6},
 		"secret_lab": {
 			"cell": Vector2i(30, 20),
-			"turrets": [Vector2i(31, 19)],
+			"turrets": [
+				Vector2i(27, 18),
+				Vector2i(27, 21),
+				Vector2i(31, 19),
+				Vector2i(32, 22),
+				Vector2i(31, 15)
+			],
+			"walls": [
+				Vector2i(26, 18), Vector2i(26, 19), Vector2i(26, 20), Vector2i(26, 22),
+				Vector2i(29, 15), Vector2i(30, 15)
+			],
+			"mines": [
+				Vector2i(25, 19), Vector2i(25, 21), Vector2i(28, 23),
+				Vector2i(32, 16), Vector2i(33, 20)
+			],
 			"guards": [
-				["streamer", Vector2i(28, 20)], ["drone", Vector2i(31, 21)],
-				["buggy", Vector2i(32, 19)], ["streamer", Vector2i(29, 22)]
+				["neuro", Vector2i(28, 19)],
+				["neuro", Vector2i(31, 21)],
+				["buggy", Vector2i(28, 22)],
+				["buggy", Vector2i(32, 19)],
+				["buggy", Vector2i(29, 14)],
+				["drone", Vector2i(27, 19)],
+				["drone", Vector2i(30, 22)],
+				["drone", Vector2i(32, 17)],
+				["streamer", Vector2i(28, 20)],
+				["streamer", Vector2i(29, 21)],
+				["streamer", Vector2i(27, 20)],
+				["streamer", Vector2i(31, 20)],
+				["scout", Vector2i(29, 23)],
+				["scout", Vector2i(32, 21)]
 			]
 		},
 		"map_id": "vdnh_park",

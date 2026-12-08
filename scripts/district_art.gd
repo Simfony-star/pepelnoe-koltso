@@ -826,9 +826,12 @@ static func _metro(a: Pieces, grid: Node, idx: int) -> void:
 	var station: Vector3 = grid.cell_center(stop.station)
 	a.place_glb("moscow_metro", Transform3D(Basis(Vector3.UP, idx * PI * 0.5), station + Vector3.UP * 0.09))
 	var shelter: Vector3 = grid.cell_center(stop.shelter)
+	var bay: Rect2i = stop.bus
+	var bus_south: bool = bay.has_area() and bay.position.y >= (stop.station as Vector2i).y
 	var sh_dir := signf(shelter.x - station.x)
-	var shelter_pos := shelter + Vector3(sh_dir * 0.22, 0.0, -0.22 if idx == 0 else (0.22 if idx == 2 else 0.0))
-	var shelter_yaw := PI if idx == 2 else 0.0
+	var shelter_z_off := (-0.22 if bus_south else 0.22) if bay.has_area() else 0.0
+	var shelter_pos := shelter + Vector3(sh_dir * 0.22, 0.0, shelter_z_off)
+	var shelter_yaw := 0.0 if (bus_south or not bay.has_area()) else PI
 	a.frame = Transform3D(Basis(Vector3.UP, shelter_yaw), shelter_pos)
 	var rail := Color("#234658")
 	var blue := Color("#15629b")
@@ -874,10 +877,9 @@ static func _metro(a: Pieces, grid: Node, idx: int) -> void:
 				af_off = grid.cell_center(cand) - station
 				break
 	_afisha_pillar(a, station + af_off)
-	var bay: Rect2i = stop.bus
 	if bay.has_area():
 		var parking: Vector3 = (grid.cell_center(bay.position) + grid.cell_center(bay.end-Vector2i.ONE)) * 0.5
-		var bus_z_off := 0.48 if idx == 0 else -0.48
+		var bus_z_off := 0.48 if bus_south else -0.48
 		_park_vehicle(a, parking + Vector3(0.0, 0.0, bus_z_off), PI * 0.5 + (0.02 if idx == 0 else -0.03), true)
 
 

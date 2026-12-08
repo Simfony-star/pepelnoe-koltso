@@ -215,18 +215,18 @@ static func _build_arbat(grid: Node) -> void:
 	_fill_rect(grid, Rect2i(21, 15, 4, 16), TILE_ROAD)
 
 	grid.landmark_plots = {
-		"mid_tower": Rect2i(26, 15, 3, 3),
+		"mid_tower": Rect2i(26, 16, 3, 3),
 		"arbat_stage": Rect2i(18, 22, 2, 2)
 	}
 	for p: Rect2i in grid.landmark_plots.values():
 		_fill_rect(grid, p, TILE_RUBBLE)
 
-	grid.metro_cells.assign([Vector2i(16, 10), Vector2i(26, 19), Vector2i(35, 29)])
+	grid.metro_cells.assign([Vector2i(16, 10), Vector2i(27, 21), Vector2i(35, 29)])
 	grid.corridor_waypoints.assign([Vector2i(13, 22), Vector2i(23, 23), Vector2i(32, 22)])
-	grid.crate_spots.assign([Vector2i(19, 17), Vector2i(26, 28), Vector2i(16, 29), Vector2i(27, 18), Vector2i(11, 27), Vector2i(36, 19)])
+	grid.crate_spots.assign([Vector2i(19, 17), Vector2i(26, 28), Vector2i(16, 29), Vector2i(29, 18), Vector2i(11, 27), Vector2i(36, 19)])
 	_place_ruin_blocks(grid, [
-		Rect2i(16, 16, 2, 2), Rect2i(29, 17, 2, 2), Rect2i(17, 27, 2, 2), Rect2i(27, 27, 2, 2),
-		Rect2i(16, 5, 3, 2), Rect2i(24, 5, 3, 2), Rect2i(20, 2, 3, 3), Rect2i(28, 2, 3, 3), Rect2i(28, 7, 3, 3),
+		Rect2i(16, 17, 2, 2), Rect2i(17, 27, 2, 2), Rect2i(27, 27, 2, 2),
+		Rect2i(16, 5, 3, 2), Rect2i(23, 5, 3, 2), Rect2i(20, 2, 3, 3), Rect2i(27, 2, 3, 3), Rect2i(27, 7, 3, 3),
 		# NE Historic Arbat courtyard quarter (x=36..46, z=2..10)
 		Rect2i(36, 2, 4, 3), Rect2i(42, 2, 4, 3), Rect2i(36, 7, 3, 3), Rect2i(43, 7, 3, 3),
 		# West & East mid-district mansions
@@ -724,8 +724,8 @@ static func _build_atlas(grid: Node) -> ImageTexture:
 	# Biome floor details
 	if mid == "arbat":
 		# Warm historic Old Arbat cobblestone promenade, granite curbs, MID forecourt & Gogolevsky boulevard beds
-		s.append('<rect x="25.6" y="14.8" width="3.8" height="3.6" rx="0.18" fill="#b8ac9c" stroke="#dfd3c2" stroke-width="0.12"/>')
-		s.append('<rect x="25.9" y="15.1" width="3.2" height="3.0" rx="0.10" fill="#8c8276"/>')
+		s.append('<rect x="25.6" y="15.8" width="3.8" height="3.4" rx="0.18" fill="#b8ac9c" stroke="#dfd3c2" stroke-width="0.12"/>')
+		s.append('<rect x="25.9" y="16.1" width="3.2" height="2.8" rx="0.10" fill="#8c8276"/>')
 		s.append('<rect x="20.9" y="15.0" width="4.2" height="16.0" fill="#cfc0ab"/>')
 		s.append('<rect x="21.15" y="15.0" width="3.7" height="16.0" fill="#876350"/>')
 		s.append('<rect x="15.0" y="19.9" width="16.0" height="6.2" fill="#cfc0ab"/>')

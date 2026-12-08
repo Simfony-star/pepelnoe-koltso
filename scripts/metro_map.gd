@@ -327,7 +327,7 @@ static func _build_mayakovskaya_grid(grid: Node) -> void:
 	_carve_rect(grid, Rect2i(14, 5, 5, 4), TILE_ROAD)
 	_carve_rect(grid, Rect2i(17, 8, 4, 5), TILE_ROAD)
 	_carve_rect(grid, Rect2i(5, 13, 4, 20), TILE_ROAD)
-	_carve_rect(grid, Rect2i(9, 30, 5, 3), TILE_ROAD)
+	_carve_rect(grid, Rect2i(9, 28, 5, 5), TILE_ROAD)
 
 	# North Station Hall (Mayakovskaya steel arches)
 	_carve_rect(grid, Rect2i(16, 13, 16, 11), TILE_ASH)
@@ -339,15 +339,15 @@ static func _build_mayakovskaya_grid(grid: Node) -> void:
 	_carve_rect(grid, Rect2i(1, 24, 46, 4), TILE_WATER)
 	_carve_rect(grid, Rect2i(5, 24, 4, 4), TILE_ROAD)   # West technical bridge
 	_carve_rect(grid, Rect2i(16, 24, 3, 4), TILE_ROAD)  # Main West bridge
-	_carve_rect(grid, Rect2i(30, 24, 3, 4), TILE_ROAD)  # Main East bridge
+	_carve_rect(grid, Rect2i(29, 24, 3, 4), TILE_ROAD)  # Main East bridge
 
 	# South Pumping Gallery
 	_carve_rect(grid, Rect2i(13, 28, 23, 7), TILE_ASH)
 	_carve_rect(grid, Rect2i(33, 35, 4, 4), TILE_ROAD)
-	_carve_rect(grid, Rect2i(37, 21, 5, 14), TILE_ROAD)
+	_carve_rect(grid, Rect2i(37, 28, 5, 7), TILE_ROAD)
 
-	# Destructible barricade in West technical corridor
-	var west_ruin := Rect2i(6, 19, 2, 2)
+	# Destructible barricade in West technical corridor (full 4-cell width so no squeeze bypass)
+	var west_ruin := Rect2i(5, 19, 4, 2)
 	grid.ruins.append(west_ruin)
 	_carve_rect(grid, west_ruin, TILE_RUBBLE)
 
@@ -360,12 +360,12 @@ static func _build_mayakovskaya_grid(grid: Node) -> void:
 		},
 		{
 			"idx": 1, "name": "Шлюзовой затвор «Восток»", "terminal_idx": 1, "open": false,
-			"horizontal": true, "retract_down": true, "cells": [Vector2i(30, 26), Vector2i(31, 26), Vector2i(32, 26)],
-			"center": grid.cell_center(Vector2i(31, 26))
+			"horizontal": true, "retract_down": true, "cells": [Vector2i(29, 26), Vector2i(30, 26), Vector2i(31, 26)],
+			"center": grid.cell_center(Vector2i(30, 26))
 		}
 	])
 
-	grid.corridor_waypoints.assign([Vector2i(7, 25), Vector2i(24, 18), Vector2i(31, 25)])
+	grid.corridor_waypoints.assign([Vector2i(7, 25), Vector2i(24, 18), Vector2i(30, 25)])
 	grid.crate_spots.assign([Vector2i(22, 17), Vector2i(26, 21), Vector2i(18, 31), Vector2i(28, 31), Vector2i(20, 17)])
 
 
@@ -522,7 +522,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 		var z_s: float = 28.0 * step - half_g2
 		var canal_cz2: float = 26.0 * step - half_g2
 		var br_accent := Color("#80ff6e") if is_gost else Color("#ffaa5c")
-		for bank_span: Vector2 in [Vector2(1.0, 5.0), Vector2(9.0, 16.0), Vector2(19.0, 30.0), Vector2(33.0, 47.0)]:
+		for bank_span: Vector2 in [Vector2(1.0, 5.0), Vector2(9.0, 16.0), Vector2(19.0, 29.0), Vector2(32.0, 47.0)]:
 			var bcx: float = (bank_span.x + bank_span.y) * 0.5 * step - half_g2
 			var blen: float = (bank_span.y - bank_span.x) * step
 			for bz: float in [z_n, z_s]:
@@ -531,7 +531,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 				art.box(Vector3(bcx, 0.14, bz), Vector3(blen, 0.28, 0.30), Color("#58636e"))
 				art.box(Vector3(bcx, 0.29, bz), Vector3(blen - 0.12, 0.05, 0.14), Color("#d6a438"))
 		var span_z: float = 4.0 * step + 0.48
-		for br_span: Vector2 in [Vector2(5.0, 9.0), Vector2(16.0, 19.0), Vector2(30.0, 33.0)]:
+		for br_span: Vector2 in [Vector2(5.0, 9.0), Vector2(16.0, 19.0), Vector2(29.0, 32.0)]:
 			var bx: float = (br_span.x + br_span.y) * 0.5 * step - half_g2
 			var bw: float = (br_span.y - br_span.x) * step
 			var half_w: float = bw * 0.5
@@ -643,7 +643,7 @@ static func populate(parent: Node3D, grid: Node) -> Dictionary:
 			Vector2i(7, 6), Vector2i(7, 17), Vector2i(7, 29),
 			Vector2i(19, 18), Vector2i(24, 18), Vector2i(29, 18),
 			Vector2i(18, 30), Vector2i(24, 31), Vector2i(31, 31),
-			Vector2i(39, 25), Vector2i(39, 32), Vector2i(38, 39), Vector2i(42, 42)
+			Vector2i(39, 31), Vector2i(39, 32), Vector2i(38, 39), Vector2i(42, 42)
 		]:
 			var lp: Vector3 = grid.cell_center(lc)
 			art.part("lamp_pool", lp + Vector3(0.0, 0.045, 0.0), Vector3(7.4, 0.02, 7.4), hall_pool)
@@ -1248,7 +1248,7 @@ static func _spawn_metro_signs(parent: Node3D, grid: Node, mid: String) -> void:
 			{"cell": Vector2i(7, 0), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ГОРЯЧЕЙ ВОДЫ\nНЕ БУДЕТ ДО ПОБЕДЫ", "bg": Color("#281414"), "bd": Color("#ff6f52"), "tc": Color("#f6eed9")},
 			{"cell": Vector2i(23, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "РЕМОНТ ЭСКАЛАТОРА\nС 2019 ГОДА", "bg": Color("#1b1f24"), "bd": Color("#ffd166"), "tc": Color("#fff2cc")},
 			{"cell": Vector2i(29, 12), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ОСТОРОЖНО!\nПРОРЫВ ПО СТОЯКУ", "bg": Color("#14262e"), "bd": Color("#4bb8ff"), "tc": Color("#dff8ff")},
-			{"cell": Vector2i(11, 29), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ПРЕССА И СКАНВОРДЫ\nПЕРЕРЫВ НА ОБЕД", "bg": Color("#221814"), "bd": Color("#ff9852"), "tc": Color("#f6eed9")}
+			{"cell": Vector2i(43, 34), "off": Vector3(0.0, 1.72, 1.05), "yaw": 0.0, "txt": "ПРЕССА И СКАНВОРДЫ\nПЕРЕРЫВ НА ОБЕД", "bg": Color("#221814"), "bd": Color("#ff9852"), "tc": Color("#f6eed9")}
 		]
 	else:
 		signs = [
@@ -1318,7 +1318,7 @@ static func _spawn_metro_lights(parent: Node3D, grid: Node, mid: String) -> void
 			{"cell": Vector2i(28, 18), "y": 4.2, "col": warm_main, "range": 23.0, "energy": 3.05},
 			{"cell": Vector2i(18, 30), "y": 3.8, "col": rescue_accent, "range": 21.5, "energy": 2.9},
 			{"cell": Vector2i(29, 30), "y": 3.9, "col": warm_main, "range": 22.0, "energy": 2.95},
-			{"cell": Vector2i(39, 26), "y": 3.6, "col": warm_corridor, "range": 20.5, "energy": 2.75},
+			{"cell": Vector2i(39, 31), "y": 3.6, "col": warm_corridor, "range": 20.5, "energy": 2.75},
 			{"cell": Vector2i(41, 41), "y": 4.2, "col": warm_main, "range": 23.5, "energy": 3.15}
 		]
 	for i in specs.size():

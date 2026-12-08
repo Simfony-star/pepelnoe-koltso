@@ -705,7 +705,11 @@ func _run_all() -> void:
 		if int(bt_lt.team) == 1 and str(bt_lt.kind) == "turret" and d_z4_lab.grid.cell_center(Rect2i(bt_lt.rect).position).distance_to(d_z4_lab.secret_lab_pos) <= 15.0:
 			lab_turrets_cnt += 1
 			d_z4_lab.economy.remove_building(bid_lt)
-	assert(lab_guards_cnt >= 8 and lab_turrets_cnt >= 2, "Z4 Secret Lab must be heavily guarded (>=8 units, >=2 turrets; got %d, %d)" % [lab_guards_cnt, lab_turrets_cnt])
+	var z4_walls := 0
+	for b_z4w: Dictionary in d_z4_lab.economy.buildings.values():
+		if int(b_z4w.team) == 1 and str(b_z4w.kind) == "wall":
+			z4_walls += 1
+	assert(lab_guards_cnt >= 14 and lab_turrets_cnt >= 4 and z4_walls >= 6 and d_z4_lab.economy.mines.size() >= 4, "Z4 Secret Lab must be heavily fortified (>=14 guards, >=4 turrets, >=6 walls, >=4 mines; got %d/%d/%d/%d)" % [lab_guards_cnt, lab_turrets_cnt, z4_walls, d_z4_lab.economy.mines.size()])
 	for uid_z4 in d_z4_lab.combat.units.keys():
 		var pu_z4: Dictionary = d_z4_lab.combat.units[uid_z4]
 		if int(pu_z4.team) == 0:
@@ -1232,12 +1236,34 @@ func _run_all() -> void:
 			d_rm.economy.metro_points[0].owner = 0
 			d_rm._on_metro_captured(0, 0, Vector3(d_rm.economy.metro_points[0].pos))
 			assert(bool(d_rm.objectives_done.get("metro", false)), "M1 capturing Arbat switchboard must complete 'metro' secondary objective")
+			var is_arbat_car_road := func(cx: int, cz: int) -> bool:
+				if not d_rm.grid.is_inside(Vector2i(cx, cz)) or int(d_rm.grid.kind_at(Vector2i(cx, cz))) != d_rm.grid.Tile.ROAD:
+					return false
+				return not ((cx >= 15 and cx <= 30 and cz >= 20 and cz <= 25) or (cx >= 21 and cx <= 24 and cz >= 15 and cz <= 30))
+			for ar_r: Rect2i in d_rm.grid.ruins:
+				for rz in range(ar_r.position.y, ar_r.end.y):
+					for rx in range(ar_r.position.x, ar_r.end.x):
+						for d_xy: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+							assert(not is_arbat_car_road.call(rx + d_xy.x, rz + d_xy.y), "M1 Arbat ruin %s must keep >=1 cell sidewalk clearance from car roads" % str(ar_r))
+			for ar_lm_k: String in d_rm.grid.landmark_plots:
+				var ar_lm: Rect2i = d_rm.grid.landmark_plots[ar_lm_k]
+				for rz in range(ar_lm.position.y, ar_lm.end.y):
+					for rx in range(ar_lm.position.x, ar_lm.end.x):
+						for d_xy: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+							assert(not is_arbat_car_road.call(rx + d_xy.x, rz + d_xy.y), "M1 Arbat landmark %s must keep >=1 cell sidewalk clearance from car roads" % ar_lm_k)
 		elif rem_id == "m2":
 			assert(d_rm.economy.player_no_base and d_rm.economy.enemy_no_base and d_rm.mission_pow_mode and d_rm.mission_d6_core_id >= 0 and d_rm.d6_no_qrf, "M2 must be no-base POW rescue + Feeder Core raid without heavy QRF")
 			assert(d_rm.has_node("Scenery/FloodedCanal") and d_rm.has_node("Scenery/MetroFloorNorth") and d_rm.has_node("Scenery/MetroFloorSouth") and d_rm.has_node("Scenery/PowCage"), "M2 must expose open FloodedCanal with split floor and 3D PowCage")
 			assert(d_rm.base.ore_lights.is_empty(), "M2 must have 0 unused lithium deposits in no-base mode")
 			assert(d_rm.get_node("Scenery/MetroLights").get_child_count() == 8, "M2 must spawn 8-zone OmniLight3D metro lights")
 			assert(bool(d_rm.get_node("Scenery/MetroBlastDoor_0").get_meta("retract_down", false)), "M2 canal-bridge sluice doors must retract vertically")
+			for bx_m2 in range(1, 47):
+				if int(d_rm.grid.kind_at(Vector2i(bx_m2, 24))) == d_rm.grid.Tile.ROAD:
+					assert(d_rm.grid.is_walkable(Vector2i(bx_m2, 23)) and d_rm.grid.is_walkable(Vector2i(bx_m2, 28)), "M2 bridge column x=%d must connect cleanly on both north and south canal banks" % bx_m2)
+			for wx_m2 in range(37, 42):
+				for wz_m2 in range(24, 28):
+					assert(int(d_rm.grid.kind_at(Vector2i(wx_m2, wz_m2))) == d_rm.grid.Tile.WATER, "M2 eastern canal (%d,%d) must remain continuous water" % [wx_m2, wz_m2])
+			assert(d_rm.grid.ruins.size() >= 1 and d_rm.grid.ruins[0].size.x == 4, "M2 west corridor barricade must span full 4-cell width")
 		elif rem_id == "m3":
 			var pre_m3_u := _team_unit_count(d_rm.combat, 0)
 			d_rm._on_metro_captured(0, 0, Vector3.ZERO)
@@ -1251,7 +1277,15 @@ func _run_all() -> void:
 			for m4_u: Dictionary in d_rm.combat.units.values():
 				if int(m4_u.team) == 1 and bool(m4_u.get("static_guard", false)):
 					m4_static_cnt += 1
-			assert(m4_static_cnt >= 10, "M4 must mark all pre-spawned lab and KPP defenders as static_guard (got %d)" % m4_static_cnt)
+			var m4_turrets := 0
+			var m4_walls := 0
+			for m4_b: Dictionary in d_rm.economy.buildings.values():
+				if int(m4_b.team) == 1:
+					if str(m4_b.kind) == "turret" and bool(m4_b.powered) and d_rm.grid.cell_center(Rect2i(m4_b.rect).position).distance_to(d_rm.secret_lab_pos) <= 15.0:
+						m4_turrets += 1
+					elif str(m4_b.kind) == "wall":
+						m4_walls += 1
+			assert(m4_static_cnt >= 18 and m4_turrets >= 4 and m4_walls >= 5 and d_rm.economy.mines.size() >= 4, "M4 Kosmos-66 must be heavily fortified (>=18 static guards, >=4 turrets, >=5 walls, >=4 mines; got %d/%d/%d/%d)" % [m4_static_cnt, m4_turrets, m4_walls, d_rm.economy.mines.size()])
 			var prev_diff: int = d_rm.commander.difficulty
 			d_rm.commander.difficulty = 1
 			assert(not d_rm.commander._send_wave(d_rm.commander._active_profile), "M4 static_guard units must not be swept into Wave 1 under mission difficulty=1")
@@ -1712,8 +1746,17 @@ func _run_all() -> void:
 	d_sk.troops.effects.spawn_foliage_blast(cam_center, 2)
 	d_sk.troops.effects.spawn_promotion(cam_center)
 
-	# Destructible environment check
+	# Destructible environment + road-clearance + balanced TRANSIT_STOPS check
 	assert(d_sk.grid.ruins.size() > 0, "Skirmish map must have ruins")
+	for c_ruin: Rect2i in d_sk.grid.ruins:
+		assert(not d_sk.grid.plan.rect_near_street(c_ruin, 0.22, 0.04), "Center ruin %s must stay completely off streets and curbs" % str(c_ruin))
+	assert(d_sk.grid.TRANSIT_STOPS.size() == 3, "Center must define 3 TRANSIT_STOPS")
+	for ts_chk: Dictionary in d_sk.grid.TRANSIT_STOPS:
+		var st_c: Vector2i = ts_chk.station
+		assert(not d_sk.grid.plan.near_street(Vector2(st_c) + Vector2(0.5, 0.5), 0.15), "Center stop %s must stay off streets" % str(st_c))
+	var center_st_mid: Vector2 = Vector2(d_sk.grid.TRANSIT_STOPS[1].station)
+	assert(absf(center_st_mid.distance_to(Vector2(3, 3)) - center_st_mid.distance_to(Vector2(44, 44))) <= 4.0, "Center middle capture stop must be equidistant between Blue and Red")
+	assert(Vector2(d_sk.grid.TRANSIT_STOPS[2].station).distance_to(Vector2(44, 44)) <= 12.0, "Center SE capture stop must sit near Red base for symmetric early economy")
 	var sk_decals := d_sk.get_node_or_null("Scenery/WallArtDecals")
 	assert(sk_decals != null and sk_decals.get_node_or_null("GroundDecals") != null, "Skirmish must instantiate WallArtDecals/GroundDecals")
 	var r0_decal := sk_decals.get_node_or_null("RuinDecal_0") as MeshInstance3D

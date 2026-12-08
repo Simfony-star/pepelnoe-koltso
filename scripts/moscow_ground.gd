@@ -163,9 +163,9 @@ static func _build_map(grid: Node) -> ImageTexture:
 				var r := lawn_rng.randf_range(0.45, 0.85)
 				var col_c := "#7d6749" if k == 0 else ("#426328" if k % 2 == 1 else "#50732e")
 				svg.append(_circle(cx+ox,cy+oy,r,col_c,'fill-opacity="0.82"'))
-		svg.append(_rect(plot.position.x-0.26,plot.position.y-0.26,plot.size.x+0.52,plot.size.y+0.52,"#524f4c",'fill-opacity="0.72"'))
+		svg.append(_rect(plot.position.x-0.12,plot.position.y-0.12,plot.size.x+0.24,plot.size.y+0.24,"#524f4c",'fill-opacity="0.72"'))
 		var col := "#989186" if plot.position.y < 25 else "#9e968b"
-		svg.append(_rect(plot.position.x-0.14,plot.position.y-0.14,plot.size.x+0.28,plot.size.y+0.28,col))
+		svg.append(_rect(plot.position.x-0.06,plot.position.y-0.06,plot.size.x+0.12,plot.size.y+0.12,col))
 	# Old slab yards, expansion joints and cast-iron manhole covers.
 	for depot: Vector2 in [Vector2(0,0),Vector2(40,40)]:
 		svg.append(_rect(depot.x,depot.y,8.0,7.5,"#a6a39c"))
@@ -254,7 +254,7 @@ static func _build_map(grid: Node) -> ImageTexture:
 	for hit in junctions:
 		svg.append(_circle(hit.pos.x,hit.pos.y,hit.rad,"#414854"))
 	# Crisp ivory-white zebra crosswalks.
-	for crossing: Array in [[Vector2(8.35,7.53),0.40],[Vector2(15.7,10.48),0.43],[Vector2(26.5,5.37),0.27],[Vector2(36.9,11.02),0.72],[Vector2(29.1,38.3),1.32],[Vector2(11.25,36.4),-0.1],[Vector2(39.8,35.6),1.13]]:
+	for crossing: Array in [[Vector2(8.35,8.12),0.21],[Vector2(15.7,10.48),0.43],[Vector2(26.5,5.37),0.27],[Vector2(36.9,11.02),0.72],[Vector2(29.1,38.3),1.32],[Vector2(11.25,36.4),-0.1],[Vector2(38.55,36.2),1.68]]:
 		var pos: Vector2 = crossing[0]
 		var dir := Vector2.RIGHT.rotated(crossing[1])
 		var normal := dir.orthogonal()

@@ -37,14 +37,14 @@ func _init() -> void:
 		streets.append({"line": quay, "width": 1.1, "type": "quay"})
 
 	# Tverskaya and the Boulevard Ring define the north bank fan.
-	_street([Vector2(-2,3.8), Vector2(5,6), Vector2(11.5,8.6), Vector2(17,11.1), Vector2(23.6,14.4)], 2.0)
+	_street([Vector2(-2,6.2), Vector2(5,7.4), Vector2(11.5,8.8), Vector2(17,11.1), Vector2(23.6,14.4)], 2.0)
 	_street([Vector2(0,16.9), Vector2(3.2,12.2), Vector2(6.1,8.8), Vector2(11.4,6), Vector2(18,4.7), Vector2(25.5,5.1), Vector2(32.4,7.3), Vector2(37.4,11.4), Vector2(40,15.4), Vector2(40.5,19)], 1.8, "ring")
 	_street([Vector2(12.8,-2), Vector2(12.2,3), Vector2(11.4,6), Vector2(10.3,9.3)], 0.9)
 	_street([Vector2(22.5,-2), Vector2(23.1,5), Vector2(22.8,10), Vector2(23.6,14.4)], 1.2)
 	_street([Vector2(39,-2), Vector2(34,5.5), Vector2(30,9.2), Vector2(23.6,14.4)], 1.2)
 	_street([Vector2(50,5), Vector2(39.2,8.2), Vector2(34,11.4), Vector2(30.5,14.1), Vector2(28.6,17), Vector2(28.5,25)], 1.1)
 	_street([Vector2(50,13), Vector2(43,14.2), Vector2(39.5,15), Vector2(35.6,16.6), Vector2(28.6,17)], 0.85)
-	_street([Vector2(-2,6.6), Vector2(2.6,9), Vector2(4,12.7), Vector2(5.2,15), Vector2(8.5,18.2), Vector2(8.5,22)], 0.95)
+	_street([Vector2(-2,7.2), Vector2(2.6,9.2), Vector2(4,12.7), Vector2(5.2,15), Vector2(8.5,18.2), Vector2(8.5,22)], 0.95)
 	_street([Vector2(0,15.4), Vector2(6.1,14.65), Vector2(11.2,14.4), Vector2(15.1,13), Vector2(17,11.1)], 0.95)
 	_street([Vector2(11.2,14.4), Vector2(10.65,17.1), Vector2(11.3,21.8)], 0.80)
 	_street([Vector2(21.4,25.8), Vector2(23.0,24), Vector2(24,20.8)], 0.8)
@@ -52,12 +52,12 @@ func _init() -> void:
 	# Across the river, factory yards give way to the long merchant streets.
 	_street([Vector2(8.5,26), Vector2(8.5,30.5), Vector2(12,36), Vector2(14.1,42), Vector2(15,50)], 1.5)
 	_street([Vector2(28.5,32), Vector2(28.5,35.8), Vector2(29.8,40.5), Vector2(28.4,50)], 1.65)
-	_street([Vector2(40.5,24), Vector2(40.5,29.3), Vector2(39,34), Vector2(42.4,40.8), Vector2(49.5,46)], 1.6)
-	_street([Vector2(-2,37.4), Vector2(8.4,36.8), Vector2(16.7,35.8), Vector2(22.3,35.1), Vector2(28.5,35.8), Vector2(35,34.7), Vector2(39,34), Vector2(50,30.5)], 1.35)
-	_street([Vector2(-2,45), Vector2(7.5,42.4), Vector2(14.1,42), Vector2(21.7,42.7), Vector2(29.8,40.5), Vector2(35.3,40.2), Vector2(42.4,40.8)], 1.0)
+	_street([Vector2(40.5,24), Vector2(40.5,29.3), Vector2(38.8,34.0), Vector2(38.0,40.8), Vector2(38.0,50.0)], 1.6)
+	_street([Vector2(-2,37.4), Vector2(8.4,36.8), Vector2(16.7,35.8), Vector2(22.3,35.1), Vector2(28.5,35.8), Vector2(35,34.7), Vector2(38.8,34.0), Vector2(50,30.5)], 1.35)
+	_street([Vector2(-2,45), Vector2(7.5,42.4), Vector2(14.1,42), Vector2(21.7,42.7), Vector2(29.8,40.5), Vector2(35.3,40.2), Vector2(38.0,40.8)], 1.0)
 	_street([Vector2(1.7,24), Vector2(3,30.5), Vector2(4.1,37.1)], 0.8)
 	_street([Vector2(18.9,32), Vector2(17.7,37.8), Vector2(18.7,42.4)], 0.85)
-	_street([Vector2(33.7,31), Vector2(35,34.7), Vector2(35.3,40.2), Vector2(36.8,49)], 0.9)
+	_street([Vector2(33.7,31), Vector2(35,34.7), Vector2(35.3,40.2)], 0.9)
 	for i in BRIDGES.size():
 		var x: float = BRIDGES[i]
 		var line := PackedVector2Array([Vector2(x, bank_z(x,-1)-1.0), Vector2(x, bank_z(x,1)+1.0)])
@@ -122,5 +122,17 @@ func near_street(p: Vector2, pad: float = 0.42) -> bool:
 		var radius: float = float(street.width) * 0.5 + pad
 		for i in range(1, line.size()):
 			if Geometry2D.get_closest_point_to_segment(p, line[i - 1], line[i]).distance_to(p) <= radius:
+				return true
+	return false
+
+func rect_near_street(rect: Rect2i, pad: float = 0.24, inset: float = 0.04) -> bool:
+	var x0 := float(rect.position.x) + inset
+	var y0 := float(rect.position.y) + inset
+	var w := maxf(0.1, float(rect.size.x) - inset * 2.0)
+	var h := maxf(0.1, float(rect.size.y) - inset * 2.0)
+	for sy in 5:
+		for sx in 5:
+			var p := Vector2(x0 + w * (float(sx) / 4.0), y0 + h * (float(sy) / 4.0))
+			if near_street(p, pad):
 				return true
 	return false

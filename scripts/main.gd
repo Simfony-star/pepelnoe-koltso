@@ -552,6 +552,16 @@ func _ready() -> void:
 				economy._make_building("turret", ltrect, 1.0, true, 1)
 				if economy.buildings.has(lab_tid):
 					economy.buildings[lab_tid]["autonomous_power"] = true
+		for wc_lab: Vector2i in lcfg.get("walls", []):
+			var wrect := Rect2i(wc_lab, BaseEconomy.DATA.wall.size)
+			var lab_wid: int = int(economy._next_id)
+			if grid.is_walkable(wc_lab) and grid.reserve_footprint(wrect, lab_wid):
+				economy._make_building("wall", wrect, 1.0, true, 1)
+		for mc_mine: Vector2i in lcfg.get("mines", []):
+			if grid.is_inside(mc_mine) and grid.is_walkable(mc_mine) and not economy.mines.has(mc_mine):
+				var mid_l: int = economy._mine_seq
+				economy._mine_seq += 1
+				economy.mines[mc_mine] = {"id": mid_l, "cell": mc_mine, "pos": grid.cell_center(mc_mine), "team": 1, "arm": 0.0}
 		economy._refresh_power()
 		# Guard the 3 highway/park checkpoints with rival faction patrols so they aren't free pickups
 		var foe_is_syn := economy.faction_for(1 - local_team) == 0
@@ -1692,9 +1702,9 @@ func _advance_secret_lab(delta: float) -> void:
 
 func _dispatch_secret_lab_defense() -> void:
 	var is_vdnh := is_instance_valid(grid) and str(grid.map_id) == "vdnh_park"
-	_secret_lab_alert_cd = 42.0 if is_vdnh else 26.0
+	_secret_lab_alert_cd = 28.0 if is_vdnh else 24.0
 	var enemy_team := 1 - local_team
-	var rally_cap := 4 if is_vdnh else 8
+	var rally_cap := 7 if is_vdnh else 9
 	var rally_ids: Array = []
 	for uid: Variant in combat.units:
 		var u: Dictionary = combat.units[uid]
@@ -1715,9 +1725,9 @@ func _dispatch_secret_lab_defense() -> void:
 				break
 	if enemy_alive and is_instance_valid(grid):
 		var base_c: Vector2i = grid.SPAWN_CELLS[enemy_team]
-		var qrf_kinds: Array[String] = ["apc", "survivor", "survivor", "barista"]
+		var qrf_kinds: Array[String] = ["craft", "apc", "survivor", "barista"]
 		if economy.faction_for(enemy_team) == 0:
-			qrf_kinds = ["buggy", "streamer"] if is_vdnh else ["buggy", "streamer", "streamer", "drone"]
+			qrf_kinds = ["neuro", "buggy", "streamer", "drone"]
 		var qrf_offs: Array[Vector2i] = [Vector2i(-3, -2), Vector2i(-2, -3), Vector2i(-4, -1), Vector2i(-1, -4)]
 		for qi in qrf_kinds.size():
 			var sc: Vector2i = combat._nearest_free_cell(base_c + qrf_offs[qi])

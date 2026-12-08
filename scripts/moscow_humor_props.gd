@@ -301,13 +301,13 @@ static func populate(parent: Node3D, grid: Node) -> void:
 	var station0: Vector3 = grid.cell_center(stop0.station)
 	_make_sign(holder, shelter0 + Vector3(-0.65, 1.82, -0.15), 0.62, "САМОКАТЫ\nНЕ БРОСАТЬ!", Color("#123c73"), Color("#63c5ff"), Color("#ffffff"), 1.95, 0.64, 42, 0.0)
 	_make_scooter_pileup(holder, shelter0 + Vector3(-1.25, 0.0, -0.45))
-	var sh0_pos := _pick_ash_pos(grid, [Vector2i(9, 3), Vector2i(8, 3), Vector2i(7, 4), Vector2i(10, 3)], station0 + Vector3(0.0, 0.0, -2.0))
+	var sh0_pos := _pick_ash_pos(grid, [Vector2i(9, 2), Vector2i(8, 2), Vector2i(7, 3), Vector2i(10, 2)], station0 + Vector3(0.0, 0.0, -2.0))
 	_make_shawarma_kiosk(holder, sh0_pos, 0.0)
 
 	# Metro 2 (South bank near enemy side): second Shawarma kiosk tucked onto plaza sidewalk
 	var stop2: Dictionary = grid.TRANSIT_STOPS[2]
 	var station2: Vector3 = grid.cell_center(stop2.station)
-	var sh2_pos := _pick_ash_pos(grid, [Vector2i(30, 38), Vector2i(31, 38), Vector2i(32, 38), Vector2i(30, 36)], station2 + Vector3(0.0, 0.0, 2.0))
+	var sh2_pos := _pick_ash_pos(grid, [Vector2i(34, 41), Vector2i(35, 41), Vector2i(33, 41), Vector2i(36, 42)], station2 + Vector3(0.0, 0.0, -2.0))
 	_make_shawarma_kiosk(holder, sh2_pos, PI)
 
 	# Roadwork "РЕМОНТ ПЛИТКИ" diorama on the open sunlit sidewalk triangle across the intersection

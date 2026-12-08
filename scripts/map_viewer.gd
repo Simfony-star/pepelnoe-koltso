@@ -22,13 +22,13 @@ const MAPS: Array[Dictionary] = [
 ]
 
 const TIME_SLOTS := [
-	{"h": 7.5, "label": "Время: Утро"},
-	{"h": 14.5, "label": "Время: День"},
-	{"h": 19.2, "label": "Время: Закат"},
-	{"h": 23.0, "label": "Время: Ночь"}
+	{"h": 7.5, "label": "Утро"},
+	{"h": 14.5, "label": "День"},
+	{"h": 19.2, "label": "Закат"},
+	{"h": 23.0, "label": "Ночь"}
 ]
-const GFX_LABELS := ["Граф: Низк.", "Граф: Средн.", "Граф: Ультра"]
-const CEL_LABELS := ["Стиль: PBR", "Стиль: Toon", "Стиль: Toon+Конт."]
+const GFX_LABELS := ["Низк.", "Средн.", "Ультра"]
+const CEL_LABELS := ["PBR", "Toon", "Toon+Конт."]
 
 var _cur_idx := 0
 var _district: Node = null
@@ -363,18 +363,20 @@ func _build_ui() -> void:
 	_ui_layer.add_child(_top_bar)
 
 	var hbox := HBoxContainer.new()
-	hbox.add_theme_constant_override("separation", 6)
+	hbox.add_theme_constant_override("separation", 4)
 	_top_bar.add_child(hbox)
 
 	var prev_btn := Button.new()
 	prev_btn.text = "<"
-	prev_btn.custom_minimum_size = Vector2(36, 32)
+	prev_btn.custom_minimum_size = Vector2(28, 30)
+	prev_btn.add_theme_font_size_override("font_size", 12)
 	prev_btn.pressed.connect(func() -> void: _switch_map(_cur_idx - 1))
 	hbox.add_child(prev_btn)
 
 	_map_select = OptionButton.new()
-	_map_select.custom_minimum_size = Vector2(280, 32)
+	_map_select.custom_minimum_size = Vector2(210, 30)
 	_map_select.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_map_select.add_theme_font_size_override("font_size", 12)
 	for spec: Dictionary in MAPS:
 		_map_select.add_item(str(spec.label))
 	_map_select.item_selected.connect(func(idx: int) -> void: _switch_map(idx))
@@ -382,61 +384,71 @@ func _build_ui() -> void:
 
 	var next_btn := Button.new()
 	next_btn.text = ">"
-	next_btn.custom_minimum_size = Vector2(36, 32)
+	next_btn.custom_minimum_size = Vector2(28, 30)
+	next_btn.add_theme_font_size_override("font_size", 12)
 	next_btn.pressed.connect(func() -> void: _switch_map(_cur_idx + 1))
 	hbox.add_child(next_btn)
 
 	_actors_btn = Button.new()
-	_actors_btn.text = "Юниты/базы: ВКЛ"
-	_actors_btn.custom_minimum_size = Vector2(142, 32)
+	_actors_btn.text = "Юниты: ВКЛ"
+	_actors_btn.custom_minimum_size = Vector2(96, 30)
+	_actors_btn.add_theme_font_size_override("font_size", 12)
 	_actors_btn.pressed.connect(_toggle_actors)
 	hbox.add_child(_actors_btn)
 
 	_cel_btn = Button.new()
 	_cel_btn.text = CEL_LABELS[_cel_mode]
-	_cel_btn.custom_minimum_size = Vector2(148, 32)
+	_cel_btn.custom_minimum_size = Vector2(96, 30)
+	_cel_btn.add_theme_font_size_override("font_size", 12)
 	_cel_btn.pressed.connect(_cycle_cel_style)
 	hbox.add_child(_cel_btn)
 
 	_time_btn = Button.new()
 	_time_btn.text = TIME_SLOTS[_time_idx].label
-	_time_btn.custom_minimum_size = Vector2(126, 32)
+	_time_btn.custom_minimum_size = Vector2(82, 30)
+	_time_btn.add_theme_font_size_override("font_size", 12)
 	_time_btn.pressed.connect(_cycle_time)
 	hbox.add_child(_time_btn)
 
 	_rain_btn = Button.new()
 	_rain_btn.text = "Дождь: ВЫКЛ"
-	_rain_btn.custom_minimum_size = Vector2(114, 32)
+	_rain_btn.custom_minimum_size = Vector2(98, 30)
+	_rain_btn.add_theme_font_size_override("font_size", 12)
 	_rain_btn.pressed.connect(_toggle_rain)
 	hbox.add_child(_rain_btn)
 
 	_gfx_btn = Button.new()
 	_gfx_btn.text = GFX_LABELS[_quality]
-	_gfx_btn.custom_minimum_size = Vector2(118, 32)
+	_gfx_btn.custom_minimum_size = Vector2(68, 30)
+	_gfx_btn.add_theme_font_size_override("font_size", 12)
 	_gfx_btn.pressed.connect(_cycle_quality)
 	hbox.add_child(_gfx_btn)
 
 	_sound_btn = Button.new()
 	_sound_btn.text = "Звук: ВКЛ"
-	_sound_btn.custom_minimum_size = Vector2(98, 32)
+	_sound_btn.custom_minimum_size = Vector2(84, 30)
+	_sound_btn.add_theme_font_size_override("font_size", 12)
 	_sound_btn.pressed.connect(_toggle_sound)
 	hbox.add_child(_sound_btn)
 
 	_orbit_btn = Button.new()
 	_orbit_btn.text = "Облёт: ВЫКЛ"
-	_orbit_btn.custom_minimum_size = Vector2(114, 32)
+	_orbit_btn.custom_minimum_size = Vector2(94, 30)
+	_orbit_btn.add_theme_font_size_override("font_size", 12)
 	_orbit_btn.pressed.connect(_toggle_orbit)
 	hbox.add_child(_orbit_btn)
 
 	var center_btn := Button.new()
 	center_btn.text = "Центр"
-	center_btn.custom_minimum_size = Vector2(72, 32)
+	center_btn.custom_minimum_size = Vector2(58, 30)
+	center_btn.add_theme_font_size_override("font_size", 12)
 	center_btn.pressed.connect(_center_camera)
 	hbox.add_child(center_btn)
 
 	var hide_btn := Button.new()
 	hide_btn.text = "Скрыть (H)"
-	hide_btn.custom_minimum_size = Vector2(96, 32)
+	hide_btn.custom_minimum_size = Vector2(82, 30)
+	hide_btn.add_theme_font_size_override("font_size", 12)
 	hide_btn.pressed.connect(_toggle_ui)
 	hbox.add_child(hide_btn)
 
@@ -493,6 +505,19 @@ func _load_map(idx: int) -> void:
 	d.initial_graphics_quality = _quality
 	_district = d
 	add_child(d)
+	d.match_paused = true
+	d.set_physics_process(false)
+	var pre_survey := d.get_node_or_null("SurveyUI") as CanvasLayer
+	if is_instance_valid(pre_survey):
+		pre_survey.visible = false
+	if is_instance_valid(d.pause_menu):
+		d.pause_menu.visible = false
+	if is_instance_valid(d.campaign_radio):
+		d.campaign_radio.visible = false
+	if is_instance_valid(d.fog):
+		d.fog.visible = false
+		if is_instance_valid(d.fog._screen):
+			d.fog._screen.visible = false
 	await get_tree().process_frame
 	if not is_instance_valid(d) or d != _district:
 		_loading = false
@@ -575,7 +600,7 @@ func _sync_controls_from_district() -> void:
 	if is_instance_valid(_orbit_btn):
 		_orbit_btn.text = "Облёт: ВКЛ" if _orbit_on else "Облёт: ВЫКЛ"
 	if is_instance_valid(_actors_btn):
-		_actors_btn.text = "Юниты/базы: ВКЛ" if _show_actors else "Юниты/базы: ВЫКЛ"
+		_actors_btn.text = "Юниты: ВКЛ" if _show_actors else "Юниты: ВЫКЛ"
 	if is_instance_valid(_cel_btn):
 		_cel_btn.text = CEL_LABELS[_cel_mode]
 	if is_instance_valid(_gfx_btn):
@@ -602,7 +627,7 @@ func _toggle_actors() -> void:
 		if is_instance_valid(_district.base):
 			_district.base.visible = _show_actors
 	if is_instance_valid(_actors_btn):
-		_actors_btn.text = "Юниты/базы: ВКЛ" if _show_actors else "Юниты/базы: ВЫКЛ"
+		_actors_btn.text = "Юниты: ВКЛ" if _show_actors else "Юниты: ВЫКЛ"
 
 
 func _cycle_cel_style() -> void:
