@@ -2252,7 +2252,7 @@ func _build_boss_hud() -> void:
 	boss_hp_label.size = Vector2(436, 18)
 	boss_hp_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	boss_hp_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	boss_hp_label.text = "4200 / 4200"
+	boss_hp_label.text = "6500 / 6500"
 	boss_hp_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	boss_hp_label.add_theme_font_size_override("font_size", 11)
 	boss_hp_label.add_theme_color_override("font_color", Color("#ffffff"))
@@ -2574,7 +2574,7 @@ func _start_f7_boss_phase() -> void:
 	if boss_u.is_empty():
 		_trigger_match_end(true)
 		return
-	var boss_hp := 3200.0 if difficulty <= 0 else (4800.0 if difficulty >= 2 else 4200.0)
+	var boss_hp := 5000.0 if difficulty <= 0 else (7600.0 if difficulty >= 2 else 6500.0)
 	boss_u.hp = boss_hp
 	boss_u.max_hp = boss_hp
 	f7_boss_phase = 1
