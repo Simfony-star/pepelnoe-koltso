@@ -27,6 +27,7 @@ var _vid_req_tmp := ""
 var _vid_req_dst := ""
 var _web_vid_base := ""
 var _vid_logged_stem := ""
+var _vid_old_cache_purged := false
 var mid_fx_layer: Control
 var fg_sil_layer: Control
 var fg_fx_layer: Control
@@ -145,7 +146,7 @@ func _build_ui() -> void:
 	bg_video_player.name = "BriefingVideoPlayer"
 	bg_video_player.position = Vector2.ZERO
 	bg_video_player.size = Vector2(2, 2)
-	bg_video_player.expand = false
+	bg_video_player.expand = true
 	bg_video_player.loop = true
 	bg_video_player.volume_db = -80.0
 	bg_video_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -401,6 +402,7 @@ func _load_frame(idx: int) -> void:
 				bg_prev_rect.hide()
 		if bg_changed or not _vid_active:
 			bg_rect.texture = bg_tex
+			bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 			bg_mat.set_shader_parameter("tex_size", bg_tex.get_size())
 		_cur_bg_path = bg_path
 		if bg_changed:
@@ -583,8 +585,20 @@ func _start_bg_video_for(bg_path: String) -> void:
 			_vid_active = true
 			return
 	if OS.has_feature("web") and is_instance_valid(_vid_http):
-		DirAccess.make_dir_recursive_absolute("user://briefing_videos")
-		var cache_path := "user://briefing_videos/%s.ogv" % stem
+		if not _vid_old_cache_purged:
+			_vid_old_cache_purged = true
+			var old_da := DirAccess.open("user://briefing_videos")
+			if old_da != null:
+				old_da.list_dir_begin()
+				var old_fn := old_da.get_next()
+				while not old_fn.is_empty():
+					if not old_da.current_is_dir():
+						DirAccess.remove_absolute("user://briefing_videos/" + old_fn)
+					old_fn = old_da.get_next()
+				old_da.list_dir_end()
+				DirAccess.remove_absolute("user://briefing_videos")
+		DirAccess.make_dir_recursive_absolute("user://briefing_videos_v2")
+		var cache_path := "user://briefing_videos_v2/%s.ogv" % stem
 		if FileAccess.file_exists(cache_path):
 			var fa := FileAccess.open(cache_path, FileAccess.READ)
 			var fsz := fa.get_length() if fa != null else 0
@@ -599,12 +613,12 @@ func _start_bg_video_for(bg_path: String) -> void:
 			var js_url := str(raw_url) if raw_url != null else ""
 			_web_vid_base = js_url if js_url.begins_with("http") else "videos/"
 		_vid_req_stem = stem
-		_vid_req_tmp = "user://briefing_videos/%s.part" % stem
+		_vid_req_tmp = "user://briefing_videos_v2/%s.part" % stem
 		_vid_req_dst = cache_path
 		if FileAccess.file_exists(_vid_req_tmp):
 			DirAccess.remove_absolute(_vid_req_tmp)
 		_vid_http.download_file = _vid_req_tmp
-		var req_err := _vid_http.request(_web_vid_base + stem + ".ogv")
+		var req_err := _vid_http.request(_web_vid_base + stem + ".ogv?v=2")
 		if req_err != OK:
 			_vid_req_stem = ""
 			_vid_req_tmp = ""
@@ -711,7 +725,9 @@ func _process(delta: float) -> void:
 	if _vid_active and is_instance_valid(bg_video_player) and bg_video_player.is_playing():
 		var vt := bg_video_player.get_video_texture()
 		if vt != null and vt.get_size().x > 16.0:
-			bg_rect.texture = vt
+			if bg_rect.texture != vt:
+				bg_rect.texture = vt
+				bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 			bg_mat.set_shader_parameter("tex_size", vt.get_size())
 			if _vid_logged_stem != _cur_bg_stem:
 				_vid_logged_stem = _cur_bg_stem
