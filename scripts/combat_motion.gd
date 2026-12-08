@@ -13,8 +13,8 @@ func setup(map: Node, actors: Dictionary, slab_map: Dictionary = {}) -> void:
 static func radius(kind: String) -> float:
 	if kind == "rkn_boss":
 		return 1.65
-	if kind in ["eva_mech", "mammoth_zhek"]:
-		return 1.18
+	if kind in ["eva_mech", "mammoth_zhek", "gendo_mech"]:
+		return 1.24 if kind == "gendo_mech" else 1.18
 	if kind in ["buggy", "neuro", "apc", "craft", "carrier", "howitzer", "harvester", "rkn_firewall", "rkn_obelisk"]:
 		return 0.92
 	if kind == "scout":

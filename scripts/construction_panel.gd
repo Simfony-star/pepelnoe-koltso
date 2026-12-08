@@ -885,7 +885,8 @@ func show_unit(unit: Dictionary) -> void:
 	var spec: Dictionary = combat.DATA[unit.kind]
 	var rnk := int(unit.get("rank", 0))
 	var kills := int(unit.get("kills", 0))
-	var is_rkn_rover := rover_enemy_skin and int(unit.team) != economy.local_team
+	var is_native_rkn := str(unit.kind).begins_with("rkn_") or str(unit.kind) == "gendo_mech"
+	var is_rkn_rover := rover_enemy_skin and int(unit.team) != economy.local_team and not is_native_rkn
 	var is_zombie_5g := zombie_5g_enemy_skin and int(unit.team) != economy.local_team
 	if is_zombie_5g:
 		detail_kicker.text = String(TranslationServer.translate("ЗОМБИ 5G · «НАДЗОР-9000»")) + (String(TranslationServer.translate(" · РАНГ %d")) % rnk if rnk > 0 else "")

@@ -10,7 +10,7 @@ const VISOR := Color("#293f49")
 const LIGHT := Color("#d7f0bc")
 const INK := Color("#66746f")
 const SKIN := Color("#c4a386")
-const VEHICLES := ["buggy","neuro","apc","craft","carrier","howitzer","eva_mech","mammoth_zhek","rkn_firewall","rkn_obelisk"]
+const VEHICLES := ["buggy","neuro","apc","craft","carrier","howitzer","eva_mech","mammoth_zhek","gendo_mech","rkn_firewall","rkn_obelisk"]
 const GLB_PATHS := {
 	"buggy": "res://assets/models/cyber_buggy.glb",
 	"neuro": "res://assets/models/neuro_tank.glb",
@@ -173,6 +173,8 @@ static func _polish_glb(node:Node3D, src_faction:int=1, color_slot:int=-1)->void
 static func make(kind:String,faction:int,color_slot:int=-1)->Node3D:
 	if kind=="rkn_boss":
 		return make_rkn_boss()
+	if kind=="gendo_mech":
+		return make_gendo_mech()
 	var cslot:int=faction if color_slot<0 else clampi(color_slot,0,2)
 	if GLB_PATHS.has(kind):
 		if not glb_cache.has(kind):
@@ -680,6 +682,144 @@ static func make_rkn_boss()->Node3D:
 		mote.set_meta("mote_spd", spd)
 		motes.add_child(mote)
 	root.add_child(motes)
+	return root
+
+
+static func make_gendo_mech()->Node3D:
+	if finish==null:
+		finish=StandardMaterial3D.new()
+		finish.vertex_color_use_as_albedo=true
+		finish.vertex_color_is_srgb=true
+		finish.roughness=0.82
+	var dark:=Color("#1e2629")
+	var armor:=Color("#38443a")
+	var hazard:=Color("#f5a342")
+	var core_glow:=Color("#6cff5e")
+	var canopy_amber:=Color("#ff9c2a")
+	var crimson_eye:=Color("#ff3558")
+	var hip_y:=1.85
+	var knee_y:=1.08
+
+	var root:=Node3D.new()
+	root.name="Model"
+
+	var pelvis_mi:=MeshInstance3D.new()
+	pelvis_mi.name="Pelvis"
+	pelvis_mi.position=Vector3(0.0, hip_y, 0.0)
+	var pk_key:="gendo_mech_pelvis"
+	if not mesh_cache.has(pk_key):
+		var kp:=Kit.new()
+		kp.box(0.0, 0.0, 0.0, 1.24, 0.34, 0.68, STEEL)
+		kp.box(0.0, -0.04, 0.35, 0.52, 0.24, 0.14, hazard)
+		mesh_cache[pk_key]=kp.finish_mesh(finish)
+	pelvis_mi.mesh=mesh_cache[pk_key]
+	root.add_child(pelvis_mi)
+
+	var torso_mi:=MeshInstance3D.new()
+	torso_mi.name="Torso"
+	torso_mi.position=Vector3.ZERO
+	var tk_key:="gendo_mech_torso"
+	if not mesh_cache.has(tk_key):
+		var kt:=Kit.new()
+		kt.round_(0.0, 2.38-hip_y, 0.02, 1.26, 0.88, 0.80, dark, "bevel")
+		kt.box(0.0, 2.40-hip_y, 0.42, 0.78, 0.54, 0.16, armor)
+		# Translucent-look amber cockpit canopy + glowing RKN reactor core
+		kt.round_(0.0, 2.66-hip_y, 0.48, 0.48, 0.24, 0.14, canopy_amber)
+		kt.round_(0.0, 2.34-hip_y, 0.50, 0.28, 0.28, 0.10, core_glow)
+		# Heavy rear reactor spine
+		kt.box(0.0, 2.48-hip_y, -0.56, 0.88, 0.84, 0.46, armor)
+		kt.box(0.0, 2.58-hip_y, -0.80, 0.52, 0.42, 0.08, hazard)
+		for side:int in [-1, 1]:
+			var sh:=side*0.86
+			# Tall EVA-01 shoulder pylons with orange BTI hazard bands
+			kt.add("box", Vector3(sh, 3.04-hip_y, -0.04), Vector3(0.32, 1.28, 0.56), armor, Vector3(0.0, 0.0, side*-0.16))
+			kt.box(sh, 3.58-hip_y, 0.02, 0.28, 0.24, 0.50, hazard)
+			kt.link(Vector3(side*0.72, 2.46-hip_y, 0.04), Vector3(side*0.98, 1.88-hip_y, 0.20), 0.28, 0.30, STEEL)
+			if side == 1:
+				# Left arm (engine +X / viewer-right depending yaw): heavy RKN Rail-Beam Cannon
+				kt.box(side*1.00, 1.80-hip_y, 0.56, 0.34, 0.36, 1.28, dark)
+				kt.box(side*1.00, 1.84-hip_y, 1.18, 0.18, 0.18, 0.62, core_glow)
+			else:
+				# Right arm: heavy BTI Stamp-Hammer / hydraulic pincer claw
+				kt.box(side*1.00, 1.80-hip_y, 0.48, 0.36, 0.38, 1.02, hazard)
+				kt.box(side*1.00, 1.82-hip_y, 1.04, 0.42, 0.28, 0.32, STEEL)
+		mesh_cache[tk_key]=kt.finish_mesh(finish)
+	torso_mi.mesh=mesh_cache[tk_key]
+	pelvis_mi.add_child(torso_mi)
+
+	var head_mi:=MeshInstance3D.new()
+	head_mi.name="Head"
+	head_mi.position=Vector3(0.0, 2.98-hip_y, 0.06)
+	var hk_key:="gendo_mech_head"
+	if not mesh_cache.has(hk_key):
+		var kh:=Kit.new()
+		kh.round_(0.0, 0.12, 0.0, 0.58, 0.52, 0.60, armor, "bevel")
+		kh.box(0.0, -0.02, 0.28, 0.44, 0.20, 0.10, dark)
+		# Asymmetric Gendo glasses visor: right lens amber-orange, left lens cracked crimson/green cyber-optic
+		kh.box(-0.12, 0.14, 0.32, 0.18, 0.11, 0.08, canopy_amber)
+		kh.box(0.12, 0.14, 0.32, 0.18, 0.11, 0.08, core_glow)
+		kh.box(0.12, 0.14, 0.35, 0.09, 0.09, 0.05, crimson_eye)
+		kh.add("box", Vector3(0.0, 0.46, 0.22), Vector3(0.10, 0.44, 0.18), hazard, Vector3(-0.35, 0.0, 0.0))
+		mesh_cache[hk_key]=kh.finish_mesh(finish)
+	head_mi.mesh=mesh_cache[hk_key]
+	torso_mi.add_child(head_mi)
+
+	var thigh_key:="gendo_mech_thigh"
+	if not mesh_cache.has(thigh_key):
+		var kl:=Kit.new()
+		kl.link(Vector3(0.0, knee_y-hip_y, -0.02), Vector3(0.0, 0.0, 0.0), 0.42, 0.44, armor)
+		kl.round_(0.0, knee_y-hip_y, 0.04, 0.40, 0.34, 0.40, hazard)
+		mesh_cache[thigh_key]=kl.finish_mesh(finish)
+
+	var shin_key:="gendo_mech_shin"
+	if not mesh_cache.has(shin_key):
+		var ks:=Kit.new()
+		ks.box(0.0, 0.16-knee_y, 0.08, 0.48, 0.30, 0.82, TIRE)
+		ks.link(Vector3(0.0, 0.32-knee_y, 0.0), Vector3(0.0, 0.0, -0.04), 0.36, 0.40, dark)
+		mesh_cache[shin_key]=ks.finish_mesh(finish)
+
+	for s_i:int in 2:
+		var side_sign:float=1.0 if s_i==0 else -1.0
+		var suffix:="L" if s_i==0 else "R"
+		var leg_mi:=MeshInstance3D.new()
+		leg_mi.name="Leg"+suffix
+		leg_mi.position=Vector3(side_sign*0.54, 0.0, 0.0)
+		leg_mi.mesh=mesh_cache[thigh_key]
+		pelvis_mi.add_child(leg_mi)
+
+		var shin_mi:=MeshInstance3D.new()
+		shin_mi.name="Shin"+suffix
+		shin_mi.position=Vector3(0.0, knee_y-hip_y, 0.0)
+		shin_mi.mesh=mesh_cache[shin_key]
+		leg_mi.add_child(shin_mi)
+
+	var hmat:=StandardMaterial3D.new()
+	hmat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	hmat.albedo_color=core_glow
+	hmat.emission_enabled=true
+	hmat.emission=core_glow
+	hmat.emission_energy_multiplier=1.8
+	var ht:=TorusMesh.new()
+	ht.inner_radius=1.32
+	ht.outer_radius=1.46
+	ht.rings=28
+	ht.ring_segments=6
+	var hmi:=MeshInstance3D.new()
+	hmi.name="UberHaloRing"
+	hmi.mesh=ht
+	hmi.material_override=hmat
+	hmi.position=Vector3(0.0, 0.08, 0.0)
+	hmi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(hmi)
+
+	var aura:=OmniLight3D.new()
+	aura.name="BossAuraLight"
+	aura.light_color=core_glow
+	aura.omni_range=10.0
+	aura.light_energy=1.1
+	aura.position=Vector3(0.0, 2.5, 0.4)
+	root.add_child(aura)
+
 	return root
 
 

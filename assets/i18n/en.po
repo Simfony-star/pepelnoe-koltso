@@ -7386,3 +7386,86 @@ msgstr "Beacon 1/3 captured! Order column (Igor & Galina) arrived to reinforce!"
 
 msgid "Маяк 2/3 взят! Бронегруппа Галины и Димона прибыла, Артудар (Q) перезаряжен!"
 msgstr "Beacon 2/3 captured! Galina & Dimon's armor group arrived, Artillery (Q) recharged!"
+
+# v1.6.15 M6 Gendo mech boss battle
+
+msgid "Мех «БТИ-ЕВА-01» (Гендо)"
+msgstr "Mech 'BTI-EVA-01' (Gendo)"
+
+msgid "БТИ-ЕВА-01"
+msgstr "BTI-EVA-01"
+
+msgid "Босс спец-архива под Лубянкой: опытный мех БТИ под управлением робота-предателя ГЕНДО-БТИ-01 с рельсовой пушкой, ЭМИ-импульсом и режимом берсерка."
+msgstr "Lubyanka special-archive boss: prototype BTI mech piloted by traitor robot GENDO-BTI-01 with rail cannon, EMP pulse, and berserk overdrive."
+
+msgid "«Полезай в робота, Орден! Комплементация ЖКХ по ГОСТ-74!»"
+msgstr "'Get in the robot, Order! Utility Instrumentality under GOST-74!'"
+
+msgid "Откроется после миссии M6 под Лубянкой"
+msgstr "Unlocks after Mission M6 beneath Lubyanka"
+
+msgid "Боевой мех «БТИ-ЕВА-01» уничтожен!"
+msgstr "Combat Mech 'BTI-EVA-01' destroyed!"
+
+msgid "ГЕНДО-БТИ-01 ПОВЕРЖЕН!"
+msgstr "GENDO-BTI-01 DEFEATED!"
+
+msgid "К-контур мех-блока… о-от-каз… Иг-горь… моя форма БТИ… БЗЗЗТ!"
+msgstr "M-mech core circuit… fail-ing… Ig-or… my BTI form… BZZZT!"
+
+msgid "Жестянка дымится! Добиваем или захватываем рубильник ГОСТ-74 — пора закрывать Лубянку!"
+msgstr "The tin can's smoking! Destroy or capture the GOST-74 breaker — time to lock down Lubyanka!"
+
+msgid "Осн.: Уничтожить мех ГЕНДО-БТИ-01"
+msgstr "Obj.: Destroy GENDO-BTI-01's Mech"
+
+msgid "ГЕНДО-БТИ-01 · МЕХ «БТИ-ЕВА-01»"
+msgstr "GENDO-BTI-01 · MECH 'BTI-EVA-01'"
+
+msgid "ТРЕВОГА АРХИВА: ГЕНДО-БТИ-01 в боевом мехе «БТИ-ЕВА-01»!"
+msgstr "ARCHIVE ALERT: GENDO-BTI-01 in combat mech 'BTI-EVA-01'!"
+
+msgid "БОСС M6: МЕХ «БТИ-ЕВА-01» (ГЕНДО)!"
+msgstr "M6 BOSS: MECH 'BTI-EVA-01' (GENDO)!"
+
+msgid "Гермозал вскрыт — рубильник ГОСТ-74 охраняет ГЕНДО-БТИ-01 в мехе «БТИ-ЕВА-01»!"
+msgstr "Vault opened — GENDO-BTI-01 guards the GOST-74 breaker in mech 'BTI-EVA-01'!"
+
+msgid "Шлюз пробит? Очень кстати: добро пожаловать на испытания меха «БТИ-ЕВА-01», Игорь! Комплементация ЖКХ по ГОСТ-74 начинается!"
+msgstr "Lock breached? Right on cue: welcome to field trials of 'BTI-EVA-01', Igor! Utility Instrumentality under GOST-74 begins!"
+
+msgid "Вот это махина с очками! Все стволы и Осадный ЖЭК на робота — разнесём предателя вместе с бронёй!"
+msgstr "Now that's a giant robot with glasses! Focus all guns and Siege ZHEK on that mech — blast the traitor inside his armor!"
+
+msgid "ГЕНДО-БТИ-01 · РЕЖИМ БЕРСЕРК-ГОСТ!"
+msgstr "GENDO-BTI-01 · BERSERK-GOST OVERDRIVE!"
+
+msgid "БТИ-ЕВА-01 в ярости! Лимиты ГОСТ-74 сняты!"
+msgstr "BTI-EVA-01 enraged! GOST-74 safety limiters disengaged!"
+
+msgid "СИНХРОНИЗАЦИЯ 400%! СНИМАЮ ЛИМИТЫ БТИ — УНИЧТОЖИТЬ ОРДЕН!"
+msgstr "400% SYNCHRONIZATION! RELEASING BTI LIMITERS — ELIMINATE THE ORDER!"
+
+msgid "РЕЙД · БОСС-МЕХ БТИ"
+msgstr "RAID · BTI MECH BOSS"
+
+msgid "Новое: Осадный ЖЭК и Суперспособность Q · Бой с мехом ГЕНДО-БТИ-01"
+msgstr "New: Siege ZHEK & Artillery Strike Q · Gendo Mech Boss"
+
+msgid "Подземный рейд под Лубянку: предатель ГЕНДО-БТИ-01 заперся в боевом мехе «БТИ-ЕВА-01» у рубильника ГОСТ-74. Разнесите его робота и отключите рубильник!"
+msgstr "Underground raid under Lubyanka: traitor GENDO-BTI-01 locked himself inside combat mech 'BTI-EVA-01' by the GOST-74 breaker. Smash his robot and flip the switch!"
+
+msgid "Осн.: Уничтожить мех ГЕНДО-БТИ-01 и отключить ГОСТ-74"
+msgstr "Obj.: Destroy GENDO-BTI-01's Mech & shut down GOST-74"
+
+msgid "Шестьдесят четыре метра под Лубянкой. Рила пробивает шлюзы к рубильнику ГОСТ-74, где заперся беглый робот ГЕНДО-БТИ-01 — держите броню готовой к встрече с предателем!"
+msgstr "Sixty-four meters below Lubyanka. Rila's cutting open the gates to the GOST-74 breaker where runaway robot GENDO-BTI-01 barricaded himself — keep armor ready!"
+
+msgid "Добро пожаловать в мой спец-архив, Игорь. Я сам залез в опытный мех «БТИ-ЕВА-01» у рубильника ГОСТ-74 — никто из вас не уйдёт отсюда с живой техникой!"
+msgstr "Welcome to my special archive, Igor. I climbed into prototype mech 'BTI-EVA-01' myself by the GOST-74 breaker — none of your armor leaves intact!"
+
+msgid "Он там в огромного робота залез?! Бьём его турели и саму железку Осадным ЖЭКом и артударом — сейчас лично выпишу синюю печать о списании!"
+msgstr "He got inside a giant robot down there?! Hammer his turrets and that tin can with Siege ZHEK and artillery — I'll stamp his scrap-metal write-off myself!"
+
+msgid "Мех… раз-би-т… Ру-биль-ник… от-клю-чён… Димон… всё было тестом синхронизации… Полезай в робота, Димон!! Иначе в робота снова полезет Галина Петровна… БЗЗЗТ!"
+msgstr "Mech… shat-tered… Break-er… shut… down… Dimon… it was all a sync test… Get in the robot, Dimon!! Otherwise Galina Petrovna will pilot it again… BZZZT!"

@@ -38,7 +38,8 @@ const DATA := {
 	"rkn_enforcer":{"title":"Бот-Блокировщик","faction":2,"facility":"barracks","cost":95,"seconds":6.0,"hp":150,"range":5.2,"damage":12,"speed":4.4,"cooldown":0.68,"weapon":"rifle"},
 	"rkn_firewall":{"title":"Броневик «Файрвол»","faction":2,"facility":"factory","cost":185,"seconds":9.0,"hp":265,"range":8.2,"damage":25,"speed":5.0,"cooldown":1.05,"weapon":"beam"},
 	"rkn_obelisk":{"title":"Танк «Банхаммер»","faction":2,"facility":"factory","cost":330,"seconds":15.0,"hp":470,"range":11.2,"damage":56,"speed":3.0,"cooldown":1.90,"weapon":"beam","splash":2.2},
-	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":6500,"range":11.5,"damage":76,"speed":2.65,"cooldown":1.65,"weapon":"beam","splash":3.0,"uber":true,"boss":true}
+	"rkn_boss":{"title":"Гигантская Роскомнадзор-тян","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":6500,"range":11.5,"damage":76,"speed":2.65,"cooldown":1.65,"weapon":"beam","splash":3.0,"uber":true,"boss":true},
+	"gendo_mech":{"title":"Мех «БТИ-ЕВА-01» (Гендо)","faction":2,"facility":"","cost":0,"seconds":0.0,"hp":2600,"range":11.0,"damage":54,"speed":2.8,"cooldown":1.60,"weapon":"beam","splash":2.4,"uber":true,"boss":true}
 }
 const CAPTURE_SECONDS := 4.0
 const REPAIR_PER_SECOND := 28.0
@@ -166,10 +167,10 @@ func _spawn(kind: String, team: int, cell: Vector2i) -> Dictionary:
 		"index":0,"leg":cell,"retry":0.0,"scan":0.0,"reload":0.0,"patrol":[],"patrol_index":0,"stuck":0,
 		"waypoint":INVALID,"priority":"balanced","retreating":false,"rally_wait":0.0,
 		"kills":0,"rank":0,"emp_timer":0.0,"aggro_timer":0.0,"waypoints_q":[]}
-	if kind == "rkn_boss":
-		u["boss_pulse_cd"] = 11.0
-		u["boss_summon_cd"] = 22.0
-		u["boss_ai_cd"] = 2.0
+	if is_boss_u:
+		u["boss_pulse_cd"] = 9.5 if kind == "gendo_mech" else 11.0
+		u["boss_summon_cd"] = 24.0 if kind == "gendo_mech" else 22.0
+		u["boss_ai_cd"] = 1.8 if kind == "gendo_mech" else 2.0
 	units[id] = u
 	return u
 
@@ -517,7 +518,7 @@ func _step(dt: float) -> void:
 		if emp > 0.0:
 			u.emp_timer = maxf(0.0, emp - dt)
 			continue
-		if u.kind == "rkn_boss":
+		if bool(DATA[u.kind].get("boss", false)):
 			_advance_boss(u, dt)
 		if u.order=="move":
 			_go(u,u.dest,dt)
@@ -855,7 +856,7 @@ func _scan(at: Vector3,team: int,reach: float, shooter_rect := Rect2i(), sticky_
 	for au: Dictionary in units.values():
 		if int(au.team) == team and int(au.target_id) >= 0 and not str(au.target_type).is_empty():
 			ally_targets[str(au.target_type) + ":" + str(int(au.target_id))] = true
-	var anti_armor := shooter_kind in ["neuro", "craft", "howitzer", "drone", "eva_mech", "mammoth_zhek"]
+	var anti_armor := shooter_kind in ["neuro", "craft", "howitzer", "drone", "eva_mech", "mammoth_zhek", "gendo_mech"]
 	var anti_inf := shooter_kind in ["barista", "streamer", "buggy", "apc"]
 	for type: String in ["unit","building","harvester"]:
 		var population: Dictionary = units if type=="unit" else (economy.buildings if type=="building" else economy.harvesters)
@@ -1165,14 +1166,15 @@ func command_stop(ids: Array, team: int = 0) -> void:
 
 func _advance_boss(u: Dictionary, dt: float) -> void:
 	var is_overdrive: bool = float(u.hp) <= float(u.max_hp) * 0.5
+	var is_gendo: bool = (str(u.kind) == "gendo_mech")
 	var pulse_windup: float = float(u.get("boss_pulse_windup", 0.0))
 	if pulse_windup > 0.0:
 		pulse_windup -= dt
 		if pulse_windup <= 0.0:
 			u["boss_pulse_windup"] = 0.0
-			var pulse_r: float = float(u.get("boss_pulse_r", 10.5 if is_overdrive else 9.0))
-			var pulse_dmg := 65.0 if is_overdrive else 48.0
-			u["boss_pulse_cd"] = 11.0 if is_overdrive else 14.0
+			var pulse_r: float = float(u.get("boss_pulse_r", (8.6 if is_overdrive else 7.2) if is_gendo else (10.5 if is_overdrive else 9.0)))
+			var pulse_dmg := (46.0 if is_overdrive else 34.0) if is_gendo else (65.0 if is_overdrive else 48.0)
+			u["boss_pulse_cd"] = (10.5 if is_overdrive else 13.0) if is_gendo else (11.0 if is_overdrive else 14.0)
 			for oid in units.keys():
 				var ou: Dictionary = units.get(oid, {})
 				if ou.is_empty() or int(ou.team) == int(u.team):
@@ -1187,10 +1189,10 @@ func _advance_boss(u: Dictionary, dt: float) -> void:
 	else:
 		var pulse_cd: float = float(u.get("boss_pulse_cd", 11.0)) - dt
 		if pulse_cd <= 0.0:
-			var pulse_r := 10.5 if is_overdrive else 9.0
+			var pulse_r := (8.6 if is_overdrive else 7.2) if is_gendo else (10.5 if is_overdrive else 9.0)
 			var near_foe := false
 			for oe: Dictionary in units.values():
-				if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= 12.0:
+				if int(oe.team) != int(u.team) and Vector3(oe.pos).distance_to(Vector3(u.pos)) <= (10.5 if is_gendo else 12.0):
 					near_foe = true
 					break
 			if near_foe:
@@ -1205,14 +1207,15 @@ func _advance_boss(u: Dictionary, dt: float) -> void:
 
 	var sum_cd: float = float(u.get("boss_summon_cd", 22.0)) - dt
 	if sum_cd <= 0.0:
-		u["boss_summon_cd"] = 19.0 if is_overdrive else 25.0
+		u["boss_summon_cd"] = (21.0 if is_overdrive else 26.0) if is_gendo else (19.0 if is_overdrive else 25.0)
 		var team_cnt := 0
 		for tu: Dictionary in units.values():
 			if int(tu.team) == int(u.team):
 				team_cnt += 1
-		if team_cnt < (6 if is_overdrive else 5):
+		var max_sum := (4 if is_overdrive else 3) if is_gendo else (6 if is_overdrive else 5)
+		if team_cnt < max_sum:
 			var bcell: Vector2i = grid.world_to_cell(Vector3(u.pos))
-			var summon_list: Array = ["rkn_rover", "rkn_enforcer", "rkn_censor"] if is_overdrive else ["rkn_rover", "rkn_censor"]
+			var summon_list: Array = ["rkn_rover", "rkn_censor"] if is_gendo else (["rkn_rover", "rkn_enforcer", "rkn_censor"] if is_overdrive else ["rkn_rover", "rkn_censor"])
 			var offs := [Vector2i(-2, 2), Vector2i(2, 2), Vector2i(0, 3)]
 			for sk_i in summon_list.size():
 				var sk: String = str(summon_list[sk_i])
@@ -1230,14 +1233,18 @@ func _advance_boss(u: Dictionary, dt: float) -> void:
 		if str(u.order) == "guard" or (str(u.order) == "move" and str(u.job) == "idle"):
 			var best_pos := Vector3.ZERO
 			var best_d := 1e9
+			var home_p := Vector3(u.home)
+			var leash_r := 26.0 if is_gendo else 1e9
 			for eu: Dictionary in units.values():
 				if int(eu.team) == int(u.team):
+					continue
+				if is_gendo and Vector3(eu.pos).distance_to(home_p) > leash_r:
 					continue
 				var d: float = Vector3(eu.pos).distance_to(Vector3(u.pos))
 				if d < best_d:
 					best_d = d
 					best_pos = Vector3(eu.pos)
-			if best_d >= 1e8:
+			if best_d >= 1e8 and not is_gendo:
 				for eb: Dictionary in economy.buildings.values():
 					if int(eb.team) == int(u.team):
 						continue

@@ -87,6 +87,7 @@ func _run_all() -> void:
 		var ch: Dictionary = CampaignData.CHARACTERS[ck]
 		assert(ResourceLoader.exists(str(ch.portrait)), "Missing CO portrait: " + ck)
 	assert(ResourceLoader.exists("res://assets/campaign/portraits/gennady_robot.jpg"), "Missing traitor-robot Gennady portrait")
+	assert(ResourceLoader.exists("res://assets/campaign/briefings/briefing_m5_reveal.jpg"), "Missing M5 reveal briefing CG")
 
 	assert(CampaignData.MISSIONS.size() == 13, "Expected 13 missions")
 	var seen_ids := {}
@@ -1488,9 +1489,26 @@ func _run_all() -> void:
 			d_rm._check_outcome()
 			assert(d_rm.match_ending and d_rm.match_end_won, "M4 capturing Kosmos-66 substation must trigger dual-victory")
 		elif rem_id == "m6":
+			assert(d_rm.m6_boss_phase == 0, "M6 must start with m6_boss_phase=0 before vault laser gate opens")
+			d_rm.grid.open_blast_door(2)
+			assert(d_rm.m6_boss_phase == 1 and d_rm.combat.units.has(d_rm.m6_boss_id), "Opening M6 vault laser gate must spawn Gendo mech boss")
+			var gbu: Dictionary = d_rm.combat.units[d_rm.m6_boss_id]
+			assert(str(gbu.kind) == "gendo_mech" and float(gbu.hp) >= 1900.0, "M6 boss must be gendo_mech with boss HP")
+			assert(d_rm.boss_hud_panel.visible, "M6 Gendo boss HUD panel must appear")
+			d_rm.troops.sync(d_rm.selected)
+			assert(d_rm.troops.views.has(d_rm.m6_boss_id), "M6 gendo_mech must create 3D CombatWorld view")
+			var gbv: Dictionary = d_rm.troops.views[d_rm.m6_boss_id]
+			assert(is_instance_valid(gbv.get("pelvis")) and is_instance_valid(gbv.get("leg_l")) and is_instance_valid(gbv.get("leg_r")) and is_instance_valid(gbv.get("shin_l")) and is_instance_valid(gbv.get("shin_r")), "M6 gendo_mech must expose bipedal rig joints")
 			d_rm.economy.transfer_building(d_rm.mission_d6_core_id, 0, 1)
 			d_rm._check_outcome()
-			assert(d_rm.match_ending and d_rm.match_end_won, "M6 capturing gost_breaker with Engineer must also trigger victory")
+			assert(not d_rm.match_ending, "M6 must NOT end while Gendo mech boss is still alive")
+			gbu.hp = float(gbu.max_hp) * 0.45
+			d_rm.advance_match(0.1)
+			assert(d_rm.m6_overdrive, "M6 Gendo mech below 50% HP must trigger Berserk-GOST overdrive")
+			d_rm.combat.units.erase(d_rm.m6_boss_id)
+			d_rm._check_outcome()
+			assert(d_rm.m6_boss_phase == 2 and not d_rm.boss_hud_panel.visible, "Defeating Gendo mech must transition m6_boss_phase=2 & hide boss HUD")
+			assert(d_rm.match_ending and d_rm.match_end_won, "Defeating Gendo mech + securing gost_breaker must win M6")
 		d_rm.sound.silence()
 		d_rm.queue_free()
 		await process_frame
@@ -2366,6 +2384,10 @@ func _run_all() -> void:
 
 	codex_inst.open_modal("units")
 	await process_frame
+	codex_inst.selected_unit = "gendo_mech"
+	codex_inst._spawn_preview_model()
+	await process_frame
+	assert(codex_inst._preview_root.get_child_count() > 0, "Codex preview root must load gendo_mech model")
 	codex_inst.selected_unit = "rkn_boss"
 	codex_inst._spawn_preview_model()
 	await process_frame

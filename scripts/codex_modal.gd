@@ -28,7 +28,7 @@ const SIDE_COLORS := [Color("#5cb8ff"), Color("#ecad7e"), Color("#ff3578")]
 const UNIT_ORDER := [
 	["scout", "drone", "streamer", "buggy", "neuro", "carrier", "eva_mech", "alisa_hero"],
 	["survivor", "barista", "engineer", "apc", "craft", "howitzer", "mammoth_zhek"],
-	["rkn_rover", "rkn_censor", "rkn_enforcer", "rkn_firewall", "rkn_obelisk", "rkn_boss"]
+	["rkn_rover", "rkn_censor", "rkn_enforcer", "rkn_firewall", "rkn_obelisk", "gendo_mech", "rkn_boss"]
 ]
 
 const UNIT_LORE := {
@@ -52,7 +52,8 @@ const UNIT_LORE := {
 	"rkn_enforcer": {"desc": "Тяжёлый бот-блокировщик со щитом протокола. Держит удар на передовой и прикрывает лучевые расчёты.", "quote": "«Доступ запрещён! Статья 451 в действии!»"},
 	"rkn_firewall": {"desc": "Скоростной броневик сетевой защиты с пробивным лазером. Одинаково опасен для пехоты и средних танков.", "quote": "«Брандмауэр на марше! Порт 443 закрыт!»"},
 	"rkn_obelisk": {"desc": "Тяжёлый штурмовой танк с излучателем «Банхаммер». Сжигает бронетехнику импульсом по площади.", "quote": "«ПЕРМАЧ В ГОЛОВУ! Полная деавторизация!»"},
-	"rkn_boss": {"desc": "Финальный босс кампании у Кремля. Двухфазный колосс с круговым ЭМИ-выбросом и сокрушительным лучом.", "quote": "«ПРОТОКОЛ 451: ВСЕХ ЗАБЛОКИРОВАТЬ!»"}
+	"rkn_boss": {"desc": "Финальный босс кампании у Кремля. Двухфазный колосс с круговым ЭМИ-выбросом и сокрушительным лучом.", "quote": "«ПРОТОКОЛ 451: ВСЕХ ЗАБЛОКИРОВАТЬ!»"},
+	"gendo_mech": {"desc": "Босс спец-архива под Лубянкой: опытный мех БТИ под управлением робота-предателя ГЕНДО-БТИ-01 с рельсовой пушкой, ЭМИ-импульсом и режимом берсерка.", "quote": "«Полезай в робота, Орден! Комплементация ЖКХ по ГОСТ-74!»"}
 }
 
 const BUILDING_LIST := [
@@ -617,6 +618,13 @@ func _spawn_preview_model() -> void:
 			look_y = 3.15
 			_yaw = 0.18
 			_stage_pivot.rotation.y = _yaw
+		elif ukind == "gendo_mech":
+			model = UnitModels.make_gendo_mech()
+			cam_dist = 8.4
+			cam_h = 3.2
+			look_y = 1.85
+			_yaw = 0.22
+			_stage_pivot.rotation.y = _yaw
 		else:
 			model = UnitModels.make(ukind, ufac)
 			if bool(udata.get("uber", false)):
@@ -677,6 +685,7 @@ func _spawn_preview_model() -> void:
 func _build_3d_inspector_view() -> void:
 	var rkn_ok := CampaignStore.is_rkn_unlocked()
 	var d6_ok := rkn_ok or CampaignStore.is_completed("z6") or CampaignStore.is_completed("m6")
+	var m6_ok := rkn_ok or CampaignStore.is_completed("m6")
 	if active_faction == 2 and not rkn_ok:
 		active_faction = 0
 		selected_unit = str(UNIT_ORDER[0][0])
@@ -705,11 +714,11 @@ func _build_3d_inspector_view() -> void:
 		var ulist: Array = UNIT_ORDER[active_faction]
 		if not (selected_unit in ulist):
 			selected_unit = str(ulist[0])
-		if selected_unit == "rkn_boss" and not rkn_ok:
+		if (selected_unit == "rkn_boss" and not rkn_ok) or (selected_unit == "gendo_mech" and not m6_ok):
 			selected_unit = str(ulist[0])
 		for idx in ulist.size():
 			var uid := str(ulist[idx])
-			var is_boss_locked := (uid == "rkn_boss" and not rkn_ok)
+			var is_boss_locked := (uid == "rkn_boss" and not rkn_ok) or (uid == "gendo_mech" and not m6_ok)
 			var udata: Dictionary = CombatSim.DATA.get(uid, {})
 			var on := selected_unit == uid
 			var acc: Color = Color("#4a5864") if is_boss_locked else (SIDE_COLORS[active_faction] if on else Color("#3c4b52"))
@@ -720,7 +729,7 @@ func _build_3d_inspector_view() -> void:
 			if is_boss_locked:
 				_apply_locked_btn(ib)
 				_label(ib, "??? · Секретный объект", Vector2(14, 4), 296, 22, 15, MUTED.darkened(0.25), "headline")
-				_label(ib, "Откроется после финала кампании", Vector2(14, 24), 296, 18, 11, MUTED.darkened(0.35), "body")
+				_label(ib, "Откроется после миссии M6 под Лубянкой" if uid == "gendo_mech" else "Откроется после финала кампании", Vector2(14, 24), 296, 18, 11, MUTED.darkened(0.35), "body")
 			else:
 				var utitle := _label(ib, str(udata.get("title", uid)), Vector2(14, 3), 246, 22, 15, PAPER if on else MUTED, "headline")
 				utitle.clip_text = true

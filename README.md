@@ -13,7 +13,7 @@
   <a href="https://simfony-star.itch.io/pepelnoe-koltso"><img src="https://img.shields.io/badge/itch.io-WebGL%20%7C%20Win%20%7C%20Linux%20%7C%20macOS-ecad7e?style=for-the-badge" alt="itch.io Storefront" /></a>
   <a href="https://amvfeed.com/games/pepelnoe-koltso/trailer.mp4"><img src="https://img.shields.io/badge/Watch-Trailer%20MP4-ffd166?style=for-the-badge" alt="Watch Trailer" /></a>
   <img src="https://img.shields.io/badge/Godot-4.7.2--stable-478cbf?style=for-the-badge" alt="Godot 4.7.2" />
-  <img src="https://img.shields.io/badge/Release-v1.6.14-58e0b0?style=for-the-badge" alt="v1.6.14" />
+  <img src="https://img.shields.io/badge/Release-v1.6.15-58e0b0?style=for-the-badge" alt="v1.6.15" />
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 **«Пепельное кольцо»** — классическая 3D-RTS в духе *Command & Conquer / Red Alert*, действие которой разворачивается в разрушенной Москве. В городе не осталось ни Wi-Fi, ни скидок на кофе — две враждующие стороны делят последний литий в руинах столицы, пока за всем этим наблюдает третья сила.
 
-### Ключевые особенности (`v1.6.14`)
+### Ключевые особенности (`v1.6.15`)
 - **3 игровые фракции** со своими базами, техами, репликами, музыкой и супер-юнитами:
   - **Синдикат Самоката** — мобильные курьеры, квадрокоптеры, стримеры, каршеринг-багги, нейро-артиллерия и титан **«ЕВА-015»**.
   - **Орден Ипотеки** — стойкие защитники ГОСТа, бариста с 900 °C лавандовым рафом, инженеры ЖКХ, крафтовые броневики, 152-мм квитанции и **«Мамонт-ЖЭК»**.
@@ -45,7 +45,7 @@
 
 **Ashen Ring (`Пепельное кольцо`)** is a satirical 3D real-time strategy game inspired by classic *Command & Conquer / Red Alert*, set across the ruins of Moscow. With Wi-Fi dead and coffee discounts gone, rival generations wage war over the city's last lithium deposits.
 
-### Highlights (`v1.6.14`)
+### Highlights (`v1.6.15`)
 - **3 Playable Factions** with unique bases, tech trees, barks, adaptive soundtracks, and uber-units:
   - **Scooter Syndicate** — e-scooter couriers, drones, streamers, car-sharing buggies, AI artillery, and the **EVA-015** titan mech.
   - **Order of the Mortgage** — GOST traditionalists, 900 °C lavender-raf baristas, utility engineers, craft-beer armor, 152 mm utility bills, and the **Mammoth-ZHEK** dreadnought.

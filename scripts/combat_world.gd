@@ -141,6 +141,7 @@ func unit_height(kind:String)->float:
 		"carrier":return 1.68
 		"howitzer":return 1.76
 		"eva_mech":return 2.85
+		"gendo_mech":return 3.55
 		"mammoth_zhek":return 2.15
 		"rkn_rover":return 1.15
 		"rkn_censor":return 1.55
@@ -155,8 +156,8 @@ func _pick_shape(kind:String)->BoxShape3D:
 		var shape:=BoxShape3D.new()
 		if kind=="rkn_boss":
 			shape.size=Vector3(3.4,unit_height(kind),3.4)
-		elif kind in ["eva_mech","mammoth_zhek"]:
-			shape.size=Vector3(2.25,unit_height(kind),2.55)
+		elif kind in ["eva_mech","mammoth_zhek","gendo_mech"]:
+			shape.size=Vector3(2.45,unit_height(kind),2.65) if kind=="gendo_mech" else Vector3(2.25,unit_height(kind),2.55)
 		elif kind in Models.VEHICLES:
 			shape.size=Vector3(1.63,unit_height(kind),1.85)
 		elif kind=="scout":
@@ -169,7 +170,7 @@ func _pick_shape(kind:String)->BoxShape3D:
 	return pick_shapes[kind]
 
 func _ring(kind:String)->MeshInstance3D:
-	var key:="boss" if kind=="rkn_boss" else ("uber" if kind in ["eva_mech","mammoth_zhek"] else ("vehicle" if kind in Models.VEHICLES else "foot"))
+	var key:="boss" if kind=="rkn_boss" else ("uber" if kind in ["eva_mech","mammoth_zhek","gendo_mech"] else ("vehicle" if kind in Models.VEHICLES else "foot"))
 	if _ring_mat==null:
 		_ring_mat=ShaderMaterial.new()
 		_ring_mat.shader=TacticalRing
@@ -188,7 +189,7 @@ func _ring(kind:String)->MeshInstance3D:
 	return ring
 
 func _shadow(kind:String)->MeshInstance3D:
-	var key:="boss" if kind=="rkn_boss" else ("uber" if kind in ["eva_mech","mammoth_zhek"] else ("vehicle" if kind in Models.VEHICLES else "foot"))
+	var key:="boss" if kind=="rkn_boss" else ("uber" if kind in ["eva_mech","mammoth_zhek","gendo_mech"] else ("vehicle" if kind in Models.VEHICLES else "foot"))
 	if _shadow_mat==null:
 		_shadow_mat=ShaderMaterial.new()
 		_shadow_mat.shader=ContactAO
@@ -225,12 +226,13 @@ func _create(unit:Dictionary)->Dictionary:
 	body.add_child(collider)
 	body.add_child(_shadow(unit.kind))
 	var cslot:int=int(unit.faction) if bool(unit.get("ally",false)) else int(sim.economy.color_for(int(unit.team)))
-	var is_rover:bool=rover_enemy_skin and int(unit.team)!=sim.local_team and not str(unit.kind).begins_with("rkn_")
-	var is_zombie_5g:bool=zombie_5g_enemy_skin and int(unit.team)!=sim.local_team and not str(unit.kind).begins_with("rkn_")
+	var is_native_rkn:bool=str(unit.kind).begins_with("rkn_") or str(unit.kind)=="gendo_mech"
+	var is_rover:bool=rover_enemy_skin and int(unit.team)!=sim.local_team and not is_native_rkn
+	var is_zombie_5g:bool=zombie_5g_enemy_skin and int(unit.team)!=sim.local_team and not is_native_rkn
 	var model:Node3D
 	var z_halo:Node3D=null
 	if is_rover:
-		var rtier:int=2 if unit.kind in ["eva_mech","mammoth_zhek","howitzer","carrier"] else (1 if unit.kind in Models.VEHICLES else 0)
+		var rtier:int=2 if unit.kind in ["eva_mech","mammoth_zhek","gendo_mech","howitzer","carrier"] else (1 if unit.kind in Models.VEHICLES else 0)
 		model=Models.make_rover(rtier)
 	else:
 		model=Models.make(unit.kind,unit.faction,cslot)
@@ -642,7 +644,7 @@ func _process(dt:float)->void:
 						mn.position=Vector3(cos(ang)*r0,y0+sin(now*2.4+a0)*(0.30+beat*0.28),sin(ang)*r0)
 						mn.rotation.y=now*2.6+a0
 						mn.rotation.x=now*1.7+a0
-		elif view.kind=="eva_mech" and not is_rover and is_instance_valid(view.get("pelvis")):
+		elif view.kind in ["eva_mech","gendo_mech"] and not is_rover and is_instance_valid(view.get("pelvis")):
 			var heave_m:float=float(view.heave)
 			var heave_vm:float=float(view.heave_v)
 			heave_vm+=(-76.0*heave_m-11.2*heave_vm)*sdt
@@ -678,18 +680,19 @@ func _process(dt:float)->void:
 			view.heave=heave
 			view.heave_v=clampf(heave_v,-4.8,4.8)
 			var st_m:=float(view.stride)*0.65
-			var mech_stomp:=absf(sin(st_m))*0.14*mb if view.kind=="eva_mech" else 0.0
-			var mech_sway:=sin(st_m)*0.07*mb if view.kind=="eva_mech" else 0.0
+			var is_mech_kind:bool=view.kind in ["eva_mech","gendo_mech"]
+			var mech_stomp:=absf(sin(st_m))*0.14*mb if is_mech_kind else 0.0
+			var mech_sway:=sin(st_m)*0.07*mb if is_mech_kind else 0.0
 			model.rotation.x=pitch-kick*(0.06 if is_veh else 0.03)+lunge*0.22
 			model.rotation.z=roll+float(view.lean)
 			model.position.y=maxf(0.0,heave)+mech_stomp
 			model.rotation.y=mech_sway
 			model.scale=Vector3.ONE
-			if view.kind=="eva_mech" and observed and mb>0.35 and float(view.step_dust_cd)<=0.0:
+			if is_mech_kind and observed and mb>0.35 and float(view.step_dust_cd)<=0.0:
 				var back_m:=-Vector3(sin(float(unit.yaw)),0.0,cos(float(unit.yaw)))
 				effects.dust(unit.pos,back_m,true)
 				view.step_dust_cd=0.38
-			if is_veh and view.kind != "eva_mech" and observed and float(view.get("prev_speed",0.0))>0.65 and mb>0.25 and float(view.get("tread_cd",0.0))<=0.0:
+			if is_veh and not is_mech_kind and observed and float(view.get("prev_speed",0.0))>0.65 and mb>0.25 and float(view.get("tread_cd",0.0))<=0.0:
 				var is_heavy_veh:bool=view.kind in ["mammoth_zhek","craft","howitzer","neuro"]
 				effects.spawn_tread_mark(unit.pos, float(unit.yaw), is_heavy_veh)
 				view["tread_cd"]=0.22 if is_heavy_veh else 0.26
@@ -888,7 +891,7 @@ func sync(selected:Array)->void:
 				view.lean=lerpf(float(view.lean),target_lean,0.35)
 				view.roll_v=float(view.roll_v)-clampf(yaw_delta*(1.0+speed*0.35),-1.8,1.8)
 		if moving:
-			view.stride=float(view.stride)+distance*(2.2 if unit.kind=="eva_mech" else 5.4)
+			view.stride=float(view.stride)+distance*(2.2 if unit.kind in ["eva_mech","gendo_mech"] else 5.4)
 			view.phase+=distance*7.9
 			if is_veh:
 				view.heave_v=float(view.heave_v)+sin(view.phase*1.7)*0.16
@@ -936,8 +939,8 @@ func _fire(origin:Vector3,target:Vector3,weapon:String,faction:int)->void:
 			sound.play("ban_hammer", -3.5 + sound.atten_for(target), 1.06, 0.25)
 	else:
 		effects.fire(origin,target,weapon,faction)
-		if best_id>=0 and str(views[best_id].kind)=="rkn_obelisk" and (fog==null or fog.world_visible(target)):
-			effects.spawn_ban_shockwave(target, 1.9)
+		if best_id>=0 and str(views[best_id].kind) in ["rkn_obelisk","gendo_mech"] and (fog==null or fog.world_visible(target)):
+			effects.spawn_ban_shockwave(target, 2.1 if str(views[best_id].kind)=="gendo_mech" else 1.9)
 	if is_instance_valid(sound):sound.play_weapon(weapon, origin)
 	if best_id>=0:
 		var v:Dictionary=views[best_id]

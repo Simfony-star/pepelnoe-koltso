@@ -1789,7 +1789,7 @@ const MISSIONS: Array[Dictionary] = [
 				"text": "Я отследила саботажника Ордена до самого архива БТИ — он выходит в эфир на частоте Роскомнадзор-тян! Держите смотровую, пока я режу её контур!"
 			},
 			{
-				"bg": "res://assets/campaign/briefings/briefing_m3_bti.jpg",
+				"bg": "res://assets/campaign/briefings/briefing_m5_reveal.jpg",
 				"fx": "sparks",
 				"action": true,
 				"shake": 0.9,
@@ -1922,8 +1922,8 @@ const MISSIONS: Array[Dictionary] = [
 		"station": "Метро-2 · Архив",
 		"biome": "Подземная ЭВМ · Зелёные лампы",
 		"mission_type": "commando",
-		"mission_type_label": "ТАКТИКА БЕЗ БАЗЫ",
-		"unlock_hint": "Новое: Осадный ЖЭК и Суперспособность Q · Рейд",
+		"mission_type_label": "РЕЙД · БОСС-МЕХ БТИ",
+		"unlock_hint": "Новое: Осадный ЖЭК и Суперспособность Q · Бой с мехом ГЕНДО-БТИ-01",
 		"star_par_seconds": 420.0,
 		"star_max_losses": 6,
 		"tech": {"buildings": ["slab", "generator", "refinery", "barracks", "wall", "turret", "factory", "mine", "yard"], "units": ["scout", "streamer", "drone", "buggy", "neuro", "carrier", "survivor", "barista", "engineer", "apc", "craft", "howitzer"], "upgrades": ["speed", "armor", "weapon"], "ability": true, "no_base": true, "enemy_no_base": true, "starting_units": ["survivor", "barista", "engineer", "apc", "apc", "craft", "howitzer"], "enemy_starting_units": []},
@@ -1936,11 +1936,11 @@ const MISSIONS: Array[Dictionary] = [
 				Vector2i(32, 24), Vector2i(38, 39), Vector2i(44, 39)
 			],
 			"garrison": [
-				["scout", Vector2i(16, 6)], ["streamer", Vector2i(6, 18)],
-				["streamer", Vector2i(35, 8)], ["buggy", Vector2i(37, 10)], ["drone", Vector2i(41, 13)],
-				["streamer", Vector2i(8, 33)], ["buggy", Vector2i(12, 35)], ["drone", Vector2i(19, 35)],
-				["neuro", Vector2i(28, 22)], ["buggy", Vector2i(29, 26)],
-				["neuro", Vector2i(39, 28)], ["buggy", Vector2i(38, 42)], ["drone", Vector2i(44, 42)]
+				["rkn_rover", Vector2i(16, 6)], ["rkn_enforcer", Vector2i(6, 18)],
+				["rkn_enforcer", Vector2i(35, 8)], ["rkn_firewall", Vector2i(37, 10)], ["rkn_censor", Vector2i(41, 13)],
+				["rkn_enforcer", Vector2i(8, 33)], ["rkn_firewall", Vector2i(12, 35)], ["rkn_censor", Vector2i(19, 35)],
+				["rkn_obelisk", Vector2i(28, 22)], ["rkn_firewall", Vector2i(29, 26)],
+				["rkn_obelisk", Vector2i(39, 28)], ["rkn_rover", Vector2i(38, 42)], ["rkn_censor", Vector2i(44, 42)]
 			],
 			"crates": [
 				[Vector2i(36, 13), "heal"],
@@ -1958,12 +1958,13 @@ const MISSIONS: Array[Dictionary] = [
 		"map_pos": Vector2(472, 396),
 		"label_align": "right",
 		"cast": ["igor", "dimon", "galina", "rila", "gennady", "mosadmin"],
-		"summary": "Подземный рейд под Лубянку: робот-предатель ГЕНДО-БТИ-01 заперся у рубильника ГОСТ-74. Пробейте его турели Осадным ЖЭКом и артударом!",
+		"summary": "Подземный рейд под Лубянку: предатель ГЕНДО-БТИ-01 заперся в боевом мехе «БТИ-ЕВА-01» у рубильника ГОСТ-74. Разнесите его робота и отключите рубильник!",
 		"landmarks": "Релейные шкафы, рубильник ГОСТ-74, зал советских ЭВМ",
 		"gags": "«ЖАЛОБЫ НА ШУМ 1967–2025», «БЕЗ СИНЕНЬКОЙ ПЕЧАТИ НЕ СТРЕЛЯТЬ»",
 		"objectives": [
-			["metro", "Взять пульт ГОСТ-74 (+150)"],
-			["d6_all_terminals", "Взломать все пульты ГОСТ-74 (0/3)"]
+			["primary_goal", "Осн.: Уничтожить мех ГЕНДО-БТИ-01 и отключить ГОСТ-74", true],
+			["metro", "Доп.: Взять пульт ГОСТ-74 (+150)", false],
+			["d6_all_terminals", "Доп.: Взломать все пульты ГОСТ-74 (0/3)", false]
 		],
 		"briefing": [
 			{
@@ -1976,7 +1977,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(-0.03, -0.02),
 				"zoom_from": 1.06,
 				"zoom_to": 1.15,
-				"text": "Шестьдесят четыре метра под Лубянкой. Сюда сбежал наш бывший архивариус — робот ГЕНДО-БТИ-01. Если дёрнем механический рубильник ГОСТ-74, и его, и щиты Кремля вырубит разом!"
+				"text": "Шестьдесят четыре метра под Лубянкой. Рила пробивает шлюзы к рубильнику ГОСТ-74, где заперся беглый робот ГЕНДО-БТИ-01 — держите броню готовой к встрече с предателем!"
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_m6_gost74.jpg",
@@ -1990,7 +1991,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.08,
 				"zoom_to": 1.16,
-				"text": "Добро пожаловать в мой спец-архив, Игорь. Я сам проектировал здешние турели. Ваши старые советские реле под моим контролем — никто не дойдёт до рубильника ГОСТ-74!"
+				"text": "Добро пожаловать в мой спец-архив, Игорь. Я сам залез в опытный мех «БТИ-ЕВА-01» у рубильника ГОСТ-74 — никто из вас не уйдёт отсюда с живой техникой!"
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_m6_archive.jpg",
@@ -2003,7 +2004,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.15,
-				"text": "Ах ты самовар без прописки! Бьём его турели Осадным ЖЭКом и артударом — сейчас лично поставлю тебе синюю печать о списании в металлолом!"
+				"text": "Он там в огромного робота залез?! Бьём его турели и саму железку Осадным ЖЭКом и артударом — сейчас лично выпишу синюю печать о списании!"
 			}
 		],
 		"epilogue_win": [
@@ -2018,7 +2019,7 @@ const MISSIONS: Array[Dictionary] = [
 				"pan_to": Vector2(0.03, -0.01),
 				"zoom_from": 1.06,
 				"zoom_to": 1.14,
-				"text": "Ру-биль-ник… от-клю-чён… Ош-шиб-ка БТИ… Димон… всё было тестом синхронизации… Полезай в робота, Димон!! Иначе в робота снова полезет Галина Петровна… БЗЗЗТ!"
+				"text": "Мех… раз-би-т… Ру-биль-ник… от-клю-чён… Димон… всё было тестом синхронизации… Полезай в робота, Димон!! Иначе в робота снова полезет Галина Петровна… БЗЗЗТ!"
 			},
 			{
 				"bg": "res://assets/campaign/briefings/briefing_m6_archive.jpg",

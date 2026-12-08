@@ -57,6 +57,9 @@ var _last_shadow_cam_size := -1.0
 var f7_boss_phase := 0
 var f7_boss_id := -1
 var f7_overdrive := false
+var m6_boss_phase := 0
+var m6_boss_id := -1
+var m6_overdrive := false
 var f7_allied_beacons := {}
 var _last_enemy_bldg_pos := Vector3.ZERO
 var boss_hud_panel: Panel
@@ -96,7 +99,8 @@ const UNIT_BARKS := {
 	"rkn_enforcer": {"move": ["Выдвижение на кордон!", "Щит протокола поднят!", "Сдерживаем периметр!"], "atk": ["Доступ запрещён!", "Статья 451 в действии!", "Бан без апелляции!"]},
 	"rkn_firewall": {"move": ["Брандмауэр на марше!", "Фильтрую сектор!", "Броня сертифицирована!"], "atk": ["Фатальный бан-пакет!", "Соединение разорвано!", "Порт 443 закрыт!"]},
 	"rkn_obelisk": {"move": ["Несу банхаммер!", "Колонна цензуры идёт!", "Готов к обнулению!"], "atk": ["ПЕРМАЧ В ГОЛОВУ!", "Сервер зачищен!", "Полная деавторизация!"]},
-	"rkn_boss": {"move": ["ПРОТОКОЛ 451: ВСЕХ ЗАБЛОКИРОВАТЬ!", "Кремль под моим контролем!", "Никто не выйдет в сеть!"], "atk": ["ВЕЧНЫЙ БАН БЕЗ ПРАВА ПЕРЕПИСКИ!", "УДАЛЯЮ ВАШ РАЙОН ИЗ РЕЕСТРА!", "ТРАФИК ОБНУЛЁН НАВСЕГДА!"]}
+	"rkn_boss": {"move": ["ПРОТОКОЛ 451: ВСЕХ ЗАБЛОКИРОВАТЬ!", "Кремль под моим контролем!", "Никто не выйдет в сеть!"], "atk": ["ВЕЧНЫЙ БАН БЕЗ ПРАВА ПЕРЕПИСКИ!", "УДАЛЯЮ ВАШ РАЙОН ИЗ РЕЕСТРА!", "ТРАФИК ОБНУЛЁН НАВСЕГДА!"]},
+	"gendo_mech": {"move": ["СИНХРОНИЗАЦИЯ ПО ГОСТ-74!", "ВСЕ ЧЕРТЕЖИ БТИ ПОД МОИМ КОНТРОЛЕМ!", "МЕХ «БТИ-ЕВА-01» НА ПОЗИЦИИ!"], "atk": ["ПОЛЕЗАЙ В РОБОТА, ОРДЕН!", "КОМПЛЕМЕНТАЦИЯ ЖКХ НАЧАЛАСЬ!", "ШТУРМ НЕ СОГЛАСОВАН В БТИ!"]}
 }
 const ZOOMER_ANNOYED := ["Бро, хватит тыкать!", "Ты мне экран сломаешь!", "Я ща ливну из катки!", "Всё, ты в ЧС!"]
 const MILLEN_ANNOYED := ["У меня вообще-то обед!", "За переработку доплатишь?", "Напиши в почту, не дёргай!", "Звоню в трудовую инспекцию!"]
@@ -476,6 +480,9 @@ func _ready() -> void:
 	mission_jammers_total = 0
 	mission_towers_total = 0
 	mission_d6_core_id = -1
+	m6_boss_phase = 0
+	m6_boss_id = -1
+	m6_overdrive = false
 	mission_repair_core = false
 	mission_require_engineers = false
 	_m2_weld_fx_cd = 0.0
@@ -694,7 +701,7 @@ func _ready() -> void:
 					if is_instance_valid(campaign_radio):
 						campaign_radio.top_offset = 64.0
 		_build_objectives_panel()
-		if campaign_mission_id == "f7" and not pvp_mode:
+		if campaign_mission_id in ["m6", "f7"] and not pvp_mode:
 			_build_boss_hud()
 	var pause_layer := CanvasLayer.new()
 	pause_layer.name = "PauseLayer"
@@ -1597,6 +1604,12 @@ func advance_match(delta: float) -> void:
 			_boss_anim_t += delta * (18.0 if f7_overdrive else 10.0)
 			boss_hud_atlas.region.position.x = float(int(_boss_anim_t) % 8) * 64.0
 		_update_boss_hud(float(bu.hp), float(bu.max_hp))
+	if m6_boss_phase == 1 and combat.units.has(m6_boss_id):
+		var m6bu: Dictionary = combat.units[m6_boss_id]
+		fog.upsert_reveal("m6_boss", Vector3(m6bu.pos), 9, 0.6)
+		if not m6_overdrive and float(m6bu.hp) <= float(m6bu.max_hp) * 0.5:
+			_trigger_m6_overdrive(m6bu)
+		_update_boss_hud(float(m6bu.hp), float(m6bu.max_hp))
 	if is_instance_valid(ambient_life):
 		ambient_life.advance(delta)
 	if mission_spec_op_mode and not pvp_mode:
@@ -1920,7 +1933,30 @@ func _check_outcome() -> void:
 					_refresh_objectives()
 					_trigger_match_end(true)
 			return
-		if not economy.buildings.has(mission_d6_core_id) or int(economy.buildings[mission_d6_core_id].team) == local_team:
+		var core_done := not economy.buildings.has(mission_d6_core_id) or int(economy.buildings[mission_d6_core_id].team) == local_team
+		if campaign_mission_id == "m6":
+			if m6_boss_phase == 0 and core_done:
+				_start_m6_boss_phase()
+				return
+			if m6_boss_phase == 1:
+				if combat.units.has(m6_boss_id):
+					return
+				m6_boss_phase = 2
+				m6_overdrive = false
+				if is_instance_valid(boss_hud_panel):
+					boss_hud_panel.hide()
+				objectives_done["m6_boss"] = true
+				_refresh_objectives()
+				if is_instance_valid(hud):
+					hud.add_feed("Боевой мех «БТИ-ЕВА-01» уничтожен!", Color("#6ef0ba"), "uber")
+					hud.show_toast("ГЕНДО-БТИ-01 ПОВЕРЖЕН!", Color("#6ef0ba"))
+				if is_instance_valid(campaign_radio):
+					campaign_radio.enqueue("gennady", "К-контур мех-блока… о-от-каз… Иг-горь… моя форма БТИ… БЗЗЗТ!", 5.0, "mosadmin", {"speaker_override": "ГЕНДО-БТИ-01 · РОБОТ РКН", "portrait_override": "res://assets/campaign/portraits/gennady_robot.jpg"})
+					if not core_done:
+						campaign_radio.enqueue("galina", "Жестянка дымится! Добиваем или захватываем рубильник ГОСТ-74 — пора закрывать Лубянку!", 5.2, "normal")
+				if not core_done:
+					return
+		if core_done:
 			objectives_done["primary_goal"] = true
 			_refresh_objectives()
 			_trigger_match_end(true)
@@ -2570,6 +2606,15 @@ func _smart_touch_tap(pos: Vector2) -> void:
 
 func _update_boss_hud(hp: float, max_hp: float) -> void:
 	var ratio := clampf(hp / maxf(1.0, max_hp), 0.0, 1.0)
+	if m6_boss_phase == 1 and f7_boss_phase != 1:
+		if is_instance_valid(boss_hp_fill):
+			boss_hp_fill.size.x = 436.0 * ratio
+			boss_hp_fill.color = Color("#ff6e42") if m6_overdrive else Color("#52e88a")
+		if is_instance_valid(boss_hp_label):
+			boss_hp_label.text = "%d / %d" % [maxi(0, roundi(hp)), roundi(max_hp)]
+		if boss_hud_style != null:
+			boss_hud_style.border_color = Color("#ff5a36") if m6_overdrive else Color("#6cff5e")
+		return
 	if is_instance_valid(boss_hp_fill):
 		boss_hp_fill.size.x = 436.0 * ratio
 		var pulse: float = audio_arena.current_energy.x if is_instance_valid(audio_arena) else 0.0
@@ -2579,6 +2624,102 @@ func _update_boss_hud(hp: float, max_hp: float) -> void:
 	if boss_hud_style != null and is_instance_valid(audio_arena):
 		var e: Vector4 = audio_arena.current_energy
 		boss_hud_style.border_color = Color("#ff3558").lerp(Color("#34f5d8"), clampf(e.w * 0.65 + e.z * 0.35, 0.0, 1.0))
+
+func _add_m6_boss_objective_row() -> void:
+	if objectives_rows.has("m6_boss"):
+		return
+	var box := $SurveyUI.get_node_or_null("ObjectivesPanel") as Panel
+	if not is_instance_valid(box):
+		return
+	var idx := objectives_rows.size()
+	box.size.y = maxf(box.size.y, 40.0 + float(idx + 1) * 21.0)
+	objectives_bottom_y = 24.0 + box.size.y + 8.0
+	var y := 30.0 + float(idx) * 21.0
+	objectives_done["m6_boss"] = false
+	var chk := Control.new()
+	chk.position = Vector2(12.0, y + 2.0)
+	chk.size = Vector2(14, 14)
+	chk.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	chk.draw.connect(_draw_objective_check.bind(chk, "m6_boss"))
+	box.add_child(chk)
+	var lbl := Label.new()
+	lbl.position = Vector2(32.0, y)
+	lbl.size = Vector2(308.0, 18.0)
+	lbl.clip_text = true
+	lbl.text = "Осн.: Уничтожить мех ГЕНДО-БТИ-01"
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl.add_theme_font_size_override("font_size", 11)
+	lbl.add_theme_color_override("font_color", Color("#ffe68a"))
+	box.add_child(lbl)
+	objectives_rows["m6_boss"] = {"check": chk, "label": lbl, "primary": true}
+	if is_instance_valid(hud):
+		hud.set_feed_top(objectives_bottom_y)
+	_refresh_objectives()
+
+func _start_m6_boss_phase() -> void:
+	if m6_boss_phase != 0:
+		return
+	var spawn_cell: Vector2i = combat._nearest_free_cell(Vector2i(39, 39))
+	var boss_u: Dictionary = combat._spawn("gendo_mech", 1, spawn_cell)
+	if boss_u.is_empty():
+		m6_boss_phase = 2
+		return
+	var boss_hp := 2000.0 if difficulty <= 0 else (3200.0 if difficulty >= 2 else 2600.0)
+	boss_u.hp = boss_hp
+	boss_u.max_hp = boss_hp
+	m6_boss_phase = 1
+	m6_boss_id = int(boss_u.id)
+	m6_overdrive = false
+	boss_u.order = "guard"
+	var boss_pos := Vector3(boss_u.pos)
+	fog.add_reveal(boss_pos, 12, 8.0)
+	fog.refresh()
+	rig.glide_to(boss_pos)
+	rig.shake(0.95, boss_pos)
+	troops.sync(selected)
+	troops.effects.burst(boss_pos, true)
+	troops.effects.spawn_emp_sparks(boss_pos + Vector3.UP * 1.8)
+	if is_instance_valid(sound):
+		sound.play("uber_deploy", 0.0, 0.78)
+		sound.play("thunder", -4.0, 0.90)
+		sound.play("rkn_siren", -1.0, 1.05, 0.35)
+	if is_instance_valid(boss_hud_icon) and ResourceLoader.exists("res://assets/campaign/portraits/gennady_robot.jpg"):
+		boss_hud_icon.texture = load("res://assets/campaign/portraits/gennady_robot.jpg") as Texture2D
+	if is_instance_valid(boss_title_label):
+		boss_title_label.text = "ГЕНДО-БТИ-01 · МЕХ «БТИ-ЕВА-01»"
+		boss_title_label.add_theme_color_override("font_color", Color("#a8f26b"))
+	_update_boss_hud(boss_hp, boss_hp)
+	if is_instance_valid(boss_hud_panel):
+		boss_hud_panel.show()
+	_add_m6_boss_objective_row()
+	if is_instance_valid(hud):
+		hud.add_feed("ТРЕВОГА АРХИВА: ГЕНДО-БТИ-01 в боевом мехе «БТИ-ЕВА-01»!", Color("#a8f26b"), "uber")
+		hud.show_toast("БОСС M6: МЕХ «БТИ-ЕВА-01» (ГЕНДО)!", Color("#a8f26b"))
+	panel.show_message("Гермозал вскрыт — рубильник ГОСТ-74 охраняет ГЕНДО-БТИ-01 в мехе «БТИ-ЕВА-01»!")
+	if is_instance_valid(campaign_radio):
+		campaign_radio.enqueue("gennady", "Шлюз пробит? Очень кстати: добро пожаловать на испытания меха «БТИ-ЕВА-01», Игорь! Комплементация ЖКХ по ГОСТ-74 начинается!", 6.6, "mosadmin", {"speaker_override": "ГЕНДО-БТИ-01 · РОБОТ РКН", "portrait_override": "res://assets/campaign/portraits/gennady_robot.jpg"})
+		campaign_radio.enqueue("dimon", "Вот это махина с очками! Все стволы и Осадный ЖЭК на робота — разнесём предателя вместе с бронёй!", 5.8, "alarm")
+
+func _trigger_m6_overdrive(bu: Dictionary) -> void:
+	if m6_overdrive:
+		return
+	m6_overdrive = true
+	var bpos := Vector3(bu.pos)
+	if is_instance_valid(boss_title_label):
+		boss_title_label.text = "ГЕНДО-БТИ-01 · РЕЖИМ БЕРСЕРК-ГОСТ!"
+		boss_title_label.add_theme_color_override("font_color", Color("#ff9852"))
+	if boss_hud_style != null:
+		boss_hud_style.border_color = Color("#ff5a36")
+	rig.shake(1.0, bpos)
+	troops.effects.burst(bpos, true)
+	troops.effects.spawn_emp_sparks(bpos + Vector3.UP * 1.9)
+	if is_instance_valid(sound):
+		sound.play("rkn_siren", 0.0, 1.12, 0.35)
+		sound.play("ban_hammer", -2.0, 0.95, 0.25)
+	if is_instance_valid(hud):
+		hud.add_feed("БТИ-ЕВА-01 в ярости! Лимиты ГОСТ-74 сняты!", Color("#ff9852"), "uber")
+	if is_instance_valid(campaign_radio):
+		campaign_radio.enqueue("gennady", "СИНХРОНИЗАЦИЯ 400%! СНИМАЮ ЛИМИТЫ БТИ — УНИЧТОЖИТЬ ОРДЕН!", 5.2, "mosadmin", {"speaker_override": "ГЕНДО-БТИ-01 · РОБОТ РКН", "portrait_override": "res://assets/campaign/portraits/gennady_robot.jpg"})
 
 func _add_boss_objective_row() -> void:
 	if objectives_rows.has("boss"):
@@ -2646,6 +2787,13 @@ func _start_f7_boss_phase() -> void:
 		sound.play("thunder", -4.0, 0.85)
 		sound.play("rkn_siren", 0.0, 1.0, 0.4)
 		sound.play("ban_hammer", -1.5, 0.92, 0.2)
+	if is_instance_valid(boss_hud_icon) and boss_hud_atlas != null:
+		boss_hud_icon.texture = boss_hud_atlas
+	if is_instance_valid(boss_title_label):
+		boss_title_label.text = "РОСКОМНАДЗОР-ТЯН · ФИНАЛЬНЫЙ БОСС"
+		boss_title_label.add_theme_color_override("font_color", Color("#ff8ca6"))
+	if boss_hud_style != null:
+		boss_hud_style.border_color = Color("#ff3558")
 	_update_boss_hud(float(boss_u.hp), float(boss_u.max_hp))
 	if is_instance_valid(boss_hud_panel):
 		boss_hud_panel.show()
@@ -3738,6 +3886,9 @@ func _on_blast_door_opened(idx: int, center: Vector3, title: String) -> void:
 		campaign_director.on_door_opened_idx(idx)
 	if mission_d6_core_id >= 0 and not pvp_mode and not d6_no_qrf and not d6_gate_qrf_spawned and (is_laser or idx == grid.blast_doors.size() - 1):
 		d6_gate_qrf_spawned = true
+		if campaign_mission_id == "m6" and is_laser:
+			_start_m6_boss_phase()
+			return
 		var qrf_kinds: Array = ["apc", "survivor"] if economy.faction_for(local_team) == 0 else ["buggy", "streamer"]
 		var qrf_ids: Array[int] = []
 		for qi in qrf_kinds.size():
@@ -3787,7 +3938,9 @@ func _on_combat_damaged(target_type: String, target_id: int, pos: Vector3, amoun
 			var cb: Dictionary = economy.buildings[mission_d6_core_id]
 			if float(cb.hp) <= float(cb.max_hp) * 0.45:
 				d6_core_surge_spawned = true
-				var surge_kinds: Array = ["survivor", "barista"] if economy.faction_for(local_team) == 0 else ["scout", "streamer"]
+				if campaign_mission_id == "m6" and m6_boss_phase == 0:
+					_start_m6_boss_phase()
+				var surge_kinds: Array = (["rkn_rover", "rkn_censor"] if campaign_mission_id == "m6" else (["survivor", "barista"] if economy.faction_for(local_team) == 0 else ["scout", "streamer"]))
 				var s_ids: Array[int] = []
 				for si in surge_kinds.size():
 					var sc := combat._nearest_free_cell(Vector2i(45 - si, 44))

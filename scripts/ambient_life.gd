@@ -6,7 +6,7 @@ extends Node3D
 #  - Zero selection rings, zero HP bars, zero pathing collision.
 #  - Reacts to nearby units, explosions, heavy vehicle trample, and LMB Easter-egg clicks.
 
-const HEAVY_VEHICLES := ["buggy", "neuro", "apc", "craft", "carrier", "howitzer", "eva_mech", "mammoth_zhek"]
+const HEAVY_VEHICLES := ["buggy", "neuro", "apc", "craft", "carrier", "howitzer", "eva_mech", "mammoth_zhek", "gendo_mech"]
 const ROVER_CALM_LINES := [
 	"Заказ #4821: остывающий тыквенный раф",
 	"Маршрут: Патрики — Сити, без пробок!",
