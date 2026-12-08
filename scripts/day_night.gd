@@ -187,15 +187,37 @@ func bind_god_rays(mat: ShaderMaterial) -> void:
 	bind_post_fx(fxaa_mat, mat)
 
 
+func sync_post_bloom() -> void:
+	var has_hw_glow := (env != null and env.glow_enabled)
+	if underground_mode:
+		if env != null:
+			env.glow_intensity = 0.40 if has_hw_glow else 0.56
+		if fxaa_mat != null:
+			fxaa_mat.set_shader_parameter("bloom_intensity", 0.34 if has_hw_glow else 0.50)
+			fxaa_mat.set_shader_parameter("bloom_threshold", 0.68 if has_hw_glow else 0.56)
+		return
+	var s := _sample(hour)
+	var nf: float = s.night
+	if env != null:
+		env.glow_intensity = clampf(float(s.glow) * (0.62 if has_hw_glow else 1.0), 0.24, 0.38 if has_hw_glow else 0.60)
+	if fxaa_mat != null:
+		var bt := Color(s.sun_col).lerp(Color("#fff9ee"), 0.55)
+		if has_hw_glow:
+			fxaa_mat.set_shader_parameter("bloom_intensity", clampf(lerpf(0.32, 0.35, nf) * (1.0 - _rain_amount * 0.12), 0.30, 0.36))
+			fxaa_mat.set_shader_parameter("bloom_threshold", lerpf(0.80, 0.72, nf))
+		else:
+			fxaa_mat.set_shader_parameter("bloom_intensity", lerpf(0.40, 0.46, nf) * (1.0 - _rain_amount * 0.20))
+			fxaa_mat.set_shader_parameter("bloom_threshold", lerpf(0.72, 0.64, nf))
+		fxaa_mat.set_shader_parameter("bloom_tint", Vector3(bt.r, bt.g, bt.b))
+
+
 func bind_post_fx(fxaa: ShaderMaterial, rays: ShaderMaterial) -> void:
 	fxaa_mat = fxaa
 	god_rays_mat = rays
 	if underground_mode:
 		if god_rays_mat != null:
 			god_rays_mat.set_shader_parameter("ray_intensity", 0.0)
-		if fxaa_mat != null:
-			fxaa_mat.set_shader_parameter("bloom_intensity", 0.54)
-			fxaa_mat.set_shader_parameter("bloom_threshold", 0.54)
+		sync_post_bloom()
 	elif fxaa_mat != null or god_rays_mat != null:
 		_apply(hour)
 
@@ -281,9 +303,7 @@ func set_underground(enabled: bool, theme: String = "metro_komsomolskaya") -> vo
 		lamp_pool_node.visible = true
 	if god_rays_mat != null:
 		god_rays_mat.set_shader_parameter("ray_intensity", 0.0)
-	if fxaa_mat != null:
-		fxaa_mat.set_shader_parameter("bloom_intensity", 0.54)
-		fxaa_mat.set_shader_parameter("bloom_threshold", 0.54)
+	sync_post_bloom()
 	VehicleLights.set_night(0.96)
 	phase_changed.emit(22.0, 0.96)
 
@@ -431,7 +451,6 @@ func _apply(h: float, force_sky: bool = false) -> void:
 		env.ambient_light_color = s.amb_col
 		env.ambient_light_energy = s.amb_e
 		env.tonemap_exposure = clampf(float(s.exp), 1.00, 1.14)
-		env.glow_intensity = clampf(float(s.glow), 0.36, 0.62)
 		env.adjustment_contrast = 1.05
 		env.adjustment_saturation = clampf(float(s.sat), 1.05, 1.13)
 		if _is_web:
@@ -473,11 +492,7 @@ func _apply(h: float, force_sky: bool = false) -> void:
 		god_rays_mat.set_shader_parameter("ray_dir", Vector2(cos(float(s.yaw) + 0.9), 0.78).normalized())
 		god_rays_mat.set_shader_parameter("ray_color", Vector3(r_col.r, r_col.g, r_col.b))
 		god_rays_mat.set_shader_parameter("ray_intensity", ray_int)
-	if fxaa_mat != null:
-		var bt := Color(s.sun_col).lerp(Color("#fff9ee"), 0.55)
-		fxaa_mat.set_shader_parameter("bloom_intensity", lerpf(0.42, 0.48, nf) * (1.0 - _rain_amount * 0.20))
-		fxaa_mat.set_shader_parameter("bloom_threshold", lerpf(0.70, 0.62, nf))
-		fxaa_mat.set_shader_parameter("bloom_tint", Vector3(bt.r, bt.g, bt.b))
+	sync_post_bloom()
 
 	if water_mat != null:
 		var glint_c: Color = s.glint

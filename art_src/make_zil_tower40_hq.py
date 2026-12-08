@@ -51,7 +51,7 @@ def _save_and_load_tex(arr_srgb: np.ndarray, name: str, tmp_dir: str, is_normal:
         lin = np.clip(flipped, 0.0, 1.0)
     else:
         lin = np.empty_like(flipped)
-        lin[:, :, :3] = np.power(np.clip(flipped[:, :, :3], 0.0, 1.0), 2.2)
+        lin[:, :, :3] = np.clip(flipped[:, :, :3], 0.0, 1.0)
         lin[:, :, 3] = np.clip(flipped[:, :, 3], 0.0, 1.0)
 
     tmp_path = os.path.join(tmp_dir, f"{name}.png")

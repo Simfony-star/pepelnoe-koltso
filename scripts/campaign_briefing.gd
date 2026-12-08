@@ -231,6 +231,7 @@ func _build_ui() -> void:
 	portrait_card = Panel.new()
 	portrait_card.position = _portrait_base_pos
 	portrait_card.size = Vector2(196, 196)
+	portrait_card.clip_contents = true
 	portrait_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var p_st := StyleBoxFlat.new()
 	p_st.bg_color = Color("#0c161d")
@@ -249,6 +250,7 @@ func _build_ui() -> void:
 	portrait_rect = TextureRect.new()
 	portrait_rect.position = Vector2(4, 5)
 	portrait_rect.size = Vector2(188, 187)
+	portrait_rect.clip_contents = true
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE

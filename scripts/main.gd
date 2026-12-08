@@ -2071,6 +2071,8 @@ func apply_graphics_quality(q: int) -> void:
 		god_rays_rect.visible = (graphics_quality >= 1) and not touch_mode and not is_ug
 	if is_instance_valid($Environment) and $Environment.environment != null:
 		$Environment.environment.glow_enabled = (graphics_quality >= 2) or (graphics_quality == 1 and not OS.has_feature("web"))
+	if is_instance_valid(day_night):
+		day_night.sync_post_bloom()
 	if is_instance_valid($Sun):
 		if graphics_quality >= 2 and not OS.has_feature("web") and not is_ug:
 			$Sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS

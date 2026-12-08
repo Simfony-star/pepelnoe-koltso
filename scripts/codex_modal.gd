@@ -574,7 +574,14 @@ void fragment() {
 	_cam.make_current()
 	apply_graphics_quality(int(StatsStore.load_settings().get("graphics_quality", 1)))
 
-	var drag_hint := _label(frame, "Тяните мышью для вращения 3D-модели", Vector2(10, 334), 416, 22, 11, MUTED, "mono")
+	var drag_bg := ColorRect.new()
+	drag_bg.name = "DragHintBg"
+	drag_bg.position = Vector2(3, 333)
+	drag_bg.size = Vector2(430, 26)
+	drag_bg.color = Color(0.035, 0.060, 0.088, 0.74)
+	drag_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(drag_bg)
+	var drag_hint := _label(frame, "Тяните мышью для вращения 3D-модели", Vector2(10, 334), 416, 22, 11, Color("#dbe6e0"), "mono")
 	drag_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 

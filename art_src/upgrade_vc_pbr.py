@@ -157,7 +157,7 @@ def _write_png_file(arr_srgb: np.ndarray, out_path: str, is_normal: bool) -> Non
         lin = np.clip(flipped, 0.0, 1.0)
     else:
         lin = np.empty_like(flipped)
-        lin[:, :, :3] = np.power(np.clip(flipped[:, :, :3], 0.0, 1.0), 2.2)
+        lin[:, :, :3] = np.clip(flipped[:, :, :3], 0.0, 1.0)
         lin[:, :, 3] = np.clip(flipped[:, :, 3], 0.0, 1.0)
 
     scene = bpy.context.scene

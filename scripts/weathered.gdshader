@@ -92,6 +92,7 @@ void fragment() {
 	ROUGHNESS = clamp(mix(0.58 + 0.14 * grit - 0.10 * stain + (f_orm_s.g - 0.5) * 0.16 * is_wall * tex_fade, 0.30 + 0.14 * stain, roof), 0.24, 0.94);
 	SPECULAR = mix(0.46, 0.74, roof) * (1.0 - cloud_mask * 0.55);
 	METALLIC = roof * 0.28;
+	EMISSION = vec3(0.0);
 
 	if (surface == 0) {
 		// Capillary moisture, earthy wall-foot moss & grounded street-level contact AO
@@ -128,5 +129,5 @@ void fragment() {
 	float rim = pow(1.0 - clamp(abs(dot(NORMAL, normalize(VIEW))), 0.0, 1.0), 2.4);
 	float sunlit = (1.0 - cloud_mask * 0.85) * sheen_strength;
 	ALBEDO += mix(base, sun_tint, 0.55) * rim * (0.10 + 0.16 * ndl * height_catch * sunlit);
-	EMISSION = sun_tint * soft_spec * sunlit * (0.55 + 0.45 * height_catch);
+	EMISSION += sun_tint * soft_spec * sunlit * (0.55 + 0.45 * height_catch);
 }

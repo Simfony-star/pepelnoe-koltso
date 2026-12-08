@@ -88,6 +88,7 @@ func _build_ui() -> void:
 	portrait_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_bg.position = Vector2(12, 20)
 	portrait_bg.size = Vector2(84, 84)
+	portrait_bg.clip_contents = true
 	portrait_bg.color = Color("#132024")
 	card.add_child(portrait_bg)
 
@@ -95,6 +96,7 @@ func _build_ui() -> void:
 	portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	portrait_rect.position = Vector2(2, 2)
 	portrait_rect.size = Vector2(80, 80)
+	portrait_rect.clip_contents = true
 	portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	portrait_bg.add_child(portrait_rect)

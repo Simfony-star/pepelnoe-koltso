@@ -269,6 +269,7 @@ func _run_all() -> void:
 	var z1_kry := d_z1.get_node_or_null("Scenery/KrylovMonument")
 	assert(z1_kry != null and z1_kry.find_child("GranitePedestal", true, false) is MeshInstance3D and z1_kry.find_child("BronzeStatue", true, false) is MeshInstance3D, "Z1 Patriki must instantiate sculpted KrylovMonument with GranitePedestal and BronzeStatue")
 	assert(is_instance_valid(d_z1.campaign_radio) and is_instance_valid(d_z1.campaign_radio.sfx), "Z1 CampaignRadio must use clean RadioSfx without stub voice clips")
+	assert(d_z1.campaign_radio.portrait_rect.clip_contents and d_z1.campaign_radio.portrait_bg.clip_contents, "Radio portrait container and image must clip_contents")
 	assert(not ResourceLoader.exists("res://assets/audio/voices/radio_f_1.ogg"), "Stale radio_f_1.ogg stub must be removed")
 	assert(z1_decals.get_node_or_null("GroundDecals") != null and z1_decals.get_node_or_null("LandmarkDecals") != null, "Z1 WallArtDecals must contain GroundDecals and LandmarkDecals")
 	var z1_ruin_decals := 0
@@ -362,6 +363,14 @@ func _run_all() -> void:
 	assert(d_z1.day_night.sun.shadow_opacity >= 0.70 and d_z1.day_night.paving_mat != null and d_z1.day_night.weathered_mats.size() >= 1, "DayNight must drive rich shadows, cloud shadows, and building highlight materials")
 	assert(d_z1.get_node_or_null("FXAALayer/GodRaysRect") != null and float(d_z1.god_rays_mat.get_shader_parameter("ray_intensity")) >= 0.18, "Daytime Patriki must mount visible soft GodRaysRect above scene and below HUD")
 	assert(d_z1.fxaa_mat != null and float(d_z1.fxaa_mat.get_shader_parameter("bloom_intensity")) >= 0.30, "WebGL2 FXAA/Bloom post shader must drive soft bloom")
+	var weathered_src := FileAccess.get_file_as_string("res://scripts/weathered.gdshader")
+	assert(weathered_src.find("EMISSION += sun_tint * soft_spec") >= 0, "weathered.gdshader must preserve nocturnal streetlamp emission via +=")
+	d_z1.apply_graphics_quality(2)
+	var z1_env: Environment = d_z1.get_node("Environment").environment
+	var ultra_bloom: float = float(d_z1.fxaa_mat.get_shader_parameter("bloom_intensity"))
+	assert(z1_env.glow_enabled and z1_env.glow_hdr_threshold >= 1.0, "Ultra preset must keep Environment glow thresholded at >= 1.0 HDR")
+	assert(ultra_bloom >= 0.30 and ultra_bloom <= 0.36, "Ultra preset must tame post bloom_intensity when HW glow is enabled (got %.2f)" % ultra_bloom)
+	d_z1.apply_graphics_quality(1)
 	for ag_z1: Dictionary in d_z1.ambient_life.agents:
 		assert(str(ag_z1.kind) != "water_croc", "Surface Z1 Patriki pond must not spawn crocodiles")
 	d_z1.advance_match(1.0)
@@ -2003,6 +2012,7 @@ func _run_all() -> void:
 	assert(shell.music_context == "campaign_map", "Campaign map must set music_context=campaign_map")
 	shell.campaign_map.briefing_requested.emit("z1", false)
 	assert(shell.music_context == "briefing", "Briefing must set music_context=briefing")
+	assert(shell.campaign_briefing.portrait_rect.clip_contents and shell.campaign_briefing.portrait_card.clip_contents, "Briefing portrait container and image must clip_contents")
 	shell.campaign_briefing.cancelled.emit()
 	assert(shell.music_context == "campaign_map", "Cancelling briefing back to map must keep campaign_map context")
 	var shell_f7 := _spawn_district(0, 2, "f7")
