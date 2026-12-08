@@ -30,6 +30,11 @@ var _vid_logged_stem := ""
 var _vid_old_cache_purged := false
 var _vid_play_elapsed := 0.0
 var _vid_health_checked := false
+var _vid_bound := false
+var _vid_prefetch_http: HTTPRequest
+var _vid_prefetch_queue: Array[String] = []
+var _vid_prefetch_stem := ""
+var _vid_prefetch_dst := ""
 var mid_fx_layer: Control
 var fg_sil_layer: Control
 var fg_fx_layer: Control
@@ -160,6 +165,12 @@ func _build_ui() -> void:
 	_vid_http.accept_gzip = false
 	_vid_http.request_completed.connect(_on_vid_http_completed)
 	add_child(_vid_http)
+
+	_vid_prefetch_http = HTTPRequest.new()
+	_vid_prefetch_http.name = "BriefingVideoPrefetchHttp"
+	_vid_prefetch_http.accept_gzip = false
+	_vid_prefetch_http.request_completed.connect(_on_vid_prefetch_completed)
+	add_child(_vid_prefetch_http)
 
 	bg_prev_rect = TextureRect.new()
 	bg_prev_rect.name = "BriefingPrevBackdrop"
@@ -356,6 +367,7 @@ func start_sequence(mission_id: String, mode: String = "briefing", launch_after:
 	mission_lbl.text = "%s · %s" % [str(m.code), str(m.title)]
 	show()
 	_load_frame(0)
+	_queue_mission_video_prefetch()
 
 
 func _resolve_fx_mode(fr: Dictionary, mission_id: String) -> String:
@@ -528,6 +540,7 @@ func _advance_or_complete() -> void:
 
 func _finish_now() -> void:
 	_stop_bg_video()
+	_stop_vid_prefetch()
 	if is_instance_valid(sfx):
 		sfx.play_close()
 	hide()
@@ -536,10 +549,19 @@ func _finish_now() -> void:
 
 func _cancel_now() -> void:
 	_stop_bg_video()
+	_stop_vid_prefetch()
 	if is_instance_valid(sfx):
 		sfx.play_close()
 	hide()
 	cancelled.emit()
+
+
+func _stop_vid_prefetch() -> void:
+	if is_instance_valid(_vid_prefetch_http):
+		_vid_prefetch_http.cancel_request()
+	_vid_prefetch_queue.clear()
+	_vid_prefetch_stem = ""
+	_vid_prefetch_dst = ""
 
 
 func _stop_bg_video() -> void:
@@ -548,6 +570,7 @@ func _stop_bg_video() -> void:
 	_vid_logged_stem = ""
 	_vid_play_elapsed = 0.0
 	_vid_health_checked = false
+	_vid_bound = false
 	if is_instance_valid(_vid_http):
 		_vid_http.cancel_request()
 	_vid_req_stem = ""
@@ -560,6 +583,59 @@ func _stop_bg_video() -> void:
 		bg_video_player.stream = null
 
 
+func _is_valid_ogg_bytes(body: PackedByteArray) -> bool:
+	return (
+		body.size() > 10000
+		and body[0] == 0x4F and body[1] == 0x67 and body[2] == 0x67 and body[3] == 0x53
+	)
+
+
+func _has_valid_cached_ogv(path: String) -> bool:
+	if not FileAccess.file_exists(path):
+		return false
+	var fa := FileAccess.open(path, FileAccess.READ)
+	var fsz := fa.get_length() if fa != null else 0
+	var hdr := fa.get_buffer(4) if fa != null and fsz > 10000 else PackedByteArray()
+	if fa != null:
+		fa.close()
+	if fsz > 10000 and hdr.size() == 4 and hdr[0] == 0x4F and hdr[1] == 0x67 and hdr[2] == 0x67 and hdr[3] == 0x53:
+		return true
+	DirAccess.remove_absolute(path)
+	return false
+
+
+func _save_ogv_cache(dst: String, body: PackedByteArray) -> bool:
+	var fa := FileAccess.open(dst, FileAccess.WRITE)
+	if fa == null:
+		push_error("BRIEFING_VID_WRITE_FAIL: dst=%s err=%d" % [dst, FileAccess.get_open_error()])
+		return false
+	fa.store_buffer(body)
+	fa.flush()
+	fa.close()
+	return true
+
+
+func _ensure_web_vid_base() -> void:
+	if not _vid_old_cache_purged:
+		_vid_old_cache_purged = true
+		for old_dir: String in ["user://briefing_videos", "user://briefing_videos_v2"]:
+			var old_da := DirAccess.open(old_dir)
+			if old_da != null:
+				old_da.list_dir_begin()
+				var old_fn := old_da.get_next()
+				while not old_fn.is_empty():
+					if not old_da.current_is_dir():
+						DirAccess.remove_absolute(old_dir + "/" + old_fn)
+					old_fn = old_da.get_next()
+				old_da.list_dir_end()
+				DirAccess.remove_absolute(old_dir)
+	DirAccess.make_dir_recursive_absolute("user://briefing_videos_v3")
+	if _web_vid_base.is_empty():
+		var raw_url: Variant = JavaScriptBridge.eval("new URL('videos/', window.location.href).href")
+		var js_url := str(raw_url) if raw_url != null else ""
+		_web_vid_base = js_url if js_url.begins_with("http") else "videos/"
+
+
 func _play_ogv_file(path: String) -> void:
 	if not is_instance_valid(bg_video_player):
 		return
@@ -570,6 +646,7 @@ func _play_ogv_file(path: String) -> void:
 	bg_video_player.volume_db = -80.0
 	_vid_play_elapsed = 0.0
 	_vid_health_checked = false
+	_vid_bound = false
 	bg_video_player.play()
 	_vid_active = true
 
@@ -587,39 +664,20 @@ func _start_bg_video_for(bg_path: String) -> void:
 			bg_video_player.stream = vs
 			bg_video_player.loop = true
 			bg_video_player.volume_db = -80.0
+			_vid_play_elapsed = 0.0
+			_vid_health_checked = false
+			_vid_bound = false
 			bg_video_player.play()
 			_vid_active = true
 			return
 	if OS.has_feature("web") and is_instance_valid(_vid_http):
-		if not _vid_old_cache_purged:
-			_vid_old_cache_purged = true
-			for old_dir: String in ["user://briefing_videos", "user://briefing_videos_v2"]:
-				var old_da := DirAccess.open(old_dir)
-				if old_da != null:
-					old_da.list_dir_begin()
-					var old_fn := old_da.get_next()
-					while not old_fn.is_empty():
-						if not old_da.current_is_dir():
-							DirAccess.remove_absolute(old_dir + "/" + old_fn)
-						old_fn = old_da.get_next()
-					old_da.list_dir_end()
-					DirAccess.remove_absolute(old_dir)
-		DirAccess.make_dir_recursive_absolute("user://briefing_videos_v3")
+		_ensure_web_vid_base()
 		var cache_path := "user://briefing_videos_v3/%s.ogv" % stem
-		if FileAccess.file_exists(cache_path):
-			var fa := FileAccess.open(cache_path, FileAccess.READ)
-			var fsz := fa.get_length() if fa != null else 0
-			var hdr := fa.get_buffer(4) if fa != null and fsz > 10000 else PackedByteArray()
-			if fa != null:
-				fa.close()
-			if fsz > 10000 and hdr.size() == 4 and hdr[0] == 0x4F and hdr[1] == 0x67 and hdr[2] == 0x67 and hdr[3] == 0x53:
-				_play_ogv_file(cache_path)
-				return
-			DirAccess.remove_absolute(cache_path)
-		if _web_vid_base.is_empty():
-			var raw_url: Variant = JavaScriptBridge.eval("new URL('videos/', window.location.href).href")
-			var js_url := str(raw_url) if raw_url != null else ""
-			_web_vid_base = js_url if js_url.begins_with("http") else "videos/"
+		if _has_valid_cached_ogv(cache_path):
+			_play_ogv_file(cache_path)
+			return
+		if stem == _vid_prefetch_stem:
+			return
 		_vid_req_stem = stem
 		_vid_req_tmp = ""
 		_vid_req_dst = cache_path
@@ -630,31 +688,70 @@ func _start_bg_video_for(bg_path: String) -> void:
 			_vid_req_dst = ""
 
 
+func _queue_mission_video_prefetch() -> void:
+	if DisplayServer.get_name() == "headless" or not OS.has_feature("web") or not is_instance_valid(_vid_prefetch_http):
+		return
+	_stop_vid_prefetch()
+	_ensure_web_vid_base()
+	var seen := {}
+	for i in range(1, _frames.size()):
+		var fr: Dictionary = _frames[i]
+		var stem := str(fr.get("bg", "")).get_file().get_basename()
+		if stem.is_empty() or seen.has(stem):
+			continue
+		seen[stem] = true
+		var cache_path := "user://briefing_videos_v3/%s.ogv" % stem
+		if not _has_valid_cached_ogv(cache_path) and stem != _cur_bg_stem:
+			_vid_prefetch_queue.append(stem)
+	_pump_vid_prefetch()
+
+
+func _pump_vid_prefetch() -> void:
+	if not visible or not is_instance_valid(_vid_prefetch_http) or not _vid_prefetch_stem.is_empty():
+		return
+	while not _vid_prefetch_queue.is_empty():
+		var stem: String = _vid_prefetch_queue.pop_front()
+		if stem == _vid_req_stem:
+			continue
+		var cache_path := "user://briefing_videos_v3/%s.ogv" % stem
+		if _has_valid_cached_ogv(cache_path):
+			continue
+		_vid_prefetch_stem = stem
+		_vid_prefetch_dst = cache_path
+		_vid_prefetch_http.download_file = ""
+		var req_err := _vid_prefetch_http.request(_web_vid_base + stem + ".ogv?v=3")
+		if req_err != OK:
+			_vid_prefetch_stem = ""
+			_vid_prefetch_dst = ""
+			continue
+		return
+
+
 func _on_vid_http_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	var stem := _vid_req_stem
 	var dst := _vid_req_dst
 	_vid_req_stem = ""
 	_vid_req_tmp = ""
 	_vid_req_dst = ""
-	var valid_ogg := (
-		result == HTTPRequest.RESULT_SUCCESS
-		and response_code == 200
-		and body.size() > 10000
-		and body[0] == 0x4F and body[1] == 0x67 and body[2] == 0x67 and body[3] == 0x53
-	)
-	if not valid_ogg:
+	if not (result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and _is_valid_ogg_bytes(body)):
 		if visible and _cur_bg_stem == stem:
 			push_error("BRIEFING_VID_HTTP_FAIL: stem=%s res=%d code=%d bytes=%d h0=%d h1=%d" % [stem, result, response_code, body.size(), body[0] if body.size() > 0 else -1, body[1] if body.size() > 1 else -1])
 		return
-	var fa := FileAccess.open(dst, FileAccess.WRITE)
-	if fa == null:
-		push_error("BRIEFING_VID_WRITE_FAIL: dst=%s err=%d" % [dst, FileAccess.get_open_error()])
+	if not _save_ogv_cache(dst, body):
 		return
-	fa.store_buffer(body)
-	fa.flush()
-	fa.close()
 	if visible and _cur_bg_stem == stem:
 		_play_ogv_file(dst)
+
+
+func _on_vid_prefetch_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var stem := _vid_prefetch_stem
+	var dst := _vid_prefetch_dst
+	_vid_prefetch_stem = ""
+	_vid_prefetch_dst = ""
+	if result == HTTPRequest.RESULT_SUCCESS and response_code == 200 and _is_valid_ogg_bytes(body):
+		if _save_ogv_cache(dst, body) and visible and _cur_bg_stem == stem and not _vid_active:
+			_play_ogv_file(dst)
+	_pump_vid_prefetch()
 
 
 func _on_dialog_click(event: InputEvent) -> void:
@@ -733,9 +830,23 @@ func _process(delta: float) -> void:
 
 	if _vid_active and is_instance_valid(bg_video_player):
 		_vid_play_elapsed += delta
-		if bg_video_player.is_playing():
+		var cur_pos := bg_video_player.stream_position
+		if bg_video_player.is_playing() and cur_pos >= (0.04 if _vid_bound else 0.06):
 			var vt := bg_video_player.get_video_texture()
 			if vt != null and vt.get_size().x > 16.0:
+				if not _vid_bound:
+					_vid_bound = true
+					if _fade >= 0.99 and bg_rect.texture != null and is_instance_valid(bg_prev_rect):
+						bg_prev_rect.texture = bg_rect.texture
+						for p_name: String in ["tex_size", "view_size", "pan", "zoom", "tint_mode", "parallax_shift", "depth_strength", "anim_time", "water_shimmer", "glow_pulse", "chroma"]:
+							var pv: Variant = bg_mat.get_shader_parameter(p_name)
+							if pv != null:
+								bg_prev_mat.set_shader_parameter(p_name, pv)
+						bg_prev_mat.set_shader_parameter("tex_size", bg_rect.texture.get_size())
+						bg_prev_mat.set_shader_parameter("flash", 0.0)
+						bg_prev_rect.show()
+						_fade = 0.0
+						bg_rect.modulate.a = 0.0
 				if bg_rect.texture != vt:
 					bg_rect.texture = vt
 					bg_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
