@@ -1574,7 +1574,7 @@ const MISSIONS: Array[Dictionary] = [
 				Vector2i(31, 15)
 			],
 			"walls": [
-				Vector2i(26, 18), Vector2i(26, 19), Vector2i(26, 20), Vector2i(26, 22),
+				Vector2i(26, 18), Vector2i(26, 19), Vector2i(26, 20), Vector2i(26, 21), Vector2i(26, 22),
 				Vector2i(29, 15), Vector2i(30, 15)
 			],
 			"mines": [

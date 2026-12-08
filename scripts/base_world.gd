@@ -457,13 +457,18 @@ func _collider(parent: CollisionObject3D, size: Vector3) -> void:
 	parent.add_child(collision)
 
 func sync() -> void:
+	var walls_dirty := false
 	for id: int in structures.keys():
 		if not economy.buildings.has(id):
+			if str(structures[id].get("kind", "")) == "wall":
+				walls_dirty = true
 			_retire(structures,id)
 			continue
 		var sb: Dictionary = economy.buildings[id]
 		var exp_cs: int = int(sb.faction) if bool(sb.get("ally", false)) else economy.color_for(int(sb.team))
 		if structures[id].faction != sb.faction or int(structures[id].get("color_slot", -1)) != exp_cs:
+			if str(structures[id].get("kind", "")) == "wall":
+				walls_dirty = true
 			_retire(structures,id)
 	for id: int in vehicles.keys():
 		if not economy.harvesters.has(id) or vehicles[id].faction != economy.harvesters[id].faction or int(vehicles[id].get("color_slot", -1)) != economy.color_for(int(economy.harvesters[id].team)):
@@ -488,10 +493,12 @@ func sync() -> void:
 			add_child(body)
 			var head_node := model.get_node_or_null("Head") as Node3D
 			var t_lights := VehicleLights.attach_turret(head_node, cslot) if b.kind == "turret" else {}
-			structures[b.id] = {"body":body, "model":model, "faction":b.faction, "color_slot":cslot, "pool":night_pool,
+			structures[b.id] = {"body":body, "model":model, "kind":str(b.kind), "faction":b.faction, "color_slot":cslot, "pool":night_pool,
 				"beacon":model.get_node_or_null("Beacon"),"head":head_node,"jwave":model.get_node_or_null("JammerWave"),"jwave_t":float(b.id)*0.45,
 				"t_proj":t_lights.get("proj"),"t_vol":t_lights.get("vol"),
 				"barrel":model.find_child("Barrel",true,false),"recoil":0.0,"smoke_cd":0.0,"build_cd":0.0,"hit_shake":0.0}
+			if str(b.kind) == "wall":
+				walls_dirty = true
 		var view: Dictionary = structures[b.id]
 		var observed:bool=fog==null or fog.entity_visible("building",b.id)
 		view.body.visible=observed
@@ -508,6 +515,8 @@ func sync() -> void:
 			view.beacon.visible = b.ready and b.powered
 		if is_instance_valid(view.head) and str(b.kind) == "turret":
 			view.head.rotation.y = float(b.get("yaw", 0.0))
+	if walls_dirty:
+		_refresh_wall_connections()
 	for h: Dictionary in economy.harvesters.values():
 		if not vehicles.has(h.id):
 			var body := CharacterBody3D.new()
@@ -782,3 +791,43 @@ func show_pick(kind: String, id: int) -> void:
 		else:
 			bar.position = Vector3(size.x*side,0,0)
 			bar.scale = Vector3(0.07,0.035,size.y)
+
+
+func _refresh_wall_connections() -> void:
+	var wall_cells: Dictionary = {}
+	for b: Dictionary in economy.buildings.values():
+		if str(b.kind) == "wall":
+			wall_cells[(b.rect as Rect2i).position] = int(b.id)
+	for cell: Vector2i in wall_cells:
+		var wid: int = int(wall_cells[cell])
+		if not structures.has(wid):
+			continue
+		var model := structures[wid].get("model") as Node3D
+		if not is_instance_valid(model):
+			continue
+		var has_n: bool = wall_cells.has(cell + Vector2i(0, -1))
+		var has_s: bool = wall_cells.has(cell + Vector2i(0, 1))
+		var has_w: bool = wall_cells.has(cell + Vector2i(-1, 0))
+		var has_e: bool = wall_cells.has(cell + Vector2i(1, 0))
+		var any_conn: bool = has_n or has_s or has_w or has_e
+		var straight_ns: bool = has_n and has_s and not has_e and not has_w
+		var straight_ew: bool = has_e and has_w and not has_n and not has_s
+		var show_hub: bool = any_conn and not straight_ns and not straight_ew
+		var n_solo := model.get_node_or_null("Solo") as Node3D
+		var n_hub := model.get_node_or_null("Hub") as Node3D
+		var n_arm_n := model.get_node_or_null("ArmN") as Node3D
+		var n_arm_s := model.get_node_or_null("ArmS") as Node3D
+		var n_arm_w := model.get_node_or_null("ArmW") as Node3D
+		var n_arm_e := model.get_node_or_null("ArmE") as Node3D
+		if n_solo != null:
+			n_solo.visible = not any_conn
+		if n_hub != null:
+			n_hub.visible = show_hub
+		if n_arm_n != null:
+			n_arm_n.visible = has_n
+		if n_arm_s != null:
+			n_arm_s.visible = has_s
+		if n_arm_w != null:
+			n_arm_w.visible = has_w
+		if n_arm_e != null:
+			n_arm_e.visible = has_e

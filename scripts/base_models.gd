@@ -474,16 +474,66 @@ static func building(kind:String,faction:int,size:Vector2i,color_slot:int=-1)->N
 				_turret(root,order)
 		"wall":
 			canonical=Vector2i.ONE
+			var base_col: Color = Color("#343c52") if rkn else CEMENT
+			var body_col: Color = Color("#4e5973") if rkn else (RATION if order else SLATE)
+			var top_col: Color = Color("#ff1a58") if rkn else CAUTION
+			var body_w: float = 0.48 if rkn else 0.56
+			var top_w: float = 0.22 if rkn else 0.34
+			var body_h: float = 0.56 if rkn else 0.52
+			var body_y: float = 0.54 if rkn else 0.52
+			var top_y: float = 0.86 if rkn else 0.84
+
+			var solo := Node3D.new()
+			solo.name = "Solo"
+			_box(solo, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, base_col)
+			_box(solo, 0.0, body_y, 0.0, 1.78, body_h, body_w, body_col)
 			if rkn:
-				_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, Color("#343c52"))
-				_box(root, 0.0, 0.54, 0.0, 1.78, 0.56, 0.48, Color("#4e5973"))
-				_part(root, "box", Vector3(0.0, 0.86, 0.0), Vector3(1.80, 0.14, 0.22), Color("#ff1a58"), Vector3.ZERO, true)
+				_part(solo, "box", Vector3(0.0, top_y, 0.0), Vector3(1.80, 0.14, top_w), top_col, Vector3.ZERO, true)
 			else:
-				_box(root, 0.0, 0.14, 0.0, 1.86, 0.28, 1.05, CEMENT)
-				_box(root, 0.0, 0.52, 0.0, 1.78, 0.52, 0.56, SLATE if not order else RATION)
-				_box(root, 0.0, 0.84, 0.0, 1.80, 0.14, 0.34, CAUTION)
+				_box(solo, 0.0, top_y, 0.0, 1.80, 0.14, top_w, top_col)
 			for sx: float in [-0.62, 0.62]:
-				_box(root, sx, 0.48, 0.0, 0.18, 0.72, 0.72, STEEL)
+				_box(solo, sx, 0.48, 0.0, 0.18, 0.72, 0.72, STEEL)
+			root.add_child(solo)
+
+			var hub := Node3D.new()
+			hub.name = "Hub"
+			hub.visible = false
+			_box(hub, 0.0, 0.143, 0.0, 1.06, 0.286, 1.06, base_col)
+			_box(hub, 0.0, body_y + 0.004, 0.0, body_w + 0.06, body_h + 0.012, body_w + 0.06, body_col)
+			if rkn:
+				_part(hub, "box", Vector3(0.0, top_y + 0.005, 0.0), Vector3(top_w + 0.08, 0.148, top_w + 0.08), top_col, Vector3.ZERO, true)
+			else:
+				_box(hub, 0.0, top_y + 0.005, 0.0, top_w + 0.08, 0.148, top_w + 0.08, top_col)
+			_box(hub, 0.0, 0.48, 0.0, 0.76, 0.74, 0.76, STEEL)
+			root.add_child(hub)
+
+			for ns_spec: Array in [["ArmN", -1.0], ["ArmS", 1.0]]:
+				var arm_ns := Node3D.new()
+				arm_ns.name = str(ns_spec[0])
+				arm_ns.visible = false
+				var zs: float = float(ns_spec[1])
+				_box(arm_ns, 0.0, 0.14, zs * 0.50, 1.05, 0.28, 1.00, base_col)
+				_box(arm_ns, 0.0, body_y, zs * 0.50, body_w, body_h, 1.00, body_col)
+				if rkn:
+					_part(arm_ns, "box", Vector3(0.0, top_y, zs * 0.50), Vector3(top_w, 0.14, 1.00), top_col, Vector3.ZERO, true)
+				else:
+					_box(arm_ns, 0.0, top_y, zs * 0.50, top_w, 0.14, 1.00, top_col)
+				_box(arm_ns, 0.0, 0.48, zs * 0.58, 0.72, 0.72, 0.18, STEEL)
+				root.add_child(arm_ns)
+
+			for ew_spec: Array in [["ArmW", -1.0], ["ArmE", 1.0]]:
+				var arm_ew := Node3D.new()
+				arm_ew.name = str(ew_spec[0])
+				arm_ew.visible = false
+				var xs: float = float(ew_spec[1])
+				_box(arm_ew, xs * 0.50, 0.14, 0.0, 1.00, 0.28, 1.05, base_col)
+				_box(arm_ew, xs * 0.50, body_y, 0.0, 1.00, body_h, body_w, body_col)
+				if rkn:
+					_part(arm_ew, "box", Vector3(xs * 0.50, top_y, 0.0), Vector3(1.00, 0.14, top_w), top_col, Vector3.ZERO, true)
+				else:
+					_box(arm_ew, xs * 0.50, top_y, 0.0, 1.00, 0.14, top_w, top_col)
+				_box(arm_ew, xs * 0.58, 0.48, 0.0, 0.18, 0.72, 0.72, STEEL)
+				root.add_child(arm_ew)
 		"mine":
 			canonical=Vector2i.ONE
 			_round(root, 0.0, 0.06, 0.0, 0.66, 0.10, STEEL, "tube")

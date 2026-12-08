@@ -929,10 +929,105 @@ static func _build_hazard_bar(art: DistrictArt.Pieces, center: Vector3, span: fl
 
 
 static func _build_tunnel_barricade(art: DistrictArt.Pieces, center: Vector3, extent: Vector2) -> void:
-	# Stacked concrete blocks, turnstile debris, and caution bars
-	art.box(center + Vector3(0.0, 0.55, 0.0), Vector3(extent.x * 0.85, 1.1, extent.y * 0.72), Color("#5a6168"))
-	art.box(center + Vector3(-0.4, 1.25, 0.15), Vector3(extent.x * 0.55, 0.45, extent.y * 0.48), Color("#7b3a2e"))
-	art.box(center + Vector3(0.0, 1.15, 0.0), Vector3(extent.x * 0.90, 0.16, 0.24), Color("#d9a226"))
+	# Realistic wall-to-wall metro tunnel cave-in: concrete rubble mound, tilted ceiling slabs,
+	# exposed rebar, snapped steam pipes, Jersey blocks and black-and-yellow hazard sawhorses
+	var w: float = extent.x
+	var d: float = extent.y
+	var hw: float = w * 0.5
+	var hd: float = d * 0.5
+	var sx: float = w / 8.0
+
+	# 1. Irregular low concrete/gravel rubble mound spanning full corridor width
+	var base_chunks: Array = [
+		[Vector3(-3.15 * sx, 0.24, -0.35), Vector3(1.85 * sx, 0.48, 2.35), Color("#3a4149"), Vector3(0.06, 0.14, -0.08)],
+		[Vector3(-1.45 * sx, 0.30,  0.22), Vector3(2.15 * sx, 0.60, 2.55), Color("#49515a"), Vector3(-0.08, -0.18, 0.05)],
+		[Vector3( 0.45 * sx, 0.34, -0.18), Vector3(2.30 * sx, 0.68, 2.65), Color("#3f4750"), Vector3(0.05, 0.11, -0.07)],
+		[Vector3( 2.15 * sx, 0.28,  0.26), Vector3(2.05 * sx, 0.56, 2.40), Color("#525a63"), Vector3(-0.06, -0.22, 0.09)],
+		[Vector3( 3.28 * sx, 0.24, -0.25), Vector3(1.65 * sx, 0.48, 2.20), Color("#383f47"), Vector3(0.09, 0.16, 0.06)],
+		[Vector3(-0.60 * sx, 0.16,  0.92), Vector3(3.10 * sx, 0.32, 1.35), Color("#353c43"), Vector3(0.11, -0.08, 0.03)],
+		[Vector3( 0.90 * sx, 0.15, -0.95), Vector3(2.90 * sx, 0.30, 1.25), Color("#444c54"), Vector3(-0.10, 0.09, -0.04)]
+	]
+	for bc: Array in base_chunks:
+		art.part("box", center + Vector3(bc[0]), Vector3(bc[1]), bc[2], Vector3(bc[3]))
+
+	# 2. Fallen reinforced-concrete ceiling slabs wedged tightly wall-to-wall
+	var slabs: Array = [
+		[Vector3(-3.05 * sx, 0.88, -0.08), Vector3(1.95 * sx, 0.42, 1.85), Color("#6a727b"), Vector3(0.24, 0.18, 0.42)],
+		[Vector3(-1.35 * sx, 1.06, -0.22), Vector3(2.35 * sx, 0.46, 1.95), Color("#5c646d"), Vector3(-0.30, -0.16, -0.26)],
+		[Vector3( 0.18 * sx, 1.28,  0.08), Vector3(2.55 * sx, 0.48, 2.05), Color("#747c85"), Vector3(0.26, 0.12, 0.22)],
+		[Vector3( 1.75 * sx, 1.02, -0.14), Vector3(2.25 * sx, 0.44, 1.85), Color("#606871"), Vector3(-0.22, -0.24, -0.34)],
+		[Vector3( 3.10 * sx, 0.86,  0.14), Vector3(1.85 * sx, 0.40, 1.75), Color("#6d757e"), Vector3(0.18, 0.20, -0.38)],
+		[Vector3(-0.45 * sx, 1.62, -0.05), Vector3(1.75 * sx, 0.34, 1.45), Color("#7d858e"), Vector3(-0.34, 0.28, 0.18)]
+	]
+	for sl: Array in slabs:
+		art.part("box", center + Vector3(sl[0]), Vector3(sl[1]), sl[2], Vector3(sl[3]))
+
+	# Exposed rusty steel rebar rods jutting out of fractured concrete slabs
+	var rebar_col := Color("#6b3c2c")
+	var rebars: Array = [
+		[Vector3(-1.60 * sx, 1.18, -0.55), Vector3(-2.35 * sx, 1.68, -1.05)],
+		[Vector3(-0.85 * sx, 1.48,  0.25), Vector3(-1.40 * sx, 2.02,  0.82)],
+		[Vector3( 0.35 * sx, 1.55, -0.15), Vector3( 0.95 * sx, 2.15, -0.78)],
+		[Vector3( 1.30 * sx, 1.12,  0.40), Vector3( 2.05 * sx, 1.62,  0.98)],
+		[Vector3( 2.40 * sx, 0.95, -0.30), Vector3( 3.05 * sx, 1.48, -0.92)]
+	]
+	for rb: Array in rebars:
+		art.beam(center + Vector3(rb[0]), center + Vector3(rb[1]), 0.055, 0.055, rebar_col, "round")
+
+	# 3. Snapped & fallen red-oxide steam pipe + steel conduit draped across the rubble
+	art.beam(center + Vector3(-hw * 0.94, 1.65, -0.42), center + Vector3(-0.15 * sx, 1.38, 0.28), 0.22, 0.22, Color("#9c3a2e"), "round")
+	art.beam(center + Vector3(-0.15 * sx, 1.38,  0.28), center + Vector3( hw * 0.55, 0.52, 0.72), 0.22, 0.22, Color("#8a3328"), "round")
+	art.beam(center + Vector3( hw * 0.92, 1.48,  0.35), center + Vector3( 0.55 * sx, 0.96, -0.46), 0.16, 0.16, Color("#5c6873"), "round")
+
+	# 4. Staggered concrete Jersey blocks & black-and-yellow hazard sawhorses on North & South faces
+	var jersey_specs: Array = [
+		[Vector3(-2.55 * sx, 0.0, -hd * 0.66),  0.12],
+		[Vector3( 1.95 * sx, 0.0, -hd * 0.68), -0.16],
+		[Vector3(-1.85 * sx, 0.0,  hd * 0.68), -0.14],
+		[Vector3( 2.45 * sx, 0.0,  hd * 0.65),  0.18]
+	]
+	for js: Array in jersey_specs:
+		var jp: Vector3 = center + Vector3(js[0])
+		var jyaw: float = float(js[1])
+		art.box(jp + Vector3(0.0, 0.16, 0.0), Vector3(1.52 * maxf(0.72, sx), 0.32, 0.62), Color("#4b535b"), jyaw)
+		art.box(jp + Vector3(0.0, 0.52, 0.0), Vector3(1.46 * maxf(0.72, sx), 0.44, 0.34), Color("#777f88"), jyaw)
+
+	# Striped hazard sawhorse barriers with amber warning beacons
+	var sh_specs: Array = [
+		[Vector3(-0.25 * sx, 0.0, -hd * 0.76),  0.06, 0.0],
+		[Vector3( 0.35 * sx, 0.0,  hd * 0.74), -0.12, 0.09]
+	]
+	var sh_len: float = clampf(2.4 * sx, 1.6, 2.6)
+	for sh: Array in sh_specs:
+		var sp: Vector3 = center + Vector3(sh[0])
+		var syaw: float = float(sh[1])
+		var sroll: float = float(sh[2])
+		var basis_sh := Basis.from_euler(Vector3(0.0, syaw, sroll))
+		for leg_s: float in [-0.42, 0.42]:
+			var lp: Vector3 = sp + basis_sh * Vector3(leg_s * sh_len, 0.46, 0.0)
+			art.part("box", lp, Vector3(0.10, 0.92, 0.44), Color("#262d34"), Vector3(0.0, syaw, sroll))
+		var segs: int = 6
+		var seg_w: float = sh_len / float(segs)
+		for si in segs:
+			var ox: float = -sh_len * 0.5 + (float(si) + 0.5) * seg_w
+			var bp: Vector3 = sp + basis_sh * Vector3(ox, 0.74, 0.0)
+			var bcol := Color("#e0a628") if (si % 2) == 0 else Color("#1c2128")
+			art.part("box", bp, Vector3(seg_w * 0.98, 0.24, 0.10), bcol, Vector3(0.0, syaw, sroll))
+		var lamp_p: Vector3 = sp + basis_sh * Vector3(sh_len * 0.42, 0.98, 0.0)
+		art.part("city_lamp", lamp_p, Vector3(0.18, 0.16, 0.18), Color("#ff9a38"))
+		art.part("lamp_pool", sp + Vector3(0.0, 0.04, 0.0), Vector3(3.2, 0.02, 2.4), Color("#ff9a38"))
+
+	# 5. Scattered concrete/brick rubble shards around the perimeter so pile blends into metro tiles
+	var shards: Array = [
+		[Vector3(-3.55 * sx, 0.14,  1.28), Vector3(0.42, 0.26, 0.38), Color("#5d656e"), Vector3(0.2, 0.6, 0.1)],
+		[Vector3(-2.10 * sx, 0.12,  1.52), Vector3(0.36, 0.22, 0.34), Color("#6e4438"), Vector3(-0.1, 1.1, 0.2)],
+		[Vector3(-0.85 * sx, 0.14, -1.55), Vector3(0.46, 0.24, 0.40), Color("#4e565f"), Vector3(0.15, 0.4, -0.2)],
+		[Vector3( 1.15 * sx, 0.13,  1.48), Vector3(0.40, 0.24, 0.36), Color("#636b74"), Vector3(-0.2, 0.8, 0.15)],
+		[Vector3( 2.85 * sx, 0.14, -1.42), Vector3(0.44, 0.26, 0.38), Color("#545c65"), Vector3(0.1, 1.4, -0.1)],
+		[Vector3( 3.50 * sx, 0.12,  1.18), Vector3(0.38, 0.22, 0.32), Color("#6e4438"), Vector3(-0.15, 0.3, 0.2)]
+	]
+	for sc: Array in shards:
+		art.part("shard", center + Vector3(sc[0]), Vector3(sc[1]), sc[2], Vector3(sc[3]))
 
 
 static func _build_metro_terminal(art: DistrictArt.Pieces, grid: Node, idx: int, is_d6: bool, is_gost: bool, is_mayak: bool) -> void:
@@ -1214,12 +1309,35 @@ static func _spawn_scientist_vault(parent: Node3D, grid: Node) -> void:
 	cm.top_radius = 0.10
 	cm.bottom_radius = 0.24
 	cm.height = 3.2
-	cm.radial_segments = 12
-	var bmat := StandardMaterial3D.new()
-	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	bmat.albedo_color = Color(0.28, 0.96, 0.90, 0.42)
+	cm.radial_segments = 20
+	cm.rings = 4
+	cm.cap_top = false
+	cm.cap_bottom = false
+	var bsh := Shader.new()
+	bsh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_back, unshaded, fog_disabled, shadows_disabled;
+uniform vec3 beam_color = vec3(0.28, 0.96, 0.90);
+uniform float intensity = 0.38;
+uniform float half_height = 1.6;
+uniform float invert_dir = 0.0;
+varying float h_t;
+void vertex() {
+	float t = clamp((VERTEX.y + half_height) / max(0.001, half_height * 2.0), 0.0, 1.0);
+	h_t = mix(t, 1.0 - t, invert_dir);
+}
+void fragment() {
+	float fresnel = pow(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.1);
+	float along = smoothstep(0.0, 0.14, h_t) * pow(clamp(1.0 - h_t, 0.0, 1.0), 1.85);
+	ALBEDO = beam_color;
+	ALPHA = fresnel * along * intensity;
+}
+"""
+	var bmat := ShaderMaterial.new()
+	bmat.shader = bsh
+	bmat.set_shader_parameter("beam_color", Vector3(0.28, 0.96, 0.90))
+	bmat.set_shader_parameter("intensity", 0.38)
+	bmat.set_shader_parameter("half_height", 1.6)
+	bmat.set_shader_parameter("invert_dir", 0.0)
 	cm.material = bmat
 	beam.mesh = cm
 	beam.position = Vector3(0.44, 1.75, 0.31)

@@ -787,12 +787,19 @@ static func _spawn_sky_searchlights(parent: Node3D, grid: Node, mid: String) -> 
 	var beam_col := Color("#ff5c98") if mid == "kremlin_finale" else (Color("#5ef0ff") if mid == "moscow_city" else Color("#66f2a1"))
 	var sh := Shader.new()
 	sh.code = """shader_type spatial;
-render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, shadows_disabled;
+render_mode blend_add, depth_draw_never, cull_back, unshaded, fog_disabled, shadows_disabled;
 uniform vec3 beam_color = vec3(0.35, 0.92, 1.0);
 uniform float intensity = 0.42;
+uniform float half_height = 14.0;
+uniform float invert_dir = 0.0;
+varying float h_t;
+void vertex() {
+	float t = clamp((VERTEX.y + half_height) / max(0.001, half_height * 2.0), 0.0, 1.0);
+	h_t = mix(t, 1.0 - t, invert_dir);
+}
 void fragment() {
-	float edge = pow(clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0), 1.6);
-	float v_fade = smoothstep(0.0, 0.12, UV.y) * smoothstep(1.0, 0.18, UV.y);
+	float edge = pow(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.1);
+	float v_fade = smoothstep(0.0, 0.14, h_t) * pow(clamp(1.0 - h_t, 0.0, 1.0), 1.85);
 	ALBEDO = beam_color;
 	ALPHA = edge * v_fade * intensity;
 }
@@ -801,11 +808,14 @@ void fragment() {
 	mat.shader = sh
 	mat.set_shader_parameter("beam_color", Vector3(beam_col.r, beam_col.g, beam_col.b))
 	mat.set_shader_parameter("intensity", 0.44 if mid == "kremlin_finale" else (0.24 if mid == "ostankino" else 0.34))
+	mat.set_shader_parameter("half_height", 14.0)
+	mat.set_shader_parameter("invert_dir", 0.0)
 	var cone := CylinderMesh.new()
 	cone.top_radius = 1.9
 	cone.bottom_radius = 0.16
 	cone.height = 28.0
-	cone.radial_segments = 16
+	cone.radial_segments = 24
+	cone.rings = 4
 	cone.cap_top = false
 	cone.cap_bottom = false
 	for i in spots.size():
@@ -1211,15 +1221,35 @@ static func _spawn_msu_panorama_fx(parent: Node3D, grid: Node) -> void:
 	beam_mesh.top_radius = 0.42
 	beam_mesh.bottom_radius = 0.09
 	beam_mesh.height = 9.2
-	beam_mesh.radial_segments = 12
+	beam_mesh.radial_segments = 20
+	beam_mesh.rings = 4
 	beam_mesh.cap_top = false
 	beam_mesh.cap_bottom = false
-	var beam_mat := StandardMaterial3D.new()
-	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	beam_mat.albedo_color = Color(1.0, 0.84, 0.46, 0.09)
+	var msu_sh := Shader.new()
+	msu_sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_back, unshaded, fog_disabled, shadows_disabled;
+uniform vec3 beam_color = vec3(1.0, 0.84, 0.46);
+uniform float intensity = 0.18;
+uniform float half_height = 4.6;
+uniform float invert_dir = 0.0;
+varying float h_t;
+void vertex() {
+	float t = clamp((VERTEX.y + half_height) / max(0.001, half_height * 2.0), 0.0, 1.0);
+	h_t = mix(t, 1.0 - t, invert_dir);
+}
+void fragment() {
+	float fresnel = pow(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.1);
+	float along = smoothstep(0.0, 0.14, h_t) * pow(clamp(1.0 - h_t, 0.0, 1.0), 1.85);
+	ALBEDO = beam_color;
+	ALPHA = fresnel * along * intensity;
+}
+"""
+	var beam_mat := ShaderMaterial.new()
+	beam_mat.shader = msu_sh
+	beam_mat.set_shader_parameter("beam_color", Vector3(1.0, 0.84, 0.46))
+	beam_mat.set_shader_parameter("intensity", 0.18)
+	beam_mat.set_shader_parameter("half_height", 4.6)
+	beam_mat.set_shader_parameter("invert_dir", 0.0)
 	for ox: float in [-2.8, 2.8]:
 		for oz: float in [-2.1, 2.1]:
 			var upl := MeshInstance3D.new()
@@ -1393,15 +1423,35 @@ static func _spawn_kremlin_citadel_fx(parent: Node3D, grid: Node) -> void:
 	beam_mesh.top_radius = 1.65
 	beam_mesh.bottom_radius = 0.14
 	beam_mesh.height = 42.0
-	beam_mesh.radial_segments = 14
+	beam_mesh.radial_segments = 24
+	beam_mesh.rings = 4
 	beam_mesh.cap_top = false
 	beam_mesh.cap_bottom = false
-	var aa_mat := StandardMaterial3D.new()
-	aa_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	aa_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	aa_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	aa_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	aa_mat.albedo_color = Color(1.0, 0.88, 0.72, 0.16)
+	var vol_sh := Shader.new()
+	vol_sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_back, unshaded, fog_disabled, shadows_disabled;
+uniform vec3 beam_color = vec3(1.0, 0.88, 0.72);
+uniform float intensity = 0.24;
+uniform float half_height = 21.0;
+uniform float invert_dir = 0.0;
+varying float h_t;
+void vertex() {
+	float t = clamp((VERTEX.y + half_height) / max(0.001, half_height * 2.0), 0.0, 1.0);
+	h_t = mix(t, 1.0 - t, invert_dir);
+}
+void fragment() {
+	float fresnel = pow(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.1);
+	float along = smoothstep(0.0, 0.14, h_t) * pow(clamp(1.0 - h_t, 0.0, 1.0), 1.85);
+	ALBEDO = beam_color;
+	ALPHA = fresnel * along * intensity;
+}
+"""
+	var aa_mat := ShaderMaterial.new()
+	aa_mat.shader = vol_sh
+	aa_mat.set_shader_parameter("beam_color", Vector3(1.0, 0.88, 0.72))
+	aa_mat.set_shader_parameter("intensity", 0.24)
+	aa_mat.set_shader_parameter("half_height", 21.0)
+	aa_mat.set_shader_parameter("invert_dir", 0.0)
 
 	var aa_spots := [
 		Vector2(11.5, 19.5), Vector2(36.5, 19.5),
@@ -1439,15 +1489,16 @@ static func _spawn_kremlin_citadel_fx(parent: Node3D, grid: Node) -> void:
 	strobe_mesh.top_radius = 1.05
 	strobe_mesh.bottom_radius = 0.08
 	strobe_mesh.height = 6.5
-	strobe_mesh.radial_segments = 10
+	strobe_mesh.radial_segments = 20
+	strobe_mesh.rings = 4
 	strobe_mesh.cap_top = false
 	strobe_mesh.cap_bottom = false
-	var strobe_mat := StandardMaterial3D.new()
-	strobe_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	strobe_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	strobe_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	strobe_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	strobe_mat.albedo_color = Color(1.0, 0.14, 0.22, 0.28)
+	var strobe_mat := ShaderMaterial.new()
+	strobe_mat.shader = vol_sh
+	strobe_mat.set_shader_parameter("beam_color", Vector3(1.0, 0.16, 0.24))
+	strobe_mat.set_shader_parameter("intensity", 0.32)
+	strobe_mat.set_shader_parameter("half_height", 3.25)
+	strobe_mat.set_shader_parameter("invert_dir", 0.0)
 
 	var beacon_pts := [
 		Vector3(18.5 * step - half, 4.8, 6.2 * step - half),
@@ -1472,7 +1523,7 @@ static func _spawn_kremlin_citadel_fx(parent: Node3D, grid: Node) -> void:
 			scone.mesh = strobe_mesh
 			scone.material_override = strobe_mat
 			scone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			scone.rotation.z = side_s * PI * 0.5
+			scone.rotation.z = -side_s * PI * 0.5
 			scone.position = Vector3(side_s * 3.25, 0.0, 0.0)
 			piv.add_child(scone)
 		holder.add_child(piv)

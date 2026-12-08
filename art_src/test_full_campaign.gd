@@ -576,6 +576,12 @@ func _run_all() -> void:
 	var d_z3 := _spawn_district(0, 1, "z3")
 	await process_frame
 	assert(d_z3.economy.ore_left.is_empty(), "Z3 Moscow-City must have 0 lithium deposits")
+	var sinichka_sl := d_z3.find_child("BowSearchlight", true, false) as Node3D
+	assert(sinichka_sl != null, "Z3 Moscow-City river tram must spawn BowSearchlight")
+	var sl_beam := sinichka_sl.get_node_or_null("SearchlightBeam") as MeshInstance3D
+	var sl_glint := sinichka_sl.get_node_or_null("WaterGlint") as MeshInstance3D
+	assert(sl_beam != null and sl_beam.material_override is ShaderMaterial, "River tram SearchlightBeam must use volumetric ShaderMaterial")
+	assert(sl_glint != null and sl_glint.material_override is ShaderMaterial, "River tram WaterGlint must use soft elliptical ShaderMaterial")
 	assert(d_z3.economy.metro_points.size() == 3 and is_equal_approx(d_z3.economy.metro_income_rate(), 12.0), "Z3 must have 3 Data Centers paying 12 cr/s each")
 	for dc_idx in d_z3.economy.metro_points.size():
 		var dc_pos := Vector3(d_z3.economy.metro_points[dc_idx].pos)
@@ -667,6 +673,18 @@ func _run_all() -> void:
 	]:
 		assert(d_z4.get_node_or_null("Scenery/" + mkad_node) is MultiMeshInstance3D, "Z4 Scenery missing MultiMeshInstance3D " + mkad_node)
 	assert(d_z4.get_node_or_null("Scenery/District_moscow_metro") == null, "Z4 MKAD must replace metro pavilions with checkpoint posts")
+	d_z4.base.sync()
+	var z4_wall_models := {}
+	for z4_b: Dictionary in d_z4.economy.buildings.values():
+		if str(z4_b.kind) == "wall":
+			var z4_id: int = int(z4_b.id)
+			if d_z4.base.structures.has(z4_id):
+				z4_wall_models[(z4_b.rect as Rect2i).position] = d_z4.base.structures[z4_id].model
+	assert(z4_wall_models.has(Vector2i(17, 35)) and z4_wall_models.has(Vector2i(17, 36)), "Z4 must spawn vertical west wall column at x=17")
+	var w_mid := z4_wall_models[Vector2i(17, 36)] as Node3D
+	var w_top := z4_wall_models[Vector2i(17, 35)] as Node3D
+	assert(not (w_mid.get_node("Solo") as Node3D).visible and not (w_mid.get_node("Hub") as Node3D).visible and (w_mid.get_node("ArmN") as Node3D).visible and (w_mid.get_node("ArmS") as Node3D).visible and not (w_mid.get_node("ArmE") as Node3D).visible and not (w_mid.get_node("ArmW") as Node3D).visible, "Z4 vertical wall (17,36) must auto-connect straight N-S")
+	assert(not (w_top.get_node("Solo") as Node3D).visible and (w_top.get_node("Hub") as Node3D).visible and (w_top.get_node("ArmS") as Node3D).visible and not (w_top.get_node("ArmN") as Node3D).visible, "Z4 vertical wall endcap (17,35) must show Hub + ArmS")
 	var m_z4 := CampaignData.get_mission("z4")
 	assert("alisa" in m_z4.cast and m_z4.radio_script.has("intro") and m_z4.radio_script.has("act3") and m_z4.radio_script.has("on_factory"), "Z4 must return Alisa to cast and define full radio_script")
 	assert(is_instance_valid(d_z4.campaign_radio) and is_equal_approx(d_z4.campaign_radio.top_offset, 64.0), "Timed mission radio must offset below timer panel")
@@ -1264,6 +1282,12 @@ func _run_all() -> void:
 				for wz_m2 in range(24, 28):
 					assert(int(d_rm.grid.kind_at(Vector2i(wx_m2, wz_m2))) == d_rm.grid.Tile.WATER, "M2 eastern canal (%d,%d) must remain continuous water" % [wx_m2, wz_m2])
 			assert(d_rm.grid.ruins.size() >= 1 and d_rm.grid.ruins[0].size.x == 4, "M2 west corridor barricade must span full 4-cell width")
+			var m2_da := preload("res://scripts/district_art.gd")
+			var m2_ruin_pieces := 0
+			if m2_da.ruin_slices.has(0):
+				for m2_sk: String in (m2_da.ruin_slices[0] as Dictionary):
+					m2_ruin_pieces += ((m2_da.ruin_slices[0] as Dictionary)[m2_sk] as Vector2i).y
+			assert(m2_ruin_pieces >= 20, "M2 west tunnel cave-in barricade must use detailed multi-piece debris (got %d)" % m2_ruin_pieces)
 		elif rem_id == "m3":
 			var pre_m3_u := _team_unit_count(d_rm.combat, 0)
 			d_rm._on_metro_captured(0, 0, Vector3.ZERO)

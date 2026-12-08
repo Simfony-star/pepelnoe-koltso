@@ -308,23 +308,46 @@ func _spawn_river_trams() -> void:
 	var half: float = float(grid.HALF_WORLD)
 	var wz: float = 24.0 * step - half
 	var tram_scene: PackedScene = load("res://assets/models/moscow_river_tram.glb") as PackedScene if ResourceLoader.exists("res://assets/models/moscow_river_tram.glb") else null
-	# Shared additive searchlight cone & navigation beacon meshes
+	# Shared soft volumetric searchlight beam, headlight lens & elliptical water-shimmer meshes
 	var beam_mesh := CylinderMesh.new()
-	beam_mesh.top_radius = 0.95
-	beam_mesh.bottom_radius = 0.10
-	beam_mesh.height = 5.4
-	beam_mesh.radial_segments = 12
+	beam_mesh.top_radius = 0.68
+	beam_mesh.bottom_radius = 0.08
+	beam_mesh.height = 4.0
+	beam_mesh.radial_segments = 24
+	beam_mesh.rings = 4
 	beam_mesh.cap_top = false
 	beam_mesh.cap_bottom = false
-	var beam_mat := StandardMaterial3D.new()
-	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	beam_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	beam_mat.albedo_color = Color(0.56, 0.94, 1.0, 0.24)
+	var beam_sh := Shader.new()
+	beam_sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_back, unshaded, fog_disabled, shadows_disabled;
+uniform vec3 beam_color = vec3(0.54, 0.94, 1.0);
+uniform float intensity = 0.22;
+uniform float half_height = 2.0;
+uniform float invert_dir = 0.0;
+varying float h_t;
+void vertex() {
+	float t = clamp((VERTEX.y + half_height) / max(0.001, half_height * 2.0), 0.0, 1.0);
+	h_t = mix(t, 1.0 - t, invert_dir);
+}
+void fragment() {
+	float fresnel = pow(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.1);
+	float along = smoothstep(0.0, 0.14, h_t) * pow(clamp(1.0 - h_t, 0.0, 1.0), 1.85);
+	ALBEDO = beam_color;
+	ALPHA = fresnel * along * intensity;
+}
+"""
+	var beam_mat := ShaderMaterial.new()
+	beam_mat.shader = beam_sh
+	beam_mat.set_shader_parameter("beam_color", Vector3(0.54, 0.94, 1.0))
+	beam_mat.set_shader_parameter("intensity", 0.22)
+	beam_mat.set_shader_parameter("half_height", 2.0)
+	beam_mat.set_shader_parameter("invert_dir", 0.0)
 	var nav_mesh := SphereMesh.new()
 	nav_mesh.radius = 0.09
 	nav_mesh.height = 0.18
+	var lens_mat := StandardMaterial3D.new()
+	lens_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lens_mat.albedo_color = Color("#d4fbff")
 	var red_mat := StandardMaterial3D.new()
 	red_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	red_mat.albedo_color = Color("#ff3b48")
@@ -332,12 +355,25 @@ func _spawn_river_trams() -> void:
 	grn_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	grn_mat.albedo_color = Color("#42ff88")
 	var glint_mesh := PlaneMesh.new()
-	glint_mesh.size = Vector2(2.6, 1.6)
-	var glint_mat := StandardMaterial3D.new()
-	glint_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	glint_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glint_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	glint_mat.albedo_color = Color(0.48, 0.92, 1.0, 0.22)
+	glint_mesh.size = Vector2(3.4, 1.8)
+	var glint_sh := Shader.new()
+	glint_sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_disabled, unshaded, fog_disabled, shadows_disabled;
+uniform vec3 glow_color = vec3(0.45, 0.92, 1.0);
+uniform float intensity = 0.28;
+void fragment() {
+	vec2 p = (UV - vec2(0.5)) * 2.0;
+	float r = length(p);
+	float soft = pow(clamp(1.0 - r, 0.0, 1.0), 2.5);
+	float ripple = 0.80 + 0.20 * sin(UV.x * 18.0 - TIME * 4.5 + sin(UV.y * 9.0) * 1.4);
+	ALBEDO = glow_color;
+	ALPHA = soft * ripple * intensity;
+}
+"""
+	var glint_mat := ShaderMaterial.new()
+	glint_mat.shader = glint_sh
+	glint_mat.set_shader_parameter("glow_color", Vector3(0.45, 0.92, 1.0))
+	glint_mat.set_shader_parameter("intensity", 0.28)
 
 	# Three electric river trams cruising Moskva River cleanly UNDER all 3 bridges with sweeping bow searchlights
 	var lane_specs := [
@@ -361,18 +397,27 @@ func _spawn_river_trams() -> void:
 		var light_pivot := Node3D.new()
 		light_pivot.name = "BowSearchlight"
 		light_pivot.position = Vector3(1.55, 0.62, 0.0)
+		var lens := MeshInstance3D.new()
+		lens.name = "HeadlightLens"
+		lens.mesh = nav_mesh
+		lens.material_override = lens_mat
+		lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lens.position = Vector3(0.02, 0.0, 0.0)
+		light_pivot.add_child(lens)
 		var cone := MeshInstance3D.new()
+		cone.name = "SearchlightBeam"
 		cone.mesh = beam_mesh
 		cone.material_override = beam_mat
 		cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cone.position = Vector3(2.65, -0.22, 0.0)
-		cone.rotation = Vector3(0.0, 0.0, -PI * 0.5 + 0.08)
+		cone.position = Vector3(2.05, -0.04, 0.0)
+		cone.rotation = Vector3(0.0, 0.0, -PI * 0.5 + 0.025)
 		light_pivot.add_child(cone)
 		var glint := MeshInstance3D.new()
+		glint.name = "WaterGlint"
 		glint.mesh = glint_mesh
 		glint.material_override = glint_mat
 		glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		glint.position = Vector3(4.2, -0.58, 0.0)
+		glint.position = Vector3(2.6, -0.56, 0.0)
 		light_pivot.add_child(glint)
 		boat.add_child(light_pivot)
 		# Port (red) & Starboard (green) navigation beacons
@@ -2109,12 +2154,31 @@ func _setup_metro_ghost_train() -> void:
 	win_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	win_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	win_mat.albedo_color = Color(0.76, 0.96, 1.0, 0.72)
-	var head_mat := StandardMaterial3D.new()
-	head_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	head_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	head_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	head_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	head_mat.albedo_color = Color(0.70, 0.95, 1.0, 0.38)
+	var head_sh := Shader.new()
+	head_sh.code = """shader_type spatial;
+render_mode blend_add, depth_draw_never, cull_back, unshaded, fog_disabled, shadows_disabled;
+uniform vec3 beam_color = vec3(0.68, 0.95, 1.0);
+uniform float intensity = 0.34;
+uniform float half_height = 4.75;
+uniform float invert_dir = 0.0;
+varying float h_t;
+void vertex() {
+	float t = clamp((VERTEX.y + half_height) / max(0.001, half_height * 2.0), 0.0, 1.0);
+	h_t = mix(t, 1.0 - t, invert_dir);
+}
+void fragment() {
+	float fresnel = pow(clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.1);
+	float along = smoothstep(0.0, 0.14, h_t) * pow(clamp(1.0 - h_t, 0.0, 1.0), 1.85);
+	ALBEDO = beam_color;
+	ALPHA = fresnel * along * intensity;
+}
+"""
+	var head_mat := ShaderMaterial.new()
+	head_mat.shader = head_sh
+	head_mat.set_shader_parameter("beam_color", Vector3(0.68, 0.95, 1.0))
+	head_mat.set_shader_parameter("intensity", 0.34)
+	head_mat.set_shader_parameter("half_height", 4.75)
+	head_mat.set_shader_parameter("invert_dir", 0.0)
 
 	var car_mesh := BoxMesh.new()
 	car_mesh.size = Vector3(6.4, 2.25, 1.75)
@@ -2124,7 +2188,8 @@ func _setup_metro_ghost_train() -> void:
 	beam_mesh.top_radius = 1.65
 	beam_mesh.bottom_radius = 0.16
 	beam_mesh.height = 9.5
-	beam_mesh.radial_segments = 12
+	beam_mesh.radial_segments = 24
+	beam_mesh.rings = 4
 	beam_mesh.cap_top = false
 	beam_mesh.cap_bottom = false
 
