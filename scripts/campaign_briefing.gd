@@ -50,28 +50,11 @@ var portrait_stripe: ColorRect
 var portrait_rect: TextureRect
 var portrait_anon_ctrl: Control
 var portrait_wave: Control
-var other_portrait_card: Panel
-var other_portrait_stripe: ColorRect
-var other_portrait_rect: TextureRect
-var other_portrait_anon_ctrl: Control
 var _anon_speaker := false
-var _other_anon_speaker := false
-var _other_portrait_base_pos := Vector2(1036.0, 466.0)
-var _other_accent := Color("#5cb8ff")
 var dialog_panel: Panel
 var speaker_lbl: Label
-var channel_lbl: Label
 var text_lbl: Label
-var step_lbl: Label
-var prev_btn: Button
-var log_btn: Button
-var auto_btn: Button
 var next_btn: Button
-var choice_btn_a: Button
-var choice_btn_b: Button
-var log_overlay: Panel
-var log_scroll: ScrollContainer
-var log_vbox: VBoxContainer
 var sfx: RadioSfx
 
 var _mission_id := ""
@@ -79,13 +62,6 @@ var _mode := "briefing"
 var _launch_after := false
 var _frames: Array = []
 var _frame_idx := 0
-var _beat_idx := 0
-var _choice_replies: Dictionary = {}
-var _active_choices: Array = []
-var _current_choice_key := ""
-var _auto_mode := false
-var _auto_wait := 0.0
-var _history_entries: Array[Dictionary] = []
 var _frame_time := 0.0
 var _shown_chars := 0.0
 var _full_text := ""
@@ -269,10 +245,8 @@ func _build_ui() -> void:
 	dots_ctrl = Control.new()
 	dots_ctrl.position = Vector2(700, 22)
 	dots_ctrl.size = Vector2(220, 20)
-	dots_ctrl.mouse_filter = Control.MOUSE_FILTER_STOP
-	dots_ctrl.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	dots_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dots_ctrl.draw.connect(_draw_dots)
-	dots_ctrl.gui_input.connect(_on_dots_click)
 	top_bar.add_child(dots_ctrl)
 
 	back_btn = _make_btn(top_bar, "BackToMap", "К миссиям", Vector2(954, 14), Vector2(142, 36), Color("#f06b52"), _cancel_now)
@@ -338,100 +312,12 @@ func _build_ui() -> void:
 	portrait_wave.draw.connect(_draw_portrait_wave)
 	portrait_card.add_child(portrait_wave)
 
-	other_portrait_card = Panel.new()
-	other_portrait_card.position = _other_portrait_base_pos
-	other_portrait_card.size = Vector2(196, 196)
-	other_portrait_card.clip_contents = true
-	other_portrait_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	other_portrait_card.modulate = Color(0.58, 0.63, 0.70, 0.85)
-	other_portrait_card.scale = Vector2(0.92, 0.92)
-	var op_st := StyleBoxFlat.new()
-	op_st.bg_color = Color("#0c161d")
-	op_st.set_border_width_all(2)
-	op_st.border_color = Color("#5cb8ff")
-	other_portrait_card.add_theme_stylebox_override("panel", op_st)
-	other_portrait_card.hide()
-	content.add_child(other_portrait_card)
-
-	other_portrait_stripe = ColorRect.new()
-	other_portrait_stripe.position = Vector2(0, 0)
-	other_portrait_stripe.size = Vector2(196, 4)
-	other_portrait_stripe.color = Color("#5cb8ff")
-	other_portrait_stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	other_portrait_card.add_child(other_portrait_stripe)
-
-	other_portrait_rect = TextureRect.new()
-	other_portrait_rect.position = Vector2(4, 4)
-	other_portrait_rect.size = Vector2(188, 188)
-	other_portrait_rect.clip_contents = true
-	other_portrait_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	other_portrait_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	other_portrait_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	other_portrait_card.add_child(other_portrait_rect)
-
-	other_portrait_anon_ctrl = Control.new()
-	other_portrait_anon_ctrl.position = Vector2(4, 4)
-	other_portrait_anon_ctrl.size = Vector2(188, 188)
-	other_portrait_anon_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	other_portrait_anon_ctrl.draw.connect(_draw_other_anon_portrait)
-	other_portrait_anon_ctrl.hide()
-	other_portrait_card.add_child(other_portrait_anon_ctrl)
-
-	# Keep main portrait and dialog panel layered cleanly over background
-	content.move_child(other_portrait_card, content.get_child_count() - 2)
-	content.move_child(portrait_card, content.get_child_count() - 1)
-
-	speaker_lbl = _make_label(dialog_panel, "", Vector2(232, 16), Vector2(476, 30), 22, Color("#5cb8ff"), "headline")
-	channel_lbl = _make_label(dialog_panel, "", Vector2(716, 20), Vector2(260, 22), 11, MUTED, "mono")
-	channel_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	text_lbl = _make_label(dialog_panel, "", Vector2(232, 52), Vector2(744, 88), 18, PAPER, "body")
+	speaker_lbl = _make_label(dialog_panel, "", Vector2(236, 18), Vector2(720, 30), 22, Color("#5cb8ff"), "headline")
+	text_lbl = _make_label(dialog_panel, "", Vector2(236, 54), Vector2(736, 130), 18, PAPER, "body")
 	text_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
-	prev_btn = _make_btn(dialog_panel, "PrevBeat", "‹ Назад", Vector2(232, 148), Vector2(104, 36), Color("#6f858d"), _step_back)
-	prev_btn.add_theme_font_size_override("font_size", 14)
-	log_btn = _make_btn(dialog_panel, "LogBtn", "Лог", Vector2(344, 148), Vector2(72, 36), Color("#6f858d"), _toggle_log)
-	log_btn.add_theme_font_size_override("font_size", 14)
-	auto_btn = _make_btn(dialog_panel, "AutoBtn", "Авто", Vector2(424, 148), Vector2(80, 36), Color("#6f858d"), _toggle_auto)
-	auto_btn.add_theme_font_size_override("font_size", 14)
-	step_lbl = _make_label(dialog_panel, "1 / 1", Vector2(514, 156), Vector2(110, 22), 12, MUTED, "mono")
-	next_btn = _make_btn(dialog_panel, "NextFrame", "Далее ›", Vector2(796, 144), Vector2(180, 42), Color("#5cb8ff"), _advance_or_complete)
-
-	choice_btn_a = _make_btn(dialog_panel, "ChoiceA", "", Vector2(232, 142), Vector2(364, 44), Color("#5cb8ff"), func() -> void: _pick_choice(0))
-	choice_btn_a.add_theme_font_size_override("font_size", 13)
-	choice_btn_a.hide()
-	choice_btn_b = _make_btn(dialog_panel, "ChoiceB", "", Vector2(612, 142), Vector2(364, 44), Color("#ff9852"), func() -> void: _pick_choice(1))
-	choice_btn_b.add_theme_font_size_override("font_size", 13)
-	choice_btn_b.hide()
-
-	log_overlay = Panel.new()
-	log_overlay.name = "BriefingLogOverlay"
-	log_overlay.position = Vector2(190, 84)
-	log_overlay.size = Vector2(900, 392)
-	log_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
-	var lo_st := StyleBoxFlat.new()
-	lo_st.bg_color = Color(0.035, 0.06, 0.08, 0.96)
-	lo_st.set_border_width_all(2)
-	lo_st.border_color = Color("#5cb8ff")
-	lo_st.set_corner_radius_all(4)
-	log_overlay.add_theme_stylebox_override("panel", lo_st)
-	log_overlay.hide()
-	content.add_child(log_overlay)
-
-	_make_label(log_overlay, "ЖУРНАЛ ПЕРЕГОВОРОВ", Vector2(24, 14), Vector2(420, 26), 17, PAPER, "headline")
-	var close_log_btn := _make_btn(log_overlay, "CloseLog", "Закрыть ×", Vector2(752, 10), Vector2(130, 32), Color("#f06b52"), _toggle_log)
-	close_log_btn.add_theme_font_size_override("font_size", 13)
-
-	log_scroll = ScrollContainer.new()
-	log_scroll.position = Vector2(24, 52)
-	log_scroll.size = Vector2(852, 324)
-	log_overlay.add_child(log_scroll)
-
-	log_vbox = VBoxContainer.new()
-	log_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	log_vbox.add_theme_constant_override("separation", 10)
-	log_scroll.add_child(log_vbox)
-
+	next_btn = _make_btn(dialog_panel, "NextFrame", "Далее ›", Vector2(996, 134), Vector2(190, 46), Color("#5cb8ff"), _advance_or_complete)
 	_fit_content()
 
 
@@ -466,16 +352,6 @@ func start_sequence(mission_id: String, mode: String = "briefing", launch_after:
 			"text": "Задача района выполнена! Двигаемся дальше по линии метро." if mode == "epilogue_win" else "Операция сорвана. Перегруппируем силы и попробуем снова."
 		}]
 	_frame_idx = 0
-	_beat_idx = 0
-	_choice_replies.clear()
-	_active_choices = []
-	_current_choice_key = ""
-	_auto_wait = 0.0
-	_history_entries.clear()
-	if is_instance_valid(log_overlay):
-		log_overlay.hide()
-	if is_instance_valid(other_portrait_card):
-		other_portrait_card.hide()
 	_cur_bg_path = ""
 	_stop_bg_video()
 	_fade = 1.0
@@ -509,165 +385,13 @@ func _resolve_fx_mode(fr: Dictionary, mission_id: String) -> String:
 	return "dusk"
 
 
-func _get_frame_beats(idx: int) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	if idx < 0 or idx >= _frames.size():
-		return out
-	var fr: Dictionary = _frames[idx]
-	var head := fr.duplicate()
-	head["_choice_key"] = "%d:0" % idx
-	out.append(head)
-	if fr.has("choices"):
-		var k0 := "%d:0" % idx
-		if _choice_replies.has(k0):
-			var ci0 := int(_choice_replies[k0])
-			var ch0: Array = fr.get("choices", [])
-			if ci0 >= 0 and ci0 < ch0.size():
-				for r_item: Variant in (ch0[ci0] as Dictionary).get("reply", []):
-					if r_item is Dictionary:
-						out.append((r_item as Dictionary).duplicate())
-	var sub_beats: Array = fr.get("beats", [])
-	for si in sub_beats.size():
-		if not (sub_beats[si] is Dictionary):
-			continue
-		var sb: Dictionary = (sub_beats[si] as Dictionary).duplicate()
-		var sk := "%d:%d" % [idx, si + 1]
-		sb["_choice_key"] = sk
-		out.append(sb)
-		if sb.has("choices") and _choice_replies.has(sk):
-			var cis := int(_choice_replies[sk])
-			var chs: Array = sb.get("choices", [])
-			if cis >= 0 and cis < chs.size():
-				for r_item: Variant in (chs[cis] as Dictionary).get("reply", []):
-					if r_item is Dictionary:
-						out.append((r_item as Dictionary).duplicate())
-	return out
-
-
-func _get_timeline_info() -> Dictionary:
-	var total := 0
-	var cur_pos := 0
-	var prev_distinct: Dictionary = {}
-	var cur_beat: Dictionary = {}
-	var cur_beats := _get_frame_beats(_frame_idx)
-	if _beat_idx >= 0 and _beat_idx < cur_beats.size():
-		cur_beat = cur_beats[_beat_idx]
-	var cur_sig := "%s|%s" % [str(cur_beat.get("speaker", "max")), str(cur_beat.get("speaker_override", ""))]
-	for fi in _frames.size():
-		var fb := _get_frame_beats(fi)
-		for bi in fb.size():
-			total += 1
-			if fi == _frame_idx and bi == _beat_idx:
-				cur_pos = total
-			elif fi < _frame_idx or (fi == _frame_idx and bi < _beat_idx):
-				var b: Dictionary = fb[bi]
-				var sig := "%s|%s" % [str(b.get("speaker", "max")), str(b.get("speaker_override", ""))]
-				if sig != cur_sig:
-					prev_distinct = b
-	return {"total": maxi(1, total), "pos": maxi(1, cur_pos), "prev_distinct": prev_distinct}
-
-
-func _resolve_channel_tag(sp_id: String, sp_fac: int, mood: String, is_anon: bool) -> String:
-	if sp_id == "lena":
-		return "ЧАТ · СЕТЬ-04"
-	if sp_id == "mosadmin" or is_anon or mood == "mosadmin":
-		return "ПЕРЕХВАТ РКН"
-	if mood == "alarm":
-		return "ТРЕВОГА · ЭФИР"
-	if sp_id == "rila":
-		return "КАНАЛ КОНТРОЛЯ"
-	if sp_fac == 0:
-		return "КАНАЛ СИНДИКАТА"
-	if sp_fac == 1:
-		return "СВЯЗЬ ОРДЕНА"
-	return "ПРЯМОЙ ЭФИР"
-
-
-func _record_history(speaker_name: String, text: String, accent: Color, channel_tag: String) -> void:
-	if text.strip_edges().is_empty():
-		return
-	if not _history_entries.is_empty():
-		var last := _history_entries[_history_entries.size() - 1]
-		if str(last.get("speaker", "")) == speaker_name and str(last.get("text", "")) == text:
-			return
-	_history_entries.append({
-		"speaker": speaker_name,
-		"text": text,
-		"color": accent,
-		"channel": channel_tag
-	})
-
-
-func _rebuild_log_ui() -> void:
-	if not is_instance_valid(log_vbox):
-		return
-	for c in log_vbox.get_children():
-		c.queue_free()
-	for entry: Dictionary in _history_entries:
-		var box := VBoxContainer.new()
-		box.add_theme_constant_override("separation", 2)
-		var hdr := Label.new()
-		hdr.text = "%s  ·  %s" % [str(entry.get("speaker", "")), str(entry.get("channel", ""))]
-		hdr.add_theme_font_override("font", _fonts["headline"])
-		hdr.add_theme_font_size_override("font_size", 14)
-		hdr.add_theme_color_override("font_color", entry.get("color", PAPER))
-		box.add_child(hdr)
-		var msg := Label.new()
-		msg.text = str(entry.get("text", ""))
-		msg.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		msg.add_theme_font_override("font", _fonts["body"])
-		msg.add_theme_font_size_override("font_size", 15)
-		msg.add_theme_color_override("font_color", PAPER)
-		box.add_child(msg)
-		log_vbox.add_child(box)
-
-
-func _update_action_controls(is_last_overall: bool) -> void:
-	var has_pending_choice := not _active_choices.is_empty() and not _choice_replies.has(_current_choice_key)
-	if is_instance_valid(choice_btn_a) and is_instance_valid(choice_btn_b):
-		if has_pending_choice and int(_shown_chars) >= _full_text.length():
-			choice_btn_a.text = "1. " + str((_active_choices[0] as Dictionary).get("label", ""))
-			choice_btn_a.show()
-			if _active_choices.size() > 1:
-				choice_btn_b.text = "2. " + str((_active_choices[1] as Dictionary).get("label", ""))
-				choice_btn_b.show()
-			else:
-				choice_btn_b.hide()
-		else:
-			choice_btn_a.hide()
-			choice_btn_b.hide()
-	if is_instance_valid(next_btn):
-		next_btn.visible = not (has_pending_choice and int(_shown_chars) >= _full_text.length())
-		next_btn.text = ("В БОЙ! ›" if _launch_after else "НА СХЕМУ МЕТРО ›") if is_last_overall else "Далее ›"
-	if is_instance_valid(prev_btn):
-		prev_btn.disabled = (_frame_idx <= 0 and _beat_idx <= 0)
-		prev_btn.visible = not (has_pending_choice and int(_shown_chars) >= _full_text.length())
-	if is_instance_valid(log_btn):
-		log_btn.visible = not (has_pending_choice and int(_shown_chars) >= _full_text.length())
-	if is_instance_valid(auto_btn):
-		auto_btn.visible = not (has_pending_choice and int(_shown_chars) >= _full_text.length())
-		var ast := auto_btn.get_theme_stylebox("normal") as StyleBoxFlat
-		if ast != null:
-			ast.border_color = Color("#58ffa8") if _auto_mode else Color("#6f858d")
-		auto_btn.add_theme_color_override("font_color", Color("#58ffa8") if _auto_mode else PAPER)
-	if is_instance_valid(step_lbl):
-		step_lbl.visible = not (has_pending_choice and int(_shown_chars) >= _full_text.length())
-
-
-func _load_frame(idx: int, beat_idx: int = 0, instant_text: bool = false) -> void:
+func _load_frame(idx: int) -> void:
 	_frame_idx = idx
-	_beat_idx = beat_idx
 	_frame_time = 0.0
 	_shown_chars = 0.0
-	_flash = 1.0 if beat_idx == 0 else 0.0
+	_flash = 1.0
 	_pop = 0.0
-	_auto_wait = 0.0
 	var fr: Dictionary = _frames[idx]
-	var beats := _get_frame_beats(idx)
-	if _beat_idx < 0 or _beat_idx >= beats.size():
-		_beat_idx = 0
-	var bt: Dictionary = beats[_beat_idx] if not beats.is_empty() else fr
-
 	var bg_path := str(fr.get("bg", ""))
 	var bg_tex := _get_tex(bg_path)
 	var bg_changed := bg_path != _cur_bg_path
@@ -698,22 +422,21 @@ func _load_frame(idx: int, beat_idx: int = 0, instant_text: bool = false) -> voi
 		if bg_changed:
 			_start_bg_video_for(bg_path)
 
-	if bg_changed or _beat_idx == 0:
-		var pan_a: Vector2 = fr.get("pan_from", Vector2(-0.02, 0.0))
-		var pan_b: Vector2 = fr.get("pan_to", Vector2(0.02, 0.0))
-		var dx := pan_b.x - pan_a.x
-		if absf(dx) < 0.005:
-			_pan_dir_x = 1.0 if (idx % 2 == 0) else -1.0
-		else:
-			_pan_dir_x = 1.0 if dx >= 0.0 else -1.0
-		_pan_start = Vector2(-_pan_dir_x * 0.015, clampf(pan_a.y * 0.30, -0.007, 0.007))
-		_pan_end = Vector2(_pan_dir_x * 0.015, clampf(pan_b.y * 0.30, -0.007, 0.007))
-		_parallax_offset = Vector2.ZERO
+	var pan_a: Vector2 = fr.get("pan_from", Vector2(-0.02, 0.0))
+	var pan_b: Vector2 = fr.get("pan_to", Vector2(0.02, 0.0))
+	var dx := pan_b.x - pan_a.x
+	if absf(dx) < 0.005:
+		_pan_dir_x = 1.0 if (idx % 2 == 0) else -1.0
+	else:
+		_pan_dir_x = 1.0 if dx >= 0.0 else -1.0
+	_pan_start = Vector2(-_pan_dir_x * 0.015, clampf(pan_a.y * 0.30, -0.007, 0.007))
+	_pan_end = Vector2(_pan_dir_x * 0.015, clampf(pan_b.y * 0.30, -0.007, 0.007))
+	_parallax_offset = Vector2.ZERO
 
-	var sp_id := str(bt.get("speaker", fr.get("speaker", "max")))
+	var sp_id := str(fr.get("speaker", "max"))
 	var ch := CampaignData.get_character(sp_id)
 	var accent: Color = ch.get("color", Color("#5cb8ff"))
-	var mood := str(bt.get("mood", fr.get("mood", "normal")))
+	var mood := str(fr.get("mood", "normal"))
 	if mood == "mosadmin":
 		accent = Color("#a8f26b")
 	_accent = accent
@@ -723,7 +446,7 @@ func _load_frame(idx: int, beat_idx: int = 0, instant_text: bool = false) -> voi
 		bg_mat.set_shader_parameter("tint_mode", 2.0)
 	else:
 		bg_mat.set_shader_parameter("tint_mode", 0.0)
-	_shake = float(bt.get("shake", fr.get("shake", 0.0)))
+	_shake = float(fr.get("shake", 0.0))
 
 	_fx_mode = _resolve_fx_mode(fr, _mission_id)
 	var wet_bg := (
@@ -738,7 +461,7 @@ func _load_frame(idx: int, beat_idx: int = 0, instant_text: bool = false) -> voi
 		or bg_path.find("dawn") >= 0
 	)
 	_water_shimmer = 0.80 if wet_bg else 0.25
-	_action_hold = bool(bt.get("action", fr.get("action", false))) or mood == "alarm" or _shake > 0.1
+	_action_hold = bool(fr.get("action", false)) or mood == "alarm" or _shake > 0.1
 	_speedlines = 0.85 if _action_hold else 0.0
 	_lightning = 0.35 if _fx_mode == "storm" else 0.0
 
@@ -747,22 +470,28 @@ func _load_frame(idx: int, beat_idx: int = 0, instant_text: bool = false) -> voi
 	var sp_fac := int(ch.get("faction", 0))
 	var on_right := sp_fac != player_fac or mood == "mosadmin"
 
-	# Place active portrait on speaker side, opposite portrait on rival side; keep central text box stationary
+	# Place portrait left for friendly CO, right for rival/MOS-ADMIN
 	if on_right:
 		_portrait_base_pos = Vector2(1036.0, 466.0)
-		_other_portrait_base_pos = Vector2(48.0, 466.0)
 		_slide_in_dir = 1.0
+		speaker_lbl.position = Vector2(28, 18)
+		text_lbl.position = Vector2(28, 54)
+		text_lbl.size = Vector2(746, 130)
+		next_btn.position = Vector2(804, 134)
 	else:
 		_portrait_base_pos = Vector2(48.0, 466.0)
-		_other_portrait_base_pos = Vector2(1036.0, 466.0)
 		_slide_in_dir = -1.0
+		speaker_lbl.position = Vector2(236, 18)
+		text_lbl.position = Vector2(236, 54)
+		text_lbl.size = Vector2(736, 130)
+		next_btn.position = Vector2(996, 134)
 	portrait_card.position = _portrait_base_pos
 
 	var p_st := portrait_card.get_theme_stylebox("panel") as StyleBoxFlat
 	if p_st != null:
 		p_st.border_color = accent
 	portrait_stripe.color = accent
-	_anon_speaker = bool(bt.get("silhouette", fr.get("silhouette", false)))
+	_anon_speaker = bool(fr.get("silhouette", false))
 	if _anon_speaker:
 		portrait_rect.texture = null
 		portrait_rect.visible = false
@@ -770,7 +499,7 @@ func _load_frame(idx: int, beat_idx: int = 0, instant_text: bool = false) -> voi
 			portrait_anon_ctrl.visible = true
 			portrait_anon_ctrl.queue_redraw()
 	else:
-		var p_path := str(bt.get("portrait_override", ch.get("portrait", "")))
+		var p_path := str(fr.get("portrait_override", ch.get("portrait", "")))
 		if p_path.is_empty():
 			p_path = str(ch.get("portrait", ""))
 		portrait_rect.texture = _get_tex(p_path)
@@ -779,68 +508,16 @@ func _load_frame(idx: int, beat_idx: int = 0, instant_text: bool = false) -> voi
 		if is_instance_valid(portrait_anon_ctrl):
 			portrait_anon_ctrl.visible = false
 
-	var timeline := _get_timeline_info()
-	var prev_d: Dictionary = timeline.get("prev_distinct", {})
-	if is_instance_valid(other_portrait_card):
-		if prev_d.is_empty():
-			other_portrait_card.hide()
-		else:
-			var osp_id := str(prev_d.get("speaker", "max"))
-			var och := CampaignData.get_character(osp_id)
-			var o_accent: Color = och.get("color", Color("#5cb8ff"))
-			if str(prev_d.get("mood", "normal")) == "mosadmin":
-				o_accent = Color("#a8f26b")
-			_other_accent = o_accent
-			var op_st := other_portrait_card.get_theme_stylebox("panel") as StyleBoxFlat
-			if op_st != null:
-				op_st.border_color = o_accent
-			other_portrait_stripe.color = o_accent
-			_other_anon_speaker = bool(prev_d.get("silhouette", false))
-			if _other_anon_speaker:
-				other_portrait_rect.texture = null
-				other_portrait_rect.visible = false
-				other_portrait_anon_ctrl.visible = true
-				other_portrait_anon_ctrl.queue_redraw()
-			else:
-				var op_path := str(prev_d.get("portrait_override", och.get("portrait", "")))
-				if op_path.is_empty():
-					op_path = str(och.get("portrait", ""))
-				other_portrait_rect.texture = _get_tex(op_path)
-				other_portrait_rect.visible = true
-				other_portrait_anon_ctrl.visible = false
-			other_portrait_card.position = _other_portrait_base_pos
-			other_portrait_card.show()
-
 	var d_st := dialog_panel.get_theme_stylebox("panel") as StyleBoxFlat
 	if d_st != null:
 		d_st.border_color = accent
-	var display_speaker := str(bt.get("speaker_override", ch.get("name", "")))
-	var channel_tag := _resolve_channel_tag(sp_id, sp_fac, mood, _anon_speaker)
-	speaker_lbl.text = display_speaker
+	speaker_lbl.text = str(fr.get("speaker_override", ch.get("name", "")))
 	speaker_lbl.add_theme_color_override("font_color", accent)
-	if is_instance_valid(channel_lbl):
-		channel_lbl.text = channel_tag
-		channel_lbl.add_theme_color_override("font_color", accent.lightened(0.22))
+	_full_text = str(fr.get("text", ""))
+	text_lbl.text = ""
 
-	var use_mono := (sp_id in ["lena", "mosadmin"]) or _anon_speaker
-	text_lbl.add_theme_font_override("font", _fonts["mono"] if use_mono else _fonts["body"])
-	_full_text = str(bt.get("text", ""))
-	if instant_text:
-		_shown_chars = float(_full_text.length())
-		text_lbl.text = _full_text
-	else:
-		text_lbl.text = ""
-
-	_active_choices = bt.get("choices", []) if bt.has("choices") else []
-	_current_choice_key = str(bt.get("_choice_key", "%d:%d" % [idx, _beat_idx]))
-	_record_history(display_speaker, _full_text, accent, channel_tag)
-	if is_instance_valid(log_overlay) and log_overlay.visible:
-		_rebuild_log_ui()
-
-	var is_last_overall := idx >= _frames.size() - 1 and _beat_idx >= beats.size() - 1 and not (not _active_choices.is_empty() and not _choice_replies.has(_current_choice_key))
-	if is_instance_valid(step_lbl):
-		step_lbl.text = "%d / %d" % [int(timeline.get("pos", 1)), int(timeline.get("total", 1))]
-	_update_action_controls(is_last_overall)
+	var is_last := idx >= _frames.size() - 1
+	next_btn.text = ("В БОЙ! ›" if _launch_after else "НА СХЕМУ МЕТРО ›") if is_last else "Далее ›"
 	var nb_st := next_btn.get_theme_stylebox("normal") as StyleBoxFlat
 	if nb_st != null:
 		nb_st.border_color = accent
@@ -850,60 +527,13 @@ func _load_frame(idx: int, beat_idx: int = 0, instant_text: bool = false) -> voi
 		sfx.play_open()
 
 
-func _pick_choice(ci: int) -> void:
-	if _active_choices.is_empty() or ci < 0 or ci >= _active_choices.size():
-		return
-	var chosen: Dictionary = _active_choices[ci]
-	var m := CampaignData.get_mission(_mission_id)
-	var player_sp := "igor" if int(m.get("faction", 0)) == 1 else "max"
-	var ch := CampaignData.get_character(player_sp)
-	_record_history(str(ch.get("name", "Выбор")) + " [Выбор]", str(chosen.get("label", "")), ch.get("color", PAPER), "ОТВЕТ")
-	_choice_replies[_current_choice_key] = ci
-	_load_frame(_frame_idx, _beat_idx + 1, false)
-
-
-func _step_back() -> void:
-	if _beat_idx > 0:
-		_load_frame(_frame_idx, _beat_idx - 1, true)
-	elif _frame_idx > 0:
-		var prev_beats := _get_frame_beats(_frame_idx - 1)
-		_load_frame(_frame_idx - 1, maxi(0, prev_beats.size() - 1), true)
-
-
-func _toggle_log() -> void:
-	if not is_instance_valid(log_overlay):
-		return
-	log_overlay.visible = not log_overlay.visible
-	if log_overlay.visible:
-		_rebuild_log_ui()
-
-
-func _toggle_auto() -> void:
-	_auto_mode = not _auto_mode
-	_auto_wait = 0.0
-	var beats := _get_frame_beats(_frame_idx)
-	var is_last_overall := _frame_idx >= _frames.size() - 1 and _beat_idx >= beats.size() - 1
-	_update_action_controls(is_last_overall)
-
-
 func _advance_or_complete() -> void:
-	if is_instance_valid(log_overlay) and log_overlay.visible:
-		log_overlay.hide()
-		return
 	if int(_shown_chars) < _full_text.length():
 		_shown_chars = float(_full_text.length())
 		text_lbl.text = _full_text
-		var beats_now := _get_frame_beats(_frame_idx)
-		var is_last_now := _frame_idx >= _frames.size() - 1 and _beat_idx >= beats_now.size() - 1
-		_update_action_controls(is_last_now)
 		return
-	if not _active_choices.is_empty() and not _choice_replies.has(_current_choice_key):
-		return
-	var beats := _get_frame_beats(_frame_idx)
-	if _beat_idx + 1 < beats.size():
-		_load_frame(_frame_idx, _beat_idx + 1, false)
-	elif _frame_idx + 1 < _frames.size():
-		_load_frame(_frame_idx + 1, 0, false)
+	if _frame_idx + 1 < _frames.size():
+		_load_frame(_frame_idx + 1)
 	else:
 		_finish_now()
 
@@ -1151,26 +781,11 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER or event.keycode == KEY_RIGHT:
+		if event.keycode == KEY_SPACE or event.keycode == KEY_ENTER or event.keycode == KEY_KP_ENTER:
 			_advance_or_complete()
 			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_LEFT or event.keycode == KEY_BACKSPACE:
-			_step_back()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_L:
-			_toggle_log()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_1 and is_instance_valid(choice_btn_a) and choice_btn_a.visible:
-			_pick_choice(0)
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_2 and is_instance_valid(choice_btn_b) and choice_btn_b.visible:
-			_pick_choice(1)
-			get_viewport().set_input_as_handled()
 		elif event.keycode == KEY_ESCAPE:
-			if is_instance_valid(log_overlay) and log_overlay.visible:
-				log_overlay.hide()
-			else:
-				_cancel_now()
+			_cancel_now()
 			get_viewport().set_input_as_handled()
 
 
@@ -1273,29 +888,12 @@ func _process(delta: float) -> void:
 		var cur := int(_shown_chars)
 		if cur != prev:
 			text_lbl.text = _full_text.substr(0, cur)
-			if cur >= total:
-				var beats_done := _get_frame_beats(_frame_idx)
-				var is_last_done := _frame_idx >= _frames.size() - 1 and _beat_idx >= beats_done.size() - 1
-				_update_action_controls(is_last_done)
 			if cur % 3 == 0 and is_instance_valid(sfx) and _frame_idx < _frames.size():
-				var cur_beats := _get_frame_beats(_frame_idx)
-				var sp_cur := str(cur_beats[_beat_idx].get("speaker", "max")) if _beat_idx < cur_beats.size() else "max"
-				var ch := CampaignData.get_character(sp_cur)
+				var ch := CampaignData.get_character(str(_frames[_frame_idx].get("speaker", "max")))
 				sfx.play_tick(float(ch.get("pitch", 1.0)))
-		var p_shake := Vector2.ZERO
-		if _shake > 0.05 or _action_hold:
-			p_shake = Vector2(sin(_anim_t * 42.0), cos(_anim_t * 37.0)) * (1.8 if _shake > 0.05 else 0.9)
-		portrait_rect.position = Vector2(4.0, 5.0 + sin(_anim_t * 18.0) * 2.2) + p_shake
+		portrait_rect.position = Vector2(4.0, 5.0 + sin(_anim_t * 18.0) * 2.2)
 	else:
 		portrait_rect.position = Vector2(4.0, 5.0)
-		var waiting_choice := not _active_choices.is_empty() and not _choice_replies.has(_current_choice_key)
-		var log_open := is_instance_valid(log_overlay) and log_overlay.visible
-		if _auto_mode and not waiting_choice and not log_open:
-			_auto_wait += delta
-			var auto_limit := clampf(1.4 + float(total) * 0.026, 2.2, 5.0)
-			if _auto_wait >= auto_limit:
-				_auto_wait = 0.0
-				_advance_or_complete()
 
 	var ease_pop := 1.0 - pow(1.0 - _pop, 3.0)
 	if is_instance_valid(dialog_panel):
@@ -1306,13 +904,6 @@ func _process(delta: float) -> void:
 			_slide_in_dir * 38.0 * (1.0 - ease_pop) - _mouse_smooth.x * 5.0,
 			sin(_anim_t * 2.1) * 1.8 - _mouse_smooth.y * 2.5
 		)
-	if is_instance_valid(other_portrait_card) and other_portrait_card.visible:
-		other_portrait_card.position = _other_portrait_base_pos + Vector2(
-			-_mouse_smooth.x * 3.0,
-			sin(_anim_t * 1.7 + 1.1) * 1.2 - _mouse_smooth.y * 1.8
-		)
-		if _other_anon_speaker and is_instance_valid(other_portrait_anon_ctrl):
-			other_portrait_anon_ctrl.queue_redraw()
 	if is_instance_valid(mid_fx_layer):
 		mid_fx_layer.queue_redraw()
 	if is_instance_valid(fg_sil_layer):
@@ -1335,35 +926,6 @@ func _draw_dots() -> void:
 		var active := i == _frame_idx
 		var col := Color("#5cb8ff") if active else Color("#4a5f6b")
 		dots_ctrl.draw_circle(Vector2(cx, 10.0), 5.0 if active else 3.5, col)
-
-
-func _on_dots_click(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var n := _frames.size()
-		if n <= 0:
-			return
-		var start_x := 210.0 - float(n) * 16.0
-		var mx: float = event.position.x
-		for i in n:
-			var cx := start_x + float(i) * 16.0
-			if absf(mx - cx) <= 8.0:
-				_load_frame(i, 0, false)
-				get_viewport().set_input_as_handled()
-				return
-
-
-func _draw_other_anon_portrait() -> void:
-	if not is_instance_valid(other_portrait_anon_ctrl):
-		return
-	var w := other_portrait_anon_ctrl.size.x
-	var h := other_portrait_anon_ctrl.size.y
-	other_portrait_anon_ctrl.draw_rect(Rect2(Vector2.ZERO, Vector2(w, h)), Color(0.03, 0.06, 0.05, 1.0), true)
-	var pts := PackedVector2Array()
-	for i in range(25):
-		var t := float(i) / 24.0
-		var wy := h * 0.5 + sin(_anim_t * 8.0 + t * 14.0) * 6.0 * sin(t * PI)
-		pts.append(Vector2(6.0 + t * (w - 12.0), wy))
-	other_portrait_anon_ctrl.draw_polyline(pts, Color("#58ffa8"), 2.0, true)
 
 
 func _draw_fx_particle_set(layer: Control, particles: Array[Dictionary], parallax_mult: float, is_foreground: bool) -> void:

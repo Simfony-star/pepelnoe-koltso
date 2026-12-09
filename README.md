@@ -13,7 +13,7 @@
   <a href="https://simfony-star.itch.io/pepelnoe-koltso"><img src="https://img.shields.io/badge/itch.io-WebGL%20%7C%20Win%20%7C%20Linux%20%7C%20macOS-ecad7e?style=for-the-badge" alt="itch.io Storefront" /></a>
   <a href="https://amvfeed.com/games/pepelnoe-koltso/trailer.mp4"><img src="https://img.shields.io/badge/Watch-Trailer%20MP4-ffd166?style=for-the-badge" alt="Watch Trailer" /></a>
   <img src="https://img.shields.io/badge/Godot-4.7.2--stable-478cbf?style=for-the-badge" alt="Godot 4.7.2" />
-  <img src="https://img.shields.io/badge/Release-v1.6.23-58e0b0?style=for-the-badge" alt="v1.6.23" />
+  <img src="https://img.shields.io/badge/Release-v1.6.24-58e0b0?style=for-the-badge" alt="v1.6.24" />
 </p>
 
 <p align="center">
@@ -26,8 +26,8 @@
 
 **«Пепельное кольцо»** — классическая 3D-RTS в духе *Command & Conquer / Red Alert*, действие которой разворачивается в разрушенной Москве. В городе не осталось ни Wi-Fi, ни скидок на кофе — две враждующие стороны делят последний литий в руинах столицы, пока за всем этим наблюдает третья сила.
 
-### Ключевые особенности (`v1.6.23`)
-- **Переработка диалогов и подачи + откат правок глаз (`v1.6.23`)** — обновлены все сюжетные диалоги кампании (`133` реплики, живые характеры, связка `Z3 -> Z4`, 4 интерактивных выбора ответа), добавлены двухпортретные сцены, кнопки «Назад», «Лог», «Авто», бейджи каналов и умное боевое радио; на 10 брифингах возвращена оригинальная графика без правок зрачков (при сохранении стабилизации роверов/самокатов в `briefing_f7_dawn.ogv`), а WebGL-кэш видео обновлён до `briefing_videos_v6` (`?v=6`).
+### Ключевые особенности (`v1.6.24`)
+- **Возврат классических диалогов и интерфейса (`v1.6.24`)** — возвращены оригинальные диалоги кампании и классический интерфейс брифингов/радио; при этом сохранены оригинальные 10 сцен без правок зрачков, стабилизация роверов/самокатов в `briefing_f7_dawn.ogv` и WebGL-кэш видео `v6`.
 - **Стабилизация видео брифинга F7 и кэш WebGL `v5` (`v1.6.22`)** — убраны мерцания и исчезновения роверов/самокатов в анимированном ролике `briefing_f7_dawn.ogv`, а локальный WebGL-кэш брифингов обновлён до `briefing_videos_v5` (`?v=5` с очисткой `v4`).
 - **Обновлённый 66-секундный 3D CGI-финал (`v1.6.21`)** — финальная катсцена после F7 переснята на Seedance 2.5 с чистым киномонтажом без видео-фейдов, L/J-cut звуком, современной тактической пехотой и удалённым ватермарком (WebGL-кэш сброшен через `?v=2`).
 - **Полировка брифингов, кэш WebGL `v4` и озвучка роботов (`v1.6.19–v1.6.20`)** — восстановлены зрачки на 10 сюжетных слайдах кампании и в их анимированных роликах `.ogv` (с обновлением локального WebGL-кэша `briefing_videos_v4`, URL `?v=4` и очисткой `v3`), а всем роботам РКН и роверам добавлены синтезированные роботизированные звуки выключения/КЗ и ЭМИ-искры вместо человеческих криков и крови.
@@ -52,8 +52,8 @@
 
 **Ashen Ring (`Пепельное кольцо`)** is a satirical 3D real-time strategy game inspired by classic *Command & Conquer / Red Alert*, set across the ruins of Moscow. With Wi-Fi dead and coffee discounts gone, rival generations wage war over the city's last lithium deposits.
 
-### Highlights (`v1.6.23`)
-- **Dialogue & UX Overhaul + Original Art Restoration (`v1.6.23`)** — rewrote all 13 mission briefings/epilogues (`133` lines, distinct CO voices, 4 interactive choices), added dual-portrait staging, Back/Log/Auto controls, channel badges, and auto-sizing battle radio; restored pre-pupil original art across 10 briefings while preserving F7 dawn rover/scooter stabilization and bumped WebGL video cache to `briefing_videos_v6` (`?v=6`).
+### Highlights (`v1.6.24`)
+- **Original Dialogues & Classic Briefing/Radio UI Restored (`v1.6.24`)** — restored the original campaign script lines and classic briefing/radio presentation while keeping the reverted pupil-free art on 10 briefings, stabilized F7 dawn rovers/scooters, and WebGL video cache `v6`.
 - **F7 Dawn Video Stabilization & WebGL Cache `v5` (`v1.6.22`)** — fixed disappearing/morphing delivery rovers and e-scooters in `briefing_f7_dawn.ogv` and bumped WebGL briefing video cache to `briefing_videos_v5` (`?v=5` with `v4` auto-purge).
 - **Upgraded 66s 3D CGI Finale Cutscene (`v1.6.21`)** — rebuilt the F7 campaign finale cinematic on Seedance 2.5 with crisp cinema cuts, L/J-cut audio overlaps, modern tactical infantry, and watermark removal (WebGL cache busted via `?v=2`).
 - **Briefing Eyes, WebGL Cache `v4` & Robot Death SFX (`v1.6.19–v1.6.20`)** — restored missing character pupils across 10 campaign briefing scenes and their animated `.ogv` loops (with WebGL cache dir bumped to `briefing_videos_v4`, URL `?v=4`, and `v3` auto-purge), and replaced human death screams/blood on all RKN robots and rovers with synthesized robotic power-down/short-circuit SFX and EMP sparks.

@@ -19,7 +19,6 @@ var scanline_overlay: Control
 var eq_ctrl: Control
 var speaker_lbl: Label
 var body_lbl: Label
-var queue_lbl: Label
 var close_btn: Button
 var sfx: RadioSfx
 var _muted := false
@@ -65,9 +64,7 @@ func _build_fonts() -> void:
 func _build_ui() -> void:
 	card = Panel.new()
 	card.name = "RadioCard"
-	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	card.gui_input.connect(_on_card_click)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.size = Vector2(536, 124)
 	var st := StyleBoxFlat.new()
 	st.bg_color = Color(0.055, 0.088, 0.102, 0.94)
@@ -115,10 +112,7 @@ func _build_ui() -> void:
 	body_lbl = _make_label(Vector2(108, 34), Vector2(414, 84), 13, PAPER, "body")
 	body_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body_lbl.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-
-	queue_lbl = _make_label(Vector2(424, 12), Vector2(36, 18), 11, MUTED, "mono")
-	queue_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	queue_lbl.hide()
+	body_lbl.clip_text = true
 
 	eq_ctrl = Control.new()
 	eq_ctrl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -166,19 +160,13 @@ func set_muted(is_muted: bool) -> void:
 func enqueue(speaker_id: String, text: String, duration: float = 5.4, mood: String = "normal", extra: Dictionary = {}) -> void:
 	if text.strip_edges().is_empty():
 		return
-	var eff_dur := duration
-	if eff_dur <= 0.0 or is_equal_approx(eff_dur, 5.4):
-		eff_dur = clampf(2.4 + float(text.length()) * 0.042, 3.6, 7.8)
-	var entry := {"speaker": speaker_id, "text": text, "duration": eff_dur, "mood": mood}
+	var entry := {"speaker": speaker_id, "text": text, "duration": duration, "mood": mood}
 	for k: String in ["speaker_override", "silhouette", "portrait_override"]:
 		if extra.has(k):
 			entry[k] = extra[k]
 	_queue.append(entry)
 	if not _active:
 		_pop_next()
-	elif is_instance_valid(queue_lbl):
-		queue_lbl.text = "+%d" % _queue.size()
-		queue_lbl.visible = not _queue.is_empty()
 
 
 func enqueue_batch(lines: Array) -> void:
@@ -209,8 +197,7 @@ func _pop_next() -> void:
 		return
 	var was_active := _active
 	_current = _queue.pop_front()
-	var sp_id := str(_current.get("speaker", "max"))
-	var ch := CampaignData.get_character(sp_id)
+	var ch := CampaignData.get_character(str(_current.get("speaker", "max")))
 	var accent: Color = ch.get("color", Color("#5cb8ff"))
 	var mood := str(_current.get("mood", "normal"))
 	if mood == "alarm":
@@ -238,17 +225,12 @@ func _pop_next() -> void:
 		portrait_rect.modulate = Color.WHITE
 		portrait_rect.visible = true
 
-	var use_mono := (sp_id in ["lena", "mosadmin"]) or is_anon
-	body_lbl.add_theme_font_override("font", _fonts["mono"] if use_mono else _fonts["body"])
 	_full_text = str(_current.get("text", ""))
 	_shown_chars = 0.0
 	body_lbl.text = ""
 	_hold_timer = float(_current.get("duration", 5.4))
 	_slide = 0.0
 	_active = true
-	if is_instance_valid(queue_lbl):
-		queue_lbl.text = "+%d" % _queue.size()
-		queue_lbl.visible = not _queue.is_empty()
 	card.show()
 	_layout_card()
 	if not was_active:
@@ -284,39 +266,17 @@ func _layout_card() -> void:
 		cw = clampf(vw - 312.0, 348.0, 500.0)
 		cx = maxf(24.0, (vw - 276.0 - cw) * 0.5)
 		target_y = maxf(top_offset, 148.0)
-	var body_w := maxf(210.0, cw - 120.0)
-	var text_h := 78.0
-	if is_instance_valid(body_lbl) and not _full_text.is_empty():
-		var fnt: Font = body_lbl.get_theme_font("font")
-		if fnt != null:
-			var sz := fnt.get_multiline_string_size(_full_text, HORIZONTAL_ALIGNMENT_LEFT, body_w, 13)
-			text_h = sz.y + 8.0
-	var ch_h := clampf(maxf(118.0, 44.0 + text_h), 118.0, 186.0)
-	card.size = Vector2(cw, ch_h)
-	if is_instance_valid(border_stripe):
-		border_stripe.size.y = ch_h
+	card.size = Vector2(cw, 124.0)
 	if is_instance_valid(speaker_lbl):
-		speaker_lbl.size.x = maxf(140.0, cw - 236.0)
+		speaker_lbl.size.x = maxf(160.0, cw - 224.0)
 	if is_instance_valid(body_lbl):
-		body_lbl.size = Vector2(body_w, ch_h - 42.0)
-	if is_instance_valid(queue_lbl):
-		queue_lbl.position.x = cw - 110.0
+		body_lbl.size.x = maxf(210.0, cw - 120.0)
 	if is_instance_valid(eq_ctrl):
 		eq_ctrl.position.x = cw - 72.0
 	if is_instance_valid(close_btn):
 		close_btn.position.x = cw - 30.0
-	var y := lerpf(-(ch_h + 14.0), target_y, 1.0 - pow(1.0 - _slide, 3.0))
+	var y := lerpf(-134.0, target_y, 1.0 - pow(1.0 - _slide, 3.0))
 	card.position = Vector2(cx, y)
-
-
-func _on_card_click(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if int(_shown_chars) < _full_text.length():
-			_shown_chars = float(_full_text.length())
-			body_lbl.text = _full_text
-		else:
-			dismiss()
-		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
@@ -333,8 +293,7 @@ func _process(delta: float) -> void:
 		if cur != prev:
 			body_lbl.text = _full_text.substr(0, cur)
 			if cur % 3 == 0 and is_instance_valid(sfx):
-				var sp_cur := str(_current.get("speaker", "max"))
-				var ch := CampaignData.get_character(sp_cur)
+				var ch := CampaignData.get_character(str(_current.get("speaker", "max")))
 				sfx.play_tick(float(ch.get("pitch", 1.0)))
 		portrait_rect.position = Vector2(2.0, 2.0 + sin(_anim_t * 20.0) * 1.8)
 	else:
